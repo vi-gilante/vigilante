@@ -384,7 +384,7 @@ fn build_config() -> Bindings {
         let mut auto_center = std::env::var("LARP_VEHICLE_AUTO_CENTER")
             .or_else(|_| std::env::var("DARNER_VEHICLE_AUTO_CENTER"))
             .map_or(true, |v| v.trim() != "0");
-        let mut keyboard_driving = std::env::var("LARP_KEYBOARD_DRIVING").is_ok_and(|v| v.trim() == "1");
+        let mut keyboard_driving = std::env::var("LARP_KEYBOARD_DRIVING").map_or(true, |v| v.trim() != "0");
 
         let mut custom: HashMap<String, String> = HashMap::new();
         let mut candidates: Vec<std::path::PathBuf> = Vec::new();

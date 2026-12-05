@@ -45,6 +45,7 @@ pub(super) const STARTS: &[Start] = &[
         first: Some("LARP_MOUSE_SENS"),
     },
     Start { key: "invert_y", store: Store::Controls, values: OFF_ON, first: Some("LARP_MOUSE_INVERT_Y") },
+    Start { key: "keyboard_driving", store: Store::Controls, values: ON_OFF, first: Some("LARP_KEYBOARD_DRIVING") },
     Start { key: "wheel_invert", store: Store::Controls, values: OFF_ON, first: Some("LARP_WHEEL_SCROLL_INVERT") },
     Start {
         key: "prompts",

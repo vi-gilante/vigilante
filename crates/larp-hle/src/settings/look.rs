@@ -163,7 +163,7 @@ const LAYOUT: &[(&str, &[(&str, &[&str])])] = &[
     (
         "look.tab.controls",
         &[
-            ("look.section.mouse", &["+sensitivity", "+invert_y", "+wheel_invert", "!recenter", "!reset_mouse"]),
+            ("look.section.mouse", &["+sensitivity", "+invert_y", "+wheel_invert", "+keyboard_driving", "!recenter", "!reset_mouse"]),
             ("look.section.camera", &["first_person", "+vehicle_auto_center"]),
             ("look.section.pad", &["+prompts", "+ds_triggers"]),
         ],
@@ -322,6 +322,8 @@ fn t(key: &str) -> &str {
         "look.section.actions" => "Actions",
         "look.section.lookkeys" => "Look keys",
         "look.section.menus" => "Menus and D-pad",
+        "look.start.keyboard_driving.label" => "Keyboard driving",
+        "look.start.keyboard_driving.about" => "In cars, boats and bikes W is the gas and S the brake, A and D steer, Shift and Ctrl lean, and the mouse buttons are LB and RB. Off: W and S move the left stick as on foot (then Z brakes and X accelerates).",
         _ => key,
     })
 }
