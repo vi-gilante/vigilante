@@ -425,7 +425,21 @@ fn menu_input(pads: &[Option<PadState>; PADS], keys: &[KeyState]) -> bool {
         menu::from_pad(pad_pressed && keys.is_empty());
     }
     let anything = !keys.is_empty() || pad_pressed;
-    menu::input(held, anything)
+    // A row of the menu's Keys tab waits for its key: the first key pressed anew in a poll that
+    // began with it waiting is the binding (the menu itself takes Esc as leaving).
+    static PRESSED: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+    let was_listening = menu::listening();
+    let taken = menu::input(held, anything);
+    let now: Vec<u8> = keys.iter().map(|k| k.virtual_key).collect();
+    let mut before = PRESSED.lock().unwrap_or_else(|e| e.into_inner());
+    if was_listening
+        && menu::listening()
+        && let Some(&vk) = now.iter().find(|vk| !before.contains(vk))
+    {
+        menu::bind_key(vk);
+    }
+    *before = now;
+    taken
 }
 
 #[repr(C)]

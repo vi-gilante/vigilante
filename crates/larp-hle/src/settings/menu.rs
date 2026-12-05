@@ -54,7 +54,7 @@ const EFFECT_ROWS: usize = 2;
 
 #[derive(Default)]
 pub(super) struct Menu {
-    open: bool,
+    pub(super) open: bool,
     page: usize,
     /// Per page: the option the cursor is on and the first one shown.
     cursor: [usize; 2],
@@ -107,7 +107,7 @@ pub(super) fn set_value(s: &mut State, key: &str, to: Option<&str>) {
 
 /// Whether the classic panel is shown: it is unless the menu file asks for the new look.
 pub(super) fn classic(s: &State) -> bool {
-    value(s, "style").as_deref() != Some("new")
+    value(s, "style").as_deref() == Some("classic")
 }
 
 /// The console chosen for the next start (true: Series S).
@@ -243,6 +243,8 @@ pub fn input(held: u32, anything: bool) -> bool {
 pub(super) fn close(s: &mut State) {
     s.menu.open = false;
     s.menu.look.choosing = None;
+    s.menu.look.listening = None;
+    s.menu.look.drag = None;
     s.menu.edit = None;
     s.menu.repeat = None;
     s.menu.note = None;
@@ -432,7 +434,7 @@ pub(super) fn setting_about(def: &larp_game::settings::Setting) -> &str {
 
 /// The menu as it stands, shown from the next present: the new look, or
 /// the classic panel if it is chosen or the new look cannot be painted.
-fn show(s: &State) {
+pub(super) fn show(s: &State) {
     if !classic(s) && super::look::show(s) {
         return;
     }

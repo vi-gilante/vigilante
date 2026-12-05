@@ -1,0 +1,668 @@
+//! Launcher profiles: a named set of the values larp keeps in its three
+//! files, saved as one ini beside the binary and written into those files
+//! when the title is started with it.
+//!
+//! A profile holds only what differs from the default: a key that is not
+//! in it is at its default, and applying the profile puts that key back to
+//! its default in the live files too, so what runs is exactly the profile.
+//!
+//! * `[settings]`: keys of `larp_game::settings::SETTINGS`, the values as
+//!   `settings.ini` has them (the choice's text) -> `settings.ini`.
+//! * `[menu]`: the start options and the console of the F1 menu ->
+//!   `menu_style.ini` beside `settings.ini`.
+//! * `[controls]`: mouse and key lines -> `controls.ini`.
+//!
+//! The file formats are the layer's own and are left as they are: this
+//! module only edits lines, keeping every comment and unknown key.
+
+use std::collections::BTreeMap;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use larp_game::settings::{Page, SETTINGS};
+
+/// Where a start option is kept (as `larp_hle::settings::extra::Store`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Store {
+    Menu,
+    Controls,
+}
+
+/// A start option the launcher offers. Mirrors the F1 menu's `STARTS`
+/// (`larp-hle` keeps that table private), with the labels in English.
+pub struct Start {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub about: &'static str,
+    pub store: Store,
+    /// Value as kept and its label; the first is the default.
+    pub values: &'static [(&'static str, &'static str)],
+}
+
+const OFF_ON: &[(&str, &str)] = &[("0", "off"), ("1", "on")];
+const ON_OFF: &[(&str, &str)] = &[("1", "on"), ("0", "off")];
+
+/// The console choice, the start options and the controls, in the order
+/// the launcher shows them.
+pub const STARTS: &[Start] = &[
+    Start {
+        key: "console",
+        label: "Console",
+        about: "The console the title sees: Series X (16 GB, the title's best settings) or Series S (10 GB, lighter).",
+        store: Store::Menu,
+        values: &[("", "default (as last chosen)"), ("series-x", "Series X"), ("series-s", "Series S")],
+    },
+    Start {
+        key: "display_mode",
+        label: "Display mode",
+        about: "Window style of the title.",
+        store: Store::Menu,
+        values: &[("windowed", "windowed"), ("borderless", "borderless")],
+    },
+    Start { key: "stretch", label: "Stretch to window", about: "Stretch the picture over the whole window.", store: Store::Menu, values: OFF_ON },
+    Start {
+        key: "prompts",
+        label: "Button prompts",
+        about: "Which button glyphs the title shows.",
+        store: Store::Menu,
+        values: &[("auto", "auto"), ("xbox", "Xbox"), ("playstation", "PlayStation"), ("keys", "keyboard keys")],
+    },
+    Start { key: "ds_triggers", label: "DualSense triggers", about: "Adaptive trigger effects on a DualSense pad.", store: Store::Menu, values: OFF_ON },
+    Start { key: "mfg_unlocker", label: "Frame-generation unlocker", about: "Offer frame generation the title would otherwise hide.", store: Store::Menu, values: OFF_ON },
+    Start { key: "perf_overlay", label: "Performance overlay", about: "Frame time and memory overlay.", store: Store::Menu, values: OFF_ON },
+    Start { key: "advisor", label: "Advisor", about: "Start-up check of the machine with advice.", store: Store::Menu, values: ON_OFF },
+    Start {
+        key: "stream_budget",
+        label: "Streaming memory budget",
+        about: "Memory the title may stream textures and geometry in, lower than the console's: for a card with less memory.",
+        store: Store::Menu,
+        values: &[("", "default"), ("2000", "2000 MB"), ("3000", "3000 MB"), ("4000", "4000 MB"), ("5000", "5000 MB"), ("6000", "6000 MB")],
+    },
+    Start {
+        key: "card_budget",
+        label: "Card memory budget",
+        about: "Card memory the layer goes by, for a card other programs share or to run as a smaller card.",
+        store: Store::Menu,
+        values: &[("", "default"), ("4096", "4096 MB"), ("6144", "6144 MB"), ("8192", "8192 MB"), ("10240", "10240 MB"), ("12288", "12288 MB")],
+    },
+    Start { key: "vehicle_auto_center", label: "Vehicle auto-centre", about: "Centre the steering when the mouse is idle in a vehicle.", store: Store::Controls, values: ON_OFF },
+    Start {
+        key: "sensitivity",
+        label: "Mouse sensitivity",
+        about: "Mouse look sensitivity.",
+        store: Store::Controls,
+        values: &[("1", "1"), ("0.25", "0.25"), ("0.5", "0.5"), ("0.75", "0.75"), ("1.25", "1.25"), ("1.5", "1.5"), ("2", "2"), ("3", "3")],
+    },
+    Start { key: "invert_y", label: "Invert mouse Y", about: "Invert the vertical mouse look.", store: Store::Controls, values: OFF_ON },
+    Start { key: "wheel_invert", label: "Invert wheel scroll", about: "Invert the mouse wheel in menus.", store: Store::Controls, values: OFF_ON },
+];
+
+/// One start option by its key.
+pub fn start(key: &str) -> Option<&'static Start> {
+    STARTS.iter().find(|s| s.key == key)
+}
+
+/// A named set of values.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Profile {
+    pub name: String,
+    /// `settings.ini` keys -> the choice's text.
+    pub settings: BTreeMap<String, String>,
+    /// `menu_style.ini` keys -> value.
+    pub menu: BTreeMap<String, String>,
+    /// `controls.ini` keys -> value (the known ones and any key binding).
+    pub controls: BTreeMap<String, String>,
+}
+
+impl Profile {
+    pub fn new(name: &str) -> Profile {
+        Profile { name: name.trim().to_owned(), ..Profile::default() }
+    }
+
+    /// The map a start option lives in.
+    pub fn start_map(&mut self, store: Store) -> &mut BTreeMap<String, String> {
+        match store {
+            Store::Menu => &mut self.menu,
+            Store::Controls => &mut self.controls,
+        }
+    }
+
+    /// Sets a start option's value (the first value, the default, takes the key out).
+    pub fn set_start(&mut self, s: &Start, value: &str) {
+        let map = self.start_map(s.store);
+        if value.is_empty() || s.values.first().is_some_and(|d| d.0 == value) {
+            map.remove(s.key);
+        } else {
+            map.insert(s.key.to_owned(), value.to_owned());
+        }
+    }
+
+    pub fn start_value(&self, s: &Start) -> &str {
+        let map = match s.store {
+            Store::Menu => &self.menu,
+            Store::Controls => &self.controls,
+        };
+        map.get(s.key).map_or(s.values[0].0, String::as_str)
+    }
+
+    /// Sets a `settings.ini` option; `None` is the default.
+    pub fn set_setting(&mut self, key: &str, text: Option<&str>) {
+        match text {
+            Some(t) => self.settings.insert(key.to_owned(), t.to_owned()),
+            None => self.settings.remove(key),
+        };
+    }
+
+    /// The profile as text.
+    pub fn to_text(&self) -> String {
+        let mut out = String::from("; larp launcher profile: values that differ from the default\n[profile]\n");
+        out.push_str(&format!("name = {}\n", one_line(&self.name)));
+        for (head, map) in [("settings", &self.settings), ("menu", &self.menu), ("controls", &self.controls)] {
+            out.push_str(&format!("\n[{head}]\n"));
+            for (k, v) in map {
+                out.push_str(&format!("{} = {}\n", one_line(k), one_line(v)));
+            }
+        }
+        out
+    }
+
+    /// A profile from its text. Unknown sections are ignored; a missing
+    /// name is `fallback_name`.
+    pub fn from_text(text: &str, fallback_name: &str) -> Profile {
+        let mut p = Profile::default();
+        let mut section = String::new();
+        for line in text.lines() {
+            let t = line.trim();
+            if t.is_empty() || t.starts_with([';', '#']) {
+                continue;
+            }
+            if let Some(h) = t.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
+                section = h.trim().to_ascii_lowercase();
+                continue;
+            }
+            let Some((k, v)) = t.split_once('=') else { continue };
+            let (k, v) = (k.trim(), v.trim());
+            if k.is_empty() {
+                continue;
+            }
+            match section.as_str() {
+                "profile" if k == "name" => p.name = v.to_owned(),
+                "settings" if !v.is_empty() => {
+                    p.settings.insert(k.to_owned(), v.to_owned());
+                }
+                "menu" if !v.is_empty() => {
+                    p.menu.insert(k.to_owned(), v.to_owned());
+                }
+                "controls" if !v.is_empty() => {
+                    p.controls.insert(k.to_owned(), v.to_owned());
+                }
+                _ => {}
+            }
+        }
+        if p.name.trim().is_empty() {
+            p.name = fallback_name.to_owned();
+        }
+        p
+    }
+
+    /// Takes the values the live files have now (a new profile starting
+    /// from what the title runs with today). Only keys the launcher knows
+    /// in `settings.ini` and the menu file; every line of `controls.ini`.
+    pub fn capture(name: &str, settings: &str, menu: &str, controls: &str) -> Profile {
+        let mut p = Profile::new(name);
+        for (k, v) in Ini::parse(settings).entries() {
+            if v.eq_ignore_ascii_case("default") || v.is_empty() {
+                continue;
+            }
+            if SETTINGS.iter().any(|s| s.key == k) {
+                p.settings.insert(k, v);
+            }
+        }
+        for (k, v) in Ini::parse(menu).entries() {
+            if STARTS.iter().any(|s| s.store == Store::Menu && s.key == k) {
+                p.menu.insert(k, v);
+            }
+        }
+        for (k, v) in Ini::parse(controls).entries() {
+            p.controls.insert(k, v);
+        }
+        p
+    }
+}
+
+fn one_line(s: &str) -> String {
+    s.replace(['\r', '\n'], " ")
+}
+
+/// An ini as lines, edited in place so comments and unknown keys stay.
+pub struct Ini {
+    lines: Vec<String>,
+    crlf: bool,
+}
+
+fn entry(line: &str) -> Option<(&str, &str)> {
+    let t = line.trim();
+    if t.is_empty() || t.starts_with([';', '#', '[']) {
+        return None;
+    }
+    let (k, v) = t.split_once('=')?;
+    Some((k.trim(), v.split([';', '#']).next().unwrap_or("").trim()))
+}
+
+impl Ini {
+    pub fn parse(text: &str) -> Ini {
+        Ini { lines: text.lines().map(str::to_owned).collect(), crlf: text.contains("\r\n") }
+    }
+
+    pub fn entries(&self) -> Vec<(String, String)> {
+        self.lines.iter().filter_map(|l| entry(l)).map(|(k, v)| (k.to_owned(), v.to_owned())).collect()
+    }
+
+    /// Sets `key` to `value` (its last line replaced, else added at the end
+    /// of `section` or of the file, the section made if need be); `None`
+    /// puts the key back to its default: `default_word` in a line that is
+    /// there, no line otherwise (no line at all when the word is `None`).
+    pub fn set(&mut self, key: &str, value: Option<&str>, section: Option<&str>, default_word: Option<&str>) {
+        let at = self.lines.iter().rposition(|l| entry(l).is_some_and(|(k, _)| k.eq_ignore_ascii_case(key)));
+        let Some(value) = value else {
+            match (at, default_word) {
+                (Some(i), Some(w)) => self.lines[i] = format!("{key} = {w}"),
+                (Some(i), None) => {
+                    self.lines.remove(i);
+                }
+                (None, _) => {}
+            }
+            return;
+        };
+        let line = format!("{key} = {value}");
+        if let Some(i) = at {
+            self.lines[i] = line;
+            return;
+        }
+        let Some(section) = section else {
+            self.lines.push(line);
+            return;
+        };
+        let header = format!("[{section}]");
+        match self.lines.iter().position(|l| l.trim().eq_ignore_ascii_case(&header)) {
+            Some(start) => {
+                let end = self.lines[start + 1..].iter().position(|l| l.trim().starts_with('[')).map_or(self.lines.len(), |n| start + 1 + n);
+                let after = (start + 1..end).rev().find(|&i| entry(&self.lines[i]).is_some()).unwrap_or(start);
+                self.lines.insert(after + 1, line);
+            }
+            None => {
+                if self.lines.last().is_some_and(|l| !l.trim().is_empty()) {
+                    self.lines.push(String::new());
+                }
+                self.lines.push(header);
+                self.lines.push(line);
+            }
+        }
+    }
+
+    pub fn text(&self) -> String {
+        let nl = if self.crlf { "\r\n" } else { "\n" };
+        let mut out = self.lines.join(nl);
+        if !self.lines.is_empty() {
+            out.push_str(nl);
+        }
+        out
+    }
+}
+
+/// What a profile makes of the three files' texts.
+pub struct Applied {
+    pub settings: String,
+    pub menu: String,
+    pub controls: String,
+}
+
+/// The files' new texts with `profile` applied. Every key the launcher
+/// knows is set to the profile's value or put back to its default; lines
+/// of other keys are left alone, except that `controls.ini` takes the
+/// profile's controls whole (its key lines are the profile's, since the
+/// profile's controls were captured from it).
+pub fn apply(profile: &Profile, settings: &str, menu: &str, controls: &str) -> Applied {
+    let mut s = Ini::parse(settings);
+    for def in SETTINGS {
+        let section = match def.page {
+            Page::Picture => "picture",
+            Page::Untested => "untested",
+        };
+        let value = profile.settings.get(def.key).filter(|v| def.choices.iter().any(|c| c.text.eq_ignore_ascii_case(v)));
+        s.set(def.key, value.map(String::as_str), Some(section), Some("default"));
+    }
+    let mut m = Ini::parse(menu);
+    let mut c = Ini::parse(controls);
+    for o in STARTS {
+        let (ini, map) = match o.store {
+            Store::Menu => (&mut m, &profile.menu),
+            Store::Controls => (&mut c, &profile.controls),
+        };
+        let value = map.get(o.key).filter(|v| o.values.iter().any(|x| x.0 == v.as_str()));
+        ini.set(o.key, value.map(String::as_str), None, None);
+    }
+    // Key bindings and other control lines.
+    for (k, v) in &profile.controls {
+        if start(k).is_none() {
+            c.set(k, Some(v), None, None);
+        }
+    }
+    Applied { settings: s.text(), menu: m.text(), controls: c.text() }
+}
+
+// ------------------------------------------------------------------ store
+
+/// A file name for a profile name: letters, digits, `-`, `_` and spaces
+/// kept, the rest `_`, never empty, never a reserved device name.
+pub fn file_stem(name: &str) -> String {
+    let mut s: String = name.trim().chars().map(|c| if c.is_alphanumeric() || matches!(c, '-' | '_' | ' ') { c } else { '_' }).collect();
+    s = s.trim_matches(|c| c == '.' || c == ' ').to_owned();
+    if s.is_empty() {
+        s = "profile".to_owned();
+    }
+    let upper = s.to_ascii_uppercase();
+    let reserved = ["CON", "PRN", "AUX", "NUL"].contains(&upper.as_str())
+        || (upper.len() == 4 && (upper.starts_with("COM") || upper.starts_with("LPT")) && upper.ends_with(|c: char| c.is_ascii_digit()));
+    if reserved {
+        s.push('_');
+    }
+    s
+}
+
+/// The profiles of a directory, by name, with the file each is in.
+pub struct Store_ {
+    pub dir: PathBuf,
+}
+
+/// One profile and its file.
+#[derive(Clone, Debug)]
+pub struct Stored {
+    pub profile: Profile,
+    pub path: PathBuf,
+}
+
+impl Store_ {
+    pub fn new(dir: impl Into<PathBuf>) -> Store_ {
+        Store_ { dir: dir.into() }
+    }
+
+    /// Every `*.ini` profile of the directory except `launcher.ini`, by
+    /// name (case-insensitive).
+    pub fn list(&self) -> Vec<Stored> {
+        let mut out = Vec::new();
+        let Ok(rd) = std::fs::read_dir(&self.dir) else { return out };
+        for e in rd.flatten() {
+            let path = e.path();
+            let is_ini = path.extension().is_some_and(|x| x.eq_ignore_ascii_case("ini"));
+            let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            if !is_ini || stem.eq_ignore_ascii_case("launcher") {
+                continue;
+            }
+            if let Ok(text) = std::fs::read_to_string(&path) {
+                out.push(Stored { profile: Profile::from_text(&text, &stem), path });
+            }
+        }
+        out.sort_by_key(|s| s.profile.name.to_lowercase());
+        out
+    }
+
+    fn taken(&self, name: &str, except: Option<&Path>) -> bool {
+        let stem = file_stem(name).to_lowercase();
+        self.list().iter().any(|s| {
+            except.is_none_or(|x| x != s.path) && (s.profile.name.eq_ignore_ascii_case(name.trim()) || s.path.file_stem().is_some_and(|f| f.to_string_lossy().to_lowercase() == stem))
+        })
+    }
+
+    /// `name`, or `name 2`, `name 3`... when taken.
+    pub fn free_name(&self, name: &str) -> String {
+        let base = name.trim();
+        let base = if base.is_empty() { "Profile" } else { base };
+        if !self.taken(base, None) {
+            return base.to_owned();
+        }
+        (2..).map(|n| format!("{base} {n}")).find(|n| !self.taken(n, None)).unwrap_or_else(|| base.to_owned())
+    }
+
+    fn path_for(&self, name: &str) -> PathBuf {
+        self.dir.join(format!("{}.ini", file_stem(name)))
+    }
+
+    /// Writes `profile` to its file (through a new file put in place), the
+    /// directory made first.
+    pub fn save(&self, path: &Path, profile: &Profile) -> io::Result<()> {
+        std::fs::create_dir_all(&self.dir)?;
+        let tmp = path.with_extension("ini.new");
+        std::fs::write(&tmp, profile.to_text())?;
+        std::fs::rename(&tmp, path)
+    }
+
+    /// A new profile; the name must be free.
+    pub fn create(&self, profile: Profile) -> io::Result<Stored> {
+        let name = profile.name.trim();
+        if name.is_empty() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "a profile needs a name"));
+        }
+        if self.taken(name, None) {
+            return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("a profile named {name} exists")));
+        }
+        let path = self.path_for(name);
+        let profile = Profile { name: name.to_owned(), ..profile };
+        self.save(&path, &profile)?;
+        Ok(Stored { profile, path })
+    }
+
+    /// The profile under a new name, its file renamed to match.
+    pub fn rename(&self, from: &Stored, to: &str) -> io::Result<Stored> {
+        let to = to.trim();
+        if to.is_empty() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "a profile needs a name"));
+        }
+        if self.taken(to, Some(&from.path)) {
+            return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("a profile named {to} exists")));
+        }
+        let path = self.path_for(to);
+        let profile = Profile { name: to.to_owned(), ..from.profile.clone() };
+        // A file system that ignores case sees one file under both names:
+        // move it, or the old name would be removed after the new one is made.
+        let same_file = path.to_string_lossy().to_lowercase() == from.path.to_string_lossy().to_lowercase();
+        if same_file && path != from.path {
+            std::fs::rename(&from.path, &path)?;
+        }
+        self.save(&path, &profile)?;
+        if !same_file {
+            let _ = std::fs::remove_file(&from.path);
+        }
+        Ok(Stored { profile, path })
+    }
+
+    /// A copy under a free name (`<name> copy`, `<name> copy 2`, ...).
+    pub fn duplicate(&self, from: &Stored) -> io::Result<Stored> {
+        let name = self.free_name(&format!("{} copy", from.profile.name));
+        self.create(Profile { name, ..from.profile.clone() })
+    }
+
+    pub fn delete(&self, from: &Stored) -> io::Result<()> {
+        std::fs::remove_file(&from.path)
+    }
+}
+
+// --------------------------------------------------------------- launcher
+
+/// What the launcher itself keeps (`profiles/launcher.ini`): the title and
+/// the profile picked last.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Last {
+    pub title: String,
+    pub profile: String,
+}
+
+impl Last {
+    pub fn load(dir: &Path) -> Last {
+        let text = std::fs::read_to_string(dir.join("launcher.ini")).unwrap_or_default();
+        let mut last = Last::default();
+        for (k, v) in Ini::parse(&text).entries() {
+            match k.as_str() {
+                "title" => last.title = v,
+                "profile" => last.profile = v,
+                _ => {}
+            }
+        }
+        last
+    }
+
+    pub fn save(&self, dir: &Path) -> io::Result<()> {
+        std::fs::create_dir_all(dir)?;
+        std::fs::write(dir.join("launcher.ini"), format!("title = {}\nprofile = {}\n", one_line(&self.title), one_line(&self.profile)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("larp-launcher-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    #[test]
+    fn every_start_option_has_distinct_values_and_a_default_first() {
+        for s in STARTS {
+            let mut seen = Vec::new();
+            for (v, _) in s.values {
+                assert!(!seen.contains(v), "{}: {v} twice", s.key);
+                seen.push(v);
+            }
+            assert!(!s.values.is_empty());
+        }
+        let mut keys: Vec<_> = STARTS.iter().map(|s| s.key).collect();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), STARTS.len());
+    }
+
+    #[test]
+    fn text_round_trips() {
+        let mut p = Profile::new("Fast 1080p");
+        p.set_setting("upscaler", Some("fsr"));
+        p.set_start(start("console").unwrap(), "series-s");
+        p.set_start(start("sensitivity").unwrap(), "1.5");
+        p.controls.insert("jump".into(), "space".into());
+        let back = Profile::from_text(&p.to_text(), "x");
+        assert_eq!(back, p);
+    }
+
+    #[test]
+    fn default_values_are_not_kept_and_unknown_text_is_ignored() {
+        let mut p = Profile::new("a");
+        p.set_start(start("sensitivity").unwrap(), "1");
+        p.set_start(start("console").unwrap(), "");
+        assert!(p.controls.is_empty() && p.menu.is_empty());
+        p.set_setting("upscaler", Some("fsr"));
+        p.set_setting("upscaler", None);
+        assert!(p.settings.is_empty());
+        let q = Profile::from_text("[profile]\nname =\n[weird]\nk = v\n; c\nnoise\n[menu]\nconsole = series-x\n", "fallback");
+        assert_eq!(q.name, "fallback");
+        assert_eq!(q.menu.get("console").map(String::as_str), Some("series-x"));
+    }
+
+    #[test]
+    fn apply_sets_resets_and_keeps_the_rest() {
+        let mut p = Profile::new("p");
+        p.set_setting("upscaler", Some("fsr"));
+        p.set_start(start("console").unwrap(), "series-s");
+        p.set_start(start("invert_y").unwrap(), "1");
+        p.controls.insert("jump".into(), "space".into());
+        // The live files: an upscaler line to put back, a comment, a stranger key.
+        let settings = "; mine\n[picture]\nupscaler = dlss\nframe_rate = 60\n";
+        let menu = "style = classic\nstretch = 1\n";
+        let controls = "sensitivity = 2\r\nother = 5\r\n";
+        let a = apply(&p, settings, menu, controls);
+        assert!(a.settings.contains("upscaler = fsr"));
+        assert!(a.settings.contains("; mine") && a.settings.contains("frame_rate = 60"));
+        // Absent from the profile: back to default.
+        assert!(a.menu.contains("style = classic"));
+        assert!(!a.menu.contains("stretch"));
+        assert!(a.menu.contains("console = series-s"));
+        assert!(a.controls.contains("invert_y = 1") && a.controls.contains("jump = space") && a.controls.contains("other = 5"));
+        assert!(!a.controls.contains("sensitivity"));
+        assert!(a.controls.contains("\r\n") && !a.menu.contains('\r'));
+    }
+
+    #[test]
+    fn apply_to_a_missing_file_makes_sections_and_ignores_bad_values() {
+        let mut p = Profile::new("p");
+        p.set_setting("upscaler", Some("fsr"));
+        p.set_setting("frame_rate", Some("999"));
+        p.set_setting("not_a_key", Some("x"));
+        let a = apply(&p, "", "", "");
+        assert_eq!(a.settings, "[picture]\nupscaler = fsr\n");
+        assert!(!a.settings.contains("999") && !a.settings.contains("not_a_key"));
+    }
+
+    #[test]
+    fn apply_twice_is_the_same_and_capture_reads_it_back() {
+        let mut p = Profile::new("p");
+        p.set_setting("upscaler", Some("dlss"));
+        p.set_start(start("display_mode").unwrap(), "borderless");
+        p.set_start(start("stream_budget").unwrap(), "4000");
+        let a = apply(&p, "", "", "");
+        let b = apply(&p, &a.settings, &a.menu, &a.controls);
+        assert_eq!(a.settings, b.settings);
+        assert_eq!(a.menu, b.menu);
+        let back = Profile::capture("p", &a.settings, &a.menu, &a.controls);
+        assert_eq!(back, p);
+    }
+
+    #[test]
+    fn file_stems_are_safe() {
+        assert_eq!(file_stem("a/b:c"), "a_b_c");
+        assert_eq!(file_stem("  "), "profile");
+        assert_eq!(file_stem("con"), "con_");
+        assert_eq!(file_stem("..x.."), "x");
+    }
+
+    #[test]
+    fn store_creates_renames_duplicates_and_deletes() {
+        let dir = temp("store");
+        let store = Store_::new(&dir);
+        assert!(store.list().is_empty());
+        let mut p = Profile::new("Low");
+        p.set_setting("upscaler", Some("fsr"));
+        let low = store.create(p.clone()).unwrap();
+        assert!(dir.join("Low.ini").is_file());
+        // Same name in another case, or a name with the same file: refused.
+        assert!(store.create(Profile::new("low")).is_err());
+        assert!(store.create(Profile::new("")).is_err());
+        let copy = store.duplicate(&low).unwrap();
+        assert_eq!(copy.profile.name, "Low copy");
+        assert_eq!(store.duplicate(&low).unwrap().profile.name, "Low copy 2");
+        let renamed = store.rename(&low, "Potato").unwrap();
+        assert!(!dir.join("Low.ini").exists() && dir.join("Potato.ini").is_file());
+        assert_eq!(renamed.profile.settings, p.settings);
+        // Renaming onto another profile is refused; onto itself in another case works.
+        assert!(store.rename(&renamed, "Low copy").is_err());
+        let again = store.rename(&renamed, "POTATO").unwrap();
+        assert_eq!(again.profile.name, "POTATO");
+        let names: Vec<_> = store.list().into_iter().map(|s| s.profile.name).collect();
+        assert_eq!(names, ["Low copy", "Low copy 2", "POTATO"]);
+        store.delete(&again).unwrap();
+        assert_eq!(store.list().len(), 2);
+        assert_eq!(store.free_name("Low copy"), "Low copy 3");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn last_pick_round_trips_and_is_not_a_profile() {
+        let dir = temp("last");
+        let store = Store_::new(&dir);
+        store.create(Profile::new("A")).unwrap();
+        let last = Last { title: "D:\\game\\game_scarlett_master.exe".into(), profile: "A".into() };
+        last.save(&dir).unwrap();
+        assert_eq!(Last::load(&dir), last);
+        assert_eq!(store.list().len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

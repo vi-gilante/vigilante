@@ -270,9 +270,105 @@ fn key_held(keys: &[KeyState], vk: u8) -> bool {
     }
 }
 
+/// The bindings in use. Each reading of `controls.ini` leaves one `Bindings` behind (a few
+/// hundred bytes); rebinding from the menu reads the file again ([`reload_config`]).
+static CONFIG: Mutex<Option<&'static Bindings>> = Mutex::new(None);
+
 fn load_config() -> &'static Bindings {
-    static CONFIG: OnceLock<Bindings> = OnceLock::new();
-    CONFIG.get_or_init(|| {
+    let mut held = CONFIG.lock().unwrap_or_else(|e| e.into_inner());
+    *held.get_or_insert_with(|| Box::leak(Box::new(build_config())))
+}
+
+/// Reads `controls.ini` again: new keys and the sensitivity take effect at once.
+pub fn reload_config() {
+    let fresh: &'static Bindings = Box::leak(Box::new(build_config()));
+    *CONFIG.lock().unwrap_or_else(|e| e.into_inner()) = Some(fresh);
+}
+
+/// A key's name as `controls.ini` writes it (the inverse of [`parse_vk`]).
+pub fn vk_name(vk: u8) -> String {
+    match vk {
+        0x01 => "Mouse1".into(),
+        0x02 => "Mouse2".into(),
+        0x04 => "Mouse3".into(),
+        0x05 => "Mouse4".into(),
+        0x06 => "Mouse5".into(),
+        WHEEL_UP => "WheelUp".into(),
+        WHEEL_DOWN => "WheelDown".into(),
+        0x20 => "Space".into(),
+        0x10 => "Shift".into(),
+        0xA0 => "LShift".into(),
+        0xA1 => "RShift".into(),
+        0x11 => "Ctrl".into(),
+        0xA2 => "LCtrl".into(),
+        0xA3 => "RCtrl".into(),
+        0x12 => "Alt".into(),
+        0xA4 => "LAlt".into(),
+        0xA5 => "RAlt".into(),
+        0x09 => "Tab".into(),
+        0x0D => "Enter".into(),
+        0x1B => "Esc".into(),
+        0x08 => "Backspace".into(),
+        0x26 => "Up".into(),
+        0x28 => "Down".into(),
+        0x25 => "Left".into(),
+        0x27 => "Right".into(),
+        0x14 => "CapsLock".into(),
+        0x2D => "Insert".into(),
+        0x2E => "Delete".into(),
+        0x24 => "Home".into(),
+        0x23 => "End".into(),
+        0x21 => "PageUp".into(),
+        0x22 => "PageDown".into(),
+        0x70..=0x7B => format!("F{}", vk - 0x6F),
+        0x60..=0x69 => format!("Num{}", vk - 0x60),
+        0xBD => "Minus".into(),
+        0xBB => "Equals".into(),
+        0xBC => "Comma".into(),
+        0xBE => "Period".into(),
+        0xBF => "Slash".into(),
+        0xBA => "Semicolon".into(),
+        0xDB => "LBracket".into(),
+        0xDD => "RBracket".into(),
+        0xDC => "Backslash".into(),
+        0xC0 => "Grave".into(),
+        0xDE => "Quote".into(),
+        b if b.is_ascii_alphanumeric() => char::from(b).to_string(),
+        b => format!("0x{b:02X}"),
+    }
+}
+
+/// Buttons to press once for a moment, whatever is held (the menu's re-center view).
+static PULSE: Mutex<Option<(u32, Instant, Instant)>> = Mutex::new(None);
+
+/// Presses the pad buttons `bits` for about a tenth of a second, from a quarter of a second
+/// on (the menu that asked is closed and has let go of the title's input by then).
+pub(crate) fn pulse(bits: u32) {
+    let from = Instant::now() + std::time::Duration::from_millis(250);
+    *PULSE.lock().unwrap_or_else(|e| e.into_inner()) = Some((bits, from, from + std::time::Duration::from_millis(120)));
+}
+
+fn pulsed() -> u32 {
+    let mut p = PULSE.lock().unwrap_or_else(|e| e.into_inner());
+    match *p {
+        Some((bits, from, until)) if Instant::now() >= from && Instant::now() < until => bits,
+        Some((_, _, until)) if Instant::now() < until => 0,
+        Some(_) => {
+            *p = None;
+            0
+        }
+        None => 0,
+    }
+}
+
+/// The mouse, put back as at the start of a look: the stick's filter and what was queued.
+pub(crate) fn recenter_view() {
+    discard_motion();
+    pulse(RIGHT_STICK);
+}
+
+fn build_config() -> Bindings {
+    {
         let mut sens = std::env::var("LARP_MOUSE_SENS")
             .or_else(|_| std::env::var("DARNER_MOUSE_SENS"))
             .ok()
@@ -434,7 +530,7 @@ fn load_config() -> &'static Bindings {
             look_right: key_for(&["lookright", "look_right"], b'L'),
             only,
         }
-    })
+    }
 }
 
 /// The keys mouse & keyboard binds to each gamepad control (`controls.ini`,
@@ -624,6 +720,16 @@ pub fn handle_window_message(
     };
     use windows_sys::Win32::UI::WindowsAndMessaging as wm;
 
+    // The settings menu (F1) is open: the mouse is let go and its messages drive the menu.
+    if crate::settings::is_open() {
+        if CAPTURED.load(Ordering::Relaxed) {
+            set_capture(hwnd, false);
+            MAP_RELEASED.store(true, Ordering::Relaxed);
+        }
+        if crate::settings::mouse_message(hwnd, message, wparam, lparam) {
+            return true;
+        }
+    }
     if !mnk_enabled() {
         return false;
     }
@@ -865,6 +971,8 @@ pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
         .filter(|(vk, _)| !(driving && lean_key(*vk)) && held(*vk))
         .fold(0u32, |all, (_, bit)| all | bit);
 
+    buttons |= pulsed();
+
     // The hard-wired mouse buttons and wheel: `bindings_only` leaves them to the file
     // (`Mouse3 = RS`, `WheelUp = DpadLeft`, ...).
     if !cfg.only {
@@ -992,6 +1100,18 @@ fn look(keys: f32, mouse: f32, keys_first: bool) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_key_written_by_the_menu_reads_back_as_the_same_key() {
+        let keys = [
+            0x01, 0x02, 0x04, 0x05, 0x06, WHEEL_UP, WHEEL_DOWN, 0x20, 0x10, 0xA0, 0xA1, 0x11, 0xA2, 0x12, 0xA4, 0x09, 0x0D,
+            0x1B, 0x08, 0x26, 0x28, 0x25, 0x27, 0x14, 0x2D, 0x2E, 0x24, 0x23, 0x21, 0x22, 0x70, 0x7B, 0x60, 0x69, 0xBD,
+            0xBB, 0xBC, 0xBE, 0xBF, 0xBA, 0xDB, 0xDD, 0xDC, 0xC0, 0xDE, b'A', b'Z', b'0', b'9',
+        ];
+        for vk in keys {
+            assert_eq!(parse_vk(&vk_name(vk)), Some(vk), "{vk:#x} as {}", vk_name(vk));
+        }
+    }
 
     fn ks(vk: u8) -> KeyState {
         KeyState {

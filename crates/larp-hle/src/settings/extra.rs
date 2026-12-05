@@ -108,7 +108,7 @@ fn controls_path() -> PathBuf {
     places.into_iter().find(|p| p.is_file()).or(beside).unwrap_or_else(|| PathBuf::from("controls.ini"))
 }
 
-fn controls_value(key: &str) -> Option<String> {
+pub(super) fn controls_value(key: &str) -> Option<String> {
     let text = std::fs::read_to_string(controls_path()).ok()?;
     text.lines().find_map(|l| {
         let t = l.split([';', '#']).next()?.trim();
@@ -118,7 +118,7 @@ fn controls_value(key: &str) -> Option<String> {
 }
 
 /// `key = to` in `controls.ini`, its other lines kept.
-fn set_controls_value(key: &str, to: &str) -> std::io::Result<()> {
+pub(super) fn set_controls_value(key: &str, to: &str) -> std::io::Result<()> {
     let path = controls_path();
     let text = std::fs::read_to_string(&path).unwrap_or_default();
     let mut found = false;
@@ -137,6 +137,20 @@ fn set_controls_value(key: &str, to: &str) -> std::io::Result<()> {
     if !found {
         out.push(format!("{key} = {to}"));
     }
+    std::fs::write(path, out.join("\r\n") + "\r\n")
+}
+
+/// The line of `key` taken out of `controls.ini` (the control has its default again).
+pub(super) fn unset_controls_value(key: &str) -> std::io::Result<()> {
+    let path = controls_path();
+    let Ok(text) = std::fs::read_to_string(&path) else { return Ok(()) };
+    let out: Vec<&str> = text
+        .lines()
+        .filter(|l| {
+            let k = l.split([';', '#']).next().unwrap_or("").split_once('=').map(|(k, _)| k.trim());
+            !k.is_some_and(|k| k.eq_ignore_ascii_case(key))
+        })
+        .collect();
     std::fs::write(path, out.join("\r\n") + "\r\n")
 }
 
@@ -177,6 +191,10 @@ pub(super) fn set(s: &mut State, i: usize, to: usize) {
             if let Err(e) = set_controls_value(o.key, value) {
                 println!("settings       menu: controls.ini not written ({e})");
             }
+            // Read again: the mouse takes it at once.
+            crate::modules::gameinput::mouse::reload_config();
+            println!("settings       menu: {} at once -> {}", o.key, name(o.values[to].1));
+            return;
         }
     }
     if o.key == "display_mode" {

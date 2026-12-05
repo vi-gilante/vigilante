@@ -24,11 +24,15 @@ use super::menu::{self, BACK, CONFIRM, DOWN, LEFT, NEXT_PAGE, PREV_PAGE, RESET, 
 /// Where the cursor is in the new look.
 #[derive(Default)]
 pub(super) struct Place {
-    tab: usize,
+    pub(super) tab: usize,
     /// Per tab: the row picked (an index into the tab's rows).
-    row: Vec<usize>,
+    pub(super) row: Vec<usize>,
+    /// Waiting for the key (or mouse button) of the binding `BINDS[n]`.
+    pub(super) listening: Option<usize>,
+    /// A slider being dragged with the mouse: the row, and the track's ends in the picture.
+    pub(super) drag: Option<(usize, f32, f32)>,
     /// Asking whether to reset the tab's options to their defaults.
-    ask_reset: bool,
+    pub(super) ask_reset: bool,
     /// Choosing a value of the row from its list (Enter opened it): the
     /// value the cursor is on.
     pub(super) choosing: Option<usize>,
@@ -51,6 +55,86 @@ pub(super) enum Item {
     Start(usize),
     /// Starts the game again (two presses).
     Restart,
+    /// A key of `controls.ini`: an index into [`BINDS`].
+    Bind(usize),
+    /// A button that does something: an index into [`ACTIONS`].
+    Action(usize),
+}
+
+/// The keys the menu lets one rebind: the `controls.ini` names (the first is written; the
+/// others, which the layer reads first, are taken out when it is), the key it has without a
+/// line in the file, and the row's name.
+pub(super) const BINDS: &[(&[&str], &str, &str)] = &[
+    (&["move_up", "moveup"], "W", "Move forward"),
+    (&["move_down", "movedown"], "S", "Move back"),
+    (&["move_left", "moveleft"], "A", "Move left"),
+    (&["move_right", "moveright"], "D", "Move right"),
+    (&["sprint", "a"], "Shift", "Sprint (A)"),
+    (&["jump", "x"], "Space", "Jump (X)"),
+    (&["reload", "b"], "R", "Reload (B)"),
+    (&["enter_vehicle", "y"], "F", "Enter vehicle (Y)"),
+    (&["interact"], "E", "Interact"),
+    (&["weapon_wheel", "lb"], "Tab", "Weapon wheel (LB)"),
+    (&["cover", "rb"], "Q", "Cover (RB)"),
+    (&["crouch", "ls"], "Ctrl", "Crouch (L3)"),
+    (&["look_behind", "rs"], "C", "Look behind (R3)"),
+    (&["aim_key", "lt"], "Z", "Aim (LT; the right mouse button too)"),
+    (&["shoot_key", "rt"], "X", "Shoot (RT; the left mouse button too)"),
+    (&["look_up", "lookup"], "I", "Look up"),
+    (&["look_down", "lookdown"], "K", "Look down"),
+    (&["look_left", "lookleft"], "J", "Look left"),
+    (&["look_right", "lookright"], "L", "Look right"),
+    (&["confirm"], "Enter", "Confirm"),
+    (&["cancel"], "Backspace", "Cancel"),
+    (&["view", "back", "select"], "V", "View"),
+    (&["menu", "start"], "Esc", "Menu"),
+    (&["map"], "M", "Map"),
+    (&["pause"], "P", "Pause"),
+    (&["dpad_up", "dpadup"], "Up", "D-pad up"),
+    (&["dpad_down", "dpaddown"], "Down", "D-pad down"),
+    (&["dpad_left", "dpadleft"], "Left", "D-pad left"),
+    (&["dpad_right", "dpadright"], "Right", "D-pad right"),
+];
+
+/// The buttons: the name, the row's name, its word, and what it says.
+pub(super) const ACTIONS: &[(&str, &str, &str, &str)] = &[
+    (
+        "recenter",
+        "Re-center view",
+        "PRESS",
+        "Closes the menu and clicks the right stick once, which swings the camera back behind the character or the vehicle, and puts the mouse look back to rest.",
+    ),
+    (
+        "reset_mouse",
+        "Reset mouse settings",
+        "RESET",
+        "Sensitivity 1.0, vertical look not inverted, wheel not inverted. Takes effect at once.",
+    ),
+    (
+        "reset_keys",
+        "Reset all keys to default",
+        "RESET",
+        "Every key on the Keys tab goes back to the layer's own. Lines of other settings in controls.ini stay.",
+    ),
+];
+
+/// The options that are a slider: the ones whose values go up in steps.
+const SLIDERS: &[&str] = &[
+    "sensitivity",
+    "upscaler_sharpening",
+    "gamma",
+    "exposure",
+    "motion_blur_scale",
+    "motion_blur_limit",
+];
+
+/// The keys bound to `BINDS[b]` as the file has them, else its default.
+pub(super) fn bind_text(b: usize) -> String {
+    BINDS[b]
+        .0
+        .iter()
+        .find_map(|name| super::extra::controls_value(name))
+        .unwrap_or_else(|| BINDS[b].1.to_owned())
 }
 
 struct Section {
@@ -79,9 +163,30 @@ const LAYOUT: &[(&str, &[(&str, &[&str])])] = &[
     (
         "look.tab.controls",
         &[
-            ("look.section.mouse", &["+sensitivity", "+invert_y", "+wheel_invert"]),
+            ("look.section.mouse", &["+sensitivity", "+invert_y", "+wheel_invert", "!recenter", "!reset_mouse"]),
             ("look.section.camera", &["first_person", "+vehicle_auto_center"]),
             ("look.section.pad", &["+prompts", "+ds_triggers"]),
+        ],
+    ),
+    (
+        "look.tab.keys",
+        &[
+            ("look.section.movement", &["@move_up", "@move_down", "@move_left", "@move_right"]),
+            (
+                "look.section.actions",
+                &[
+                    "@sprint", "@jump", "@reload", "@enter_vehicle", "@interact", "@weapon_wheel", "@cover", "@crouch",
+                    "@look_behind", "@aim_key", "@shoot_key",
+                ],
+            ),
+            ("look.section.lookkeys", &["@look_up", "@look_down", "@look_left", "@look_right"]),
+            (
+                "look.section.menus",
+                &[
+                    "@confirm", "@cancel", "@view", "@menu", "@map", "@pause", "@dpad_up", "@dpad_down", "@dpad_left",
+                    "@dpad_right", "!reset_keys",
+                ],
+            ),
         ],
     ),
     (
@@ -146,6 +251,12 @@ fn tabs(s: &State) -> Vec<Tab> {
                     items: keys
                         .iter()
                         .filter_map(|&k| {
+                            if let Some(name) = k.strip_prefix('@') {
+                                return BINDS.iter().position(|b| b.0[0] == name).map(Item::Bind);
+                            }
+                            if let Some(name) = k.strip_prefix('!') {
+                                return ACTIONS.iter().position(|a| a.0 == name).map(Item::Action);
+                            }
                             if k == "*style" {
                                 return Some(Item::Style);
                             }
@@ -203,7 +314,16 @@ fn rows(tab: &Tab) -> Vec<Item> {
 }
 
 fn t(key: &str) -> &str {
-    larp_core::i18n::text(key)
+    // The words of the keys tab and the mouse buttons have English only until the catalogs
+    // have them.
+    larp_core::i18n::lookup(key).unwrap_or(match key {
+        "look.tab.keys" => "Keys",
+        "look.section.movement" => "Movement",
+        "look.section.actions" => "Actions",
+        "look.section.lookkeys" => "Look keys",
+        "look.section.menus" => "Menus and D-pad",
+        _ => key,
+    })
 }
 
 /// The new look's share of a press: `act`, the actions pressed or repeating.
@@ -223,6 +343,46 @@ fn values_of(s: &State, item: &Item) -> Option<(usize, usize)> {
         Item::Console if !menu::console_fixed() => Some((2, usize::from(menu::series_s(s)))),
         _ => None,
     }
+}
+
+/// How many values a slider row has and where it stands, if the row is a slider.
+fn slider_of(s: &State, item: &Item) -> Option<(usize, usize)> {
+    let key = match *item {
+        Item::Opt(o) => s.opts[o].def.key,
+        Item::Start(i) => super::extra::STARTS[i].key,
+        _ => return None,
+    };
+    if !SLIDERS.contains(&key) {
+        return None;
+    }
+    values_of(s, item).filter(|&(n, _)| n > 2)
+}
+
+/// The slider on row `row` of the tab shown: its item, how many values it has and where it
+/// stands.
+pub(super) fn slider_at(s: &State, row: usize) -> Option<(Item, usize, usize)> {
+    let tabs = tabs(s);
+    let tab = s.menu.look.tab.min(tabs.len() - 1);
+    let item = *rows(&tabs[tab]).get(row)?;
+    slider_of(s, &item).map(|(count, now)| (item, count, now))
+}
+
+/// A row given its value `to` (the mouse's).
+pub(super) fn set_item(s: &mut State, item: Item, to: usize) {
+    set_to(s, item, to);
+}
+
+/// The value `n` of the picked row's list taken (a click on it).
+pub(super) fn choose(s: &mut State, n: usize) {
+    let tabs = tabs(s);
+    let tab = s.menu.look.tab.min(tabs.len() - 1);
+    let at = s.menu.look.row.get(tab).copied().unwrap_or(0);
+    if let Some(item) = rows(&tabs[tab]).get(at).copied()
+        && values_of(s, &item).is_some_and(|(count, _)| n < count)
+    {
+        set_to(s, item, n);
+    }
+    s.menu.look.choosing = None;
 }
 
 /// The row given its value `to`, an index as [`values_of`] counts.
@@ -257,7 +417,7 @@ fn set_to(s: &mut State, item: Item, to: usize) {
                 menu::switch_console(s);
             }
         }
-        Item::Restart => {}
+        Item::Restart | Item::Bind(_) | Item::Action(_) => {}
     }
 }
 
@@ -285,6 +445,13 @@ pub(super) fn act_on(s: &mut State, act: u32) {
             s.menu.look.ask_reset = false;
         } else if act & BACK != 0 {
             s.menu.look.ask_reset = false;
+        }
+        return;
+    }
+    // Waiting for a key: it comes through `pointer::bind_key`; back (a pad's B) leaves.
+    if s.menu.look.listening.is_some() {
+        if act & BACK != 0 {
+            s.menu.look.listening = None;
         }
         return;
     }
@@ -324,6 +491,18 @@ pub(super) fn act_on(s: &mut State, act: u32) {
     } else if act & (LEFT | RIGHT | CONFIRM | RESET) != 0 {
         let back = act & LEFT != 0;
         match list.get(at) {
+            Some(&Item::Bind(b)) => {
+                if act & RESET != 0 {
+                    super::pointer::reset_bind(s, b);
+                } else if act & CONFIRM != 0 {
+                    s.menu.look.listening = Some(b);
+                }
+            }
+            Some(&Item::Action(a)) => {
+                if act & CONFIRM != 0 {
+                    super::pointer::run_action(s, a);
+                }
+            }
             Some(Item::Restart) => {
                 if act & CONFIRM != 0 {
                     if !armed {
@@ -402,6 +581,42 @@ pub(super) fn act_on(s: &mut State, act: u32) {
     }
 }
 
+/// What a click of the mouse does where it lands.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Hit {
+    Tab(usize),
+    /// A row of the tab: picks it and does what Enter does.
+    Row(usize),
+    /// A row's arrows, back (-1) and forward (+1).
+    Step(usize, i8),
+    Toggle(usize),
+    /// A slider's track from `.1` to `.2` (pixels of the picture).
+    Slide(usize, f32, f32),
+    /// A value of the list at the right.
+    Option(usize),
+    /// A button at the foot, by its key.
+    Foot(char),
+}
+
+/// A place the mouse can hit, in pixels of the picture.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Zone {
+    pub(super) x0: f32,
+    pub(super) y0: f32,
+    pub(super) x1: f32,
+    pub(super) y1: f32,
+    pub(super) hit: Hit,
+}
+
+/// The zones of the picture last painted, with its size.
+static ZONES: std::sync::Mutex<(u32, u32, Vec<Zone>)> = std::sync::Mutex::new((0, 0, Vec::new()));
+
+/// The size of the picture last painted and what the mouse can hit in it, first the least
+/// specific (the last one that holds a point is the one hit).
+pub(super) fn zones() -> (u32, u32, Vec<Zone>) {
+    ZONES.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// A row's control at the right of the list.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Control {
@@ -409,6 +624,12 @@ enum Control {
     Switch(bool),
     /// One of a list: the value, its place ("2 / 5") and both arrows.
     Choice,
+    /// A slider: where the value stands, 0 to 1.
+    Slider(f32),
+    /// A key; true while it waits for the new one.
+    Key(bool),
+    /// A button that does something.
+    Button,
 }
 
 /// A line of the list as it is laid out.
@@ -497,7 +718,26 @@ fn view(s: &State) -> View {
                 picked = lines.len();
             }
             n += 1;
-            lines.push(match *item {
+            let mut line = match *item {
+                Item::Bind(b) => {
+                    let waiting = s.menu.look.listening == Some(b);
+                    Line::Row {
+                        label: BINDS[b].2.to_owned(),
+                        value: if waiting { "...".to_owned() } else { bind_text(b) },
+                        values: Vec::new(),
+                        control: Control::Key(waiting),
+                        dim: false,
+                        pending: false,
+                    }
+                }
+                Item::Action(a) => Line::Row {
+                    label: ACTIONS[a].1.to_owned(),
+                    value: ACTIONS[a].2.to_owned(),
+                    values: Vec::new(),
+                    control: Control::Button,
+                    dim: false,
+                    pending: false,
+                },
                 Item::Style => Line::Row {
                     label: t("look.menu_style.label").to_owned(),
                     value: style_words[usize::from(menu::classic(s))].clone(),
@@ -602,10 +842,27 @@ fn view(s: &State) -> View {
                         }
                     }
                 }
-            });
+            };
+            if let Some((count, now)) = slider_of(s, item)
+                && let Line::Row { control, .. } = &mut line
+            {
+                *control = Control::Slider(now as f32 / (count - 1) as f32);
+            }
+            lines.push(line);
         }
     }
     let (help_title, help_text, options, mut notes) = match list.get(at) {
+        Some(&Item::Bind(b)) => {
+            let mut notes = vec!["Click or press Enter, then press the new key or click a mouse button. Esc cancels. Space puts the default back.".to_owned()];
+            let mine = bind_text(b);
+            for (o, other) in BINDS.iter().enumerate() {
+                if o != b && bind_text(o).eq_ignore_ascii_case(&mine) {
+                    notes.push(format!("{}Also used by: {}", "	", other.2));
+                }
+            }
+            (BINDS[b].2.to_owned(), format!("Now: {mine}. Several keys can share a control: write them in controls.ini separated by commas."), Vec::new(), notes)
+        }
+        Some(&Item::Action(a)) => (ACTIONS[a].1.to_owned(), ACTIONS[a].3.to_owned(), Vec::new(), Vec::new()),
         Some(Item::Style) => (
             t("look.menu_style.label").to_owned(),
             t("look.menu_style.about").to_owned(),
@@ -643,7 +900,13 @@ fn view(s: &State) -> View {
         Some(&Item::Start(i)) => {
             let o = &super::extra::STARTS[i];
             let at = super::extra::current(s, i);
-            let mut notes = if o.key == "display_mode" { Vec::new() } else { vec![t("look.console.next").to_owned()] };
+            let mut notes = if o.key == "display_mode" {
+                Vec::new()
+            } else if o.store == super::extra::Store::Controls {
+                vec!["Takes effect at once.".to_owned()]
+            } else {
+                vec![t("look.console.next").to_owned()]
+            };
             if super::extra::fixed(i) {
                 notes.push(larp_core::i18n::format("look.start.fixed_by", &[&o.first.unwrap_or("")]));
             }
@@ -728,6 +991,7 @@ fn view(s: &State) -> View {
         notes.push(format!("\t{}", t("menu.page_about.untested")));
     }
     let foot_note = match &s.menu.note {
+        _ if s.menu.look.listening.is_some() => Some("Press the new key or click a mouse button. Esc cancels.".to_owned()),
         Some(note) => Some(note.clone()),
         None if pending_any => Some(t("look.pending_restart").to_owned()),
         None => None,
@@ -1246,6 +1510,8 @@ fn draw_control(
     font: Font,
     label_end: f32,
     yes_no: (&str, &str),
+    item: usize,
+    zones: &mut Vec<Zone>,
 ) {
     let ink = if picked { INK } else if dim { DIM } else { WHITE };
     let chevron_h = geo.s(17.0);
@@ -1259,6 +1525,34 @@ fn draw_control(
             let cx = if on { x + wd - ht / 2.0 } else { x + ht / 2.0 };
             c.disc(cx, mid, r, IVORY);
             c.text_right(geo.x(855.0), mid, if on { yes_no.0 } else { yes_no.1 }, font, ink);
+            zones.push(Zone { x0: geo.x(790.0), x1: geo.x(945.0), y0: mid - geo.s(34.0), y1: mid + geo.s(34.0), hit: Hit::Toggle(item) });
+        }
+        Control::Slider(pos) => {
+            let (x0, x1) = (geo.x(585.0), geo.x(765.0));
+            let h = geo.s(7.0);
+            let at = x0 + (x1 - x0) * pos.clamp(0.0, 1.0);
+            c.rect(x0, mid - h / 2.0, x1, mid + h / 2.0, if picked { INK } else { WHITE }, 0.35, true);
+            c.rect(x0, mid - h / 2.0, at, mid + h / 2.0, if picked { INK } else { PINK }, 1.0, true);
+            c.disc(at, mid, geo.s(12.0), if picked { INK } else { IVORY });
+            let shown = c.fitted(value, font, geo.s(150.0));
+            c.text_right(geo.x(925.0), mid, &shown, font, ink);
+            zones.push(Zone { x0: x0 - geo.s(14.0), x1: x1 + geo.s(14.0), y0: mid - geo.s(30.0), y1: mid + geo.s(30.0), hit: Hit::Slide(item, x0, x1) });
+        }
+        Control::Key(waiting) => {
+            let text = if waiting { "PRESS A KEY" } else { value };
+            let pad = geo.s(18.0);
+            let right = geo.x(925.0);
+            let x0 = right - c.width(text, font) - 2.0 * pad;
+            let h = geo.s(42.0);
+            let rim = if waiting { PINK } else { ink };
+            c.outline(x0, mid - h / 2.0, right, mid + h / 2.0, geo.s(2.0).max(1.0), rim, 1.0);
+            c.text(x0 + pad, mid, text, font, rim);
+        }
+        Control::Button => {
+            let w = c.width(value, font) + geo.s(52.0);
+            let (x, h) = (geo.x(925.0) - w, geo.s(42.0));
+            c.capsule(x, mid - h / 2.0, w, h, if picked { INK } else { PINK });
+            c.text(x + geo.s(26.0), mid, value, font, if picked { IVORY } else { WHITE });
         }
         Control::Choice => {
             // As Darner's: the value, its place in the list ("1 / 4"), then both arrows at the right.
@@ -1277,6 +1571,9 @@ fn draw_control(
             if values.len() > 1 {
                 c.chevron(left, mid, chevron_h, false, ink);
                 c.chevron(right, mid, chevron_h, true, ink);
+                let reach = geo.s(24.0);
+                zones.push(Zone { x0: left - reach, x1: left + reach, y0: mid - geo.s(34.0), y1: mid + geo.s(34.0), hit: Hit::Step(item, -1) });
+                zones.push(Zone { x0: right - reach, x1: right + reach, y0: mid - geo.s(34.0), y1: mid + geo.s(34.0), hit: Hit::Step(item, 1) });
             }
         }
     }
@@ -1329,6 +1626,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
         return None;
     }
     let mut c = Canvas::new(w, h, v.chinese)?;
+    let mut zones: Vec<Zone> = Vec::new();
     let k = (w as f32 / 1920.0).min(h as f32 / 1080.0);
     let geo = Geo { k, ox: (w as f32 - 1920.0 * k) / 2.0, oy: (h as f32 - 1080.0 * k) / 2.0, text: v.text };
     // The background: the plum gradient (darkest bottom left, lightest top right), see-through.
@@ -1394,6 +1692,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
         if x1 <= room0 - slant || x0 >= room1 + slant {
             continue;
         }
+        zones.push(Zone { x0: x0.max(room0), x1: x1.min(room1), y0: ty0, y1: ty1, hit: Hit::Tab(i) });
         let active = i == v.tab;
         let (hh, s) = (ty1 - ty0, slant);
         // Both sides lean as "/": the bottom further left than the top.
@@ -1489,6 +1788,8 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
             Line::Heading(title) => c.text(geo.x(lx0), geo.y(y0 + 35.0), title, heading_font, WHITE),
             Line::Row { label, value, values, control, dim, pending } => {
                 let picked = i == v.picked;
+                let item = counter.1 - 1;
+                zones.push(Zone { x0: geo.x(lx0), x1: geo.x(lx1), y0: geo.y(y0), y1: geo.y(y1), hit: Hit::Row(item) });
                 let ink = if picked { INK } else if *dim { DIM } else { WHITE };
                 if picked {
                     c.gradient(geo.x(lx0), geo.y(y0 + 2.0), geo.x(lx1), geo.y(y1 - 2.0), IVORY, LILAC);
@@ -1501,7 +1802,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
                 let label = c.fitted(label, label_font, geo.s(520.0));
                 c.text(geo.x(lx0 + 16.0), mid, &label, label_font, ink);
                 let label_end = geo.x(lx0 + 16.0) + c.width(&label, label_font);
-                draw_control(&mut c, geo, *control, value, values, mid, arrow_right, picked, *dim, label_font, label_end, yes_no);
+                draw_control(&mut c, geo, *control, value, values, mid, arrow_right, picked, *dim, label_font, label_end, yes_no, item, &mut zones);
             }
         }
     }
@@ -1548,6 +1849,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
                 c.rect(geo.x(hx0), geo.y(hy - 19.0), geo.x(hx1), geo.y(hy + 19.0), WHITE, 0.25, true);
                 c.rect(geo.x(hx0), geo.y(hy - 19.0), geo.x(hx0 + 6.0), geo.y(hy + 19.0), PINK, 0.9, true);
             }
+            zones.push(Zone { x0: geo.x(hx0), x1: geo.x(hx1), y0: geo.y(hy - 19.0), y1: geo.y(hy + 19.0), hit: Hit::Option(n) });
             c.text(geo.x(hx0 + 26.0), geo.y(hy), o, if *current { help_strong } else { help_font }, if *current { IVORY } else { WHITE });
             hy += 38.0;
         }
@@ -1574,7 +1876,9 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
     let foot_px = geo.px(30.0);
     let mut right = geo.x(1884.0);
     for (word, key) in v.words.buttons.iter().rev() {
+        let end = right;
         right = foot_button(&mut c, geo, right, foot_mid, word, *key, v.pad, foot_px);
+        zones.push(Zone { x0: right, x1: end, y0: foot_mid - geo.s(24.0), y1: foot_mid + geo.s(24.0), hit: Hit::Foot(*key) });
         right -= geo.s(36.0);
     }
     if let Some(note) = &v.foot_note {
@@ -1601,10 +1905,18 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
             c.text(geo.x(480.0), geo.y(ty), &l, help_font, WHITE);
             ty += 39.0;
         }
+        zones.clear();
         let mut right = geo.x(1884.0);
+        let end = right;
         right = foot_button(&mut c, geo, right, foot_mid, &v.words.no, 'B', v.pad, foot_px);
+        zones.push(Zone { x0: right, x1: end, y0: foot_mid - geo.s(24.0), y1: foot_mid + geo.s(24.0), hit: Hit::Foot('B') });
         right -= geo.s(36.0);
-        foot_button(&mut c, geo, right, foot_mid, &v.words.yes, 'A', v.pad, foot_px);
+        let end = right;
+        let left = foot_button(&mut c, geo, right, foot_mid, &v.words.yes, 'A', v.pad, foot_px);
+        zones.push(Zone { x0: left, x1: end, y0: foot_mid - geo.s(24.0), y1: foot_mid + geo.s(24.0), hit: Hit::Foot('A') });
+    }
+    if w >= 640 {
+        *ZONES.lock().unwrap_or_else(|e| e.into_inner()) = (w, h, zones);
     }
     Some((w, h, c.finish()))
 }
