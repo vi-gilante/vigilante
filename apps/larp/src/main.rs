@@ -20,6 +20,7 @@ mod run;
 mod shader;
 mod subrender;
 mod translate;
+mod launcher;
 mod ziplogs;
 
 use std::path::PathBuf;
@@ -38,11 +39,14 @@ struct Cli {
     #[arg(long, global = true, value_name = "TAG")]
     lang: Option<String>,
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Subcommand)]
 enum Command {
+    /// Open the launcher window: profiles, start settings and Launch. This
+    /// is also what plain `larp` does.
+    Launcher,
     /// Summarise one PE image: headers, sections, imports, TLS, build id.
     Inspect {
         file: PathBuf,
@@ -173,7 +177,9 @@ fn main() -> Result<()> {
     larp_tracy::wait_for_profiler();
     let cli = Cli::parse();
     larp_core::i18n::initialize(cli.lang.as_deref());
-    match cli.command {
+    let Some(command) = cli.command else { return launcher::run() };
+    match command {
+        Command::Launcher => launcher::run(),
         Command::Inspect {
             file,
             imports,

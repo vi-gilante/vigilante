@@ -1,0 +1,184 @@
+//! Set-up: the GPU name, the cache summary, dark menus, the window, the
+//! first profile, and the message loop.
+
+use super::*;
+
+/// The display adapter's name from the driver's registry class.
+fn gpu_name() -> String {
+    let b = char::from(92u8);
+    let mut best: Option<String> = None;
+    for n in 0..10 {
+        let key = wide(&format!("SYSTEM{b}CurrentControlSet{b}Control{b}Class{b}{{4d36e968-e325-11ce-bfc1-08002be10318}}{b}{n:04}"));
+        let value = wide("DriverDesc");
+        let mut hkey = null_mut();
+        // SAFETY: zero-ended names and a buffer that live through the calls.
+        let name = unsafe {
+            if RegOpenKeyExW(HKEY_LOCAL_MACHINE, key.as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
+                continue;
+            }
+            let mut buf = [0u16; 256];
+            let mut size = (buf.len() * 2) as u32;
+            let mut ty = 0u32;
+            let r = RegQueryValueExW(hkey, value.as_ptr(), null(), &mut ty, buf.as_mut_ptr().cast(), &mut size);
+            RegCloseKey(hkey);
+            if r != 0 {
+                continue;
+            }
+            String::from_utf16_lossy(&buf[..(size as usize / 2).min(buf.len())]).trim_end_matches(char::from(0u8)).to_owned()
+        };
+        if name.is_empty() || name.contains("Basic") || name.contains("Remote") {
+            continue;
+        }
+        if ["NVIDIA", "GeForce", "Radeon", "RTX", "Arc"].iter().any(|k| name.contains(k)) {
+            return name;
+        }
+        best.get_or_insert(name);
+    }
+    best.unwrap_or_else(|| "GPU unknown".to_owned())
+}
+
+/// What the cache folder holds, looked at to a small depth and count.
+fn cache_status() -> String {
+    let Ok(cfg) = larp_core::Config::load() else { return "Unknown \u{b7} no cache folder".to_owned() };
+    let (mut files, mut bytes) = (0u64, 0u64);
+    for e in walkdir::WalkDir::new(&cfg.cache_dir).max_depth(4).into_iter().flatten().take(50_000) {
+        if let Ok(m) = e.metadata()
+            && m.is_file()
+        {
+            files += 1;
+            bytes += m.len();
+        }
+    }
+    if files == 0 {
+        "Cold cache \u{b7} shaders compile on first launch".to_owned()
+    } else {
+        format!("Warm \u{b7} {files} files, {:.1} GB", bytes as f64 / 1e9)
+    }
+}
+
+fn dark_menus() {
+    // SAFETY: uxtheme's ordinals 135 (SetPreferredAppMode) and 136 (FlushMenuThemes), as Windows
+    // 10 1903 and later have them; a missing one is skipped.
+    unsafe {
+        let lib = LoadLibraryW(wide("uxtheme.dll").as_ptr());
+        if lib.is_null() {
+            return;
+        }
+        if let Some(f) = GetProcAddress(lib, 135usize as *const u8) {
+            let f: extern "system" fn(i32) -> i32 = std::mem::transmute(f);
+            f(1);
+        }
+        if let Some(f) = GetProcAddress(lib, 136usize as *const u8) {
+            let f: extern "system" fn() = std::mem::transmute(f);
+            f();
+        }
+    }
+}
+
+fn class(name: &str, proc_: WNDPROC, brush: HBRUSH, inst: *mut std::ffi::c_void) -> Result<()> {
+    let n = wide(name);
+    // SAFETY: the name lives through the call.
+    unsafe {
+        let wc = WNDCLASSEXW {
+            cbSize: size_of::<WNDCLASSEXW>() as u32,
+            style: 0,
+            lpfnWndProc: proc_,
+            cbClsExtra: 0,
+            cbWndExtra: 0,
+            hInstance: inst,
+            hIcon: null_mut(),
+            hCursor: LoadCursorW(null_mut(), IDC_ARROW),
+            hbrBackground: brush,
+            lpszMenuName: null(),
+            lpszClassName: n.as_ptr(),
+            hIconSm: null_mut(),
+        };
+        if RegisterClassExW(&wc) == 0 {
+            bail!("window class {name} not registered");
+        }
+    }
+    Ok(())
+}
+
+fn first_profile(ui: &mut Ui) {
+    // First start: a profile of what the files hold today.
+    let from = (!ui.title.is_empty()).then(|| super::super::live_files(std::path::Path::new(&ui.title)).ok()).flatten();
+    let p = from.map_or_else(|| Profile::new("Default"), |l| super::super::capture("Default", &l));
+    if let Err(e) = ui.store.create(p) {
+        ui.say(&format!("No profile made: {e}"), false);
+    }
+    ui.profiles = ui.store.list();
+}
+
+pub(super) fn run() -> Result<()> {
+    // SAFETY: Win32 calls on this thread, every pointer to a value that lives through its call.
+    unsafe {
+        FreeConsole();
+        SetProcessDPIAware();
+        dark_menus();
+        let scale = GetDpiForSystem() as f32 / 96.0;
+        let inst = GetModuleHandleW(null());
+        let brush_bg = CreateSolidBrush(rgb(theme::BACKGROUND));
+        class("LarpLauncher", Some(main_proc), null_mut(), inst)?;
+        class("LarpPrompt", Some(prompt_proc), brush_bg, inst)?;
+
+        let (pw, ph) = ((W as f32 * scale).round() as i32, (H as f32 * scale).round() as i32);
+        let (sx, sy) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+        let (cn, title) = (wide("LarpLauncher"), wide("VIgilante"));
+        let style = WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU;
+        let main = CreateWindowExW(WS_EX_APPWINDOW, cn.as_ptr(), title.as_ptr(), style, ((sx - pw) / 2).max(0), ((sy - ph) / 2).max(0), pw, ph, null_mut(), null_mut(), inst, null());
+        if main.is_null() {
+            bail!("window not created");
+        }
+        let fonts = Fonts {
+            title: make_font(theme::TITLE_FACE, 30, 400, scale),
+            brand: make_font(theme::TITLE_FACE, 34, 400, scale),
+            tab: make_font(theme::TITLE_FACE, 22, 400, scale),
+            body: make_font(theme::BODY_FACE, 15, 400, scale),
+            bold: make_font(theme::BODY_FACE, 16, 600, scale),
+            small: make_font(theme::BODY_FACE, 13, 400, scale),
+            big: make_font(theme::TITLE_FACE, 150, 400, scale),
+        };
+        let store = ProfileStore::new(super::super::profile_dir());
+        let last = Last::load(&store.dir);
+        let groups = layout::groups();
+        let mut ui = Ui {
+            scale,
+            fonts,
+            brush_bg,
+            page: Page::Play,
+            group: 0,
+            scroll: vec![0; groups.len()],
+            pscroll: 0,
+            focus: None,
+            hover: None,
+            hits: Vec::new(),
+            groups,
+            store,
+            profiles: Vec::new(),
+            sel: None,
+            title: String::new(),
+            gpu: gpu_name(),
+            cache: cache_status(),
+            note: None,
+            banner: None,
+            tracking: false,
+        };
+        let from_game = super::super::game_dir().and_then(|d| super::super::title_in(&d)).map(|p| p.to_string_lossy().into_owned());
+        ui.title = [Some(last.title.clone()), from_game].into_iter().flatten().find(|t| !t.is_empty() && std::path::Path::new(t).is_file()).unwrap_or_default();
+        ui.profiles = ui.store.list();
+        if ui.profiles.is_empty() {
+            first_profile(&mut ui);
+        }
+        ui.sel = ui.profiles.iter().position(|s| s.profile.name == last.profile).or((!ui.profiles.is_empty()).then_some(0));
+        UI.with(|u| *u.borrow_mut() = Some(ui));
+
+        ShowWindow(main, SW_SHOW);
+        let mut msg: MSG = std::mem::zeroed();
+        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    Ok(())
+}

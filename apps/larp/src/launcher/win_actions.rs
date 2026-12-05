@@ -1,0 +1,238 @@
+//! What a click does: tabs, menus, the profile buttons, Browse and LAUNCH.
+
+use super::*;
+
+fn message(owner: HWND, text: &str, caption: &str, flags: u32) -> i32 {
+    let (t, c) = (wide(text), wide(caption));
+    // SAFETY: zero-ended strings that live through the call.
+    unsafe { MessageBoxW(owner, t.as_ptr(), c.as_ptr(), flags) }
+}
+
+/// A popup menu under `below` (client pixels); the chosen index.
+fn popup(hwnd: HWND, below: RECT, items: &[String], checked: Option<usize>) -> Option<usize> {
+    if items.is_empty() {
+        return None;
+    }
+    // SAFETY: a menu made and freed here; strings live through their calls.
+    unsafe {
+        let menu = CreatePopupMenu();
+        for (n, it) in items.iter().enumerate() {
+            let w = wide(it);
+            AppendMenuW(menu, MF_STRING | if checked == Some(n) { MF_CHECKED } else { 0 }, n + 1, w.as_ptr());
+        }
+        let mut p = POINT { x: below.left, y: below.bottom };
+        ClientToScreen(hwnd, &mut p);
+        let got = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_TOPALIGN, p.x, p.y, 0, hwnd, null());
+        DestroyMenu(menu);
+        (got > 0).then(|| got as usize - 1)
+    }
+}
+
+fn rect_of(ui: &Ui, a: Action) -> RECT {
+    ui.hits.iter().rev().find(|(_, x)| *x == a).map_or(RECT { left: 0, top: 0, right: 0, bottom: 0 }, |(r, _)| *r)
+}
+
+fn console_index(p: &Profile) -> usize {
+    start("console").map_or(0, |s| s.values.iter().position(|v| v.0 == p.start_value(s)).unwrap_or(0))
+}
+
+fn apply_choice(ui: &mut Ui, g: usize, i: usize, n: usize) {
+    let item = ui.groups[g].items[i];
+    let Some(sel) = ui.sel else { return };
+    item.choose(&mut ui.profiles[sel].profile, n);
+    ui.save_current();
+}
+
+pub(super) fn click(hwnd: HWND, a: Action) {
+    match a {
+        Action::Tab(p) => {
+            with_ui(|ui| ui.page = p);
+        }
+        // SAFETY (both): our own window.
+        Action::Minimize => unsafe {
+            ShowWindow(hwnd, SW_MINIMIZE);
+        },
+        Action::Close => unsafe {
+            DestroyWindow(hwnd);
+        },
+        Action::Launch => launch(hwnd),
+        Action::Browse => browse(hwnd),
+        Action::Group(g) => {
+            with_ui(|ui| {
+                ui.group = g;
+                ui.scroll[g] = 0;
+                ui.focus = None;
+            });
+        }
+        Action::DisplayCell => {
+            with_ui(|ui| {
+                ui.page = Page::Settings;
+                ui.group = 0;
+            });
+        }
+        Action::CacheCell | Action::Row(..) => {}
+        Action::ProfileCell => {
+            let Some((r, names, cur)) = with_ui(|ui| (rect_of(ui, a), ui.profiles.iter().map(|s| s.profile.name.clone()).collect::<Vec<_>>(), ui.sel)) else { return };
+            if let Some(n) = popup(hwnd, r, &names, cur) {
+                with_ui(|ui| {
+                    ui.sel = Some(n);
+                    ui.note = None;
+                });
+            }
+        }
+        Action::TargetCell => {
+            let Some((r, cur)) = with_ui(|ui| (rect_of(ui, a), ui.current().map(|s| console_index(&s.profile)))) else { return };
+            let items: Vec<String> = start("console").map(|s| s.values.iter().map(|v| v.1.to_owned()).collect()).unwrap_or_default();
+            if let Some(n) = popup(hwnd, r, &items, cur) {
+                with_ui(|ui| {
+                    if let (Some(i), Some(s)) = (ui.sel, start("console")) {
+                        ui.profiles[i].profile.set_start(s, s.values[n].0);
+                        ui.save_current();
+                    }
+                });
+            }
+        }
+        Action::Drop(g, i) => {
+            let Some(Some((r, item, cur))) = with_ui(|ui| ui.current().map(|s| (rect_of(ui, a), ui.groups[g].items[i], ui.groups[g].items[i].current(&s.profile)))) else { return };
+            if let Some(n) = popup(hwnd, r, &item.options(), Some(cur)) {
+                with_ui(|ui| apply_choice(ui, g, i, n));
+            }
+        }
+        Action::Seg(g, i, on) => {
+            with_ui(|ui| {
+                if let Some((off_i, on_i)) = ui.groups[g].items[i].switch() {
+                    apply_choice(ui, g, i, if on { on_i } else { off_i });
+                }
+            });
+        }
+        Action::Bindings(..) => edit_bindings(hwnd),
+        Action::ProfSel(n) => {
+            with_ui(|ui| {
+                ui.sel = Some(n);
+                ui.note = None;
+            });
+        }
+        Action::New => new_profile(hwnd),
+        Action::Rename => rename_profile(hwnd),
+        Action::Duplicate => duplicate_profile(),
+        Action::Delete => delete_profile(hwnd),
+    }
+}
+
+fn edit_bindings(hwnd: HWND) {
+    let Some(Some(text)) = with_ui(|ui| ui.current().map(|s| layout::bindings(&s.profile))) else { return };
+    let Some(new) = ask(hwnd, "Key bindings", "controls.ini lines, key = value, one per line:", &text, true) else { return };
+    with_ui(|ui| {
+        if let Some(i) = ui.sel {
+            layout::set_bindings(&mut ui.profiles[i].profile, &new);
+            ui.save_current();
+        }
+    });
+}
+
+fn new_profile(hwnd: HWND) {
+    let Some(suggest) = with_ui(|ui| ui.store.free_name("Profile")) else { return };
+    let Some(name) = ask(hwnd, "New profile", "Name of the new profile (every option at its default):", &suggest, false) else { return };
+    with_ui(|ui| match ui.store.create(Profile::new(&name)) {
+        Ok(s) => {
+            let n = s.profile.name.clone();
+            ui.reload(Some(&n));
+            ui.say(&format!("Made profile \"{n}\""), true);
+        }
+        Err(e) => ui.say(&format!("Not made: {e}"), false),
+    });
+}
+
+fn rename_profile(hwnd: HWND) {
+    let Some(Some(cur)) = with_ui(|ui| ui.current().cloned()) else { return };
+    let Some(name) = ask(hwnd, "Rename profile", "New name:", &cur.profile.name, false) else { return };
+    with_ui(|ui| match ui.store.rename(&cur, &name) {
+        Ok(s) => {
+            let n = s.profile.name.clone();
+            ui.reload(Some(&n));
+            ui.say(&format!("Renamed to \"{n}\""), true);
+        }
+        Err(e) => ui.say(&format!("Not renamed: {e}"), false),
+    });
+}
+
+fn duplicate_profile() {
+    with_ui(|ui| {
+        let Some(cur) = ui.current().cloned() else { return };
+        match ui.store.duplicate(&cur) {
+            Ok(s) => {
+                let name = s.profile.name.clone();
+                ui.reload(Some(&name));
+                ui.say(&format!("Duplicated as \"{name}\""), true);
+            }
+            Err(e) => ui.say(&format!("Not duplicated: {e}"), false),
+        }
+    });
+}
+
+fn delete_profile(hwnd: HWND) {
+    let Some(Some(cur)) = with_ui(|ui| ui.current().cloned()) else { return };
+    // MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2
+    if message(hwnd, &format!("Delete the profile \"{}\"? Its file is removed.", cur.profile.name), "Delete profile", 0x4 | 0x30 | 0x100) != 6 {
+        return;
+    }
+    with_ui(|ui| match ui.store.delete(&cur) {
+        Ok(()) => {
+            ui.sel = None;
+            ui.reload(None);
+            ui.say(&format!("Deleted \"{}\"", cur.profile.name), true);
+        }
+        Err(e) => ui.say(&format!("Not deleted: {e}"), false),
+    });
+}
+
+fn browse(hwnd: HWND) {
+    let z = char::from(0u8);
+    let mut file = vec![0u16; 1024];
+    let filter: Vec<u16> = format!("Title executable{z}game_scarlett_master.exe;*.exe{z}All files{z}*.*{z}{z}").encode_utf16().collect();
+    // SAFETY: the struct and the buffers live through the call.
+    let picked = unsafe {
+        let mut ofn: OPENFILENAMEW = std::mem::zeroed();
+        ofn.lStructSize = size_of::<OPENFILENAMEW>() as u32;
+        ofn.hwndOwner = hwnd;
+        ofn.lpstrFilter = filter.as_ptr();
+        ofn.lpstrFile = file.as_mut_ptr();
+        ofn.nMaxFile = file.len() as u32;
+        // OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR
+        ofn.Flags = 0x1000 | 0x800 | 0x8;
+        GetOpenFileNameW(&mut ofn) != 0
+    };
+    if !picked {
+        return;
+    }
+    let end = file.iter().position(|&c| c == 0).unwrap_or(file.len());
+    let path = String::from_utf16_lossy(&file[..end]);
+    with_ui(|ui| {
+        ui.title = path;
+        ui.note = None;
+    });
+}
+
+fn launch(hwnd: HWND) {
+    let Some((profile, title)) = with_ui(|ui| (ui.current().map(|s| s.profile.clone()), ui.title.clone())).and_then(|(p, t)| p.map(|p| (p, t))) else {
+        message(hwnd, "Choose or make a profile first.", "VIgilante", 0x30);
+        return;
+    };
+    if title.is_empty() {
+        message(hwnd, "Choose the title first: the game folder's game_scarlett_master.exe.", "VIgilante", 0x30);
+        return;
+    }
+    match super::super::launch(&profile, std::path::Path::new(&title)) {
+        Ok(()) => {
+            with_ui(|ui| {
+                let dir = ui.store.dir.clone();
+                let _ = (Last { title: title.clone(), profile: profile.name.clone() }).save(&dir);
+            });
+            // SAFETY: our own window.
+            unsafe { DestroyWindow(hwnd) };
+        }
+        Err(e) => {
+            message(hwnd, &format!("{e:#}"), "Not started", 0x10);
+        }
+    }
+}

@@ -1,0 +1,53 @@
+//! The PLAY page: the banner and the four cells.
+
+use super::*;
+
+fn cell(g: &mut G, x: i32, y: i32, w: i32, h: i32, label: &str, value: &str, sub: &str, a: Action) {
+    let r = g.r(x, y, w, h);
+    let hot = g.hovered(a);
+    g.round(r, 10, Some(theme::TITLE_BAND), Some(if hot { theme::ACCENT_FROM } else { theme::BORDER }));
+    g.line(g.r(x + 18, y + 12, w - 36, 20), g.f.small, &label.to_uppercase(), theme::ACCENT_FROM, 0);
+    g.line(g.r(x + 18, y + 38, w - 36, 30), g.f.bold, value, theme::MARK, 0);
+    g.line(g.r(x + 18, y + 72, w - 36, 22), g.f.small, sub, theme::DIM, 0);
+    g.hit(r, a);
+}
+
+/// The VIgilante picture at the size it is drawn, made again only when that changes.
+fn draw_banner(g: &G, ui: &mut Ui, br: RECT) {
+    let (pw, ph) = (br.right - br.left, br.bottom - br.top);
+    if ui.banner.as_ref().is_none_or(|b| b.0 != pw || b.1 != ph) {
+        ui.banner = Some((pw, ph, theme::cover(&theme::banner(), theme::BANNER_W, theme::BANNER_H, pw as usize, ph as usize)));
+    }
+    let Some((w, h, px)) = &ui.banner else { return };
+    let header = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: *w, biHeight: -*h, biPlanes: 1, biBitCount: 32, biCompression: BI_RGB, biSizeImage: 0, biXPelsPerMeter: 0, biYPelsPerMeter: 0, biClrUsed: 0, biClrImportant: 0 };
+    let bi = BITMAPINFO { bmiHeader: header, bmiColors: [RGBQUAD { rgbBlue: 0, rgbGreen: 0, rgbRed: 0, rgbReserved: 0 }] };
+    // SAFETY: `px` holds w*h pixels and lives through the call.
+    unsafe { SetDIBitsToDevice(g.dc, br.left, br.top, *w as u32, *h as u32, 0, 0, 0, *h as u32, px.as_ptr().cast(), &bi, DIB_RGB_COLORS) };
+}
+
+pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
+    let (bx, by, bw, bh) = (28, 70, W - 56, 380);
+    let br = g.r(bx, by, bw, bh);
+    draw_banner(g, ui, br);
+    g.round(br, 12, None, Some(theme::BORDER));
+    let name = ui.current().map_or("no profile".to_owned(), |s| s.profile.name.clone());
+    let chip = g.r(bx + 60, by + bh - 62, 360, 36);
+    g.round(chip, 18, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
+    g.line(RECT { left: chip.left + g.s(18), ..chip }, g.f.body, &format!("Profile  {name}"), theme::MARK, 0);
+
+    // About.
+    let about = format!("VIgilante v{} | a launcher for larp, the Xbox Series compatibility layer for Windows | GPL-3.0", env!("CARGO_PKG_VERSION"));
+    g.line(g.r(28, 598, W - 56, 24), g.f.small, &about, theme::DIM, 0);
+    let (cy, ch, gap) = (470, 120, 12);
+    let cw = (W - 56 - gap * 3) / 4;
+    let custom = ui.current().map_or(0, |s| s.profile.settings.len() + s.profile.menu.len() + s.profile.controls.len());
+    let (console, mode) = ui.target_summary();
+    let (out, render) = (ui.output_summary(), ui.render_summary());
+    let cache = ui.cache.clone();
+    let plural = if custom == 1 { "" } else { "s" };
+    cell(g, 28, cy, cw, ch, "Profile", &name, &format!("{custom} custom option{plural} \u{b7} click to switch"), Action::ProfileCell);
+    cell(g, 28 + (cw + gap), cy, cw, ch, "Display & upscaling", &out, &format!("Upscaler: {render}"), Action::DisplayCell);
+    let (c1, c2) = (cache.split(" \u{b7} ").next().unwrap_or(""), cache.split(" \u{b7} ").nth(1).unwrap_or(""));
+    cell(g, 28 + (cw + gap) * 2, cy, cw, ch, "Shader & pipeline cache", c1, c2, Action::CacheCell);
+    cell(g, 28 + (cw + gap) * 3, cy, cw, ch, "Target", &console, &mode, Action::TargetCell);
+}

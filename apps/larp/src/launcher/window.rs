@@ -1,0 +1,145 @@
+//! The launcher window, drawn by hand with GDI in Darner's colours
+//! (`theme.rs`): a borderless dark window with a top bar (name, the tabs
+//! PLAY / SETTINGS / PROFILES, the GPU chip, minimise and close), the three
+//! pages, and a footer with the status and LAUNCH. The pages are painted
+//! afresh each time, which also lists the places that react to the mouse
+//! (`hits`); drop-downs are the system's popup menus.
+//!
+//! One thread owns it all. The state is in a thread-local `RefCell`; a
+//! handler takes what it needs out of it, lets go before it opens a menu or
+//! a box, and takes it again to apply the answer.
+//!
+//! The parts, one file each: `win_state` (the state), `win_gfx` (drawing
+//! helpers), `win_chrome` (painting and the top bar and footer),
+//! `win_play`, `win_settings`, `win_profiles` (the pages), `win_start`
+//! (set-up and the message loop), `win_proc` (the window procedure),
+//! `win_actions` (what a click does), `win_prompt` (the text box).
+
+#![allow(clippy::too_many_arguments)]
+
+use std::cell::{Cell, RefCell};
+use std::ptr::{null, null_mut};
+
+use anyhow::{Result, bail};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::System::Console::FreeConsole;
+use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
+use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, KEY_READ, RegCloseKey, RegOpenKeyExW, RegQueryValueExW};
+use windows_sys::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, OPENFILENAMEW};
+use windows_sys::Win32::UI::Controls::SetWindowTheme;
+use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_ESCAPE, VK_RETURN};
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+use super::layout::{self, Group, Item};
+use super::profile::{Last, Profile, ProfileStore, STARTS, Stored, start};
+use super::theme::{self, Rgb};
+
+#[path = "win_actions.rs"]
+mod actions;
+#[path = "win_chrome.rs"]
+mod chrome;
+#[path = "win_gfx.rs"]
+mod gfx;
+#[path = "win_play.rs"]
+mod play;
+#[path = "win_proc.rs"]
+mod wproc;
+#[path = "win_profiles.rs"]
+mod profiles;
+#[path = "win_prompt.rs"]
+mod prompt;
+#[path = "win_settings.rs"]
+mod settings;
+#[path = "win_start.rs"]
+mod startup;
+#[path = "win_state.rs"]
+mod state;
+
+use actions::*;
+use chrome::*;
+use gfx::*;
+use play::*;
+use profiles::*;
+use prompt::*;
+use settings::*;
+use startup::*;
+use state::*;
+use wproc::*;
+
+/// The window's size before scaling.
+const W: i32 = 1120;
+const H: i32 = 720;
+const TOP: i32 = 56;
+const FOOT: i32 = 84;
+const ROW_H: i32 = 68;
+
+// Control styles used by the small text box.
+const BS_PUSHBUTTON: u32 = 0;
+const BS_DEFPUSHBUTTON: u32 = 1;
+const ES_MULTILINE: u32 = 4;
+const ES_AUTOVSCROLL: u32 = 0x40;
+const ES_AUTOHSCROLL: u32 = 0x80;
+const ES_WANTRETURN: u32 = 0x1000;
+const WM_MOUSELEAVE: u32 = 0x2A3;
+// DrawText flags.
+const DT_CENTER: u32 = 1;
+const DT_RIGHT: u32 = 2;
+const DT_VCENTER: u32 = 4;
+const DT_WORDBREAK: u32 = 0x10;
+const DT_SINGLELINE: u32 = 0x20;
+const DT_NOPREFIX: u32 = 0x800;
+const DT_END_ELLIPSIS: u32 = 0x8000;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Page {
+    Play,
+    Settings,
+    Profiles,
+}
+const PAGES: [(Page, &str); 3] = [(Page::Play, "PLAY"), (Page::Settings, "SETTINGS"), (Page::Profiles, "PROFILES")];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Action {
+    Tab(Page),
+    Minimize,
+    Close,
+    Launch,
+    Browse,
+    ProfileCell,
+    DisplayCell,
+    CacheCell,
+    TargetCell,
+    Group(usize),
+    /// A settings row (hovering it sets the help panel).
+    Row(usize, usize),
+    Drop(usize, usize),
+    Seg(usize, usize, bool),
+    Bindings(usize, usize),
+    ProfSel(usize),
+    New,
+    Rename,
+    Duplicate,
+    Delete,
+}
+
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain([0]).collect()
+}
+
+fn rgb(c: Rgb) -> u32 {
+    u32::from(c.0) | u32::from(c.1) << 8 | u32::from(c.2) << 16
+}
+
+fn loword(v: usize) -> u32 {
+    (v & 0xFFFF) as u32
+}
+
+fn inside(r: &RECT, x: i32, y: i32) -> bool {
+    x >= r.left && x < r.right && y >= r.top && y < r.bottom
+}
+
+pub fn run() -> Result<()> {
+    startup::run()
+}

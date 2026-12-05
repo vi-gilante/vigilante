@@ -1,0 +1,112 @@
+//! The window's state and what it can say about itself.
+
+use super::*;
+
+pub(super) struct Fonts {
+    pub(super) title: HFONT,
+    pub(super) brand: HFONT,
+    pub(super) tab: HFONT,
+    pub(super) body: HFONT,
+    pub(super) bold: HFONT,
+    pub(super) small: HFONT,
+    pub(super) big: HFONT,
+}
+
+pub(super) struct Ui {
+    pub(super) scale: f32,
+    pub(super) fonts: Fonts,
+    pub(super) brush_bg: HBRUSH,
+    pub(super) page: Page,
+    pub(super) group: usize,
+    pub(super) scroll: Vec<i32>,
+    pub(super) pscroll: i32,
+    pub(super) focus: Option<(usize, usize)>,
+    pub(super) hover: Option<Action>,
+    pub(super) hits: Vec<(RECT, Action)>,
+    pub(super) groups: Vec<Group>,
+    pub(super) store: ProfileStore,
+    pub(super) profiles: Vec<Stored>,
+    pub(super) sel: Option<usize>,
+    pub(super) title: String,
+    pub(super) gpu: String,
+    pub(super) cache: String,
+    pub(super) note: Option<(String, bool)>,
+    pub(super) banner: Option<(i32, i32, Vec<u32>)>,
+    pub(super) tracking: bool,
+}
+
+thread_local! {
+    pub(super) static UI: RefCell<Option<Ui>> = const { RefCell::new(None) };
+    pub(super) static PROMPT: RefCell<Option<String>> = const { RefCell::new(None) };
+    pub(super) static PROMPT_DONE: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `f` on the state unless it is borrowed already or not made yet.
+pub(super) fn with_ui<R>(f: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    UI.with(|u| u.try_borrow_mut().ok().and_then(|mut g| g.as_mut().map(f)))
+}
+
+impl Ui {
+    pub(super) fn current(&self) -> Option<&Stored> {
+        self.sel.and_then(|i| self.profiles.get(i))
+    }
+
+    pub(super) fn say(&mut self, text: &str, ok: bool) {
+        self.note = Some((text.to_owned(), ok));
+    }
+
+    pub(super) fn save_current(&mut self) {
+        let Some(i) = self.sel else { return };
+        let (path, profile) = (self.profiles[i].path.clone(), self.profiles[i].profile.clone());
+        match self.store.save(&path, &profile) {
+            Ok(()) => self.say(&format!("Saved profile \"{}\"", profile.name), true),
+            Err(e) => self.say(&format!("Not saved: {e}"), false),
+        }
+    }
+
+    pub(super) fn reload(&mut self, select: Option<&str>) {
+        self.profiles = self.store.list();
+        let at = select.and_then(|n| self.profiles.iter().position(|s| s.profile.name.eq_ignore_ascii_case(n)));
+        self.sel = at.or(self.sel.filter(|&i| i < self.profiles.len())).or((!self.profiles.is_empty()).then_some(0));
+    }
+
+    fn setting(&self, key: &str) -> Option<String> {
+        self.current().and_then(|s| s.profile.settings.get(key).cloned())
+    }
+
+    /// The status line: what is wrong, else the last note, else ready.
+    pub(super) fn status(&self) -> (String, bool) {
+        if self.current().is_none() {
+            return ("Make or pick a profile first".to_owned(), false);
+        }
+        if self.title.is_empty() {
+            return ("Choose the title: game_scarlett_master.exe".to_owned(), false);
+        }
+        self.note.clone().unwrap_or_else(|| ("Ready to launch".to_owned(), true))
+    }
+
+    pub(super) fn output_summary(&self) -> String {
+        let res = self.setting("resolution").unwrap_or_else(|| "title default".to_owned());
+        let fps = self.setting("frame_rate").map_or("default fps".to_owned(), |f| format!("{f} fps"));
+        format!("{res} \u{b7} {fps}")
+    }
+
+    pub(super) fn render_summary(&self) -> String {
+        let up = self.setting("upscaler").unwrap_or_else(|| "default".to_owned());
+        match self.setting("upscaler_mode") {
+            Some(m) => format!("{up} \u{b7} {m}"),
+            None => up,
+        }
+    }
+
+    pub(super) fn target_summary(&self) -> (String, String) {
+        let Some(p) = self.current().map(|s| &s.profile) else { return ("-".to_owned(), String::new()) };
+        let console = STARTS.iter().find(|s| s.key == "console").map_or("", |s| match p.start_value(s) {
+            "series-x" => "Series X",
+            "series-s" => "Series S",
+            _ => "as last chosen",
+        });
+        let mode = if p.menu.get("display_mode").is_some_and(|m| m == "borderless") { "borderless" } else { "windowed" };
+        (console.to_owned(), mode.to_owned())
+    }
+}

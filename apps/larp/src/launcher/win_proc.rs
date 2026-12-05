@@ -1,0 +1,134 @@
+//! The window procedure: painting, the mouse, the wheel.
+
+use super::*;
+
+fn invalidate(hwnd: HWND) {
+    // SAFETY: our own window.
+    unsafe { InvalidateRect(hwnd, null(), 0) };
+}
+
+/// The action under a point (the last of the hits that holds it, the
+/// topmost, a settings row only if nothing else is there) and the settings
+/// row under it, if any.
+pub(super) fn top_hit(ui: &Ui, x: i32, y: i32) -> (Option<Action>, Option<(usize, usize)>) {
+    let mut act = None;
+    let mut row = None;
+    for (r, a) in ui.hits.iter().rev() {
+        if !inside(r, x, y) {
+            continue;
+        }
+        if let Action::Row(g, i) = a {
+            row.get_or_insert((*g, *i));
+            if act.is_none() {
+                act = Some(*a);
+            }
+        } else if act.is_none() || matches!(act, Some(Action::Row(..))) {
+            act = Some(*a);
+        }
+    }
+    (act, row)
+}
+
+fn xy(l: LPARAM) -> (i32, i32) {
+    ((l & 0xFFFF) as i16 as i32, ((l >> 16) & 0xFFFF) as i16 as i32)
+}
+
+fn mouse_move(hwnd: HWND, l: LPARAM) {
+    let (x, y) = xy(l);
+    let changed = with_ui(|ui| {
+        if !ui.tracking {
+            ui.tracking = true;
+            let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
+            // SAFETY: a filled struct that lives through the call.
+            unsafe { TrackMouseEvent(&mut t) };
+        }
+        let (hover, row) = top_hit(ui, x, y);
+        let mut changed = hover != ui.hover;
+        ui.hover = hover;
+        if let Some(r) = row.filter(|r| ui.focus != Some(*r)) {
+            ui.focus = Some(r);
+            changed = true;
+        }
+        changed
+    });
+    if changed == Some(true) {
+        invalidate(hwnd);
+    }
+}
+
+pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    // SAFETY: Win32 calls with this window's own handles.
+    unsafe {
+        match msg {
+            WM_ERASEBKGND => 1,
+            WM_PAINT => {
+                let mut ps: PAINTSTRUCT = std::mem::zeroed();
+                let dc = BeginPaint(hwnd, &mut ps);
+                let _ = with_ui(|ui| paint(ui, dc));
+                EndPaint(hwnd, &ps);
+                0
+            }
+            WM_NCHITTEST => {
+                // The top bar drags the window, except where something is.
+                let (x, y) = xy(l);
+                let mut p = POINT { x, y };
+                ScreenToClient(hwnd, &mut p);
+                let over = with_ui(|ui| p.y < (TOP as f32 * ui.scale) as i32 && !ui.hits.iter().any(|(r, _)| inside(r, p.x, p.y))).unwrap_or(false);
+                if over { HTCAPTION as LRESULT } else { HTCLIENT as LRESULT }
+            }
+            WM_SETCURSOR => {
+                if loword(l as usize) == HTCLIENT {
+                    let hand = with_ui(|ui| ui.hover.is_some_and(|a| !matches!(a, Action::Row(..)))).unwrap_or(false);
+                    SetCursor(LoadCursorW(null_mut(), if hand { IDC_HAND } else { IDC_ARROW }));
+                    return 1;
+                }
+                DefWindowProcW(hwnd, msg, w, l)
+            }
+            WM_MOUSEMOVE => {
+                mouse_move(hwnd, l);
+                0
+            }
+            WM_MOUSELEAVE => {
+                with_ui(|ui| {
+                    ui.tracking = false;
+                    ui.hover = None;
+                });
+                invalidate(hwnd);
+                0
+            }
+            WM_MOUSEWHEEL => {
+                let delta = (w >> 16) as u16 as i16 as i32;
+                with_ui(|ui| {
+                    let by = -delta * 60 / 120;
+                    match ui.page {
+                        Page::Settings => {
+                            let g = ui.group.min(ui.scroll.len() - 1);
+                            ui.scroll[g] += by;
+                        }
+                        Page::Profiles => ui.pscroll += by,
+                        Page::Play => {}
+                    }
+                });
+                invalidate(hwnd);
+                0
+            }
+            WM_LBUTTONDOWN => {
+                let (x, y) = xy(l);
+                if let Some(Some(a)) = with_ui(|ui| top_hit(ui, x, y).0) {
+                    click(hwnd, a);
+                }
+                invalidate(hwnd);
+                0
+            }
+            WM_CLOSE => {
+                DestroyWindow(hwnd);
+                0
+            }
+            WM_DESTROY => {
+                PostQuitMessage(0);
+                0
+            }
+            _ => DefWindowProcW(hwnd, msg, w, l),
+        }
+    }
+}

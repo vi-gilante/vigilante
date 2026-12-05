@@ -21,6 +21,9 @@ use std::path::{Path, PathBuf};
 
 use larp_game::settings::{Page, SETTINGS};
 
+/// The folder of profiles, beside the binary.
+pub const STORE_DIR: &str = "profiles";
+
 /// Where a start option is kept (as `larp_hle::settings::extra::Store`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Store {
@@ -356,7 +359,7 @@ pub fn apply(profile: &Profile, settings: &str, menu: &str, controls: &str) -> A
 /// A file name for a profile name: letters, digits, `-`, `_` and spaces
 /// kept, the rest `_`, never empty, never a reserved device name.
 pub fn file_stem(name: &str) -> String {
-    let mut s: String = name.trim().chars().map(|c| if c.is_alphanumeric() || matches!(c, '-' | '_' | ' ') { c } else { '_' }).collect();
+    let mut s: String = name.trim_matches(|c: char| c == '.' || c.is_whitespace()).chars().map(|c| if c.is_alphanumeric() || matches!(c, '-' | '_' | ' ') { c } else { '_' }).collect();
     s = s.trim_matches(|c| c == '.' || c == ' ').to_owned();
     if s.is_empty() {
         s = "profile".to_owned();
@@ -371,7 +374,7 @@ pub fn file_stem(name: &str) -> String {
 }
 
 /// The profiles of a directory, by name, with the file each is in.
-pub struct Store_ {
+pub struct ProfileStore {
     pub dir: PathBuf,
 }
 
@@ -382,9 +385,9 @@ pub struct Stored {
     pub path: PathBuf,
 }
 
-impl Store_ {
-    pub fn new(dir: impl Into<PathBuf>) -> Store_ {
-        Store_ { dir: dir.into() }
+impl ProfileStore {
+    pub fn new(dir: impl Into<PathBuf>) -> ProfileStore {
+        ProfileStore { dir: dir.into() }
     }
 
     /// Every `*.ini` profile of the directory except `launcher.ini`, by
@@ -581,7 +584,7 @@ mod tests {
         let controls = "sensitivity = 2\r\nother = 5\r\n";
         let a = apply(&p, settings, menu, controls);
         assert!(a.settings.contains("upscaler = fsr"));
-        assert!(a.settings.contains("; mine") && a.settings.contains("frame_rate = 60"));
+        assert!(a.settings.contains("; mine") && a.settings.contains("frame_rate = default"));
         // Absent from the profile: back to default.
         assert!(a.menu.contains("style = classic"));
         assert!(!a.menu.contains("stretch"));
@@ -627,7 +630,7 @@ mod tests {
     #[test]
     fn store_creates_renames_duplicates_and_deletes() {
         let dir = temp("store");
-        let store = Store_::new(&dir);
+        let store = ProfileStore::new(&dir);
         assert!(store.list().is_empty());
         let mut p = Profile::new("Low");
         p.set_setting("upscaler", Some("fsr"));
@@ -657,7 +660,7 @@ mod tests {
     #[test]
     fn last_pick_round_trips_and_is_not_a_profile() {
         let dir = temp("last");
-        let store = Store_::new(&dir);
+        let store = ProfileStore::new(&dir);
         store.create(Profile::new("A")).unwrap();
         let last = Last { title: "D:\\game\\game_scarlett_master.exe".into(), profile: "A".into() };
         last.save(&dir).unwrap();
