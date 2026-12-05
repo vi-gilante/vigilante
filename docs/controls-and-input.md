@@ -8,7 +8,7 @@ Stock `larp` only supported keyboard-as-gamepad buttons with no mouse input. Our
 
 ### Capturing & Releasing the Mouse
 - **Capture mouse:** Wait for startup shader compilation to finish, then **left-click inside the game window** (when no controller is active, or anytime when `LARP_CONTROLS=mnk`).
-- **Release mouse:** Press **`F10`** (opens the settings overlay) or **`Alt+Tab`** out of the window.
+- **Release mouse:** Press **`F1`** (opens the settings overlay) or **`Alt+Tab`** out of the window.
 
 ### Default PC Keyboard & Mouse Bindings
 
@@ -32,14 +32,16 @@ Stock `larp` only supported keyboard-as-gamepad buttons with no mouse input. Our
 | **Phone / D-Pad** | `1` `2` `3` `4` *(or Arrow Keys)* | D-Pad Up / Down / Left / Right |
 | **Camera Mode / View** | `V` | View / Select |
 | **Pause / Map** | `Esc` / `P` / `M` | Menu / Start |
-| **Larp Settings Menu** | **`F10`** | — |
-| **Larp Performance Overlay** | **`F9`** | — |
+| **Larp Settings Menu** | **`F1`** | — |
+| **Larp Performance Overlay** | **`F3`** (shows it at level 1, then 1 > 2 > 3 > 1: fps only with frame generation; fps, graph, lows and basic stats; everything. `Shift+F3` hides it. `LARP_PERF_LEVEL=1-3` sets the level shown at start) | — |
 | **Borderless Window Toggle** | **`Alt + Enter`** | — |
 
 ### Customizing Keybinds & Sensitivity (`controls.ini`)
 `controls.ini` is **optional** (defaults work automatically without creating it). To customize bindings or sensitivity:
 1. Copy [`docs/controls.example.ini`](controls.example.ini) into your main **`Larp\`** folder and rename it to **`controls.ini`** (next to `options.ini`).
 2. Edit any key or sensitivity value and restart the game.
+
+**Mouse buttons, wheel, several keys and look keys** (ported from Darner's `bindings.ini`): any control takes a comma-separated list, and `Mouse1`–`Mouse5`, `WheelUp` and `WheelDown` are keys like any other, e.g. `dpad_left = LEFT, WheelUp`, `rt = Mouse1`. `lookup`, `lookdown`, `lookleft` and `lookright` push the right stick from the keyboard (default `I` `J` `K` `L`). With `bindings_only = 1` (or `LARP_BINDINGS_ONLY=1`; off by default) the file replaces the built-in keys instead of adding to them: the hard-wired mouse buttons, wheel, `1`–`4` and `I J K L` then do nothing unless the file binds them. See [`controls.example.ini`](controls.example.ini).
 
 ### Showing PC Key-Cap Button Prompts In-Game
 To replace in-game Xbox controller icons with PC Keyboard key caps, set in `Larp\bin\launch.ps1`:

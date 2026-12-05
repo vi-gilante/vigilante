@@ -78,7 +78,7 @@ pub fn initialize(explicit: Option<&str>) {
     SELECTED.store(idx, Ordering::Release);
 }
 
-/// Switches the active language at runtime (for example from the F10 settings menu).
+/// Switches the active language at runtime (for example from the F1 settings menu).
 /// Passing `None`, `"auto"`, or `"system"` falls back to the OS language.
 pub fn set_language(tag: Option<&str>) {
     let idx = match tag.map(str::trim).filter(|s| !s.is_empty()) {

@@ -101,7 +101,7 @@ pub(crate) fn exposure_active() -> bool {
     exposure_ev().abs() > 1e-4
 }
 
-/// Status string for the F10 settings menu.
+/// Status string for the F1 settings menu.
 pub fn exposure_status() -> String {
     let ev = exposure_ev();
     if ev.abs() <= 1e-4 {

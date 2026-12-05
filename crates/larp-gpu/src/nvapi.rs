@@ -6,7 +6,7 @@
 //! `NV_D3D12_HEAP_FLAG_CPUVISIBLE_VIDMEM = 1`, available since driver R465) provides an
 //! independent CPU-visible VRAM path for those NVIDIA configurations.
 //!
-//! Opt-in via the F10 menu (`nvapi_cvv = on` in `settings.ini`, takes effect on next start) or
+//! Opt-in via the F1 menu (`nvapi_cvv = on` in `settings.ini`, takes effect on next start) or
 //! `LARP_CVV=1` (off by default; when off, `nvapi64.dll` is not loaded and default behaviour is
 //! unchanged).
 
@@ -35,10 +35,10 @@ const NV_D3D12_HEAP_FLAG_CPUVISIBLE_VIDMEM: u32 = 1;
 /// Resizable-BAR-class mapped VRAM pool when the aperture exceeds 256 MiB.
 pub(crate) const MIN_EXPANDED_BAR_BYTES: u64 = 256 << 20;
 
-/// Whether CVV was requested via `settings.ini` / F10 (`nvapi_cvv = on`) at boot.
+/// Whether CVV was requested via `settings.ini` / F1 (`nvapi_cvv = on`) at boot.
 static ASKED: AtomicBool = AtomicBool::new(false);
 
-/// Live status line for the F10 settings menu.
+/// Live status line for the F1 settings menu.
 static STATUS: Mutex<Option<String>> = Mutex::new(None);
 
 /// Sets whether NVAPI CVV is requested for this run (called by `larp-hle::settings::load`
@@ -47,12 +47,12 @@ pub fn ask(on: bool) {
     ASKED.store(on, Ordering::Relaxed);
 }
 
-/// Records the probed mapped-card-memory backend status for the F10 menu.
+/// Records the probed mapped-card-memory backend status for the F1 menu.
 pub(crate) fn note_status(text: impl Into<String>) {
     *STATUS.lock().unwrap_or_else(|e| e.into_inner()) = Some(text.into());
 }
 
-/// Current CVV status line shown in the F10 menu.
+/// Current CVV status line shown in the F1 menu.
 pub fn status() -> String {
     if let Some(s) = STATUS.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         return s.clone();
@@ -152,7 +152,7 @@ pub(crate) fn has_expanded_bar(total: u64) -> bool {
 }
 
 /// Total bytes of NVAPI CPU-visible video memory reported for `device`, cached once per process.
-/// Opt-in via F10 (`nvapi_cvv = on`) or `LARP_CVV=1`.
+/// Opt-in via F1 (`nvapi_cvv = on`) or `LARP_CVV=1`.
 pub(crate) fn cpu_visible_vidmem(device: &ID3D12Device) -> Option<u64> {
     static TOTAL: OnceLock<Option<u64>> = OnceLock::new();
     *TOTAL.get_or_init(|| {

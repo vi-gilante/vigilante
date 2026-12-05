@@ -179,6 +179,9 @@ fn key_label(virtual_key: u8) -> Option<&'static str> {
         0x04 => "MMB",
         0x05 => "M4",
         0x06 => "M5",
+        // The mouse wheel's pseudo keys (`WheelUp` / `WheelDown` in the bindings).
+        0x0E => "Wheel\u{2191}",
+        0x0F => "Wheel\u{2193}",
         VK_BACK => "\u{232B}",
         VK_TAB => "Tab",
         VK_RETURN => "\u{21B5}",
@@ -1048,13 +1051,16 @@ mod tests {
         assert_eq!(key_label(b'Q'), Some("Q"));
         assert_eq!(key_label(0x70), Some("F1"));
         assert_eq!(key_label(0xFF), None);
+        assert_eq!(key_label(0x0E), Some("Wheel\u{2191}"));
+        assert_eq!(key_label(0x0F), Some("Wheel\u{2193}"));
+        assert_eq!(key_label(0x07), None);
     }
 
     #[test]
     fn bound_keys_name_each_control_by_its_first_key_with_a_label() {
         use super::labels_for;
         let bound = vec![
-            (PadControl::A, vec![0x0E, 0x10, 0x0D]),
+            (PadControl::A, vec![0x07, 0x10, 0x0D]),
             (PadControl::RightTrigger, vec![0x01]),
             (PadControl::X, vec![0x20]),
             (PadControl::Y, vec![b'5']),

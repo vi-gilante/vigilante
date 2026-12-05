@@ -208,22 +208,28 @@ impl Look {
     }
 }
 
-const BACKGROUND: [u8; 3] = [16, 18, 24];
-const BORDER: [u8; 3] = [58, 74, 102];
-const TITLE_BAND: [u8; 3] = [26, 32, 46];
-const SELECTED_BAND: [u8; 3] = [36, 54, 86];
-const RULE: [u8; 3] = [46, 54, 70];
-const MARK: [u8; 3] = [238, 241, 246];
+// The theme of every box, the same as Darner's: a deep violet ground, a pink-to-cyan accent
+// bar across the top, cyan for values, mint for what is live, amber for what is fixed.
+const BACKGROUND: [u8; 3] = [17, 13, 28];
+const BORDER: [u8; 3] = [58, 43, 82];
+const TITLE_BAND: [u8; 3] = [28, 21, 46];
+const SELECTED_BAND: [u8; 3] = [48, 34, 78];
+const RULE: [u8; 3] = [42, 32, 61];
+const MARK: [u8; 3] = [232, 226, 244];
+/// The accent bar's two ends, and its height before scaling.
+const ACCENT_FROM: [u8; 3] = [255, 79, 163];
+const ACCENT_TO: [u8; 3] = [92, 235, 255];
+const ACCENT_H: u32 = 3;
 
 fn tone(tone: Tone) -> [u8; 3] {
     match tone {
-        Tone::Heading => [238, 241, 246],
-        Tone::Text => [214, 220, 230],
-        Tone::Dim => [128, 138, 152],
-        Tone::Value => [146, 210, 255],
-        Tone::Fixed => [228, 182, 100],
-        Tone::Now => [132, 204, 148],
-        Tone::Later => [212, 170, 112],
+        Tone::Heading => [232, 226, 244],
+        Tone::Text => [198, 190, 218],
+        Tone::Dim => [146, 136, 172],
+        Tone::Value => [92, 235, 255],
+        Tone::Fixed => [255, 184, 92],
+        Tone::Now => [92, 255, 184],
+        Tone::Later => [255, 110, 140],
         Tone::Rgb(colour) => colour,
     }
 }
@@ -360,6 +366,16 @@ fn raster(panel: &Panel, look: Look) -> Picture {
             texts.push((u32::from(span.column), at, big, span.text.as_str(), tone(span.tone)));
         }
         y += rh;
+    }
+    // The accent bar across the top, from pink to cyan.
+    for x in 0..width {
+        let t = x as f32 / width.saturating_sub(1).max(1) as f32;
+        let colour: [u8; 3] = std::array::from_fn(|n| {
+            (f32::from(ACCENT_FROM[n]) + (f32::from(ACCENT_TO[n]) - f32::from(ACCENT_FROM[n])) * t).round() as u8
+        });
+        for y in 0..px(ACCENT_H).min(height) {
+            pixels[(y * width + x) as usize] = colour;
+        }
     }
     let is_zh_tw = larp_core::i18n::language() == "zh-TW";
     for (column, top, big, text, colour) in texts {

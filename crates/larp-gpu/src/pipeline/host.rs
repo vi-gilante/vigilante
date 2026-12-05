@@ -951,7 +951,7 @@ impl HostPipeline {
             // Its blob is on disk: not made now (`super::blobs::unless_on_disk`).
             return None;
         }
-        if made.is_err() && rect_gs.is_some() {
+        if made.is_err() && rect_gs.is_some() && !crate::memguard::refused_here() {
             // The host refused the geometry stage: once more without it.
             tracing::warn!(?shaders, "host pipeline: refused with the rectangle geometry stage, made again without it");
             host.log_messages();

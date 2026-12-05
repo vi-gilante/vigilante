@@ -8,7 +8,7 @@
 //! process's and the card's memory (the card's as use / the limit of the
 //! kept textures / budget), what of the card's memory each of the layer's
 //! pools holds (`crate::hostmem`), and the host pipelines made and being
-//! made. Toggled with F9 (`larp_hle`'s
+//! made. Toggled with F3 (`larp_hle`'s
 //! gameinput), shown from the start with `LARP_PERF_OVERLAY=1`. The
 //! settings menu, in the middle, shows beside it.
 //!
@@ -32,6 +32,9 @@ fn toggles() -> u32 {
         return t;
     }
     let on = std::env::var("LARP_PERF_OVERLAY").is_ok_and(|v| !matches!(v.trim(), "" | "0"));
+    if let Some(l) = std::env::var("LARP_PERF_LEVEL").ok().and_then(|v| v.trim().parse::<u32>().ok()) {
+        LEVEL.store(l.clamp(1, 3), Ordering::Relaxed);
+    }
     let _ = TOGGLES.compare_exchange(UNREAD, u32::from(on), Ordering::AcqRel, Ordering::Acquire);
     TOGGLES.load(Ordering::Acquire)
 }
@@ -44,6 +47,33 @@ pub fn toggle() {
     let _sampler = sampler::lock();
     if TOGGLES.fetch_add(1, Ordering::AcqRel).wrapping_add(1) % 2 == 0 {
         super::hide_corner();
+    }
+}
+
+/// How much the panel shows: 1 the frame rate (and the rate frame generation presents at, while
+/// it runs); 2 that with the frame graph, the lows and the basic figures (card busy, RAM, VRAM,
+/// pipelines); 3 everything, with the card's memory by pool. Shown from the start
+/// (`LARP_PERF_OVERLAY=1`) it is 3, or `LARP_PERF_LEVEL`.
+static LEVEL: AtomicU32 = AtomicU32::new(3);
+
+fn level() -> u32 {
+    LEVEL.load(Ordering::Relaxed).clamp(1, 3)
+}
+
+/// The F3 key: shows the panel at level 1 if it is hidden, else goes to the next level, 1, 2, 3
+/// and 1 again. `hide` (Shift+F3) hides it.
+pub fn cycle(hide: bool) {
+    let shown = toggles() % 2 == 1;
+    if hide {
+        if shown {
+            toggle();
+        }
+    } else if shown {
+        // The next present makes the panel anew.
+        LEVEL.store(level() % 3 + 1, Ordering::Relaxed);
+    } else {
+        LEVEL.store(1, Ordering::Relaxed);
+        toggle();
     }
 }
 
@@ -107,6 +137,8 @@ mod sampler {
         minute: VecDeque<f32>,
         minute_ms: f32,
         refreshed: Option<Instant>,
+        /// The level the panel was last made at.
+        level: u32,
         /// The presents' count at the last refreshes, oldest first.
         presents: VecDeque<(Instant, u64)>,
     }
@@ -137,6 +169,7 @@ mod sampler {
                 minute: VecDeque::new(),
                 minute_ms: 0.0,
                 refreshed: None,
+                level: super::level(),
                 presents: VecDeque::with_capacity(PRESENT_SAMPLES + 1),
             });
         }
@@ -154,9 +187,11 @@ mod sampler {
             }
         }
         s.last = now;
-        if s.refreshed.is_some_and(|at| now.duration_since(at) < REFRESH) {
+        let level_changed = s.level != super::level();
+        if !level_changed && s.refreshed.is_some_and(|at| now.duration_since(at) < REFRESH) {
             return;
         }
+        s.level = super::level();
         s.refreshed = Some(now);
         s.presents.push_back((now, PRESENTS.load(Ordering::Relaxed)));
         if s.presents.len() > PRESENT_SAMPLES {
@@ -226,7 +261,7 @@ mod sampler {
     }
 
     /// The rate frame generation presents at, in the head.
-    const GENERATED: [u8; 3] = [132, 204, 148];
+    const GENERATED: [u8; 3] = [92, 255, 184];
 
     /// The free space of the layer's heaps, what is under [`ROW_LEAST`]
     /// together, and the card's memory no pool names.
@@ -320,6 +355,10 @@ mod sampler {
                 head.push(span(3, "fps", Tone::Dim));
             }
             let mut rows = vec![Row { band: Band::Head, spans: head }];
+            // Level 1: the rate alone.
+            if super::level() == 1 {
+                return Panel { columns: COLUMNS, rows };
+            }
             // The frames' times, a bar each, the top of the graph the
             // longest (at least 33.3 ms, a frame at 30 fps); one more than
             // half again as long as the median is a hitch.
@@ -373,8 +412,10 @@ mod sampler {
                 let over = |group: [u64; 4]| if group[1] > group[0] { Tone::Fixed } else { Tone::Value };
                 let target = crate::cardmem::figures().map_or(g[0][0], |f| f.target());
                 rows.push(line("VRAM", format!("{:.1} / {:.1} / {:.1} GB", gb(g[0][1]), gb(target), gb(g[0][0])), over(g[0])));
-                memory(&mut rows, g[0][0], g[0][1]);
-                if g[1][1] >= 1 << 29 {
+                if super::level() >= 3 {
+                    memory(&mut rows, g[0][0], g[0][1]);
+                }
+                if super::level() >= 3 && g[1][1] >= 1 << 29 {
                     rows.push(line(
                         larp_core::i18n::text("perf.shared"),
                         format!("{:.1} / {:.1} GB", gb(g[1][1]), gb(g[1][0])),

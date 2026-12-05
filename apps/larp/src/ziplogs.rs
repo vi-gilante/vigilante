@@ -115,10 +115,17 @@ pub fn run() -> Result<()> {
     };
 
     // 1. logs\*.log beside larp
-    for dir in [root.join("logs"), bin_dir.join("logs")] {
+    // (and the profile logs a run writes beside the binary, `larp-profile-*.log`)
+    for dir in [root.join("logs"), bin_dir.join("logs"), bin_dir.to_path_buf()] {
+        let profiles_only = dir == bin_dir;
         if let Ok(rd) = fs::read_dir(&dir) {
             for ent in rd.flatten() {
                 let p = ent.path();
+                if profiles_only
+                    && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("larp-profile-"))
+                {
+                    continue;
+                }
                 if p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("log")) {
                     if let Some(name) = p.file_name().map(|n| n.to_string_lossy().into_owned()) {
                         add_file(format!("logs/{name}"), &p);

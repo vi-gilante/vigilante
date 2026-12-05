@@ -1,7 +1,7 @@
 //! The layer's settings for the title (`larp_game::settings`): the
 //! settings file beside the saves, the values it gives put into the
 //! title's settings blocks at the title's own points, and the menu over
-//! the game that changes them (F10, [`input`]).
+//! the game that changes them (F1, [`input`]).
 //!
 //! How a value reaches the title: at the entry of every
 //! `frame_settings_mgr_apply` ([`applying`]), the block the title is about
@@ -89,7 +89,7 @@ impl Opt {
         }
     }
 
-    /// Display text for the F10 overlay menu (localised, unlike [`Self::text`]).
+    /// Display text for the F1 overlay menu (localised, unlike [`Self::text`]).
     fn display_text(&self, pick: Pick) -> String {
         match pick {
             Some(i) => display_choice(self.def.target, self.def.choices[i].text),

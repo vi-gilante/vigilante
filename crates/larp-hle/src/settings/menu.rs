@@ -1,4 +1,4 @@
-//! The settings menu over the game: toggled with F10, driven by a pad's
+//! The settings menu over the game: toggled with F1, driven by a pad's
 //! d-pad or left stick, A and B and the shoulders, or by the keyboard's
 //! arrows, Enter, Escape, Tab and the page keys (`crate::modules::gameinput`
 //! gives the buttons held at each of its polls). While it is open, and
@@ -46,8 +46,8 @@ pub(super) struct Menu {
     open: bool,
     page: usize,
     /// Per page: the option the cursor is on and the first one shown.
-    cursor: [usize; 2],
-    top: [usize; 2],
+    cursor: [usize; TABS.len()],
+    top: [usize; TABS.len()],
     /// While a value is being chosen: its index in the option's picks
     /// (0 the default).
     edit: Option<usize>,
@@ -61,13 +61,50 @@ pub(super) struct Menu {
     note: Option<String>,
 }
 
-const PAGES: [Page; 2] = [Page::Picture, Page::Untested];
+/// The menu's tabs: a grouping for browsing only. The settings file keeps its own sections
+/// (`Page`), so a saved settings.ini reads the same whatever the tabs are. Each tab has a
+/// locale key for its name (`menu.tab.<id>`), an English fallback, and the options it lists in
+/// order; an option no tab lists, and every untested one, falls to the last tab.
+const TABS: [(&str, &str, &[&str]); 4] = [
+    (
+        "display",
+        "Display",
+        &["language", "resolution", "scaling_mode", "frame_rate", "sync_interval", "gamma", "exposure"],
+    ),
+    (
+        "upscaling",
+        "Upscaling",
+        &["upscaler", "upscaler_mode", "upscaler_sharpening", "frame_generation", "frame_generator", "reflex"],
+    ),
+    (
+        "graphics",
+        "Graphics",
+        &["texture_detail", "taa", "motion_blur", "motion_blur_limit", "motion_blur_scale", "nvapi_cvv", "first_person"],
+    ),
+    ("advanced", "Advanced", &[]),
+];
 
-/// The options of page `page`, by index into the state's.
-fn on_page(s: &State, page: usize) -> Vec<usize> {
-    (0..s.opts.len())
-        .filter(|&i| s.opts[i].def.page == PAGES[page])
-        .collect()
+fn tab_name(tab: usize) -> String {
+    let (id, fallback, _) = TABS[tab];
+    larp_core::i18n::lookup(&format!("menu.tab.{id}")).unwrap_or(fallback).to_owned()
+}
+
+/// Which tab option `def` is on.
+fn tab_of(def: &larp_game::settings::Setting) -> usize {
+    if def.page == Page::Picture
+        && let Some(t) = TABS.iter().position(|(_, _, keys)| keys.contains(&def.key))
+    {
+        return t;
+    }
+    TABS.len() - 1
+}
+
+/// The options of tab `tab`, by index into the state's, in the tab's order.
+fn on_page(s: &State, tab: usize) -> Vec<usize> {
+    let mut list: Vec<usize> = (0..s.opts.len()).filter(|&i| tab_of(s.opts[i].def) == tab).collect();
+    let keys = TABS[tab].2;
+    list.sort_by_key(|&i| keys.iter().position(|k| *k == s.opts[i].def.key).unwrap_or(usize::MAX));
+    list
 }
 
 /// Where `pick` stands in an option's picks: the default first.
@@ -177,9 +214,9 @@ fn act_on(s: &mut State, act: u32) {
     } else if act & DOWN != 0 {
         s.menu.cursor[page] = (at + 1) % list.len();
     } else if act & (LEFT | PREV_PAGE) != 0 {
-        s.menu.page = (page + PAGES.len() - 1) % PAGES.len();
+        s.menu.page = (page + TABS.len() - 1) % TABS.len();
     } else if act & (RIGHT | NEXT_PAGE) != 0 {
-        s.menu.page = (page + 1) % PAGES.len();
+        s.menu.page = (page + 1) % TABS.len();
     } else if act & CONFIRM != 0 {
         match s.opts[o].def.env.filter(|_| s.opts[o].env.is_some()) {
             Some(var) => {
@@ -332,10 +369,7 @@ fn show(s: &State) {
     let top = s.menu.top[page];
     let mut rows = Vec::new();
     let mut title = vec![span(1, larp_core::i18n::text("menu.title"), Tone::Heading)];
-    let page_names = [
-        larp_core::i18n::text("menu.page.picture"),
-        larp_core::i18n::text("menu.page.untested"),
-    ];
+    let page_names: Vec<String> = (0..TABS.len()).map(tab_name).collect();
     let tabs_width: u16 = page_names
         .iter()
         .map(|name| larp_core::i18n::display_width(name) as u16 + 4)
@@ -353,9 +387,10 @@ fn show(s: &State) {
         column += width;
     }
     rows.push(row(Band::Title, title));
-    let about_page = match PAGES[page] {
-        Page::Picture => larp_core::i18n::text("menu.page_about.picture"),
-        Page::Untested => larp_core::i18n::text("menu.page_about.untested"),
+    let about_page = if page == TABS.len() - 1 {
+        larp_core::i18n::text("menu.page_about.untested")
+    } else {
+        larp_core::i18n::text("menu.page_about.picture")
     };
     rows.push(row(
         Band::Plain,

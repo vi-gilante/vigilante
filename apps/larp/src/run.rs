@@ -20,6 +20,11 @@ pub fn run(
 
     // A title that relaunched itself: the old process must be gone first.
     larp_hle::modules::lifecycle::wait_for_previous();
+    // This run's log, with the card's time by what ran, in a file beside the binary
+    // (`LARP_PROFILE_LOG=0`: none). Before the title's threads exist: it sets a switch.
+    if execute && let Some(path) = larp_core::logging::start_profile_file() {
+        println!("profile log    {}", path.display());
+    }
     let cfg = larp_core::Config::load()?;
     let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
     let prepared = larp_loader::prepare(&original)?;

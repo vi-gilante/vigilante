@@ -6,7 +6,7 @@
 //! - Scroll wheel (`WM_MOUSEWHEEL`) for weapon/radio cycling (`LARP_WHEEL_SENS`, `LARP_WHEEL_SCROLL_INVERT`)
 //! - Natural PC GTA keybinds + customizable `controls.ini` beside `larp`
 //! - Auto cursor capture on window click (when in `mnk` mode or no controller used),
-//!   auto release on focus loss, `F10` menu open, or `Alt+Tab`
+//!   auto release on focus loss, `F1` menu open, or `Alt+Tab`
 //! - On the world map the mouse is let go and drives the map (`crate::mapmouse`:
 //!   click = waypoint, drag = pan, wheel = zoom); it is taken back when the map closes
 
@@ -66,15 +66,93 @@ const MB_MIDDLE: u32 = 1 << 2;
 const MB_X1: u32 = 1 << 3;
 const MB_X2: u32 = 1 << 4;
 
+/// The mouse wheel as two pseudo virtual keys (ported from Darner's `mnk.rs`). Real keyboards
+/// have no VK 0x0E or 0x0F (both unassigned, above the mouse buttons 0x01-0x06), so they
+/// cannot collide with a key. Bind them like any key: `dpad_up = UP, WheelUp`.
+pub(crate) const WHEEL_UP: u8 = 0x0E;
+pub(crate) const WHEEL_DOWN: u8 = 0x0F;
+/// One wheel notch, as `WM_MOUSEWHEEL` counts (`WHEEL_DELTA`).
+const WHEEL_DELTA: i32 = 120;
+/// A notch presses its pseudo key this long, then lets go for `WHEEL_GAP_MS`: a few polls of a
+/// title that reads the pad once a frame, so a press is not missed, and notches queued behind
+/// each other are separate presses.
+const WHEEL_PULSE_MS: u64 = 70;
+const WHEEL_GAP_MS: u64 = 40;
+/// Notches waiting to be pressed, at most: a wild spin is not played back for seconds.
+const WHEEL_QUEUE_MAX: usize = 16;
+
+/// Turns wheel deltas into key presses. A wheel has no held state, so each whole notch is one
+/// short press of its pseudo key, played one after another.
+#[derive(Default)]
+struct Wheel {
+    /// Delta short of a whole notch (smooth-scroll wheels and touchpads send fractions).
+    rest: i32,
+    queue: std::collections::VecDeque<u8>,
+    /// The key being pressed, and until when (ms).
+    now: Option<(u8, u64)>,
+    /// No new press before this time (ms).
+    free_at: u64,
+}
+
+impl Wheel {
+    /// Takes a wheel delta (positive: away from the user, up) and queues the notches it
+    /// completes. A turn the other way drops what was left of the first.
+    fn scroll(&mut self, delta: i32) {
+        if delta != 0 && self.rest != 0 && (delta < 0) != (self.rest < 0) {
+            self.rest = 0;
+        }
+        self.rest = self.rest.saturating_add(delta);
+        let key = if self.rest > 0 { WHEEL_UP } else { WHEEL_DOWN };
+        let n = (self.rest / WHEEL_DELTA).unsigned_abs() as usize;
+        self.rest %= WHEEL_DELTA;
+        for _ in 0..n {
+            if self.queue.len() < WHEEL_QUEUE_MAX {
+                self.queue.push_back(key);
+            }
+        }
+    }
+
+    /// The pseudo key pressed at time `ms` (rising), if any.
+    fn poll(&mut self, ms: u64) -> Option<u8> {
+        if let Some((key, until)) = self.now {
+            if ms < until {
+                return Some(key);
+            }
+            self.now = None;
+            self.free_at = until + WHEEL_GAP_MS;
+        }
+        if ms >= self.free_at
+            && let Some(key) = self.queue.pop_front()
+        {
+            self.now = Some((key, ms + WHEEL_PULSE_MS));
+            return Some(key);
+        }
+        None
+    }
+}
+
+fn wheel() -> std::sync::MutexGuard<'static, Wheel> {
+    static WHEEL: OnceLock<Mutex<Wheel>> = OnceLock::new();
+    WHEEL.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
 struct Bindings {
     // Map of virtual key code -> button bit
     buttons: Vec<(u8, u32)>,
-    left_trigger_vk: u8,
-    right_trigger_vk: u8,
-    move_up: u8,
-    move_down: u8,
-    move_left: u8,
-    move_right: u8,
+    /// Triggers, left stick and look keys: every key bound to the way, any one held counts.
+    left_trigger: Vec<u8>,
+    right_trigger: Vec<u8>,
+    move_up: Vec<u8>,
+    move_down: Vec<u8>,
+    move_left: Vec<u8>,
+    move_right: Vec<u8>,
+    look_up: Vec<u8>,
+    look_down: Vec<u8>,
+    look_left: Vec<u8>,
+    look_right: Vec<u8>,
+    /// The file's keys replace the built-in ones (extras, the hard-wired mouse buttons and
+    /// wheel, the `I J K L` look keys): a control has only the keys the file names.
+    only: bool,
 }
 
 fn parse_vk(name: &str) -> Option<u8> {
@@ -91,6 +169,14 @@ fn parse_vk(name: &str) -> Option<u8> {
         }
     }
     match s.as_str() {
+        // Mouse buttons and the wheel, as Darner's `bindings.ini` names them.
+        "MOUSE1" | "LMB" => Some(0x01),
+        "MOUSE2" | "RMB" => Some(0x02),
+        "MOUSE3" | "MMB" => Some(0x04),
+        "MOUSE4" => Some(0x05),
+        "MOUSE5" => Some(0x06),
+        "WHEELUP" => Some(WHEEL_UP),
+        "WHEELDOWN" => Some(WHEEL_DOWN),
         "SPACE" | "SPACEBAR" => Some(0x20),
         "SHIFT" => Some(0x10),
         "LSHIFT" | "LEFT_SHIFT" | "LEFTSHIFT" => Some(0xA0),
@@ -257,6 +343,17 @@ fn load_config() -> &'static Bindings {
         WHEEL_INVERT.store(wheel_inv, Ordering::Relaxed);
         VEHICLE_AUTO_CENTER.store(auto_center, Ordering::Relaxed);
 
+        let only = std::env::var("LARP_BINDINGS_ONLY")
+            .or_else(|_| std::env::var("DARNER_BINDINGS_ONLY"))
+            .map(|v| v.trim() == "1")
+            .unwrap_or_else(|_| {
+                custom
+                    .get("bindings_only")
+                    .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            });
+
+        // The keys the file names for a control (comma-separated, any one counts); the
+        // built-in `default` when it names none, or no key at all with `bindings_only`.
         let key_for = |names: &[&str], default: u8| -> Vec<u8> {
             for &name in names {
                 if let Some(raw) = custom.get(name) {
@@ -269,7 +366,7 @@ fn load_config() -> &'static Bindings {
                     }
                 }
             }
-            vec![default]
+            if only { Vec::new() } else { vec![default] }
         };
 
         // Supports both larp controls.ini names (sprint, jump, enter_vehicle, ...)
@@ -300,14 +397,12 @@ fn load_config() -> &'static Bindings {
         push_bind(&["dpaddown", "dpad_down"], 0x28, DOWN);
         push_bind(&["dpadleft", "dpad_left"], 0x25, LEFT);
         push_bind(&["dpadright", "dpad_right"], 0x27, RIGHT);
-        buttons.push((b'1', UP));
-        buttons.push((b'2', DOWN));
-        buttons.push((b'3', LEFT));
-        buttons.push((b'4', RIGHT));
-
-        let single_key = |names: &[&str], default: u8| -> u8 {
-            key_for(names, default).into_iter().next().unwrap_or(default)
-        };
+        if !only {
+            buttons.push((b'1', UP));
+            buttons.push((b'2', DOWN));
+            buttons.push((b'3', LEFT));
+            buttons.push((b'4', RIGHT));
+        }
 
         tracing::info!(
             sensitivity = sens,
@@ -319,12 +414,18 @@ fn load_config() -> &'static Bindings {
 
         Bindings {
             buttons,
-            left_trigger_vk: single_key(&["lt", "aim_key"], b'Z'),
-            right_trigger_vk: single_key(&["rt", "shoot_key"], b'X'),
-            move_up: single_key(&["moveup", "move_up"], b'W'),
-            move_down: single_key(&["movedown", "move_down"], b'S'),
-            move_left: single_key(&["moveleft", "move_left"], b'A'),
-            move_right: single_key(&["moveright", "move_right"], b'D'),
+            left_trigger: key_for(&["lt", "aim_key"], b'Z'),
+            right_trigger: key_for(&["rt", "shoot_key"], b'X'),
+            move_up: key_for(&["moveup", "move_up"], b'W'),
+            move_down: key_for(&["movedown", "move_down"], b'S'),
+            move_left: key_for(&["moveleft", "move_left"], b'A'),
+            move_right: key_for(&["moveright", "move_right"], b'D'),
+            // The `I J K L` look keys are a built-in extra: with `only` they are the file's.
+            look_up: key_for(&["lookup", "look_up"], b'I'),
+            look_down: key_for(&["lookdown", "look_down"], b'K'),
+            look_left: key_for(&["lookleft", "look_left"], b'J'),
+            look_right: key_for(&["lookright", "look_right"], b'L'),
+            only,
         }
     })
 }
@@ -346,6 +447,8 @@ fn bound_keys_of(cfg: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
     const VK_XBUTTON1: u8 = 0x05;
     const VK_XBUTTON2: u8 = 0x06;
 
+    // The hard-wired mouse buttons, none with `bindings_only`: the file binds them.
+    let builtin = |keys: &'static [u8]| -> &'static [u8] { if cfg.only { &[] } else { keys } };
     // In the order `load_config` binds them, which puts a control's named
     // action (sprint, enter_vehicle, interact, ...) before its extra keys.
     let keys = |bit: u32| -> Vec<u8> {
@@ -376,18 +479,32 @@ fn bound_keys_of(cfg: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
         (C::Down, keys(DOWN)),
         (C::Left, keys(LEFT)),
         (C::Right, keys(RIGHT)),
-        (C::LeftShoulder, then(keys(LEFT_SHOULDER), &[VK_XBUTTON1])),
-        (C::RightShoulder, then(keys(RIGHT_SHOULDER), &[VK_XBUTTON2])),
+        (C::LeftShoulder, then(keys(LEFT_SHOULDER), builtin(&[VK_XBUTTON1]))),
+        (C::RightShoulder, then(keys(RIGHT_SHOULDER), builtin(&[VK_XBUTTON2]))),
         (C::LeftStick, keys(LEFT_STICK)),
-        (C::RightStick, then(keys(RIGHT_STICK), &[VK_MBUTTON])),
+        (C::RightStick, then(keys(RIGHT_STICK), builtin(&[VK_MBUTTON]))),
         // The mouse buttons are the triggers first (`mnk_pad`): aim and shoot.
-        (C::LeftTrigger, then(vec![VK_RBUTTON], &[cfg.left_trigger_vk])),
-        (C::RightTrigger, then(vec![VK_LBUTTON], &[cfg.right_trigger_vk])),
-        (C::LeftStickUp, vec![cfg.move_up]),
-        (C::LeftStickDown, vec![cfg.move_down]),
-        (C::LeftStickLeft, vec![cfg.move_left]),
-        (C::LeftStickRight, vec![cfg.move_right]),
+        (C::LeftTrigger, then(builtin(&[VK_RBUTTON]).to_vec(), &cfg.left_trigger)),
+        (C::RightTrigger, then(builtin(&[VK_LBUTTON]).to_vec(), &cfg.right_trigger)),
+        (C::LeftStickUp, cfg.move_up.clone()),
+        (C::LeftStickDown, cfg.move_down.clone()),
+        (C::LeftStickLeft, cfg.move_left.clone()),
+        (C::LeftStickRight, cfg.move_right.clone()),
     ]
+    .into_iter()
+    // A look way with no key stays the mouse's in the prompts.
+    .chain(
+        [
+            (C::RightStickUp, &cfg.look_up),
+            (C::RightStickDown, &cfg.look_down),
+            (C::RightStickLeft, &cfg.look_left),
+            (C::RightStickRight, &cfg.look_right),
+        ]
+        .into_iter()
+        .filter(|(_, keys)| cfg.only && !keys.is_empty())
+        .map(|(control, keys)| (control, keys.clone())),
+    )
+    .collect()
 }
 
 pub fn mouse_captured() -> bool {
@@ -592,12 +709,14 @@ pub fn handle_window_message(
                     i32::from(delta)
                 };
                 WHEEL_ACCUM.fetch_add(signed, Ordering::Relaxed);
+                // The same notches as `WheelUp` / `WheelDown` presses, for bindings.
+                wheel().scroll(signed);
             }
             false
         }
         wm::WM_KEYDOWN => {
-            // Alt+M or F10 releases mouse capture cleanly
-            if wparam == 0x79 /* VK_F10 */ {
+            // Alt+M or F1 releases mouse capture cleanly
+            if wparam == 0x70 /* VK_F1 */ {
                 set_capture(hwnd, false);
             }
             false
@@ -699,44 +818,49 @@ fn smooth_mouse_stick(dx: f32, dy: f32, sens: f32, invert_y: bool) -> (f32, f32)
 /// Builds a `PadState` from PC Mouse & Keyboard when `LARP_CONTROLS=mnk` or mouse is captured.
 pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
     let cfg = load_config();
-    let on = |vk: u8| -> f32 {
-        if key_held(keys, vk) {
-            1.0
-        } else {
-            0.0
-        }
-    };
-
-    let mut buttons = cfg
-        .buttons
-        .iter()
-        .filter(|(vk, _)| on(*vk) != 0.0)
-        .fold(0u32, |all, (_, bit)| all | bit);
-
     let mb = if CAPTURED.load(Ordering::Relaxed) {
         MOUSE_BUTTONS.load(Ordering::Relaxed)
     } else {
         0
     };
-    if mb & MB_MIDDLE != 0 {
-        buttons |= RIGHT_STICK;
-    }
-    if mb & MB_X1 != 0 {
-        buttons |= LEFT_SHOULDER;
-    }
-    if mb & MB_X2 != 0 {
-        buttons |= RIGHT_SHOULDER;
+    // The wheel's pressed pseudo key now (a notch is a short pulse), also when no binding
+    // reads it: the queue must not back up behind a title that is not listening.
+    static START: OnceLock<Instant> = OnceLock::new();
+    let start = *START.get_or_init(Instant::now);
+    let wheel_key = wheel().poll(start.elapsed().as_millis() as u64);
+    let held = |vk: u8| key_down(keys, mb, wheel_key, vk);
+    let any = |vks: &[u8]| -> f32 { f32::from(u8::from(vks.iter().any(|&vk| held(vk)))) };
+
+    let mut buttons = cfg
+        .buttons
+        .iter()
+        .filter(|(vk, _)| held(*vk))
+        .fold(0u32, |all, (_, bit)| all | bit);
+
+    // The hard-wired mouse buttons and wheel: `bindings_only` leaves them to the file
+    // (`Mouse3 = RS`, `WheelUp = DpadLeft`, ...).
+    if !cfg.only {
+        if mb & MB_MIDDLE != 0 {
+            buttons |= RIGHT_STICK;
+        }
+        if mb & MB_X1 != 0 {
+            buttons |= LEFT_SHOULDER;
+        }
+        if mb & MB_X2 != 0 {
+            buttons |= RIGHT_SHOULDER;
+        }
+        let wheel = WHEEL_ACCUM.swap(0, Ordering::Relaxed);
+        if wheel > 0 {
+            buttons |= LEFT;
+        } else if wheel < 0 {
+            buttons |= RIGHT;
+        }
+    } else {
+        WHEEL_ACCUM.store(0, Ordering::Relaxed);
     }
 
-    let wheel = WHEEL_ACCUM.swap(0, Ordering::Relaxed);
-    if wheel > 0 {
-        buttons |= LEFT;
-    } else if wheel < 0 {
-        buttons |= RIGHT;
-    }
-
-    let mut left_trigger = if mb & MB_RIGHT != 0 { 1.0 } else { on(cfg.left_trigger_vk) };
-    let mut right_trigger = if mb & MB_LEFT != 0 { 1.0 } else { on(cfg.right_trigger_vk) };
+    let mut left_trigger = if !cfg.only && mb & MB_RIGHT != 0 { 1.0 } else { any(&cfg.left_trigger) };
+    let mut right_trigger = if !cfg.only && mb & MB_LEFT != 0 { 1.0 } else { any(&cfg.right_trigger) };
 
     // The world map's clicks (`crate::mapmouse`): short presses of A, B, X,
     // LB, RB and the triggers.
@@ -775,22 +899,48 @@ pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
         // Leave stick neutral
     }
 
-    // Keyboard arrow-style fallback for right stick (I/J/K/L) if mouse isn't moving
-    if rx == 0.0 {
-        rx = on(b'L') - on(b'J');
-    }
-    if ry == 0.0 {
-        ry = on(b'I') - on(b'K');
-    }
+    // The look keys (`I J K L` unless the file names others): the mouse's when it is moving,
+    // the keys' otherwise. With `bindings_only` they are Darner's: over the mouse while held
+    // (car jack and fishing need the stick pushed and held).
+    let key_x = any(&cfg.look_right) - any(&cfg.look_left);
+    let key_y = any(&cfg.look_up) - any(&cfg.look_down);
+    rx = look(key_x, rx, cfg.only);
+    ry = look(key_y, ry, cfg.only);
 
     PadState {
         buttons,
         left_trigger,
         right_trigger,
-        left_x: on(cfg.move_right) - on(cfg.move_left),
-        left_y: on(cfg.move_up) - on(cfg.move_down),
+        left_x: any(&cfg.move_right) - any(&cfg.move_left),
+        left_y: any(&cfg.move_up) - any(&cfg.move_down),
         right_x: rx,
         right_y: ry,
+    }
+}
+
+/// Whether `vk` is down: a mouse button (`mb`, `MB_*` bits, only while captured), the wheel's
+/// pulse (`wheel_key`) or a keyboard key.
+fn key_down(keys: &[KeyState], mb: u32, wheel_key: Option<u8>, vk: u8) -> bool {
+    match vk {
+        0x01 => mb & MB_LEFT != 0,
+        0x02 => mb & MB_RIGHT != 0,
+        0x04 => mb & MB_MIDDLE != 0,
+        0x05 => mb & MB_X1 != 0,
+        0x06 => mb & MB_X2 != 0,
+        WHEEL_UP | WHEEL_DOWN => wheel_key == Some(vk),
+        _ => key_held(keys, vk),
+    }
+}
+
+/// One right-stick axis from the look keys (`keys`, -1 to 1) and the mouse. Default: the mouse
+/// while it moves, the keys otherwise; `keys_first` (`bindings_only`): the keys while one is held.
+fn look(keys: f32, mouse: f32, keys_first: bool) -> f32 {
+    if keys_first {
+        if keys != 0.0 { keys } else { mouse }
+    } else if mouse != 0.0 {
+        mouse
+    } else {
+        keys
     }
 }
 
@@ -843,12 +993,17 @@ mod tests {
                 (0x11, LEFT_STICK),
                 (b'C', RIGHT_STICK),
             ],
-            left_trigger_vk: b'Z',
-            right_trigger_vk: b'X',
-            move_up: b'W',
-            move_down: b'S',
-            move_left: b'A',
-            move_right: b'D',
+            left_trigger: vec![b'Z'],
+            right_trigger: vec![b'X'],
+            move_up: vec![b'W'],
+            move_down: vec![b'S'],
+            move_left: vec![b'A'],
+            move_right: vec![b'D'],
+            look_up: vec![b'I'],
+            look_down: vec![b'K'],
+            look_left: vec![b'J'],
+            look_right: vec![b'L'],
+            only: false,
         }
     }
 
@@ -888,10 +1043,101 @@ mod tests {
         use larp_core::pad::PadControl as C;
         let mut cfg = default_bindings();
         cfg.buttons.push((b'F', Y));
-        cfg.right_trigger_vk = 0x01;
+        cfg.right_trigger = vec![0x01];
         let bound = bound_keys_of(&cfg);
         assert_eq!(keys_of(&bound, C::Y), vec![b'F']);
         assert_eq!(keys_of(&bound, C::RightTrigger), vec![0x01]);
+    }
+
+    #[test]
+    fn mouse_and_wheel_names_parse_like_darners_bindings_ini() {
+        assert_eq!(parse_vk("Mouse1"), Some(1));
+        assert_eq!(parse_vk("mouse2"), Some(2));
+        assert_eq!(parse_vk("MOUSE3"), Some(4));
+        assert_eq!(parse_vk("Mouse4"), Some(5));
+        assert_eq!(parse_vk("Mouse5"), Some(6));
+        assert_eq!(parse_vk("WheelUp"), Some(WHEEL_UP));
+        assert_eq!(parse_vk("wheeldown"), Some(WHEEL_DOWN));
+        // No real key is 0x0E or 0x0F.
+        assert_eq!(parse_vk("0x0E"), Some(WHEEL_UP));
+    }
+
+    #[test]
+    fn mouse_buttons_and_wheel_count_as_held_keys() {
+        let none: [KeyState; 0] = [];
+        assert!(key_down(&none, MB_LEFT, None, 0x01));
+        assert!(!key_down(&none, MB_LEFT, None, 0x02));
+        assert!(key_down(&none, MB_X2, None, 0x06));
+        assert!(key_down(&none, 0, Some(WHEEL_UP), WHEEL_UP));
+        assert!(!key_down(&none, 0, Some(WHEEL_UP), WHEEL_DOWN));
+        assert!(key_down(&[ks(b'F')], 0, None, b'F'));
+    }
+
+    #[test]
+    fn look_keys_follow_the_mode() {
+        // Default: the mouse while it moves, the keys otherwise.
+        assert_eq!(look(1.0, 0.5, false), 0.5);
+        assert_eq!(look(1.0, 0.0, false), 1.0);
+        // bindings_only: the keys while one is held.
+        assert_eq!(look(1.0, 0.5, true), 1.0);
+        assert_eq!(look(0.0, 0.5, true), 0.5);
+    }
+
+    #[test]
+    fn bindings_only_leaves_the_mouse_and_look_keys_to_the_file() {
+        use larp_core::pad::PadControl as C;
+        let mut cfg = default_bindings();
+        cfg.only = true;
+        cfg.right_trigger = vec![0x01];
+        cfg.look_up = vec![b'I'];
+        cfg.look_down = vec![];
+        let bound = bound_keys_of(&cfg);
+        // No hard-wired Mouse4 / Mouse3 / right button in the prompts.
+        assert_eq!(keys_of(&bound, C::LeftShoulder), vec![0x09]);
+        assert_eq!(keys_of(&bound, C::RightStick), vec![b'C']);
+        assert_eq!(keys_of(&bound, C::LeftTrigger), vec![b'Z']);
+        assert_eq!(keys_of(&bound, C::RightTrigger), vec![0x01]);
+        // A look way the file names is a key in the prompts; one it does not stays the mouse's.
+        assert_eq!(keys_of(&bound, C::RightStickUp), vec![b'I']);
+        assert!(bound.iter().all(|(c, _)| *c != C::RightStickDown));
+        // The default mode leaves the look keys to the mouse's picture.
+        let bound = bound_keys_of(&default_bindings());
+        assert!(bound.iter().all(|(c, _)| *c != C::RightStickUp));
+    }
+
+    #[test]
+    fn wheel_notch_is_one_pulse_then_gap() {
+        let mut w = Wheel::default();
+        w.scroll(120);
+        assert_eq!(w.poll(1000), Some(WHEEL_UP));
+        assert_eq!(w.poll(1069), Some(WHEEL_UP));
+        assert_eq!(w.poll(1070), None);
+        w.scroll(-240);
+        // Two queued notches are two presses, with a gap between.
+        assert_eq!(w.poll(1080), None);
+        assert_eq!(w.poll(1110), Some(WHEEL_DOWN));
+        assert_eq!(w.poll(1179), Some(WHEEL_DOWN));
+        assert_eq!(w.poll(1180), None);
+        assert_eq!(w.poll(1219), None);
+        assert_eq!(w.poll(1220), Some(WHEEL_DOWN));
+        assert_eq!(w.poll(1290), None);
+        assert_eq!(w.poll(2000), None);
+    }
+
+    #[test]
+    fn wheel_fractions_add_up_and_reversal_drops_them() {
+        let mut w = Wheel::default();
+        w.scroll(60);
+        assert_eq!(w.poll(0), None);
+        w.scroll(60);
+        assert_eq!(w.poll(0), Some(WHEEL_UP));
+        let mut w = Wheel::default();
+        w.scroll(100);
+        w.scroll(-100);
+        assert_eq!(w.poll(0), None);
+        let mut w = Wheel::default();
+        w.scroll(120 * 100);
+        assert_eq!(w.queue.len(), WHEEL_QUEUE_MAX);
     }
 
     #[test]

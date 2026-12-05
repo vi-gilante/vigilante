@@ -516,6 +516,12 @@ pub(crate) fn pipeline(
     };
     let created = Instant::now();
     let pso = {
+        // The driver compiles here, inside our process, and a compile that finds no memory ends
+        // it: it starts only where the PC's commit has room for it (`crate::compilemem`). Made
+        // from a blob above is cheap and is not asked.
+        let Some(_permit) = crate::compilemem::begin(name) else {
+            return Err(crate::memguard::refusal());
+        };
         let _call = call("make", name);
         create(None)?
     };
