@@ -163,7 +163,14 @@ pub(super) fn run() -> Result<()> {
             note: None,
             banner: None,
             tracking: false,
+            heap: Heap::Unknown,
+            heap_choice: heap::DEFAULT_CHOICE,
+            heap_waiting: None,
         };
+        if !heap::looks_nvidia(&ui.gpu) {
+            ui.heap = Heap::NotNvidia;
+        }
+        let read_heap = ui.heap == Heap::Unknown;
         let from_game = super::super::game_dir().and_then(|d| super::super::title_in(&d)).map(|p| p.to_string_lossy().into_owned());
         ui.title = [Some(last.title.clone()), from_game].into_iter().flatten().find(|t| !t.is_empty() && std::path::Path::new(t).is_file()).unwrap_or_default();
         ui.profiles = ui.store.list();
@@ -173,6 +180,9 @@ pub(super) fn run() -> Result<()> {
         ui.sel = ui.profiles.iter().position(|s| s.profile.name == last.profile).or((!ui.profiles.is_empty()).then_some(0));
         UI.with(|u| *u.borrow_mut() = Some(ui));
 
+        if read_heap {
+            start_read(main, None);
+        }
         ShowWindow(main, SW_SHOW);
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {

@@ -106,6 +106,15 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             });
         }
         Action::Bindings(..) => edit_bindings(hwnd),
+        Action::HeapSet => set(hwnd),
+        Action::HeapRefresh => refresh(hwnd),
+        Action::HeapSize => {
+            let Some((r, cur)) = with_ui(|ui| (rect_of(ui, a), ui.heap_choice)) else { return };
+            let names: Vec<String> = heap::CHOICES.iter().map(|m| format!("{m} MB")).collect();
+            if let Some(n) = popup(hwnd, r, &names, Some(cur)) {
+                with_ui(|ui| ui.heap_choice = n);
+            }
+        }
         Action::ProfSel(n) => {
             with_ui(|ui| {
                 ui.sel = Some(n);

@@ -9,6 +9,8 @@
 //! `controls.ini`, and `window.rs` for the window.
 
 mod layout;
+#[cfg(windows)]
+mod heap;
 pub mod profile;
 mod theme;
 #[cfg(windows)]

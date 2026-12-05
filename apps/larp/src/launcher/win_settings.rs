@@ -69,14 +69,16 @@ pub(super) fn page_settings(g: &mut G, ui: &mut Ui) {
     g.line(g.r(cx, 66, 520, 36), g.f.title, ui.groups[gi].name, theme::ACCENT_FROM, 0);
     g.line(g.r(cx + cwid - 200, 66, 200, 36), g.f.small, &format!("{} options", items.len()), theme::DIM, DT_RIGHT);
     let (ry, rh) = (110, H - FOOT - 110 - 96);
-    let max = (items.len() as i32 * ROW_H - rh).max(0);
+    let extra = ui.groups[gi].name == "Game & Cache";
+    let total = items.len() as i32 * ROW_H + if extra { HEAP_H } else { 0 };
+    let max = (total - rh).max(0);
     ui.scroll[gi] = ui.scroll[gi].clamp(0, max);
     let off = ui.scroll[gi];
     let area = g.r(cx, ry, cwid, rh);
     let profile = ui.current().map(|s| s.profile.clone());
     let rgn = g.clip(area);
     for (i, item) in items.iter().enumerate() {
-        let y = ry + i as i32 * ROW_H - off;
+        let y = ry + i as i32 * ROW_H - off + if extra { HEAP_H } else { 0 };
         if y + ROW_H < ry || y > ry + rh {
             continue;
         }
@@ -91,6 +93,9 @@ pub(super) fn page_settings(g: &mut G, ui: &mut Ui) {
         if let Some(p) = &profile {
             control(g, *item, p, (gi, i), y, cx + cwid - 30, area);
         }
+    }
+    if extra {
+        heap_row(g, ui, ry - off, cx, cwid, area);
     }
     g.unclip(rgn);
     if max > 0 {

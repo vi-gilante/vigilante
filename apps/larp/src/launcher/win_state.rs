@@ -33,6 +33,9 @@ pub(super) struct Ui {
     pub(super) note: Option<(String, bool)>,
     pub(super) banner: Option<(i32, i32, Vec<u32>)>,
     pub(super) tracking: bool,
+    pub(super) heap: Heap,
+    pub(super) heap_choice: usize,
+    pub(super) heap_waiting: Option<u32>,
 }
 
 thread_local! {

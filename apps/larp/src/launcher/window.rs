@@ -13,7 +13,8 @@
 //! helpers), `win_chrome` (painting and the top bar and footer),
 //! `win_play`, `win_settings`, `win_profiles` (the pages), `win_start`
 //! (set-up and the message loop), `win_proc` (the window procedure),
-//! `win_actions` (what a click does), `win_prompt` (the text box).
+//! `win_actions` (what a click does), `win_prompt` (the text box),
+//! `win_heap` (the NVIDIA shader heap row).
 
 #![allow(clippy::too_many_arguments)]
 
@@ -32,6 +33,7 @@ use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_ESCAPE, VK_RETURN};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
+use super::heap::Heap;
 use super::layout::{self, Group, Item};
 use super::profile::{Last, Profile, ProfileStore, STARTS, Stored, start};
 use super::theme::{self, Rgb};
@@ -42,6 +44,9 @@ mod actions;
 mod chrome;
 #[path = "win_gfx.rs"]
 mod gfx;
+#[path = "win_heap.rs"]
+mod wheap;
+use super::heap;
 #[path = "win_play.rs"]
 mod play;
 #[path = "win_proc.rs"]
@@ -60,6 +65,7 @@ mod state;
 use actions::*;
 use chrome::*;
 use gfx::*;
+use wheap::*;
 use play::*;
 use profiles::*;
 use prompt::*;
@@ -122,6 +128,9 @@ enum Action {
     Rename,
     Duplicate,
     Delete,
+    HeapSize,
+    HeapSet,
+    HeapRefresh,
 }
 
 fn wide(s: &str) -> Vec<u16> {
