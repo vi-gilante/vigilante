@@ -853,9 +853,19 @@ pub fn handle_window_message(
             false
         }
         wm::WM_KEYDOWN => {
-            // Alt+M or F1 releases mouse capture cleanly
+            // F1 releases mouse capture cleanly; F5 toggles force on-foot mode (keyboard driving
+            // off for now) and F6 toggles the cursor capture.
             if wparam == 0x70 /* VK_F1 */ {
                 set_capture(hwnd, false);
+            } else if (lparam & (1 << 30)) == 0 && !crate::settings::is_open() {
+                if wparam == 0x74 /* VK_F5 */ {
+                    let on = !FORCE_ON_FOOT_MODE.fetch_xor(true, Ordering::SeqCst);
+                    tracing::info!(active = on, "mouse: force on-foot mode toggled (F5)");
+                    return true;
+                } else if wparam == 0x75 /* VK_F6 */ {
+                    set_capture(hwnd, !CAPTURED.load(Ordering::Relaxed));
+                    return true;
+                }
             }
             false
         }
@@ -954,12 +964,19 @@ fn smooth_mouse_stick(dx: f32, dy: f32, sens: f32, invert_y: bool) -> (f32, f32)
 }
 
 /// Builds a `PadState` from PC Mouse & Keyboard when `LARP_CONTROLS=mnk` or mouse is captured.
+/// `F5` puts the on-foot bindings back while keyboard driving is on (for seats where the
+/// title expects the normal prompts).
+static FORCE_ON_FOOT_MODE: AtomicBool = AtomicBool::new(false);
+
 pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
     let cfg = load_config();
     // Keyboard driving (`crate::vehicle`, opt-in): at the wheel Shift / Ctrl
     // lean (below) instead of pressing what they are bound to.
-    let driving = crate::vehicle::keyboard_driving() && crate::vehicle::seat() == crate::vehicle::Seat::Driver;
-    let lean_key = |vk: u8| matches!(vk, 0x10 | 0x11 | 0xA0..=0xA3);
+    let driving = !FORCE_ON_FOOT_MODE.load(Ordering::Relaxed)
+        && crate::vehicle::keyboard_driving()
+        && crate::vehicle::seat() == crate::vehicle::Seat::Driver;
+    // At the wheel Shift / Ctrl lean and Space is the A handbrake, not their on-foot bindings.
+    let lean_key = |vk: u8| matches!(vk, 0x10 | 0x11 | 0x20 | 0xA0..=0xA3);
     let mb = if CAPTURED.load(Ordering::Relaxed) {
         MOUSE_BUTTONS.load(Ordering::Relaxed)
     } else {
@@ -980,6 +997,9 @@ pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
         .fold(0u32, |all, (_, bit)| all | bit);
 
     buttons |= pulsed();
+    if driving && key_held(keys, 0x20) {
+        buttons |= A;
+    }
 
     // The hard-wired mouse buttons and wheel: `bindings_only` leaves them to the file
     // (`Mouse3 = RS`, `WheelUp = DpadLeft`, ...).
@@ -1007,16 +1027,13 @@ pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
     let mut right_trigger = if !cfg.only && mb & MB_LEFT != 0 { 1.0 } else { any(&cfg.right_trigger) };
     let mut left_y = any(&cfg.move_up) - any(&cfg.move_down);
     if driving {
-        // Move up / down are gas / brake, Shift / Ctrl lean; the mouse's
-        // right / left buttons are the left / right shoulders (none while
-        // the weapon wheel is open).
+        // Move up / down are gas / brake, Shift / Ctrl lean, Space is A; the left mouse button
+        // is RB (none while the weapon wheel is open). The right button is not LB: it would
+        // strobe the wheel.
         left_trigger = any(&cfg.left_trigger).max(any(&cfg.move_down));
         right_trigger = any(&cfg.right_trigger).max(any(&cfg.move_up));
         left_y = any(&[0x10]) - any(&[0x11]);
         if !crate::mousehook::is_radial_wheel_active() {
-            if mb & MB_RIGHT != 0 {
-                buttons |= LEFT_SHOULDER;
-            }
             if mb & MB_LEFT != 0 {
                 buttons |= RIGHT_SHOULDER;
             }
