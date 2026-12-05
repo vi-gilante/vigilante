@@ -142,14 +142,38 @@ pub fn launch(profile: &Profile, title_exe: &Path) -> Result<()> {
     {
         cmd.env("LARP_GAME_DIR", d);
     }
-    if let Some(d) = title_exe.parent() {
-        cmd.current_dir(d);
+    // As the package's launch.ps1 starts it: from the Larp folder (the one above `bin`), not from
+    // the game's folder (a process started with that as its folder failed with "the request is
+    // not supported"), with the cache, data and upscaler folders beside it, and the output in
+    // logs\play.log.
+    let bin = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
+    let root = bin.as_deref().and_then(Path::parent).map(Path::to_path_buf);
+    if let Some(root) = &root {
+        for (var, sub) in [("LARP_CACHE_DIR", "cache"), ("LARP_DATA_DIR", "data")] {
+            if std::env::var_os(var).is_none() {
+                cmd.env(var, root.join(sub));
+            }
+        }
+        if let Some(bin) = &bin {
+            for (var, sub) in [("LARP_DLSS_PATH", "dlss"), ("LARP_FSR_PATH", "fsr")] {
+                if std::env::var_os(var).is_none() {
+                    cmd.env(var, bin.join(sub));
+                }
+            }
+        }
+        cmd.current_dir(root);
+        let logs = root.join("logs");
+        if std::fs::create_dir_all(&logs).is_ok()
+            && let (Ok(out), Ok(err)) = (std::fs::File::create(logs.join("play.log")), std::fs::File::create(logs.join("play.log.err")))
+        {
+            cmd.stdout(out).stderr(err);
+        }
     }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
-        cmd.creation_flags(CREATE_NEW_CONSOLE);
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd.spawn().context("larp run not started")?;
     Ok(())
