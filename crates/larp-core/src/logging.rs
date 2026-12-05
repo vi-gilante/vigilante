@@ -111,9 +111,11 @@ impl std::io::Write for ProfileSink {
 /// and the milliseconds of preparing, copying and GPU time, the card's time by what ran, the
 /// pipeline, memory and compile reports) goes to `larp-profile-<UTC date and time>.log` in the
 /// folder of the running binary, so it can be sent as it is. The card's time by what ran
-/// (`LARP_CARD_TIMES`) is switched on for the run unless it was set. Returns the file's path.
+/// (`LARP_CARD_TIMES`) costs frame time (timestamps on every list, every Sleep call of the title
+/// wrapped), so it is switched on only by `LARP_PROFILE_LOG=full` or by setting `LARP_CARD_TIMES`
+/// itself. Returns the file's path.
 ///
-/// `LARP_PROFILE_LOG=0` turns it off. If the binary's folder cannot be written the file is made
+/// `LARP_PROFILE_LOG=0` turns it off, `full` adds the card's time by what ran. If the binary's folder cannot be written the file is made
 /// in the current folder instead. Call once, before the title starts, from a single thread.
 pub fn start_profile_file() -> Option<std::path::PathBuf> {
     if std::env::var("LARP_PROFILE_LOG").is_ok_and(|v| v.trim() == "0") {
@@ -126,7 +128,7 @@ pub fn start_profile_file() -> Option<std::path::PathBuf> {
         .flatten()
         .map(|dir| dir.join(&name))
         .find_map(|path| std::fs::File::create(&path).ok().map(|file| (path, file)))?;
-    if std::env::var_os("LARP_CARD_TIMES").is_none() {
+    if std::env::var_os("LARP_CARD_TIMES").is_none() && std::env::var("LARP_PROFILE_LOG").is_ok_and(|v| v.trim().eq_ignore_ascii_case("full")) {
         // SAFETY: called once at the start of a run, before the title's threads exist.
         unsafe { std::env::set_var("LARP_CARD_TIMES", "1") };
     }
