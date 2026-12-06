@@ -255,6 +255,17 @@ pub fn title_in(dir: &Path) -> Option<PathBuf> {
 /// Writes the profile into the live files and starts `larp run <title>
 /// --execute` in a console of its own. Returns once it has started.
 pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) -> Result<std::process::Child> {
+    launch_as(profile, title_exe, original, false)
+}
+
+/// `larp shaders precompile` with the profile's environment, in a console window of its own (its
+/// progress shows there): the recorded pipelines of earlier runs compiled before the game starts,
+/// so its start does not wait for them.
+pub fn prewarm(profile: &Profile, title_exe: &Path, original: Option<&[String]>) -> Result<std::process::Child> {
+    launch_as(profile, title_exe, original, true)
+}
+
+fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, prewarm: bool) -> Result<std::process::Child> {
     anyhow::ensure!(title_exe.is_file(), "the title is not there: {}", title_exe.display());
     let live = live_files(title_exe)?;
     apply(profile, &live)?;
@@ -263,6 +274,7 @@ pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) 
     // Started from the run command: its arguments as they were; else the plain run. Either way
     // the new process does not open the launcher again.
     match original {
+        _ if prewarm => cmd.args(["shaders", "precompile"]),
         Some(orig) => cmd.args(run_args(title_exe, orig, &[])),
         None => cmd.arg("run").arg(title_exe).arg("--execute"),
     };
@@ -304,7 +316,8 @@ pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) 
         if std::env::var_os("LARP_LIVE_FRAME_FILE").is_none() {
             cmd.env("LARP_LIVE_FRAME_FILE", logs.join("frames-live.csv"));
         }
-        if std::fs::create_dir_all(&logs).is_ok()
+        if !prewarm
+            && std::fs::create_dir_all(&logs).is_ok()
             && let (Ok(out), Ok(err)) = (std::fs::File::create(logs.join("play.log")), std::fs::File::create(logs.join("play.log.err")))
         {
             cmd.stdout(out).stderr(err);
@@ -314,7 +327,8 @@ pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) 
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
+        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+        cmd.creation_flags(if prewarm { CREATE_NEW_CONSOLE } else { CREATE_NO_WINDOW });
     }
     // The profile's own environment (the ADVANCED page) goes last, so it has the final word.
     for (k, v) in &profile.env {
