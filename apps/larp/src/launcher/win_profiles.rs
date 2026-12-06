@@ -42,7 +42,7 @@ pub(super) fn page_profiles(g: &mut G, ui: &mut Ui) {
     g.line(g.r(760, 150, 320, 30), g.f.bold, &p.name, theme::MARK, 0);
     let file = s.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let lines = [
-        format!("{} picture settings, {} start options, {} controls", p.settings.len(), p.menu.len(), p.controls.len()),
+        format!("{} picture settings, {} start options, {} controls, {} variables", p.settings.len(), p.menu.len(), p.controls.len(), p.env.len()),
         format!("Target: {console} \u{b7} {mode}"),
         format!("Upscaler: {}", ui.render_summary()),
         format!("File: profiles/{file}"),

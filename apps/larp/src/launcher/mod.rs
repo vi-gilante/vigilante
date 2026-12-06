@@ -8,6 +8,7 @@
 //! profile is and how it reaches `settings.ini`, the menu file and
 //! `controls.ini`, and `window.rs` for the window.
 
+mod envvars;
 mod layout;
 pub mod setup;
 #[cfg(windows)]
@@ -315,7 +316,23 @@ pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) 
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    cmd.spawn().context("larp run not started")
+    // The profile's own environment (the ADVANCED page) goes last, so it has the final word.
+    for (k, v) in &profile.env {
+        if k.starts_with("LARP_") && !v.trim().is_empty() {
+            cmd.env(k, v.trim());
+        }
+    }
+    // A launcher has no console, so its standard input is not a handle the child can take: give
+    // the game none. If Windows still refuses ("the request is not supported", os error 50) with
+    // the VIgilante folder as its folder, start it once more from the folder of larp.exe's own.
+    cmd.stdin(std::process::Stdio::null());
+    match cmd.spawn() {
+        Ok(child) => Ok(child),
+        Err(first) => {
+            let _ = cmd.current_dir(&bin);
+            cmd.spawn().with_context(|| format!("larp run not started: {first} (and again from {}: it failed too)", bin.display()))
+        }
+    }
 }
 
 /// The replacement shaders' folder when larp.exe is not in `bin`: `<home>\bin\shader-replace`,

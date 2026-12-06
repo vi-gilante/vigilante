@@ -46,6 +46,10 @@ pub(super) struct Ui {
     pub(super) installing: Option<String>,
     /// LAUNCH was pressed for downloads: start the game when they are done.
     pub(super) launch_after: bool,
+    /// The ADVANCED page: scroll, the filter text and whether only the set variables show.
+    pub(super) escroll: i32,
+    pub(super) efilter: String,
+    pub(super) eonly: bool,
 }
 
 thread_local! {

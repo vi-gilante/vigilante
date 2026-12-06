@@ -129,6 +129,8 @@ pub struct Profile {
     pub menu: BTreeMap<String, String>,
     /// `controls.ini` keys -> value (the known ones and any key binding).
     pub controls: BTreeMap<String, String>,
+    /// `LARP_*` environment variables the game is started with (the ADVANCED page).
+    pub env: BTreeMap<String, String>,
 }
 
 impl Profile {
@@ -174,7 +176,7 @@ impl Profile {
     pub fn to_text(&self) -> String {
         let mut out = String::from("; larp launcher profile: values that differ from the default\n[profile]\n");
         out.push_str(&format!("name = {}\n", one_line(&self.name)));
-        for (head, map) in [("settings", &self.settings), ("menu", &self.menu), ("controls", &self.controls)] {
+        for (head, map) in [("settings", &self.settings), ("menu", &self.menu), ("controls", &self.controls), ("env", &self.env)] {
             out.push_str(&format!("\n[{head}]\n"));
             for (k, v) in map {
                 out.push_str(&format!("{} = {}\n", one_line(k), one_line(v)));
@@ -212,6 +214,9 @@ impl Profile {
                 }
                 "controls" if !v.is_empty() => {
                     p.controls.insert(k.to_owned(), v.to_owned());
+                }
+                "env" if !v.is_empty() => {
+                    p.env.insert(k.to_owned(), v.to_owned());
                 }
                 _ => {}
             }
@@ -558,6 +563,16 @@ mod tests {
         keys.sort();
         keys.dedup();
         assert_eq!(keys.len(), STARTS.len());
+    }
+
+    #[test]
+    fn environment_variables_are_kept_in_the_profile() {
+        let mut p = Profile::new("debug");
+        p.env.insert("LARP_PROFILE_LOG".into(), "full".into());
+        p.env.insert("LARP_DEBUG_LIVE_STREAM_LOG_FRAME".into(), "1".into());
+        let back = Profile::from_text(&p.to_text(), "x");
+        assert_eq!(back.env, p.env);
+        assert_eq!(back, p);
     }
 
     #[test]

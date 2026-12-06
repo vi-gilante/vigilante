@@ -40,6 +40,8 @@ use super::theme::{self, Rgb};
 
 #[path = "win_actions.rs"]
 mod actions;
+#[path = "win_advanced.rs"]
+mod advanced;
 #[path = "win_chrome.rs"]
 mod chrome;
 #[path = "win_gfx.rs"]
@@ -65,6 +67,7 @@ mod startup;
 mod state;
 
 use actions::*;
+use advanced::*;
 use chrome::*;
 use gfx::*;
 use wheap::*;
@@ -107,8 +110,10 @@ enum Page {
     Settings,
     Profiles,
     Setup,
+    Advanced,
 }
-const PAGES: [(Page, &str); 4] = [(Page::Play, "PLAY"), (Page::Settings, "SETTINGS"), (Page::Profiles, "PROFILES"), (Page::Setup, "SETUP")];
+const PAGES: [(Page, &str); 5] =
+    [(Page::Play, "PLAY"), (Page::Settings, "SETTINGS"), (Page::Profiles, "PROFILES"), (Page::Setup, "SETUP"), (Page::Advanced, "ADVANCED")];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Action {
@@ -118,6 +123,8 @@ enum Action {
     Launch,
     Browse,
     ProfileCell,
+    /// The profile chip on the PLAY banner: the same drop-down.
+    ProfileChip,
     DisplayCell,
     CacheCell,
     TargetCell,
@@ -141,6 +148,14 @@ enum Action {
     CreateAll,
     Install(usize),
     InstallAll,
+    /// A row of the ADVANCED page (an index into the rows shown), its cross, and the tools.
+    EnvRow(usize),
+    EnvClear(usize),
+    EnvFilter,
+    EnvFilterClear,
+    EnvOnlySet,
+    EnvAdd,
+    EnvClearAll,
 }
 
 fn wide(s: &str) -> Vec<u16> {

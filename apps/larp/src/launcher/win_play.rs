@@ -32,8 +32,11 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     g.round(br, 12, None, Some(theme::BORDER));
     let name = ui.current().map_or("no profile".to_owned(), |s| s.profile.name.clone());
     let chip = g.r(bx + 60, by + bh - 62, 360, 36);
-    g.round(chip, 18, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
-    g.line(RECT { left: chip.left + g.s(18), ..chip }, g.f.body, &format!("Profile  {name}"), theme::MARK, 0);
+    let hot = g.hovered(Action::ProfileChip);
+    g.round(chip, 18, Some(if hot { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if hot { theme::MARK } else { theme::ACCENT_FROM }));
+    g.line(RECT { left: chip.left + g.s(18), right: chip.right - g.s(40), ..chip }, g.f.body, &format!("Profile  {name}"), theme::MARK, 0);
+    g.line(RECT { right: chip.right - g.s(16), ..chip }, g.f.small, "\u{25be}", theme::MARK, DT_RIGHT);
+    g.hit(chip, Action::ProfileChip);
 
     // About.
     let about = format!("VIgilante v{} | a launcher for larp, the Xbox Series compatibility layer for Windows | GPL-3.0", env!("CARGO_PKG_VERSION"));

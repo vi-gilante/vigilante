@@ -71,7 +71,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             });
         }
         Action::CacheCell | Action::Row(..) => {}
-        Action::ProfileCell => {
+        Action::ProfileCell | Action::ProfileChip => {
             let Some((r, names, cur)) = with_ui(|ui| (rect_of(ui, a), ui.profiles.iter().map(|s| s.profile.name.clone()).collect::<Vec<_>>(), ui.sel)) else { return };
             if let Some(n) = popup(hwnd, r, &names, cur) {
                 with_ui(|ui| {
@@ -132,6 +132,32 @@ pub(super) fn click(hwnd: HWND, a: Action) {
                 ui.sel = Some(n);
                 ui.note = None;
             });
+        }
+        Action::EnvRow(i) => edit_row(hwnd, i),
+        Action::EnvClear(i) => clear_row(i),
+        Action::EnvFilter => filter(hwnd),
+        Action::EnvFilterClear => {
+            with_ui(|ui| {
+                ui.efilter.clear();
+                ui.escroll = 0;
+            });
+        }
+        Action::EnvOnlySet => {
+            with_ui(|ui| {
+                ui.eonly = !ui.eonly;
+                ui.escroll = 0;
+            });
+        }
+        Action::EnvAdd => add_row(hwnd),
+        Action::EnvClearAll => {
+            if message(hwnd, "Put every variable of this profile back to unset?", "Clear all", 0x24) == 6 {
+                with_ui(|ui| {
+                    if let Some(sel) = ui.sel {
+                        ui.profiles[sel].profile.env.clear();
+                        ui.save_current();
+                    }
+                });
+            }
         }
         Action::New => new_profile(hwnd),
         Action::Rename => rename_profile(hwnd),
