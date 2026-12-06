@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 1.0.2 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 1.0.3 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -46,6 +46,11 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
   working set.
 - **AMD wave64 retry:** console wave64 compute programs the host's 64-lane form refuses are translated
   once more as for 32 lanes on cards that run both widths. Untested in play.
+- **Fewer periodic hitches (larp PR #464):** the 5-second resource sweep no longer drains the GPU, freed shadow memory
+  goes through the background reaper, and the ray-tracing structure copies use barriers on their own resources.
+- **Long-frame log:** the `slow frame:` line in the profile log starts at 50 ms and says where the frame's time went:
+  preparing submissions, waiting for the GPU, title memory copies, copy-back, plus draws, pipelines being made, compiles
+  and memory.
 - **Two mouse sensitivities:** `sensitivity` (normal view) and `aim_sensitivity` (while the aim button is held, the
   right mouse button by default), each 0.1 to 10 and independent. Both are sliders in F1 > Controls and drop-downs in the
   launcher's game options; without `aim_sensitivity` in `controls.ini` aiming uses `sensitivity`, as before. Reset
@@ -67,11 +72,11 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (1.0.2, NVIDIA)
+## Install (1.0.3, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `larp.exe`.
-2. Download `VIgilante-1.0.2-nvidia.zip` from the
-   [1.0.2 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.0.2) and replace
+2. Download `VIgilante-1.0.3-nvidia.zip` from the
+   [1.0.3 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.0.3) and replace
    `Larp\bin\larp.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
 3. Run `larp.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
