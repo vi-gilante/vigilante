@@ -45,6 +45,22 @@ pub(super) fn click(hwnd: HWND, a: Action) {
                 super::wsaves::click(hwnd, Action::SaveFetch);
             }
         }
+        Action::GpuChip => {
+            let Some((rect, gpus, pick)) = with_ui(|ui| (rect_of(ui, Action::GpuChip), ui.gpus.clone(), ui.gpu_pick.clone())) else { return };
+            let mut items = vec!["Automatic (Windows chooses)".to_owned()];
+            items.extend(gpus.iter().cloned());
+            let checked = if pick.is_empty() { 0 } else { gpus.iter().position(|g| *g == pick).map_or(0, |i| i + 1) };
+            let Some(n) = popup(hwnd, rect, &items, Some(checked)) else { return };
+            let chosen = if n == 0 { String::new() } else { items[n].clone() };
+            match super::super::set_gpu_choice(&chosen) {
+                Ok(()) => with_ui(|ui| {
+                    ui.gpu_pick = chosen.clone();
+                    let said = if chosen.is_empty() { "Graphics card: Windows chooses".to_owned() } else { format!("Graphics card: {chosen} (used at the next start)") };
+                    ui.say(&said, true);
+                }),
+                Err(e) => with_ui(|ui| ui.say(&format!("The graphics card was not saved: {e}"), false)),
+            };
+        }
         // SAFETY (both): our own window.
         Action::Minimize => unsafe {
             ShowWindow(hwnd, SW_MINIMIZE);

@@ -143,6 +143,7 @@ const PAGES: [(Page, &str); 6] = [
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Action {
     Tab(Page),
+    GpuChip,
     Minimize,
     Close,
     Launch,

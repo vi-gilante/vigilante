@@ -133,6 +133,24 @@ pub fn bin_dir() -> PathBuf {
 }
 
 /// The folders as chosen on the Setup page (see `setup::Paths`).
+/// The card the user chose in the title bar, kept in `launcher-gpu.txt` in the VIgilante home: the name
+/// of an adapter (empty is the card Windows prefers). A machine's choice, not a profile's.
+pub fn gpu_choice() -> String {
+    std::fs::read_to_string(paths().home.join("launcher-gpu.txt")).map(|t| t.trim().to_owned()).unwrap_or_default()
+}
+
+/// Saves the choice (empty removes it).
+pub fn set_gpu_choice(name: &str) -> std::io::Result<()> {
+    let file = paths().home.join("launcher-gpu.txt");
+    if name.trim().is_empty() {
+        return match std::fs::remove_file(&file) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
+    }
+    std::fs::write(file, format!("{}\n", name.trim()))
+}
+
 pub fn paths() -> setup::Paths {
     setup::Paths::load(&bin_dir())
 }
@@ -360,6 +378,11 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    // The card chosen in the title bar; the profile's environment below can still say otherwise.
+    let gpu = gpu_choice();
+    if !gpu.is_empty() {
+        cmd.env("VIGILANTE_GPU", &gpu);
     }
     // The profile's own environment (the ADVANCED page) goes last, so it has the final word.
     for (k, v) in &profile.env {

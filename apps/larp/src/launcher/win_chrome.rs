@@ -60,14 +60,18 @@ fn top_bar(g: &mut G, ui: &Ui) {
         g.hit(r, Action::Tab(*page));
     }
     // The GPU chip, then minimise and close.
-    let cw = (g.width(g.f.small, &ui.gpu) + 40).min(250);
+    let shown = if ui.gpu_pick.is_empty() { ui.gpu.clone() } else { ui.gpu_pick.clone() };
+    let cw = (g.width(g.f.small, &shown) + 60).min(290);
     let chip = g.r(W - 100 - cw - 12, 14, cw, 30);
     g.round(chip, 15, Some(theme::BACKGROUND), Some(theme::BORDER));
     let dot = RECT { left: chip.left + g.s(12), top: chip.top + g.s(11), right: chip.left + g.s(20), bottom: chip.top + g.s(19) };
     g.round(dot, 4, Some(theme::NOW), None);
     // The font sits a little low in its line: lift the text so it is centred beside the dot.
-    let label = RECT { left: chip.left + g.s(28), top: chip.top + g.s(1), right: chip.right - g.s(10), bottom: chip.bottom + g.s(1) };
-    g.line(label, g.f.small, &ui.gpu, theme::TEXT, 0);
+    let label = RECT { left: chip.left + g.s(28), top: chip.top + g.s(1), right: chip.right - g.s(26), bottom: chip.bottom + g.s(1) };
+    g.line(label, g.f.small, &shown, theme::TEXT, 0);
+    let caret = RECT { left: chip.right - g.s(24), top: chip.top + g.s(1), right: chip.right - g.s(8), bottom: chip.bottom + g.s(1) };
+    g.line(caret, g.f.small, "\u{25be}", theme::DIM, DT_CENTER);
+    g.hit(chip, Action::GpuChip);
     for (n, (label, a)) in [("\u{2013}", Action::Minimize), ("\u{d7}", Action::Close)].iter().enumerate() {
         let r = g.r(W - 100 + n as i32 * 50, 3, 50, TOP - 3);
         if g.hovered(*a) {

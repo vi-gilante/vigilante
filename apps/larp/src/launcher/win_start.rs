@@ -37,6 +37,36 @@ fn gpu_name() -> String {
     best.unwrap_or_else(|| "GPU unknown".to_owned())
 }
 
+/// Every display adapter's name from the driver's registry class (the integrated one too), once each.
+fn gpu_list() -> Vec<String> {
+    let b = char::from(92u8);
+    let mut names: Vec<String> = Vec::new();
+    for n in 0..10 {
+        let key = wide(&format!("SYSTEM{b}CurrentControlSet{b}Control{b}Class{b}{{4d36e968-e325-11ce-bfc1-08002be10318}}{b}{n:04}"));
+        let value = wide("DriverDesc");
+        let mut hkey = null_mut();
+        // SAFETY: zero-ended names and a buffer that live through the calls.
+        let name = unsafe {
+            if RegOpenKeyExW(HKEY_LOCAL_MACHINE, key.as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
+                continue;
+            }
+            let mut buf = [0u16; 256];
+            let mut size = (buf.len() * 2) as u32;
+            let mut ty = 0u32;
+            let r = RegQueryValueExW(hkey, value.as_ptr(), null(), &mut ty, buf.as_mut_ptr().cast(), &mut size);
+            RegCloseKey(hkey);
+            if r != 0 {
+                continue;
+            }
+            String::from_utf16_lossy(&buf[..(size as usize / 2).min(buf.len())]).trim_end_matches(char::from(0u8)).to_owned()
+        };
+        if !name.is_empty() && !name.contains("Basic") && !name.contains("Remote") && !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
+}
+
 /// What the cache folder holds, looked at to a small depth and count.
 fn cache_status() -> String {
     let Ok(cfg) = larp_core::Config::load() else { return "Unknown \u{b7} no cache folder".to_owned() };
@@ -166,6 +196,8 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             sel: None,
             title: String::new(),
             gpu: gpu_name(),
+            gpus: gpu_list(),
+            gpu_pick: super::super::gpu_choice(),
             cache: cache_status(),
             note: None,
             banner: None,

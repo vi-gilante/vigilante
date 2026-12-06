@@ -9,6 +9,8 @@ use anyhow::{Context, Result, bail};
 
 /// The AmericasLauncher save list (GitHub contents API of its `saves` folder).
 pub const LIST_URL: &str = "https://api.github.com/repos/isaac-btw/AmericasLauncher/contents/saves";
+/// The same archives kept as the assets of the `saves-library` release of VIgilante's own repository: tried first.
+pub const OWN_LIST_URL: &str = "https://git.gtahub.st/api/v1/repos/johnders/VIgilante/releases/tags/saves-library";
 
 /// The saves folder under `data`: `<title id>/saves` of the current title when it is known, else
 /// the newest `<id>/saves` there is. With a title id and no folder yet, where it will be.
@@ -242,7 +244,39 @@ pub fn parse_list(json: &str) -> Vec<(String, String)> {
         None
     }
     // Entries are flat objects; split on the object boundary.
-    json.split("},").filter_map(|o| Some((field(o, "name")?, field(o, "download_url")?))).filter(|(n, u)| n.to_lowercase().ends_with(".zip") && u.starts_with("https://")).collect()
+    // GitHub gives `download_url` with the file name as it is, not encoded ("%100 Story.zip"), which curl rejects:
+    // the folder part is kept and the name is encoded here.
+    // A release lists its files under "assets"; the release's own fields before them are not entries.
+    let json = json.split_once("\"assets\":[").map_or(json, |(_, assets)| assets);
+    json.split("},")
+        .filter_map(|o| {
+            let name = field(o, "name")?;
+            // A release asset (Gitea) has a link that needs no change; a GitHub file's has to be encoded.
+            let url = match field(o, "browser_download_url") {
+                Some(u) => u,
+                None => {
+                    let u = field(o, "download_url")?;
+                    let folder = u.rfind('/').map_or(u.as_str(), |i| &u[..=i]);
+                    format!("{folder}{}", encode_name(&name))
+                }
+            };
+            Some((name, url))
+        })
+        .filter(|(n, u)| n.to_lowercase().ends_with(".zip") && u.starts_with("https://"))
+        .collect()
+}
+
+/// A file name as one URL path segment: letters, digits and `-_.~` as they are, every other byte as %XX.
+fn encode_name(name: &str) -> String {
+    let mut out = String::new();
+    for b in name.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
 }
 
 /// Downloads `url` to `to` with curl.exe.
@@ -261,13 +295,19 @@ pub fn download(url: &str, to: &Path) -> Result<()> {
 
 /// The save list as `(name, url)`.
 pub fn fetch_list() -> Result<Vec<(String, String)>> {
-    let out = quiet(Command::new(if cfg!(windows) { "curl.exe" } else { "curl" }).args(["--silent", "--show-error", "--fail", "--location", "--connect-timeout", "15", "--max-time", "30", "--header", "User-Agent: VIgilante", LIST_URL]))
-        .output()
-        .context("curl.exe is not available")?;
-    if !out.status.success() {
-        bail!("the list could not be fetched: {}", String::from_utf8_lossy(&out.stderr).trim());
+    let get = |url: &str| -> Result<Vec<(String, String)>> {
+        let out = quiet(Command::new(if cfg!(windows) { "curl.exe" } else { "curl" }).args(["--silent", "--show-error", "--fail", "--location", "--connect-timeout", "15", "--max-time", "30", "--header", "User-Agent: VIgilante", url]))
+            .output()
+            .context("curl.exe is not available")?;
+        if !out.status.success() {
+            bail!("the list could not be fetched: {}", String::from_utf8_lossy(&out.stderr).trim());
+        }
+        Ok(parse_list(&String::from_utf8_lossy(&out.stdout)))
+    };
+    match get(OWN_LIST_URL) {
+        Ok(list) if !list.is_empty() => Ok(list),
+        _ => get(LIST_URL),
     }
-    Ok(parse_list(&String::from_utf8_lossy(&out.stdout)))
 }
 
 #[cfg(test)]
@@ -355,9 +395,16 @@ mod tests {
 
     #[test]
     fn the_list_reads_zip_entries() {
-        let j = r#"[{"name":"%100 Story.zip","type":"file","download_url":"https://raw.example/saves/%25100%20Story.zip"},{"name":"README.md","type":"file","download_url":"https://raw.example/README.md"},{"name":"A é.zip","download_url":"https://raw.example/a.zip"}]"#;
+        let j = r#"[{"name":"%100 Story.zip","type":"file","download_url":"https://raw.example/saves/%100 Story.zip"},{"name":"README.md","type":"file","download_url":"https://raw.example/README.md"},{"name":"A é.zip","download_url":"https://raw.example/a.zip"}]"#;
         let l = parse_list(j);
-        assert_eq!(l, vec![("%100 Story.zip".to_owned(), "https://raw.example/saves/%25100%20Story.zip".to_owned()), ("A \u{e9}.zip".to_owned(), "https://raw.example/a.zip".to_owned())]);
+        assert_eq!(l, vec![("%100 Story.zip".to_owned(), "https://raw.example/saves/%25100%20Story.zip".to_owned()), ("A \u{e9}.zip".to_owned(), "https://raw.example/A%20%C3%A9.zip".to_owned())]);
+    }
+
+    #[test]
+    fn a_release_assets_link_is_used_as_it_is() {
+        let j = r#"{"id":9,"tag_name":"saves-library","name":"Save library","assets":[{"id":1,"name":"%100 Story.zip","size":3,"browser_download_url":"https://git.example/attachments/abc"},{"id":2,"name":"notes.txt","browser_download_url":"https://git.example/attachments/def"}]}"#;
+        let l = parse_list(j);
+        assert_eq!(l, vec![("%100 Story.zip".to_owned(), "https://git.example/attachments/abc".to_owned())]);
     }
 
     #[test]

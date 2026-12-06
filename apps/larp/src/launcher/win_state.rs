@@ -29,6 +29,9 @@ pub(super) struct Ui {
     pub(super) sel: Option<usize>,
     pub(super) title: String,
     pub(super) gpu: String,
+    /// Every display adapter the system lists, and the one chosen in the title bar (empty: Windows picks).
+    pub(super) gpus: Vec<String>,
+    pub(super) gpu_pick: String,
     pub(super) cache: String,
     pub(super) note: Option<(String, bool)>,
     pub(super) banner: Option<(i32, i32, Vec<u32>)>,
