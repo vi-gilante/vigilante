@@ -418,9 +418,22 @@ pub fn file_stem(name: &str) -> String {
 /// version changes (an update replaces them), so a change to one is kept only until then: copy it
 /// first (Duplicate).
 pub const SHIPPED: &[&str] = &[
-    include_str!("default-profiles/series-s-medium.ini"),
-    include_str!("default-profiles/series-x-high.ini"),
+    include_str!("default-profiles/series-x-1440p-high.ini"),
+    include_str!("default-profiles/series-x-1440p-mid.ini"),
+    include_str!("default-profiles/series-x-1440p-low.ini"),
+    include_str!("default-profiles/series-x-1080p-high.ini"),
+    include_str!("default-profiles/series-x-1080p-mid.ini"),
+    include_str!("default-profiles/series-x-1080p-low.ini"),
+    include_str!("default-profiles/series-s-1080p-high.ini"),
+    include_str!("default-profiles/series-s-1080p-mid.ini"),
+    include_str!("default-profiles/series-s-1080p-low.ini"),
+    include_str!("default-profiles/series-s-720p-high.ini"),
+    include_str!("default-profiles/series-s-720p-mid.ini"),
+    include_str!("default-profiles/series-s-720p-low.ini"),
 ];
+
+/// Default profiles of earlier versions, taken away at the update that stops shipping them.
+const RETIRED: &[&str] = &["Default - Series S Medium 1080p-1440p", "Default - Series X High 1440p"];
 
 /// The note kept in the profiles folder: the launcher version that wrote the shipped profiles.
 const SHIPPED_MARK: &str = ".shipped-version";
@@ -538,6 +551,9 @@ impl ProfileStore {
             }
         }
         if !current {
+            for name in RETIRED {
+                let _ = std::fs::remove_file(self.path_for(name));
+            }
             let _ = std::fs::write(&mark, version);
         }
         written
@@ -696,13 +712,18 @@ mod tests {
     #[test]
     fn shipped_profiles_are_read_whole_and_replaced_once_per_version() {
         let all = shipped();
-        assert_eq!(all.len(), 2);
+        assert_eq!(all.len(), 12);
+        assert_eq!(all.iter().filter(|p| p.menu.get("console").map(String::as_str) == Some("series-s")).count(), 6);
         assert!(all.iter().all(|p| p.name.starts_with("Default - ") && p.env.get("VIGILANTE_PREMAKE_DRAWN").map(String::as_str) == Some("1") && p.env.get("VIGILANTE_SKIP_INTRO").map(String::as_str) == Some("1")));
-        let s = all.iter().find(|p| p.menu.get("console").map(String::as_str) == Some("series-s")).unwrap();
-        assert_eq!(s.settings.get("resolution").map(String::as_str), Some("2560x1440"));
+        let by = |n: &str| all.iter().find(|p| p.name == n).unwrap_or_else(|| panic!("{n}"));
+        let s = by("Default - Series S - 720p - Low");
+        assert_eq!(s.settings.get("resolution").map(String::as_str), Some("1280x720"));
+        assert_eq!(s.settings.get("upscaler_mode").map(String::as_str), Some("performance"));
+        assert_eq!(s.menu.get("stream_budget").map(String::as_str), Some("2000"));
         assert_eq!(s.menu.get("card_budget").map(String::as_str), Some("12288"));
-        let x = all.iter().find(|p| p.menu.get("console").map(String::as_str) == Some("series-x")).unwrap();
+        let x = by("Default - Series X - 1440p - High");
         assert_eq!(x.settings.get("frame_rate").map(String::as_str), Some("60"));
+        assert_eq!(x.settings.get("upscaler_mode").map(String::as_str), Some("quality"));
         // The texts are what the launcher itself would write.
         for p in &all {
             assert_eq!(&Profile::from_text(&p.to_text(), "x"), p);
@@ -710,8 +731,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("larp-shipped-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let store = ProfileStore::new(&dir);
-        assert_eq!(store.install_shipped("1.2.1"), 2);
-        assert_eq!(store.list().len(), 2);
+        assert_eq!(store.install_shipped("1.2.1"), 12);
+        assert_eq!(store.list().len(), 12);
         assert!(store.list().iter().all(|s| is_shipped(&s.path)));
         // A change of the user's stays within the same version...
         let mut first = store.list().remove(0);
@@ -721,10 +742,15 @@ mod tests {
         assert_eq!(store.list().iter().find(|s| s.path == first.path).unwrap().profile.settings.get("frame_rate").map(String::as_str), Some("30"));
         // ...and an update puts the shipped ones back, leaving the user's own copy.
         let copy = store.duplicate(&first).unwrap();
+        let retired = dir.join(format!("{}.ini", file_stem(RETIRED[0])));
+        std::fs::write(&retired, "[profile]
+name = old
+").unwrap();
         assert!(!is_shipped(&copy.path));
-        assert_eq!(store.install_shipped("1.3.1"), 2);
+        assert_eq!(store.install_shipped("1.3.1"), 12);
         let again = store.list();
-        assert_eq!(again.len(), 3);
+        assert_eq!(again.len(), 13);
+        assert!(!retired.exists(), "an earlier Default profile is taken away at the update");
         assert_ne!(again.iter().find(|s| s.path == first.path).unwrap().profile.settings.get("frame_rate").map(String::as_str), Some("30"));
         assert_eq!(again.iter().find(|s| s.path == copy.path).unwrap().profile.settings.get("frame_rate").map(String::as_str), Some("30"));
         let _ = std::fs::remove_dir_all(&dir);
