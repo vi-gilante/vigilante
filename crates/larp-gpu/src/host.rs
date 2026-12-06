@@ -1848,6 +1848,49 @@ pub(crate) fn windows_pipeline_identity(adapter: &IDXGIAdapter3, pix: bool) -> O
     adapter_identity(&desc, &name.adapterDevicePath, driver, pix)
 }
 
+/// The card the user chose (`LARP_GPU`, the launcher's GPU option): `nvidia`, `amd` or `intel` (by vendor),
+/// `#2` (the adapter at that place in the list, from 1), or a part of its name (`4070`). The adapters found are
+/// logged, so a run says what it could pick. Unset, or nothing matching (a warning says so), is `None`: the
+/// card Windows prefers is used, as before.
+fn chosen_adapter(factory: &IDXGIFactory6) -> Option<IDXGIAdapter1> {
+    let want = std::env::var("LARP_GPU").ok().map(|v| v.trim().to_ascii_lowercase()).filter(|v| !v.is_empty() && v != "auto");
+    let mut found: Vec<(IDXGIAdapter1, String, u32)> = Vec::new();
+    for n in 0.. {
+        // SAFETY: the factory's own list, ended by its error.
+        let Ok(adapter) = (unsafe { factory.EnumAdapters1(n) }) else { break };
+        // SAFETY: a description of this adapter.
+        let Ok(desc) = (unsafe { adapter.GetDesc1() }) else { continue };
+        if desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0 {
+            continue;
+        }
+        let len = desc.Description.iter().position(|&c| c == 0).unwrap_or(desc.Description.len());
+        found.push((adapter, String::from_utf16_lossy(&desc.Description[..len]), desc.VendorId));
+    }
+    for (n, (_, name, vendor)) in found.iter().enumerate() {
+        tracing::info!(place = n + 1, adapter = %name, vendor = format_args!("{vendor:#06x}"), "host device: adapter found");
+    }
+    let want = want?;
+    let by_place = want.strip_prefix('#').and_then(|n| n.parse::<usize>().ok());
+    let pick = found.iter().position(|(_, name, vendor)| match (by_place, want.as_str()) {
+        (Some(_), _) => false,
+        (None, "nvidia") => *vendor == 0x10DE,
+        (None, "amd") => *vendor == 0x1002,
+        (None, "intel") => *vendor == 0x8086,
+        (None, text) => name.to_ascii_lowercase().contains(text),
+    });
+    let pick = pick.or_else(|| by_place.and_then(|n| n.checked_sub(1)).filter(|&i| i < found.len()));
+    match pick {
+        Some(i) => {
+            tracing::info!(adapter = %found[i].1, asked = %want, "host device: the adapter asked for (LARP_GPU)");
+            Some(found.swap_remove(i).0)
+        }
+        None => {
+            tracing::warn!(asked = %want, "host device: no adapter matches LARP_GPU; the one Windows prefers is used");
+            None
+        }
+    }
+}
+
 fn adapter_identity(desc: &DXGI_ADAPTER_DESC1, name: &[u16], driver: u64, pix: bool) -> Option<WindowsIdentity> {
     if desc.Flags & (DXGI_ADAPTER_FLAG_SOFTWARE.0 | DXGI_ADAPTER_FLAG_REMOTE.0) as u32 != 0
         || desc.VendorId == 0
@@ -1947,9 +1990,11 @@ fn create() -> windows::core::Result<Host> {
         let pix = native
             && (crate::pix::capturing() || GetModuleHandleW(w!("WinPixGpuCapturer.dll")).is_ok());
         let preferred = match CreateDXGIFactory1::<IDXGIFactory6>() {
-            Ok(factory) => factory
-                .EnumAdapterByGpuPreference::<IDXGIAdapter1>(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE)
-                .ok(),
+            Ok(factory) => chosen_adapter(&factory).or_else(|| {
+                factory
+                    .EnumAdapterByGpuPreference::<IDXGIAdapter1>(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE)
+                    .ok()
+            }),
             Err(_) => None,
         };
         let mut device: Option<ID3D12Device> = None;

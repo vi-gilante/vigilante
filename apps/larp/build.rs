@@ -39,8 +39,36 @@ fn main() {
         // its first use, after `agility::choose` set it in `main`.
         println!("cargo:rustc-link-arg-bins=/DELAYLOAD:d3d12.dll");
         println!("cargo:rustc-link-arg-bins=delayimp.lib");
+        icon();
     }
     replacements();
+}
+
+/// Puts `assets/vigilante.ico` into the program as icon resource 1: the file's icon in Explorer, the
+/// taskbar and the title bar. `rc.exe` of the newest Windows Kit makes the resource; if there is none the
+/// program is built without an icon (a warning says so).
+fn icon() {
+    println!("cargo:rerun-if-changed=assets/vigilante.ico");
+    println!("cargo:rerun-if-changed=assets/vigilante.rc");
+    let kits = Path::new(r"C:\Program Files (x86)\Windows Kits\10\bin");
+    let mut found: Vec<PathBuf> = std::fs::read_dir(kits)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|version| version.path().join("x64").join("rc.exe"))
+        .filter(|exe| exe.is_file())
+        .collect();
+    found.sort();
+    let Some(rc) = found.pop() else {
+        println!("cargo:warning=rc.exe was not found: the program is built without its icon");
+        return;
+    };
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR")).join("vigilante.res");
+    let status = Command::new(rc).arg("/nologo").arg("/fo").arg(&out).arg("assets/vigilante.rc").status();
+    match status {
+        Ok(s) if s.success() => println!("cargo:rustc-link-arg-bins={}", out.display()),
+        _ => println!("cargo:warning=rc.exe failed: the program is built without its icon"),
+    }
 }
 
 /// A replacement's stage names and dxc's target profiles.

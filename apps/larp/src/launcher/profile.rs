@@ -98,6 +98,13 @@ pub const STARTS: &[Start] = &[
         store: Store::Menu,
         values: &[("", "default"), ("4096", "4096 MB"), ("6144", "6144 MB"), ("8192", "8192 MB"), ("10240", "10240 MB"), ("12288", "12288 MB")],
     },
+    Start {
+        key: "gpu",
+        label: "Graphics card",
+        about: "Which card the game runs on. Default is the one Windows prefers, which on some machines is the integrated one. Same as LARP_GPU; the log lists the cards found (a part of a card name or #2 for the second one can be set on the ADVANCED page).",
+        store: Store::Menu,
+        values: &[("", "default"), ("nvidia", "NVIDIA"), ("amd", "AMD"), ("intel", "Intel")],
+    },
     Start { key: "vehicle_auto_center", label: "Vehicle auto-centre", about: "Centre the steering when the mouse is idle in a vehicle.", store: Store::Controls, values: ON_OFF },
     Start {
         key: "sensitivity",
