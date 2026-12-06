@@ -476,6 +476,17 @@ impl ProfileStore {
         Ok(Stored { profile, path })
     }
 
+    /// A profile read from exported text, kept under a free name (the file's own name, or
+    /// `fallback`, with a number added if taken). Text with nothing of a profile in it is refused.
+    pub fn import_text(&self, text: &str, fallback: &str) -> io::Result<Stored> {
+        let mut profile = Profile::from_text(text, fallback);
+        if profile.settings.is_empty() && profile.menu.is_empty() && profile.controls.is_empty() && profile.env.is_empty() && !text.contains("[profile]") {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "that file is not a VIgilante profile"));
+        }
+        profile.name = self.free_name(&profile.name);
+        self.create(profile)
+    }
+
     /// The profile under a new name, its file renamed to match.
     pub fn rename(&self, from: &Stored, to: &str) -> io::Result<Stored> {
         let to = to.trim();
@@ -686,6 +697,22 @@ mod tests {
         assert_eq!(store.list().len(), 2);
         assert_eq!(store.free_name("Low copy"), "Low copy 3");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn exported_profiles_import_under_a_free_name_with_their_variables() {
+        let store = ProfileStore::new(temp("import"));
+        let mut p = Profile::new("Fast");
+        p.env.insert("LARP_PERF_OVERLAY".into(), "1".into());
+        let a = store.create(p.clone()).unwrap();
+        let text = std::fs::read_to_string(&a.path).unwrap();
+        let b = store.import_text(&text, "x").unwrap();
+        assert_eq!(b.profile.name, "Fast 2");
+        assert_eq!(b.profile.env.get("LARP_PERF_OVERLAY").map(String::as_str), Some("1"));
+        assert!(store.import_text("hello world", "x").is_err());
+        assert_eq!(store.import_text("[settings]
+foo = 1
+", "Bare").unwrap().profile.name, "Bare");
     }
 
     #[test]

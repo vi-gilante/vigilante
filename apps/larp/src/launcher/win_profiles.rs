@@ -31,6 +31,8 @@ pub(super) fn page_profiles(g: &mut G, ui: &mut Ui) {
     g.button(g.r(500, 166, 210, 46), "Rename", Action::Rename, false, has);
     g.button(g.r(500, 222, 210, 46), "Duplicate", Action::Duplicate, false, has);
     g.button(g.r(500, 278, 210, 46), "Delete", Action::Delete, false, has);
+    g.button(g.r(500, 334, 210, 46), "Import…", Action::Import, false, true);
+    g.button(g.r(500, 390, 210, 46), "Export…", Action::Export, false, has);
     g.round(g.r(740, 110, W - 28 - 740, 214), 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
     let Some(s) = ui.current() else {
         g.line(g.r(760, 124, 300, 26), g.f.small, "No profile yet. Make one with New.", theme::DIM, 0);

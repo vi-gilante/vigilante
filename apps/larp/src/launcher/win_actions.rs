@@ -152,6 +152,8 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::New => new_profile(hwnd),
         Action::Rename => rename_profile(hwnd),
         Action::Duplicate => duplicate_profile(),
+        Action::Export => export_profile(hwnd),
+        Action::Import => import_profile(hwnd),
         Action::Delete => delete_profile(hwnd),
     }
 }
@@ -204,6 +206,56 @@ fn duplicate_profile() {
             }
             Err(e) => ui.say(&format!("Not duplicated: {e}"), false),
         }
+    });
+}
+
+/// A file chosen (or named, if `save`) in the system dialog.
+fn pick_file(hwnd: HWND, save: bool, filter: &str, name: &str) -> Option<std::path::PathBuf> {
+    let z = char::from(0u8);
+    let mut file = vec![0u16; 1024];
+    for (i, c) in name.encode_utf16().take(1000).enumerate() {
+        file[i] = c;
+    }
+    let filter: Vec<u16> = format!("{filter}{z}All files{z}*.*{z}{z}").encode_utf16().collect();
+    let ext = wide("ini");
+    // SAFETY: the struct and the buffers live through the call.
+    let ok = unsafe {
+        let mut ofn: OPENFILENAMEW = std::mem::zeroed();
+        ofn.lStructSize = size_of::<OPENFILENAMEW>() as u32;
+        ofn.hwndOwner = hwnd;
+        ofn.lpstrFilter = filter.as_ptr();
+        ofn.lpstrFile = file.as_mut_ptr();
+        ofn.nMaxFile = file.len() as u32;
+        ofn.lpstrDefExt = ext.as_ptr();
+        // OFN_NOCHANGEDIR, plus OVERWRITEPROMPT | PATHMUSTEXIST, or FILEMUSTEXIST | PATHMUSTEXIST
+        ofn.Flags = 0x8 | if save { 0x2 | 0x800 } else { 0x1000 | 0x800 };
+        if save { GetSaveFileNameW(&mut ofn) != 0 } else { GetOpenFileNameW(&mut ofn) != 0 }
+    };
+    let end = file.iter().position(|&c| c == 0).unwrap_or(file.len());
+    ok.then(|| std::path::PathBuf::from(String::from_utf16_lossy(&file[..end])))
+}
+
+/// Writes the selected profile (picture settings, start options, controls and LARP_ variables) to a file.
+fn export_profile(hwnd: HWND) {
+    let Some(Some(cur)) = with_ui(|ui| ui.current().cloned()) else { return };
+    let Some(to) = pick_file(hwnd, true, "VIgilante profile *.ini", &format!("{}.ini", super::super::profile::file_stem(&cur.profile.name))) else { return };
+    with_ui(|ui| match std::fs::write(&to, cur.profile.to_text()) {
+        Ok(()) => ui.say(&format!("Exported to {}", to.display()), true),
+        Err(e) => ui.say(&format!("Not exported: {e}"), false),
+    });
+}
+
+/// Adds a profile from an exported file, under a free name.
+fn import_profile(hwnd: HWND) {
+    let Some(from) = pick_file(hwnd, false, "VIgilante profile *.ini", "") else { return };
+    let fallback = from.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Imported".into());
+    with_ui(|ui| match std::fs::read_to_string(&from).map_err(Into::into).and_then(|t: String| ui.store.import_text(&t, &fallback)) {
+        Ok(s) => {
+            let name = s.profile.name.clone();
+            ui.reload(Some(&name));
+            ui.say(&format!("Imported as \"{name}\""), true);
+        }
+        Err(e) => ui.say(&format!("Not imported: {e}"), false),
     });
 }
 
