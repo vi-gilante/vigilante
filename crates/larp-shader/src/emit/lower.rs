@@ -5031,6 +5031,15 @@ impl<'a> Lower<'a> {
         }
         let m = self.s.m.bin(c, Bin::Mul, a, b);
         let zero = self.s.m.f32(0);
+        // `LARP_LEGACY_MIN=1` (off; from Darner): `min(|a|, |b|) == 0` is the same test as `a == 0 || b == 0`
+        // (a host's minimum of a number and no number is the number), in one compare; Mesa's NIR folds exactly
+        // this form into one `v_mul_dx9_zero_f32`. The zero chosen is +0 either way.
+        if crate::emit::shader_opt() & crate::emit::bitcode_opt_legacy_min() != 0 {
+            let (fa, fb) = (self.unary(6, a), self.unary(6, b));
+            let least = self.binary(36, fa, fb);
+            let z = self.s.m.cmp(c, pred::OEQ, least, zero);
+            return self.s.m.select(c, z, zero, m);
+        }
         let az = self.s.m.cmp(c, pred::OEQ, a, zero);
         let bz = self.s.m.cmp(c, pred::OEQ, b, zero);
         let z = self.s.m.bin(c, Bin::Or, az, bz);

@@ -197,7 +197,13 @@ pub fn shader_opt() -> u32 {
         parse_shader_opt(std::env::var("LARP_SHADER_OPT").ok().as_deref())
             | parse_licm(std::env::var("LARP_LICM").ok().as_deref())
             | if std::env::var("LARP_MOVREL_WATERFALL").is_ok_and(|v| v.trim() == "1") { bitcode::opt::MOVREL } else { 0 }
+            | if std::env::var("LARP_LEGACY_MIN").is_ok_and(|v| v.trim() == "1") { bitcode::opt::LEGACY_MIN } else { 0 }
     })
+}
+
+/// The bit of [`shader_opt`] that asks for `LARP_LEGACY_MIN` (`lower.rs`).
+pub(crate) fn bitcode_opt_legacy_min() -> u32 {
+    bitcode::opt::LEGACY_MIN
 }
 
 /// The bit of [`shader_opt`] that asks for `LARP_MOVREL_WATERFALL` (`resource.rs`).

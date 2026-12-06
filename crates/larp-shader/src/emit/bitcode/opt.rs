@@ -79,7 +79,10 @@ pub const LICM_HANDLES: u32 = 1 << 11;
 /// (`resource.rs`, `LARP_MOVREL_WATERFALL=1`). A bit here so the shader cache keys it with the rest.
 pub const MOVREL: u32 = 1 << 12;
 /// The opt-in bits: asked for with `LARP_LICM` or `LARP_MOVREL_WATERFALL`, or in `LARP_SHADER_OPT` by number.
-pub const OPT_IN: u32 = LICM | LICM_CBUF | LICM_HANDLES | MOVREL;
+pub const OPT_IN: u32 = LICM | LICM_CBUF | LICM_HANDLES | MOVREL | LEGACY_MIN;
+/// Not a pass over the module: a legacy product (`v_mul_legacy_f32`, 0 times anything is 0) tests
+/// `min(|a|, |b|) == 0` with one compare instead of two and an or (`lower.rs`, `LARP_LEGACY_MIN=1`; from Darner).
+pub const LEGACY_MIN: u32 = 1 << 13;
 /// The passes over the module.
 pub const MODULE: u32 = DEAD | FOLD | REUSE | FACTS | LOADS | FIXED;
 /// Every pass.
