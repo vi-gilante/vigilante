@@ -1,8 +1,8 @@
 //! Updating the launcher (vigilante.exe) from the project's releases. Asked for with a button, and
 //! the download is only made after a yes. Nothing runs by itself.
 //!
-//! The newest release is read from the Gitea API; its zip is downloaded with the `curl.exe`
-//! Windows ships and `vigilante.exe` is taken out with `tar.exe` (a release before 2.0.0 has `larp.exe`). The
+//! The newest release is read from the Gitea API; its zip is downloaded with `http.rs` (WinHTTP, built in)
+//! and `vigilante.exe` is taken out with `tar.exe` (a release before 2.0.0 has `larp.exe`). The
 //! running exe cannot be overwritten but can be renamed: it becomes `<name>.old` (removed at the next start) and the
 //! new one takes its place. When it is done the launcher starts the new one with the same arguments
 //! and ends ([`relaunch`]).
@@ -76,29 +76,10 @@ fn quiet(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
-/// The curl to run: on Windows the one in System32 by its full path, so the search of PATH (where a
-/// mapped or offline entry can fail the spawn with "The request is not supported") is not needed.
-pub(crate) fn curl() -> std::path::PathBuf {
-    if cfg!(windows) {
-        if let Some(root) = std::env::var_os("SystemRoot") {
-            let p = std::path::Path::new(&root).join("System32").join("curl.exe");
-            if p.is_file() {
-                return p;
-            }
-        }
-        "curl.exe".into()
-    } else {
-        "curl".into()
-    }
-}
-
 /// The newest release.
 pub fn latest() -> Result<Release> {
-    let out = quiet(Command::new(curl()).args(["--silent", "--show-error", "--fail", "--location", "--connect-timeout", "15", "--max-time", "30", "--retry", "2", "--retry-delay", "2", "--retry-all-errors", API])).output().context("curl.exe is not available")?;
-    if !out.status.success() {
-        bail!("could not reach the releases: {}", String::from_utf8_lossy(&out.stderr).trim());
-    }
-    parse_release(&String::from_utf8_lossy(&out.stdout))
+    let body = super::http::get(API, 30).context("could not reach the releases")?;
+    parse_release(&String::from_utf8_lossy(&body))
 }
 
 /// Downloads the release and puts its `larp.exe` in place of `exe`, keeping the old one beside it
@@ -112,27 +93,7 @@ pub fn install(r: &Release, exe: &Path, progress: &Progress) -> Result<()> {
     std::fs::create_dir_all(&work)?;
     let result = (|| {
         let zip = work.join("release.zip");
-        // curl runs on its own while the size of the file it writes is watched: the update box shows it.
-        let mut child = quiet(Command::new(curl()).args(["--silent", "--show-error", "--fail", "--location", "--retry", "2", "--connect-timeout", "20", "--output"]).arg(&zip).arg(&r.url))
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::piped())
-            .spawn()
-            .context("curl.exe is not available")?;
-        let status = loop {
-            progress.done.store(std::fs::metadata(&zip).map_or(0, |m| m.len()), Relaxed);
-            if let Some(s) = child.try_wait()? {
-                break s;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(30));
-        };
-        if !status.success() {
-            let mut why = String::new();
-            if let Some(mut e) = child.stderr.take() {
-                let _ = std::io::Read::read_to_string(&mut e, &mut why);
-            }
-            bail!("download failed: {}", why.trim());
-        }
-        progress.done.store(std::fs::metadata(&zip).map_or(0, |m| m.len()), Relaxed);
+        super::http::download(&r.url, &zip, 60, &mut |n| progress.done.store(n, Relaxed)).context("download failed")?;
         progress.stage.store(STAGE_UNPACK, Relaxed);
         if r.size > 0 && std::fs::metadata(&zip).map_or(0, |m| m.len()) != r.size {
             bail!("the download is not the size the release says ({} bytes)", r.size);

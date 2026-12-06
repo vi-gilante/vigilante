@@ -14,6 +14,7 @@ pub mod setup;
 #[cfg(windows)]
 mod heap;
 pub mod profile;
+pub mod http;
 pub mod saves;
 mod theme;
 pub mod update;

@@ -7,7 +7,7 @@
 //! (`win_setup.rs`) only shows it and asks before anything is created or
 //! downloaded.
 //!
-//! Downloads go through the `curl.exe` that Windows ships and zips are
+//! Downloads go through the launcher's own WinHTTP client (`http.rs`) and zips are
 //! opened by PowerShell (`System.IO.Compression`), so no HTTP or zip crate
 //! comes into the binary. Every source is the vendor's own public
 //! repository or package feed, over https.
@@ -380,14 +380,7 @@ fn quiet(cmd: &mut Command) -> &mut Command {
 /// Downloads `url` to `to` (through a `.part` file).
 fn download(url: &str, to: &Path) -> Result<()> {
     let part = to.with_extension("download");
-    let curl = super::update::curl();
-    let out = quiet(Command::new(curl).args(["--location", "--fail", "--silent", "--show-error", "--retry", "2", "--connect-timeout", "20", "--output"]).arg(&part).arg(url))
-        .output()
-        .context("curl.exe is not available (Windows 10 and later ship it)")?;
-    if !out.status.success() {
-        let _ = std::fs::remove_file(&part);
-        bail!("download failed: {}", String::from_utf8_lossy(&out.stderr).trim());
-    }
+    super::http::download(url, &part, 60, &mut |_| {}).context("download failed")?;
     if std::fs::metadata(&part).map_or(true, |m| m.len() < 1024) {
         let _ = std::fs::remove_file(&part);
         bail!("the download of {url} came back empty");

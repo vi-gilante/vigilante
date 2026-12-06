@@ -279,30 +279,16 @@ fn encode_name(name: &str) -> String {
     out
 }
 
-/// Downloads `url` to `to` with curl.exe.
+/// Downloads `url` to `to`.
 pub fn download(url: &str, to: &Path) -> Result<()> {
-    let tmp = to.with_extension("part");
-    let out = quiet(Command::new(super::update::curl()).args(["--silent", "--show-error", "--fail", "--location", "--connect-timeout", "20", "--max-time", "120", "--retry", "2", "--output"]).arg(&tmp).arg(url))
-        .output()
-        .context("curl.exe is not available")?;
-    if !out.status.success() {
-        let _ = std::fs::remove_file(&tmp);
-        bail!("download failed: {}", String::from_utf8_lossy(&out.stderr).trim());
-    }
-    std::fs::rename(&tmp, to)?;
-    Ok(())
+    super::http::download(url, to, 120, &mut |_| {}).context("download failed")
 }
 
 /// The save list as `(name, url)`.
 pub fn fetch_list() -> Result<Vec<(String, String)>> {
     let get = |url: &str| -> Result<Vec<(String, String)>> {
-        let out = quiet(Command::new(super::update::curl()).args(["--silent", "--show-error", "--fail", "--location", "--connect-timeout", "15", "--max-time", "30", "--header", "User-Agent: VIgilante", url]))
-            .output()
-            .context("curl.exe is not available")?;
-        if !out.status.success() {
-            bail!("the list could not be fetched: {}", String::from_utf8_lossy(&out.stderr).trim());
-        }
-        Ok(parse_list(&String::from_utf8_lossy(&out.stdout)))
+        let body = super::http::get(url, 30).context("the list could not be fetched")?;
+        Ok(parse_list(&String::from_utf8_lossy(&body)))
     };
     match get(OWN_LIST_URL) {
         Ok(list) if !list.is_empty() => Ok(list),

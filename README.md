@@ -65,7 +65,7 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
     vendors' public repositories into `dlss`, `fsr`, `D3D12`, `streamline` beside `vigilante.exe` (about 113, 127, 35 and
     276 MB). Each has Install / Reinstall, and one button installs what is missing. At LAUNCH, anything missing that suits
     the card (DLSS only on NVIDIA) is offered with Yes (download, then start), No (start without; not asked again,
-    `setup-declined.txt`) or Cancel. Downloads use Windows' own `curl.exe` and PowerShell. Nothing is created or
+    `setup-declined.txt`) or Cancel. Downloads use the launcher's own HTTP client (WinHTTP) and PowerShell. Nothing is created or
     downloaded without a click or a Yes.
   - *What it cannot fetch:* `shader-replace` (the ready shader replacements) comes only with the release package. With
     `vigilante.exe` outside `bin`, the launcher points larp at `<home>\bin\shader-replace` when it is there.
