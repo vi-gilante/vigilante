@@ -52,7 +52,7 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     g.line(RECT { left: box_.right + g.s(10), ..sk }, g.f.small, words, if ui.skip { theme::TEXT } else { theme::DIM }, 0);
     g.hit(sk, Action::SkipLauncher);
     let (cy, ch, gap) = (470, 120, 12);
-    let cw = (W - 56 - gap * 3) / 4;
+    let cw = (W - 56 - gap * 4) / 5;
     let custom = ui.current().map_or(0, |s| s.profile.settings.len() + s.profile.menu.len() + s.profile.controls.len());
     let (console, mode) = ui.target_summary();
     let (out, render) = (ui.output_summary(), ui.render_summary());
@@ -62,5 +62,7 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     cell(g, 28 + (cw + gap), cy, cw, ch, "Display & upscaling", &out, &format!("Upscaler: {render}"), Action::DisplayCell);
     let (c1, c2) = (cache.split(" \u{b7} ").next().unwrap_or(""), cache.split(" \u{b7} ").nth(1).unwrap_or(""));
     cell(g, 28 + (cw + gap) * 2, cy, cw, ch, "Shader & pipeline cache", c1, c2, Action::CacheCell);
-    cell(g, 28 + (cw + gap) * 3, cy, cw, ch, "Target", &console, &mode, Action::TargetCell);
+    let warm = ui.current().is_some_and(|s| s.profile.menu.get("prewarm").is_some_and(|v| v == "1"));
+    cell(g, 28 + (cw + gap) * 3, cy, cw, ch, "Pre-warm", if warm { "On" } else { "Off" }, if warm { "compiles before launch \u{b7} click to turn off" } else { "click to compile before launch" }, Action::PrewarmCell);
+    cell(g, 28 + (cw + gap) * 4, cy, cw, ch, "Target", &console, &mode, Action::TargetCell);
 }

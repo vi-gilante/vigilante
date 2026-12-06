@@ -171,6 +171,8 @@ enum Action {
     PrewarmLaunch,
     /// The text box's two buttons.
     PromptOk,
+    /// The PLAY page's pre-warm shortcut: on or off for the profile.
+    PrewarmCell,
     PromptCancel,
     PrewarmSkip,
 }

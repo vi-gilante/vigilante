@@ -46,6 +46,16 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::Launch => launch(hwnd),
         // Handled by the pre-warm box itself.
         Action::PrewarmLaunch | Action::PrewarmSkip | Action::PromptOk | Action::PromptCancel => {}
+        Action::PrewarmCell => with_ui(|ui| {
+            let Some(sel) = ui.sel else { return };
+            let Some(def) = start("prewarm") else { return };
+            let p = &mut ui.profiles[sel].profile;
+            let on = p.menu.get("prewarm").is_some_and(|v| v == "1");
+            p.set_start(def, if on { "0" } else { "1" });
+            ui.save_current();
+            ui.say(if on { "Pre-warm off" } else { "Pre-warm on: LAUNCH compiles the cache first" }, true);
+        })
+        .unwrap_or(()),
         Action::Browse => browse(hwnd),
         Action::Group(g) => {
             with_ui(|ui| {
