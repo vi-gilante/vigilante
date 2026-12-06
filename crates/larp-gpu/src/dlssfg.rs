@@ -1105,7 +1105,9 @@ impl Presenting {
     fn present(&self) {
         let _zone = larp_tracy::zone!("frame generation: swap chain Present");
         // SAFETY: our swap chain, whose current buffer a list on the queue writes.
+        let called = std::time::Instant::now();
         crate::host::presented(unsafe { self.swap_chain.Present(0, crate::host::present_flags()) });
+        crate::host::line_us(3, called.elapsed().as_micros() as u64);
         PRESENTED.fetch_add(1, Relaxed);
     }
 

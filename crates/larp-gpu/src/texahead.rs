@@ -7,6 +7,14 @@
 //! asked for twice within a minute is kept made ahead by a thread of its own, as many as were asked
 //! within the minute (at most `LARP_TEXTURE_AHEAD_MAX`, 16), and within `LARP_TEXTURE_AHEAD_MB`
 //! (1536) of card memory in all. One not taken in 5 minutes is let go. Off, nothing here runs.
+//!
+//! Four more options, each off (or at today's value) unless set, each independent:
+//! `LARP_TEXTURE_AHEAD_CARD=1` makes one ahead only where the card's budget has room for it
+//! (`cardmem::may_place`); `LARP_TEXTURE_AHEAD_BIG=1` makes one more at once after a miss of a
+//! description over 8 MB, and keeps the descriptions earlier runs saw eligible past the first
+//! minute; `LARP_TEXTURE_AHEAD_DEEP=1` keeps as many ahead as were asked (not half) and gives
+//! textures over 16 MB a worker of their own; `LARP_TEXTURE_AHEAD_LET_GO_S` is how long one not
+//! taken is kept (300).
 
 use std::collections::HashMap;
 use std::sync::{Condvar, Mutex, OnceLock};
@@ -54,6 +62,10 @@ struct Entry {
     count: u64,
     since: Instant,
     ready: Vec<(ID3D12Resource, Instant)>,
+    /// Put in from an earlier run's file and not asked for since (`LARP_TEXTURE_AHEAD_BIG`).
+    seeded: bool,
+    /// A big one missed: one is wanted at once, whatever the count (`LARP_TEXTURE_AHEAD_BIG`).
+    rush: bool,
 }
 
 #[derive(Default)]
@@ -70,8 +82,60 @@ static MADE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0)
 static TAKEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static MISSED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+static DROPPED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static GATED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 const WINDOW: Duration = Duration::from_secs(60);
-const LET_GO: Duration = Duration::from_secs(300);
+/// A description over this is "big": a miss of it is made up for at once (`LARP_TEXTURE_AHEAD_BIG`).
+const BIG: u64 = 8 << 20;
+/// With `LARP_TEXTURE_AHEAD_DEEP`, textures over this are made by a worker of their own.
+const LANE: u64 = 16 << 20;
+
+fn flag(name: &'static str, cell: &'static OnceLock<bool>) -> bool {
+    *cell.get_or_init(|| std::env::var(name).is_ok_and(|v| v == "1"))
+}
+
+fn card_gate() -> bool {
+    static N: OnceLock<bool> = OnceLock::new();
+    flag("LARP_TEXTURE_AHEAD_CARD", &N)
+}
+
+fn big_option() -> bool {
+    static N: OnceLock<bool> = OnceLock::new();
+    flag("LARP_TEXTURE_AHEAD_BIG", &N)
+}
+
+fn deep() -> bool {
+    static N: OnceLock<bool> = OnceLock::new();
+    flag("LARP_TEXTURE_AHEAD_DEEP", &N)
+}
+
+/// How long a made-ahead texture that is not taken is kept.
+fn let_go() -> Duration {
+    static N: OnceLock<Duration> = OnceLock::new();
+    *N.get_or_init(|| {
+        let s = std::env::var("LARP_TEXTURE_AHEAD_LET_GO_S").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(300);
+        Duration::from_secs(s.max(1))
+    })
+}
+
+/// How many of a description to hold ready when `count` were asked within the window.
+fn target(count: u64, deep: bool, max: u64) -> u64 {
+    if deep { count.clamp(2, max.max(2)) } else { (count / 2).clamp(1, max.max(1)) }
+}
+
+/// Whether a description is to be made one more of: asked twice within the window (a seeded one
+/// stays eligible with `big_opt`) and under its target, or a big one that just missed.
+fn eligible(age: Duration, count: u64, ready: u64, rush: bool, seeded: bool, big_opt: bool, deep: bool, max: u64) -> bool {
+    let fresh = age <= WINDOW || (big_opt && seeded);
+    (fresh && count >= 2 && ready < target(count, deep, max)) || (rush && ready == 0)
+}
+
+/// Whether the worker of `lane` makes a texture of `size`: one worker makes all, or with `deep`
+/// lane 0 the textures up to 16 MB and lane 1 the larger ones.
+fn lane_takes(deep: bool, lane: u8, size: u64) -> bool {
+    if !deep { lane == 0 } else if lane == 0 { size <= LANE } else { size > LANE }
+}
 
 pub(crate) fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -107,6 +171,8 @@ pub(crate) fn take(key: &Key) -> Option<ID3D12Resource> {
                     taken = n,
                     made = MADE.load(Relaxed),
                     missed = MISSED.load(Relaxed),
+                    dropped_unused = DROPPED.load(Relaxed),
+                    held_back_by_card = GATED.load(Relaxed),
                     missed_total_ms = MISS_US.load(Relaxed) / 1000,
                     missed_longest_ms = MISS_MAX_US.load(Relaxed) / 1000,
                     "texture ahead: host copies taken from those made ahead"
@@ -173,15 +239,24 @@ pub(crate) fn asked(
                 count: 0,
                 since: now,
                 ready: Vec::new(),
+                seeded: false,
+                rush: false,
             },
         );
     }
     if let Some(e) = st.entries.get_mut(key) {
         if now.duration_since(e.since) > WINDOW {
-            e.count = 0;
+            // A description an earlier run saw keeps its count when it is asked for again (`BIG`).
+            if !(big_option() && e.seeded) {
+                e.count = 0;
+            }
             e.since = now;
         }
+        e.seeded = false;
         e.count += 1;
+        if !was_ahead && big_option() && e.size >= BIG {
+            e.rush = true;
+        }
         if e.count.is_power_of_two() && e.count >= 2 {
             let (k, c, s) = (key.clone(), e.count, e.size);
             drop(guard);
@@ -198,7 +273,10 @@ const FILE: &str = "texture-ahead.txt";
 
 fn start() {
     STARTED.call_once(|| {
-        let _ = std::thread::Builder::new().name("larp-texture-ahead".into()).spawn(worker);
+        let _ = std::thread::Builder::new().name("larp-texture-ahead".into()).spawn(|| worker(0));
+        if deep() {
+            let _ = std::thread::Builder::new().name("larp-texture-ahead-big".into()).spawn(|| worker(1));
+        }
     });
 }
 
@@ -277,13 +355,17 @@ fn seed() {
             count: count.max(2),
             since: now,
             ready: Vec::new(),
+            seeded: true,
+            rush: false,
         });
     }
 }
 
-fn worker() {
+fn worker(lane: u8) {
     use std::sync::atomic::Ordering::Relaxed;
-    seed();
+    if lane == 0 {
+        seed();
+    }
     // Below the title's threads: this is made in the background.
     // SAFETY: the current thread's pseudo handle.
     unsafe {
@@ -301,8 +383,10 @@ fn worker() {
                     let mut freed = 0;
                     for e in st.entries.values_mut() {
                         let before = e.ready.len();
-                        e.ready.retain(|(_, at)| now.duration_since(*at) < LET_GO);
-                        freed += (before - e.ready.len()) as u64 * e.size;
+                        e.ready.retain(|(_, at)| now.duration_since(*at) < let_go());
+                        let n = (before - e.ready.len()) as u64;
+                        freed += n * e.size;
+                        DROPPED.fetch_add(n, Relaxed);
                     }
                     st.held = st.held.saturating_sub(freed);
                     let held = st.held;
@@ -310,9 +394,17 @@ fn worker() {
                         .entries
                         .iter()
                         .filter(|(_, e)| {
-                            now.duration_since(e.since) <= WINDOW
-                                && e.count >= 2
-                                && (e.ready.len() as u64) < (e.count / 2).clamp(1, max_each())
+                            lane_takes(deep(), lane, e.size)
+                                && eligible(
+                                    now.duration_since(e.since),
+                                    e.count,
+                                    e.ready.len() as u64,
+                                    e.rush,
+                                    e.seeded,
+                                    big_option(),
+                                    deep(),
+                                    max_each(),
+                                )
                                 && held + e.size <= budget()
                         })
                         .max_by_key(|(_, e)| e.count)
@@ -325,9 +417,18 @@ fn worker() {
             }
         };
         let Some((key, desc, state, clear, casts, size)) = job else { continue };
+        // With the card gate, one is made only where the card's budget has room; else tried again soon.
+        if card_gate() && !crate::cardmem::may_place(size) {
+            GATED.fetch_add(1, Relaxed);
+            std::thread::sleep(Duration::from_millis(500));
+            continue;
+        }
         let made = commit(&desc, state, clear.as_ref(), &casts);
         let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
         let Some(st) = guard.as_mut() else { continue };
+        if let Some(e) = st.entries.get_mut(&key) {
+            e.rush = false;
+        }
         match made {
             Some(t) => {
                 if let Some(e) = st.entries.get_mut(&key) {
@@ -370,4 +471,56 @@ fn commit(desc: &D3D12_RESOURCE_DESC1, state: u32, clear: Option<&[u32; 5]>, cas
         )
     };
     made.ok().and(texture)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MIN: Duration = Duration::from_secs(60);
+
+    #[test]
+    fn the_target_is_half_the_asks_unless_deep() {
+        assert_eq!(target(2, false, 16), 1);
+        assert_eq!(target(10, false, 16), 5);
+        assert_eq!(target(100, false, 16), 16);
+        assert_eq!(target(2, true, 16), 2);
+        assert_eq!(target(10, true, 16), 10);
+        assert_eq!(target(100, true, 16), 16);
+        assert_eq!(target(1, true, 16), 2);
+    }
+
+    #[test]
+    fn one_is_made_only_for_a_description_asked_twice_within_the_window() {
+        assert!(!eligible(MIN, 1, 0, false, false, false, false, 16));
+        assert!(eligible(MIN, 2, 0, false, false, false, false, 16));
+        assert!(!eligible(MIN, 2, 1, false, false, false, false, 16));
+        assert!(!eligible(MIN * 2, 4, 0, false, false, false, false, 16));
+    }
+
+    #[test]
+    fn a_seeded_description_outlives_the_window_only_with_big() {
+        let late = MIN * 5;
+        assert!(!eligible(late, 2, 0, false, true, false, false, 16));
+        assert!(eligible(late, 2, 0, false, true, true, false, 16));
+        // Asked for since: it is no longer seeded and ages out as before.
+        assert!(!eligible(late, 2, 0, false, false, true, false, 16));
+    }
+
+    #[test]
+    fn a_missed_big_one_is_made_at_once_whatever_the_count() {
+        assert!(eligible(MIN * 9, 1, 0, true, false, true, false, 16));
+        // Not while one is already ready.
+        assert!(!eligible(MIN * 9, 1, 1, true, false, true, false, 16));
+    }
+
+    #[test]
+    fn deep_gives_big_textures_a_worker_of_their_own() {
+        assert!(lane_takes(false, 0, 64 << 20));
+        assert!(!lane_takes(false, 1, 64 << 20));
+        assert!(lane_takes(true, 0, 16 << 20));
+        assert!(!lane_takes(true, 0, (16 << 20) + 1));
+        assert!(lane_takes(true, 1, (16 << 20) + 1));
+        assert!(!lane_takes(true, 1, 4 << 20));
+    }
 }

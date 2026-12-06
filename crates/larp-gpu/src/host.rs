@@ -1307,6 +1307,21 @@ pub(crate) fn log_removal_context() {
 static SUBMISSION_US: [std::sync::atomic::AtomicU64; 2] =
     [std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0)];
 
+/// Where a frame's time goes outside the "preparing" figure, since the last
+/// frame-rate line, in microseconds. Always counted (an `Instant` pair and
+/// an atomic add each): [0] threads waiting for the one-submission-at-a-time
+/// lock, [1] the longest such wait, [2] the title asleep in a frame wait
+/// (its frame cap), [3] inside the swap chain's Present, [4] the longest.
+pub(crate) static LINE_US: [std::sync::atomic::AtomicU64; 5] = [const { std::sync::atomic::AtomicU64::new(0) }; 5];
+
+/// Adds a wait of `us` microseconds to the total `at` and keeps the longest in `at + 1`.
+pub(crate) fn line_us(at: usize, us: u64) {
+    LINE_US[at].fetch_add(us, Ordering::Relaxed);
+    if at != 2 {
+        LINE_US[at + 1].fetch_max(us, Ordering::Relaxed);
+    }
+}
+
 /// After submissions: shader-written ranges compared and copied back into
 /// title memory (microseconds, bytes that differed), since the last
 /// frame-rate line.
@@ -9414,9 +9429,10 @@ impl Host {
         let _phase = crate::vmcalls::enter(crate::vmcalls::Phase::Begin);
         // One submission at a time from preparation to copy-back: snapshots
         // and the ranges shaders write are per host copy, not per submission.
+        let asked = std::time::Instant::now();
         let mut submitted = self.submitted.lock().unwrap_or_else(|e| e.into_inner());
-        #[cfg(feature = "diagnostics")]
         let locked = std::time::Instant::now();
+        line_us(0, (locked - asked).as_micros() as u64);
         crate::submitzones::to(crate::submitzones::Place::Plan);
         let was_working = working(true);
         submitting(1, runs.len());
@@ -12847,6 +12863,7 @@ impl Presenter {
         let called = std::time::Instant::now();
         // SAFETY: our swap chain; its back buffer holds the frame's copy.
         let result = unsafe { self.swap_chain.Present(0, present_flags()) };
+        line_us(3, called.elapsed().as_micros() as u64);
         presented(result);
         if held.flown != 0 {
             present_ahead(held.flown, held.air, called.elapsed());
@@ -13118,6 +13135,10 @@ impl Meter {
             COPY_BACK[i].swap(0, Ordering::Relaxed) as f64 / [1e3, 1e6][i] / frames
         });
         let dropped = crate::draw::take_dropped() as f64 / frames;
+        // Per frame, ms: waiting for the submission lock (and the longest), the frame cap's sleep, inside Present (and the longest).
+        let [lock_ms, lock_max, cap_ms, present_ms, present_max] =
+            [0, 1, 2, 3, 4].map(|i| LINE_US[i].swap(0, Ordering::Relaxed) as f64 / 1000.0);
+        let (lock_ms, cap_ms, present_ms) = (lock_ms / frames, cap_ms / frames, present_ms / frames);
         self.plots.taken(&TAKEN_EACH_SECOND);
         let indirect = crate::list::take_indirect() as f64 / frames;
         let mesh_largest = MESH_GROUPS[0].swap(0, Ordering::Relaxed);
@@ -13371,7 +13392,9 @@ impl Meter {
             tracing::info!(
                 "{fps:.1} fps, {ms:.1} ms/frame ({cpu:.1} ms preparing: copies {copy_ms:.1} ms {copy_mb:.1} MB; {gpu:.1} ms \
                  on the GPU; {back_ms:.1} ms copying back {back_mb:.1} MB), {draws:.0} draws/frame; dropped per frame: \
-                 {dropped:.0} without a host pipeline ({making} being made), {indirect:.0} indirect executions",
+                 {dropped:.0} without a host pipeline ({making} being made), {indirect:.0} indirect executions; per frame, outside \
+                 the preparing figure: threads waiting for the submission lock {lock_ms:.1} ms (longest {lock_max:.1}), the title \
+                 asleep in its frame cap {cap_ms:.1} ms, inside Present {present_ms:.1} ms (longest {present_max:.1})",
                 making = crate::pipeline::making(),
             );
             crate::cardzones::report();
@@ -13672,6 +13695,7 @@ impl Host {
                     let called = std::time::Instant::now();
                     crate::slfg::before_present(crate::reflex::presenting(), [width, height]);
                     presented(p.swap_chain.Present(0, present_flags()));
+                    line_us(3, called.elapsed().as_micros() as u64);
                     crate::slfg::after_present();
                     if flown != 0 {
                         present_ahead(flown, air, called.elapsed());
