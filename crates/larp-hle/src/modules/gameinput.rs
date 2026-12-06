@@ -30,11 +30,11 @@ pub(crate) mod mnk;
 pub(crate) use mnk::aim_settings;
 mod taps;
 
-/// `LARP_KBM_EXPERIMENTAL=1`: the mouse and keyboard of GIMZZY 2.0.0 (Darner's `bindings.ini` pad, the 1:1
+/// On unless `LARP_KBM_EXPERIMENTAL=0`: the mouse and keyboard of GIMZZY 2.0.0 (Darner's `bindings.ini` pad, the 1:1
 /// native look, the menu and map cursor) instead of the layer's own (`LARP_CONTROLS`).
 pub fn kbm_experimental() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_KBM_EXPERIMENTAL").is_ok_and(|v| v.trim() == "1"))
+    *ON.get_or_init(|| std::env::var("LARP_KBM_EXPERIMENTAL").map_or(true, |v| v.trim() != "0"))
 }
 
 /// The mouse pointer was freed (`F2` in GIMZZY): not in this layer.
