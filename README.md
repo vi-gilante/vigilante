@@ -4,6 +4,47 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
+> **Tested status:** VIgilante 1.0.0 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
+> unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
+> Treat AMD and Intel as experimental and send logs (see below).
+
+## What VIgilante adds
+
+- **Launcher** with profiles (Play / Settings / Profiles pages), VIgilante art and Darner colours. It opens
+  first, also when the game is started from AmericasLauncher. Opt out with `LARP_LAUNCHER=0` or a
+  `launcher-off.txt` file in the Larp folder (the launcher has a switch for it).
+- **Keyboard and mouse:** Darner's bindings ported. Keyboard driving is on by default (F1 > Controls
+  switches it off, or `LARP_KEYBOARD_DRIVING=0`): W/S throttle and brake, A/D steer, Space handbrake.
+  F5 forces on-foot controls, F6 toggles mouse capture.
+- **Menus:** F1 settings menu with mouse support, sliders and a Keys tab; Darner theme; F3 levels.
+- **NVIDIA shader heap:** a launcher button, or once as administrator
+  `larp.exe nv-profile --mb 2048` (`--mb 1024` for 8 GB cards).
+- **Memory guard** (low-memory compile gate) and a **profile log** `larp-profile-*.log` next to `larp.exe`
+  (`LARP_PROFILE_LOG=0` turns it off, `full` adds per-card timings, which cost frame time). Frames of
+  60 ms or more are named in it with the draws, pipelines being made, driver compiles, free memory and
+  working set.
+- **AMD wave64 retry:** console wave64 compute programs the host's 64-lane form refuses are translated
+  once more as for 32 lanes on cards that run both widths. Untested in play.
+- **Upstream larp fixes** merged up to 2026-12-06 (d16 integer views, one-time pipelines never
+  budget-dropped, DXIL validator, both descriptor heap sizes, and more).
+
+## Install (1.0.0, NVIDIA)
+
+1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `larp.exe`.
+2. Download `VIgilante-1.0.0-nvidia.zip` from the
+   [1.0.0 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.0.0) and replace
+   `Larp\bin\larp.exe` with the one inside.
+3. Run `larp.exe nv-profile --mb 2048` once as administrator.
+
+## Known issues
+
+- AMD (RDNA2): device removal in play, cause not found. Run with `LARP_D3D12_DRED=1` and send `play.log`
+  and `data\<title id>\crashes.log` with the driver version.
+- Micro-stutter in busy scenes (about 9000 draws a frame) is being investigated; send the newest
+  `larp-profile-*.log` after a few minutes of play.
+- New menu texts are English only.
+
 ---
 
 # larp (Community Enhanced Fork)
