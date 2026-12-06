@@ -71,7 +71,7 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
         g.line(RECT { left: box_.right + g.s(10), ..sk }, g.f.small, words, if on { theme::TEXT } else { theme::DIM }, 0);
         g.hit(sk, a);
     };
-    let words = if ui.skip { "Skipped when the game starts \u{b7} larp.exe launcher opens it" } else { "Skip the launcher next time" };
+    let words = if ui.skip { "Skipped when the game starts \u{b7} the launcher opens it" } else { "Skip the launcher next time" };
     check(g, 578, ui.skip, Action::SkipLauncher, words);
     let keep = if ui.keep { "Stays open while the game runs \u{b7} live log here" } else { "Keep the launcher open while the game runs (live log)" };
     check(g, 604, ui.keep, Action::KeepOpen, keep);

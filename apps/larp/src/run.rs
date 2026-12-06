@@ -606,7 +606,11 @@ mod prompt_style_tests {
 /// menu. Run before anything reads them (the advisor, the mods, the title).
 pub fn menu_choices(exe: &Path, stream: Option<u64>, card: Option<u64>) -> (Option<u64>, Option<u64>) {
     #[cfg(windows)]
-    larp_hle::settings::shader_heap_is(crate::nvprofile::query_heap_mb("larp.exe"));
+    {
+        let own = std::env::current_exe().ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
+        let heap = own.as_deref().and_then(crate::nvprofile::query_heap_mb).or_else(|| crate::nvprofile::query_heap_mb("vigilante.exe")).or_else(|| crate::nvprofile::query_heap_mb("larp.exe"));
+        larp_hle::settings::shader_heap_is(heap);
+    }
     let Ok(cfg) = larp_core::Config::load() else { return (stream, card) };
     let title_dir = exe.parent().unwrap_or(Path::new("."));
     let manifest = std::fs::read_to_string(title_dir.join("MicrosoftGame.config")).unwrap_or_default();

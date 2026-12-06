@@ -114,7 +114,7 @@ fn update_arrived(hwnd: HWND) -> bool {
             // MB_OKCANCEL | MB_ICONQUESTION
             let yes = ask_yes_no(hwnd, &format!("{} is out (you have v{current}).
 
-Download it (about {mb} MB) and replace larp.exe? The launcher then restarts by itself with the new version. The old one is kept as larp.exe.old until the next start.\n\nThe Default profiles are replaced by the new ones: Duplicate one first to keep changes to it.", r.tag), "Update", 0x1 | 0x20) == 1;
+Download it (about {mb} MB) and replace vigilante.exe? The launcher then restarts by itself with the new version. The old one is kept as vigilante.exe.old until the next start.\n\nThe Default profiles are replaced by the new ones: Duplicate one first to keep changes to it.", r.tag), "Update", 0x1 | 0x20) == 1;
             if !yes {
                 with_ui(|ui| ui.installing = None);
                 return true;

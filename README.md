@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 1.3.1 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 2.0.0 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -37,12 +37,12 @@ VIgilante exists to make the game run **smoothly** and to make **starting and ma
 - **Everything on one page set:** PLAY, SETTINGS, PROFILES, SAVES, SETUP (folders, DLSS / FSR / the D3D12 runtime fetched on a click) and ADVANCED (every `LARP_*` variable with its values, default and meaning, a search box and a group filter).
 - **Saves with a safety net:** load a save from the bundled library or any `.zip`; what was there is copied to `saves-backups` first and can be restored.
 - **A live log** of the running game on the PLAY page (hide it and bring it back), so a crash or a long start is not a black box.
-- **Updates without ceremony:** the launcher checks at every start, downloads the new `larp.exe` on a yes, and **restarts itself into it**.
+- **Updates without ceremony:** the launcher checks at every start, downloads the new `vigilante.exe` on a yes, and **restarts itself into it**.
 - **Looks and behaves like one program:** themed message boxes and file pickers instead of Windows dialogs, drop-downs that open on the monitor the launcher is on, the right layout at 125% and 150% scaling.
 
 ### Mouse and keyboard
 
-The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on the map) is the older stack, kept behind **`LARP_KBM_EXPERIMENTAL=0`**. The default is now the stack of GIMZZY larp 2.0.0, itself Darner's code carried further: a `bindings.ini` beside `larp.exe` (written with a default on first use; or point `LARP_MNK_BINDINGS` at one) turns keys and mouse buttons into the pad's buttons, triggers and left stick; the mouse look is a native 1:1 look hook; the title's menus and the map get a real pointer. It is experimental: read the notes in `docs/environment-variables.md` and report what you see.
+The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on the map) is the older stack, kept behind **`LARP_KBM_EXPERIMENTAL=0`**. The default is now the stack of GIMZZY larp 2.0.0, itself Darner's code carried further: a `bindings.ini` beside `vigilante.exe` (written with a default on first use; or point `LARP_MNK_BINDINGS` at one) turns keys and mouse buttons into the pad's buttons, triggers and left stick; the mouse look is a native 1:1 look hook; the title's menus and the map get a real pointer. It is experimental: read the notes in `docs/environment-variables.md` and report what you see.
 
 ## All changes, in detail
 
@@ -55,20 +55,20 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
 - **Saves page (1.1.3):** load a game save from the `saves-library` folder (copied from AmericasLauncher) or any `.zip`; what is there is copied to `saves-backups` first, and a backup can be restored. **Live log (1.1.3):** tick "Keep the launcher open while the game runs" on PLAY and the banner shows the game's log. **Updates (1.1.3):** the launcher looks for a newer version at every start and on PLAY. **ADVANCED (1.1.3):** type to search, and narrow by group.
 - **Setup page (standalone launcher):** a fourth tab, SETUP.
   - *Folders:* choose the VIgilante home, the shader cache and the saves folder (Browse, or Default to reset). The choices are
-    kept in `launcher-paths.ini` beside `larp.exe` and become `LARP_CACHE_DIR`, `LARP_DATA_DIR` and the folder larp
+    kept in `launcher-paths.ini` beside `vigilante.exe` and become `LARP_CACHE_DIR`, `LARP_DATA_DIR` and the folder larp
     runs from; `logs\play.log` goes in the home. Moving the home moves the cache and saves with it unless they were
     chosen themselves. The game folder is the footer's title, shown here too.
   - *First run:* LAUNCH asks before it makes anything that is missing (the folders, `logs`, a default `options.ini`;
     an existing `options.ini` is never overwritten).
   - *Components:* DLSS (NVIDIA/DLSS v310.9.16: super resolution, ray reconstruction, frame generation), FSR (FidelityFX
     SDK v2.3.0), the D3D12 Agility runtime 1.620.2 and, optionally, NVIDIA Streamline v2.14.16 are fetched from the
-    vendors' public repositories into `dlss`, `fsr`, `D3D12`, `streamline` beside `larp.exe` (about 113, 127, 35 and
+    vendors' public repositories into `dlss`, `fsr`, `D3D12`, `streamline` beside `vigilante.exe` (about 113, 127, 35 and
     276 MB). Each has Install / Reinstall, and one button installs what is missing. At LAUNCH, anything missing that suits
     the card (DLSS only on NVIDIA) is offered with Yes (download, then start), No (start without; not asked again,
     `setup-declined.txt`) or Cancel. Downloads use Windows' own `curl.exe` and PowerShell. Nothing is created or
     downloaded without a click or a Yes.
   - *What it cannot fetch:* `shader-replace` (the ready shader replacements) comes only with the release package. With
-    `larp.exe` outside `bin`, the launcher points larp at `<home>\bin\shader-replace` when it is there.
+    `vigilante.exe` outside `bin`, the launcher points larp at `<home>\bin\shader-replace` when it is there.
   - If the game stops within three seconds of LAUNCH, the launcher stays open and shows the last lines of
     `logs\play.log.err` instead of closing.
 - **Keyboard and mouse:** Darner's bindings ported. Keyboard driving is on by default (F1 > Controls
@@ -78,8 +78,8 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   jump / X button) no longer also opens the weapon wheel, and `rt = Mouse4` frees the left button from its trigger.
 - **Menus:** F1 settings menu with mouse support, sliders and a Keys tab; Darner theme; F3 levels.
 - **NVIDIA shader heap:** a launcher button, or once as administrator
-  `larp.exe nv-profile --mb 2048` (`--mb 1024` for 8 GB cards).
-- **Memory guard** (low-memory compile gate) and a **profile log** `larp-profile-*.log` next to `larp.exe`
+  `vigilante.exe nv-profile --mb 2048` (`--mb 1024` for 8 GB cards).
+- **Memory guard** (low-memory compile gate) and a **profile log** `larp-profile-*.log` next to `vigilante.exe`
   (`LARP_PROFILE_LOG=0` turns it off, `full` adds per-card timings, which cost frame time). Frames of
   60 ms or more are named in it with the draws, pipelines being made, driver compiles, free memory and
   working set.
@@ -97,16 +97,16 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
 - **Launcher polish (1.1.0):** smooth rounded corners and borders everywhere, the text box in the launcher's own look, the pre-warm box with progress bar (it starts the game by itself at 100%; Skip hands the warming to the game) and a Pre-warm on/off shortcut on the PLAY page, profile Export / Import, and SETUP > Check for update.
 - **Diagnostics (1.1.0, off by default):** `LARP_MEM_OWNERS=1` logs live D3D12 memory by heap type and creation stack; `LARP_MEM_LINE=1` writes the memory account (card target and use) at the normal log level.
 - **F3 cycle (1.0.10):** F3 shows the performance overlay at level 1, then 2, 3, hidden, and 1 again; Shift+F3 is gone.
-- **Launcher self-update:** SETUP > Check for update asks the project's releases for the newest version. If it is newer, it asks before downloading, replaces `larp.exe` (the old one stays as `larp.exe.old` until the next start) and the new one runs the next time the launcher is opened. Nothing is checked or downloaded unasked.
+- **Launcher self-update:** SETUP > Check for update asks the project's releases for the newest version. If it is newer, it asks before downloading, replaces `vigilante.exe` (the old one stays as `vigilante.exe.old` until the next start) and the new one runs the next time the launcher is opened. Nothing is checked or downloaded unasked.
 - **Profile export / import:** the PROFILES page has Export… (the selected profile to an .ini file, with its picture settings, start options, controls and `LARP_` variables) and Import… (adds a profile from such a file under a free name).
 - **Pre-warm cache before launch (option, off by default):** the launcher's Engine & Memory group. With it on, LAUNCH opens a box in the launcher's style with a progress bar while `larp shaders precompile` compiles the pipelines recorded in earlier runs (with the profile's environment). The game starts by itself when it reaches 100% (after a clean finish); **Launch** is there if it stopped on an error; **Skip** stops it and starts the game at once, so the game's own warm-up does the rest; Esc backs out. A failure is said and the game can start anyway.
 - **Environment variables win over controls.ini (1.0.9):** `LARP_MOUSE_SENS`, `LARP_MOUSE_INVERT_Y`, `LARP_WHEEL_SCROLL_INVERT`, `LARP_VEHICLE_AUTO_CENTER` and `LARP_KEYBOARD_DRIVING`, when set (the ADVANCED page, a script), are no longer overridden by the same line in controls.ini.
 - **Launcher drop-downs work by mouse (1.0.9):** a click chooses, a click elsewhere or Esc closes, and nothing is left drawn behind.
 - **Overlay panels fit longer translations (1.0.9):** a panel widens when a row's text would run into the right-aligned text (the French pipeline cache title over its count).
-- **Shareable pipeline recordings (1.0.9, larp #530):** `larp.exe shaders export|info|import|precompile`: a `.hints` file lists the pipelines a run created (no game shader code in it), so another PC can compile them offline from its own game files and skip first-draw stutter. A `.hints` file placed in `hints\` beside larp.exe is imported at launch (`LARP_SHADERS_HINTS=0` turns that off); with none there, nothing changes. No shader or translator change, so no recompile. See docs/environment-variables.md.
+- **Shareable pipeline recordings (1.0.9, larp #530):** `vigilante.exe shaders export|info|import|precompile`: a `.hints` file lists the pipelines a run created (no game shader code in it), so another PC can compile them offline from its own game files and skip first-draw stutter. A `.hints` file placed in `hints\` beside vigilante.exe is imported at launch (`LARP_SHADERS_HINTS=0` turns that off); with none there, nothing changes. No shader or translator change, so no recompile. See docs/environment-variables.md.
 - **Shader timing log (1.0.9):** the debug "shaders" line says how many seconds went into getting host shaders, to tell translation from pipeline compiles on a run that translates.
 - **Launcher fixes:** the title bar shows the real version (it said v0.1.0); the game is started with no standard input
-  and, if Windows refuses with "the request is not supported" (os error 50), once more from larp.exe's own folder, and
+  and, if Windows refuses with "the request is not supported" (os error 50), once more from vigilante.exe's own folder, and
   the message then says both attempts.
 - **Shader cache kept across releases:** the translated-shader cache key no longer follows the release version (it is larp-gpu's own pinned version, 0.1.0). A release that does not change the translator or its settings keeps every translated shader, so there is no recompile at the first start. 1.0.4 changed the version and so made one; 1.0.5 goes back to the key of 1.0.3 and earlier, whose entries are still on disk.
 - **Even frame pacing (option, off by default):** `LARP_PACE=1` or the launcher's "Even frame pacing". A present ready early is held back (at most 0.6 of a frame, on a thread of its own, the copy already sent) until the mean frame time has passed, so frames reach the screen at an even beat; not with frame generation, Streamline or Reflex. Aimed at 1% lows; not yet measured on this build. Ported from Darner's pacer by way of Vect/veccnf (GPL-3.0).
@@ -127,7 +127,7 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   hitch. Off by default; nothing is opened or measured when off. The existing `slow frame:` lines in the profile log
   remain.
 - **Named VIgilante:** the menu, launcher and docs say VIgilante where they said Larp. Environment variables
-  (`LARP_*`), `larp.exe`, the folder and the NVIDIA driver profile name are unchanged, so existing setups keep working.
+  (`LARP_*`), `vigilante.exe`, the folder and the NVIDIA driver profile name are unchanged, so existing setups keep working.
 - **Loading is not compiling:** the top overlay says "Loading cached pipelines" while a batch comes from the cache and
   "Compiling pipelines" when it is compiled; the log line when the queue is ready says how many were loaded from the
   cache and how many compiled.
@@ -136,13 +136,13 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (1.3.1, NVIDIA)
+## Install (2.0.0, NVIDIA)
 
-1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `larp.exe`.
-2. Download `VIgilante-1.3.1-nvidia.zip` from the
-   [1.3.1 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.3.1) and replace
-   `VIgilante\bin\larp.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
-3. Run `larp.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
+1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `vigilante.exe`.
+2. Download `VIgilante-2.0.0-nvidia.zip` from the
+   [2.0.0 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.0.0) and replace
+   `VIgilante\bin\vigilante.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
+3. Run `vigilante.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
    driver now.
 
@@ -187,7 +187,7 @@ developer or publisher.
 | **[Troubleshooting, Exit Codes & Crash Offsets](docs/troubleshooting-and-crashes.md)** | Instant fixes for `-2005270523`, `-1073741819` (AMD), `-1073740791` (`WaterTarget`), `-2147483645` (`+0x3e42541`, `+0x247af2d`, etc.) |
 | **[Controls, Mouse & Keyboard, DualSense & Mods](docs/controls-and-input.md)** | Raw Input mouse capture, default PC GTA keys, custom [`controls.example.ini`](docs/controls.example.ini), native DualSense USB/BT, `mods\` loader |
 | **[Community FAQ (Q&A)](docs/faq.md)** | Why RAM/FPS is better (UMA), Ray Tracing & resolution defaults, 5–10 min 8 GB crash fix, Profile Inspector `victory.exe` mistake, building from source |
-| **[CLI & Environment Variables Reference](docs/environment-variables.md)** | Every `larp.exe` command and `LARP_*` environment switch |
+| **[CLI & Environment Variables Reference](docs/environment-variables.md)** | Every `vigilante.exe` command and `LARP_*` environment switch |
 
 ---
 
@@ -204,16 +204,16 @@ Both the **untouched original `larp` release (`1c2a608`)** and our **Community E
 
 ## 5-Step Quick Start
 
-> **Easiest (v1.1.0+):** Download the **FULL** zip from [**Releases**](https://github.com/gamingwithhomie/larp/releases/latest) (`larp-v1.1.0-windows-nvidia-FULL.zip`) — it is the complete ready-to-run `Larp\` folder (`configure.cmd`, `series-s.cmd`, `series-x.cmd`, `bin\larp.exe`, `bin\dlss\`, `bin\fsr\`, `bin\D3D12\`, `bin\shader-replace\`). No separate base/CNF package needed. Extract it, run `configure.cmd` once (point it at your own game folder), then `series-x.cmd` / `series-s.cmd`. The smaller **UPDATE** zip is only for people who already have a working `Larp\` folder (it replaces `bin\larp.exe`).
+> **Easiest (v1.1.0+):** Download the **FULL** zip from [**Releases**](https://github.com/gamingwithhomie/larp/releases/latest) (`larp-v1.1.0-windows-nvidia-FULL.zip`) — it is the complete ready-to-run `Larp\` folder (`configure.cmd`, `series-s.cmd`, `series-x.cmd`, `bin\vigilante.exe`, `bin\dlss\`, `bin\fsr\`, `bin\D3D12\`, `bin\shader-replace\`). No separate base/CNF package needed. Extract it, run `configure.cmd` once (point it at your own game folder), then `series-x.cmd` / `series-s.cmd`. The smaller **UPDATE** zip is only for people who already have a working `Larp\` folder (it replaces `bin\vigilante.exe`).
 
 1. **Extract the FULL release zip** (or, if updating, extract the UPDATE zip over your existing `Larp\` folder).
 2. **Run `configure.cmd`** and select your unpacked game folder (containing `game_scarlett_master.exe` and `.rpf` files).
 3. **NVIDIA GPUs — Set Shader Heap once** (open **Windows PowerShell as Administrator** and paste one line):
    ```powershell
-   & "C:\path\to\VIgilante\bin\larp.exe" nv-profile --mb 2048
+   & "C:\path\to\VIgilante\bin\vigilante.exe" nv-profile --mb 2048
    ```
    *(Use `--mb 1024` for 8 GB VRAM cards; no NVIDIA Profile Inspector needed!)*
-4. **Laptops / CPUs with Integrated Graphics:** Go to **Windows Settings > System > Display > Graphics**, add `VIgilante\bin\larp.exe`, and set it to **High Performance** (your dedicated GPU).
+4. **Laptops / CPUs with Integrated Graphics:** Go to **Windows Settings > System > Display > Graphics**, add `VIgilante\bin\vigilante.exe`, and set it to **High Performance** (your dedicated GPU).
 5. **Launch via `series-s.cmd`** (recommended for 8–12 GB VRAM) or **`series-x.cmd`** (16 GB+ VRAM). **Wait for the shader compilation counter at the top of the window to reach 100%** — keyboard, mouse, and controller input are intentionally held until compilation finishes!
 
 ---
@@ -224,15 +224,15 @@ Both the **untouched original `larp` release (`1c2a608`)** and our **Community E
 
 | Symptom / Error | Cause & Fix |
 |---|---|
-| **`exit -2005270523`** (`0x887A0005` after loading screen) | **GPU Device Removed.** On NVIDIA, run `& "C:\path\to\VIgilante\bin\larp.exe" nv-profile --mb 2048` (or `1024`) from **Admin PowerShell**. On 8–12 GB cards, use `series-s.cmd` and set `stream_budget = 2500` in `options.ini`. |
-| **`exit -1073741819`** (`0xC0000005` on **AMD RX 9060 XT / 9070 / 9070 XT**) | **AMD `amdxc64` shader compiler crash.** Replace `VIgilante\bin\larp.exe` with [**v2+**](https://github.com/gamingwithhomie/larp/releases/latest) AND **delete the entire `VIgilante\cache` folder** before launching so broken cached DXIL is rebuilt. |
-| **`exit -1073740791`** (`WaterTarget: no host copy`) | **Wrong GPU or out of VRAM.** Force `VIgilante\bin\larp.exe` to **High Performance** in Windows Graphics Settings (fixes laptops/iGPUs), launch `series-s.cmd`, and set `stream_budget = 2000` in `options.ini`. |
+| **`exit -2005270523`** (`0x887A0005` after loading screen) | **GPU Device Removed.** On NVIDIA, run `& "C:\path\to\VIgilante\bin\vigilante.exe" nv-profile --mb 2048` (or `1024`) from **Admin PowerShell**. On 8–12 GB cards, use `series-s.cmd` and set `stream_budget = 2500` in `options.ini`. |
+| **`exit -1073741819`** (`0xC0000005` on **AMD RX 9060 XT / 9070 / 9070 XT**) | **AMD `amdxc64` shader compiler crash.** Replace `VIgilante\bin\vigilante.exe` with [**v2+**](https://github.com/gamingwithhomie/larp/releases/latest) AND **delete the entire `VIgilante\cache` folder** before launching so broken cached DXIL is rebuilt. |
+| **`exit -1073740791`** (`WaterTarget: no host copy`) | **Wrong GPU or out of VRAM.** Force `VIgilante\bin\vigilante.exe` to **High Performance** in Windows Graphics Settings (fixes laptops/iGPUs), launch `series-s.cmd`, and set `stream_budget = 2000` in `options.ini`. |
 | **`exit -2147483645`** (`+0x3e42541` in `crashes.log` after title screen) | **Missing texture DB file.** Verify `<game_dir>\data\ttdb\graphics\ttdb_graphics.ttpf` (`34,411,776` bytes) exists — incomplete game dumps sometimes omit the `graphics\` subfolder. |
 | **`exit -2147483645`** (`+0x247af2d` at `System Init`, Frame 0) | **Custom output resolution assert.** **Fixed in [v4+](https://github.com/gamingwithhomie/larp/releases/latest)** (`2560x1440`, `1920x1080`, `1664x936`, `1280x720` now launch cleanly via legacy UI layout + 2 MiB-aligned UI pool sizing). On older builds, delete `resolution = ...` from `settings.ini`. |
-| **`Error: no replacement shaders: none of these folders exists`** | You ran `larp.exe` outside the full VIgilante package. Place `larp.exe` inside **`VIgilante\bin\`** next to `shader-replace\`, `dlss\`, and `fsr\`, and launch via `series-s.cmd` / `series-x.cmd`. |
+| **`Error: no replacement shaders: none of these folders exists`** | You ran `vigilante.exe` outside the full VIgilante package. Place `vigilante.exe` inside **`VIgilante\bin\`** next to `shader-replace\`, `dlss\`, and `fsr\`, and launch via `series-s.cmd` / `series-x.cmd`. |
 | **Keyboard / Mouse / Controller doesn't respond at startup** | Wait for the pipeline compilation bar at the top of the screen to finish! For DualSense/controllers, also **close Steam and DS4Windows** so they don't hijack the controller. |
 | **Where is `controls.ini`? / How to transfer Darner saves?** | `controls.ini` is optional — copy [`docs/controls.example.ini`](docs/controls.example.ini) to `Larp\controls.ini` to customize keys. For saves, copy **both** `saves\` and `storage\` into `Larp\data\7952987A\` ([guide](docs/setup-and-quickstart.md#4-migrating-game-saves-darner--victory--foxhound--larp)). |
-| **Missing voice audio on phone calls** | **Fixed in [v5+](https://github.com/gamingwithhomie/larp/releases/latest)** — ported `DECODE_CONVERT_OPUS` + `CONVERT_PCM` sample-rate conversion (`xapu.dll`) and XMA2 overlap carry/resume (`acphal.dll`). Update `VIgilante\bin\larp.exe` to the latest release. |
+| **Missing voice audio on phone calls** | **Fixed in [v5+](https://github.com/gamingwithhomie/larp/releases/latest)** — ported `DECODE_CONVERT_OPUS` + `CONVERT_PCM` sample-rate conversion (`xapu.dll`) and XMA2 overlap carry/resume (`acphal.dll`). Update `VIgilante\bin\vigilante.exe` to the latest release. |
 
 ---
 
@@ -241,7 +241,7 @@ Both the **untouched original `larp` release (`1c2a608`)** and our **Community E
 If you hit an issue not covered above, generate a sanitized log archive (your **Windows username is automatically stripped**):
 
 ```powershell
-& "C:\path\to\VIgilante\bin\larp.exe" zip-logs
+& "C:\path\to\VIgilante\bin\vigilante.exe" zip-logs
 ```
 
 Attach the generated `Larp\logs\larp-logs-*.zip` along with your GPU, driver version, CPU, RAM, and launcher (`series-s` / `series-x`) in **[GitHub Issues](https://github.com/gamingwithhomie/larp/issues)** or our **[Fluxer Community Channel](https://fluxer.gg/AIsq2bg7)**.
@@ -250,11 +250,12 @@ Attach the generated `Larp\logs\larp-logs-*.zip` along with your GPU, driver ver
 
 ## What's Added in This Fork
 
-Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into `larp.exe`:
+Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into `vigilante.exe`:
 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v2.0.0** — the new names. The program is **`vigilante.exe`** (the release zip also holds `larp.exe`, a copy, so scripts and shortcuts that say `larp.exe` keep working; the two are kept the same program by every update). The variables are **`VIGILANTE_X`** (`LARP_X` is still read; the new one wins); profiles saved with the old names are converted after a backup. The default folders are `%LOCALAPPDATA%\VIgilante\cache` and `\data` (the old `larp` ones are moved, never copied or deleted). Twelve Default profiles (Series X 1440p/1080p, Series S 1080p/720p, each High/Mid/Low), which cannot be renamed or deleted.
 - **v1.3.1** — launcher: Ctrl+A, Ctrl+C, Ctrl+X and Ctrl+V in the ADVANCED search box; both Default profiles set `LARP_QUAD_ASYNC=1` again (the stall it removes costs more than the early blocky shadows it may cause). Engine unchanged.
 - **v1.3.0** — mouse and keyboard: the GIMZZY 2.0.0 stack (`bindings.ini` pad, native 1:1 look, menu and map pointer) is now the default (`LARP_KBM_EXPERIMENTAL=0` brings the old one back); keyboard driving (W/S gas and brake, Shift/Ctrl lean, Space handbrake); the F1 menu takes the mouse; the F1 sensitivity and aim sensitivity scale the native look. The Series X Default profile uses DLSS quality. No shader recompile.
 - **v1.2.2** — launcher: a Show log button brings back a hidden live log; the Default profiles skip the intro (`LARP_SKIP_INTRO=1`) and no longer set `LARP_QUAD_ASYNC` (a suspected cause of blocky shadows in the first minute). Engine unchanged.
@@ -287,7 +288,7 @@ Requirements: Windows 10/11 x64, Rust (`1.98+` or latest `stable`), Visual Studi
 ```powershell
 $env:RUSTUP_TOOLCHAIN = 'stable'
 cargo build --release -p larp
-# Then copy target\release\larp.exe into your VIgilante\bin\ folder!
+# Then copy target\release\vigilante.exe into your VIgilante\bin\ folder!
 ```
 
 ---

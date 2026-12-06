@@ -1,9 +1,9 @@
-//! Updating the launcher (larp.exe) from the project's releases. Asked for with a button, and
+//! Updating the launcher (vigilante.exe) from the project's releases. Asked for with a button, and
 //! the download is only made after a yes. Nothing runs by itself.
 //!
 //! The newest release is read from the Gitea API; its zip is downloaded with the `curl.exe`
-//! Windows ships and `larp.exe` is taken out with `tar.exe`. The running exe cannot be
-//! overwritten but can be renamed: it becomes `larp.exe.old` (removed at the next start) and the
+//! Windows ships and `vigilante.exe` is taken out with `tar.exe` (a release before 2.0.0 has `larp.exe`). The
+//! running exe cannot be overwritten but can be renamed: it becomes `<name>.old` (removed at the next start) and the
 //! new one takes its place. When it is done the launcher starts the new one with the same arguments
 //! and ends ([`relaunch`]).
 
@@ -92,16 +92,35 @@ pub fn install(r: &Release, exe: &Path) -> Result<()> {
         if r.size > 0 && std::fs::metadata(&zip).map_or(0, |m| m.len()) != r.size {
             bail!("the download is not the size the release says ({} bytes)", r.size);
         }
-        let name = exe.file_name().context("own name")?.to_string_lossy().into_owned();
-        let out = quiet(Command::new("tar").arg("-xf").arg(&zip).arg("-C").arg(&work).arg(&name)).output().context("tar.exe is not available (Windows 10 and later ship it)")?;
-        let fresh = work.join(&name);
-        if !out.status.success() || !fresh.is_file() {
-            bail!("{name} is not in the download {}", String::from_utf8_lossy(&out.stderr).trim());
+        // The program of 2.0.0 and later is vigilante.exe; an older release has larp.exe: whichever is there.
+        let mut last = String::new();
+        let mut found = None;
+        for name in [NEW_EXE, OLD_EXE] {
+            let out = quiet(Command::new("tar").arg("-xf").arg(&zip).arg("-C").arg(&work).arg(name)).output().context("tar.exe is not available (Windows 10 and later ship it)")?;
+            if out.status.success() && work.join(name).is_file() {
+                found = Some(work.join(name));
+                break;
+            }
+            last = String::from_utf8_lossy(&out.stderr).trim().to_owned();
         }
+        let Some(fresh) = found else { bail!("{NEW_EXE} is not in the download {last}") };
         if std::fs::metadata(&fresh)?.len() < 1_000_000 {
-            bail!("the {name} in the download is too small to be right");
+            bail!("the program in the download is too small to be right");
         }
-        swap(&fresh, exe)
+        // It takes the place of the running exe, and of the other name when that is there (or this one is
+        // the old name): vigilante.exe and larp.exe stay the same program, so a script or a shortcut that
+        // still says larp.exe goes on working.
+        swap(&fresh, exe)?;
+        if let Some(dir) = exe.parent() {
+            for name in [NEW_EXE, OLD_EXE] {
+                let other = dir.join(name);
+                let is_self = other.file_name() == exe.file_name();
+                if !is_self && (other.is_file() || name == NEW_EXE) {
+                    let _ = swap(&fresh, &other);
+                }
+            }
+        }
+        Ok(())
     })();
     let _ = std::fs::remove_dir_all(&work);
     result
@@ -112,7 +131,9 @@ pub fn install(r: &Release, exe: &Path) -> Result<()> {
 fn swap(fresh: &Path, exe: &Path) -> Result<()> {
     let old = old_path(exe);
     let _ = std::fs::remove_file(&old);
-    std::fs::rename(exe, &old).with_context(|| format!("{} could not be set aside (is another copy running?)", exe.display()))?;
+    if exe.exists() {
+        std::fs::rename(exe, &old).with_context(|| format!("{} could not be set aside (is another copy running?)", exe.display()))?;
+    }
     // A rename does not work across drives: copy beside, then rename.
     let beside = exe.with_extension("exe.new");
     let put = std::fs::copy(fresh, &beside).and_then(|_| std::fs::rename(&beside, exe));
@@ -132,6 +153,32 @@ pub fn relaunch() -> Result<()> {
     Ok(())
 }
 
+/// The program's name from 2.0.0, and the one before it (kept beside it as a copy).
+const NEW_EXE: &str = "vigilante.exe";
+const OLD_EXE: &str = "larp.exe";
+
+/// Keeps the two names the same program: whichever this is running as, the other one beside it
+/// (`larp.exe` from before 2.0.0, `vigilante.exe` from it) is made a copy of it when it differs or is not
+/// there (only for `larp.exe`: a `vigilante.exe` is made when the old name is what runs). Quiet: a copy
+/// that cannot be written (in use) is tried again at the next start.
+pub fn keep_names_together() {
+    let Ok(me) = std::env::current_exe() else { return };
+    let (Some(dir), Some(name)) = (me.parent(), me.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase())) else { return };
+    let other = match name.as_str() {
+        OLD_EXE => dir.join(NEW_EXE),
+        NEW_EXE => dir.join(OLD_EXE),
+        _ => return,
+    };
+    let same = |a: &Path, b: &Path| matches!((std::fs::metadata(a), std::fs::metadata(b)), (Ok(x), Ok(y)) if x.len() == y.len());
+    if name == NEW_EXE && !other.is_file() || same(&me, &other) {
+        return;
+    }
+    let beside = other.with_extension("exe.new");
+    if std::fs::copy(&me, &beside).is_ok() && std::fs::rename(&beside, &other).is_err() {
+        let _ = std::fs::remove_file(&beside);
+    }
+}
+
 fn old_path(exe: &Path) -> PathBuf {
     exe.with_extension("exe.old")
 }
@@ -140,7 +187,13 @@ fn old_path(exe: &Path) -> PathBuf {
 pub fn cleanup() {
     if let Ok(exe) = std::env::current_exe() {
         let _ = std::fs::remove_file(old_path(&exe));
+        for name in [NEW_EXE, OLD_EXE] {
+            if let Some(dir) = exe.parent() {
+                let _ = std::fs::remove_file(dir.join(name).with_extension("exe.old"));
+            }
+        }
     }
+    keep_names_together();
 }
 
 #[cfg(test)]
@@ -171,6 +224,19 @@ mod tests {
     fn live_latest() {
         let r = latest().unwrap();
         println!("{r:?}");
+    }
+
+    #[test]
+    fn a_swap_makes_a_file_that_is_not_there_yet() {
+        let d = std::env::temp_dir().join(format!("larp-swap-new-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let (exe, fresh) = (d.join("vigilante.exe"), d.join("new.bin"));
+        std::fs::write(&fresh, "new").unwrap();
+        swap(&fresh, &exe).unwrap();
+        assert_eq!(std::fs::read_to_string(&exe).unwrap(), "new");
+        assert!(!old_path(&exe).exists());
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

@@ -1,11 +1,17 @@
 [package]
 name = "larp"
+autobins = false
 description = "Command-line front end: inspect, census, convert, run."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+
+# The program is vigilante.exe from 2.0.0 (the package keeps its name: the crates and the lock file know it).
+[[bin]]
+name = "vigilante"
+path = "src/main.rs"
 
 [dependencies]
 larp-core.workspace = true
