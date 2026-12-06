@@ -114,7 +114,7 @@ fn update_arrived(hwnd: HWND) -> bool {
             // MB_OKCANCEL | MB_ICONQUESTION
             let yes = ask_yes_no(hwnd, &format!("{} is out (you have v{current}).
 
-Download it (about {mb} MB) and replace larp.exe? The old one is kept as larp.exe.old until the next start, and the new one runs the next time you open the launcher.", r.tag), "Update", 0x1 | 0x20) == 1;
+Download it (about {mb} MB) and replace larp.exe? The launcher then restarts by itself with the new version. The old one is kept as larp.exe.old until the next start.\n\nThe Default profiles are replaced by the new ones: Duplicate one first to keep changes to it.", r.tag), "Update", 0x1 | 0x20) == 1;
             if !yes {
                 with_ui(|ui| ui.installing = None);
                 return true;
@@ -129,9 +129,13 @@ Download it (about {mb} MB) and replace larp.exe? The old one is kept as larp.ex
         Update::Installed(res) => {
             with_ui(|ui| ui.installing = None);
             match res {
-                Ok(()) => {
-                    ask_yes_no(hwnd, "Updated. Close the launcher and open it again to run the new version.", "Update", 0x40);
-                }
+                Ok(()) => match update::relaunch() {
+                    // The new launcher is up: this one is done.
+                    Ok(()) => std::process::exit(0),
+                    Err(e) => {
+                        ask_yes_no(hwnd, &format!("Updated, but the new version did not start by itself ({e:#}). Close the launcher and open it again."), "Update", 0x40);
+                    }
+                },
                 Err(e) => {
                     with_ui(|ui| ui.say(&format!("Not updated: {e}"), false));
                 }

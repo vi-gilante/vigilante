@@ -144,6 +144,7 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             big: make_font(theme::TITLE_FACE, 150, 400, scale),
         };
         let store = ProfileStore::new(super::super::profile_dir());
+        store.install_shipped(env!("CARGO_PKG_VERSION"));
         let last = Last::load(&store.dir);
         let groups = layout::groups();
         let mut ui = Ui {
@@ -204,7 +205,7 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             ui.orig = Some(s.args.clone());
         }
         ui.profiles = ui.store.list();
-        if ui.profiles.is_empty() {
+        if ui.profiles.iter().all(|s| super::super::profile::is_shipped(&s.path)) {
             first_profile(&mut ui);
         }
         ui.sel = ui.profiles.iter().position(|s| s.profile.name == last.profile).or((!ui.profiles.is_empty()).then_some(0));

@@ -52,4 +52,7 @@ pub(super) fn page_profiles(g: &mut G, ui: &mut Ui) {
     for (n, l) in lines.iter().enumerate() {
         g.line(g.r(760, 188 + n as i32 * 28, W - 28 - 760 - 16, 24), g.f.small, l, theme::TEXT, 0);
     }
+    if super::super::profile::is_shipped(&s.path) {
+        g.line(g.r(760, 300, W - 28 - 760 - 16, 22), g.f.small, "Shipped profile: replaced at every update. Duplicate it to keep changes.", theme::ACCENT_FROM, 0);
+    }
 }

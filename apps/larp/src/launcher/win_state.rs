@@ -89,6 +89,7 @@ impl Ui {
         let Some(i) = self.sel else { return };
         let (path, profile) = (self.profiles[i].path.clone(), self.profiles[i].profile.clone());
         match self.store.save(&path, &profile) {
+            Ok(()) if super::super::profile::is_shipped(&path) => self.say(super::super::profile::SHIPPED_WARNING, false),
             Ok(()) => self.say(&format!("Saved profile \"{}\"", profile.name), true),
             Err(e) => self.say(&format!("Not saved: {e}"), false),
         }

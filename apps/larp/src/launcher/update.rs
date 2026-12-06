@@ -4,7 +4,8 @@
 //! The newest release is read from the Gitea API; its zip is downloaded with the `curl.exe`
 //! Windows ships and `larp.exe` is taken out with `tar.exe`. The running exe cannot be
 //! overwritten but can be renamed: it becomes `larp.exe.old` (removed at the next start) and the
-//! new one takes its place. The new version runs the next time the launcher is opened.
+//! new one takes its place. When it is done the launcher starts the new one with the same arguments
+//! and ends ([`relaunch`]).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -120,6 +121,14 @@ fn swap(fresh: &Path, exe: &Path) -> Result<()> {
         let _ = std::fs::rename(&old, exe);
         bail!("the new file could not be put in place: {e}");
     }
+    Ok(())
+}
+
+/// Starts the exe on disk (the new one, after [`install`]) with the arguments this launcher was
+/// started with. The caller ends this process once it returns `Ok`.
+pub fn relaunch() -> Result<()> {
+    let exe = std::env::current_exe().context("own path")?;
+    Command::new(&exe).args(std::env::args_os().skip(1)).spawn().with_context(|| format!("{} could not be started", exe.display()))?;
     Ok(())
 }
 

@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 1.2.0 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 1.2.1 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -14,6 +14,8 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
 - **Launcher** with profiles (Play / Settings / Profiles pages), VIgilante art and Darner colours. It opens
   first, also when the game is started from AmericasLauncher. Opt out with `LARP_LAUNCHER=0` or a
   `launcher-off.txt` file in the VIgilante folder (the launcher has a switch for it).
+- **Default profiles (1.2.1):** the launcher ships two profiles, **Default - Series S Medium 1080p-1440p** (Series S console, 1440p output through DLSS ultra quality, 40 fps cap, streaming budget 3000 MB, card budget 12 GB) and **Default - Series X High 1440p** (Series X console, 1440p through DLSS ultra quality, 60 fps cap, card budget 12 GB), both with the smooth-play options below on. They are written again at every update, so a change to one is lost then: Duplicate it first (the Profiles page says so). Your own profiles are never touched. The engine options come from the tests; the picture choices are a starting point.
+- **Self-update restarts the launcher (1.2.1):** when an update is installed the launcher starts the new version by itself and closes.
 - **Smooth-play warm-up (1.2.0, opt-in):** the first seconds of a world entry used to stall for up to 14 s while the title made pipelines and textures on the frame's own thread. Set these in the launcher's ADVANCED page (or as environment variables), play a run or two so the game learns what it draws, and later runs make and keep those first (the start takes about 1 to 2 minutes longer): `LARP_PREMAKE_DRAWN=1`, `LARP_QUAD_ASYNC=1`, `LARP_TEXTURE_AHEAD=1` (`LARP_TEXTURE_AHEAD_MB=3072`), `LARP_SCRATCH_AHEAD=256`, and `LARP_PREMAKE_EXTRA=20000` with `LARP_DRAWN_KEEP_MAX=30000` to keep more. All are off by default; see `docs/environment-variables.md`. Measured on an RTX 4070 (4-minute runs, same route): stalls over 1 s 10 to 1 to 2 per run, time lost to stalls about 50 s to about 7 s, worst stall 12.8 s to 1.7 s, 1% low 1.6 fps to 8 to 28 fps (it varies between runs; one stall of about 1.6 s remains at a texture or scratch buffer made on first use).
 - **Saves page (1.1.3):** load a game save from the `saves-library` folder (copied from AmericasLauncher) or any `.zip`; what is there is copied to `saves-backups` first, and a backup can be restored. **Live log (1.1.3):** tick "Keep the launcher open while the game runs" on PLAY and the banner shows the game's log. **Updates (1.1.3):** the launcher looks for a newer version at every start and on PLAY. **ADVANCED (1.1.3):** type to search, and narrow by group.
 - **Setup page (standalone launcher):** a fourth tab, SETUP.
@@ -99,11 +101,11 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (1.2.0, NVIDIA)
+## Install (1.2.1, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `larp.exe`.
-2. Download `VIgilante-1.2.0-nvidia.zip` from the
-   [1.2.0 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.2.0) and replace
+2. Download `VIgilante-1.2.1-nvidia.zip` from the
+   [1.2.1 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.2.1) and replace
    `Larp\bin\larp.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
 3. Run `larp.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
@@ -218,6 +220,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v1.2.1** — launcher: two shipped Default profiles (Series S Medium, Series X High) with the smooth-play options, replaced at every update (a note on the Profiles page and on a change); the self-update restarts the launcher into the new version. Engine unchanged from 1.2.0.
 - **v1.2.0** — engine, all new behaviour opt-in and off by default: `LARP_PREMAKE_DRAWN` (+ `LARP_DRAWN_KEEP_MAX`, `LARP_PREMAKE_EXTRA`) makes and keeps the pipelines draws asked for in earlier runs while warming up; `LARP_TEXTURE_AHEAD` and `LARP_SCRATCH_AHEAD` keep texture copies and list scratch made ahead; `LARP_QUAD_ASYNC`, `LARP_DRIVER_CACHE_TRIM`, `LARP_MEMORY_ORPHANS` (from larp, #468) and `LARP_STALL_SAMPLE_MS` (stall stacks). No cache-key change: the pipeline cache is kept. Every variable is on the ADVANCED page.
 - **v1.1.3** — launcher only: SAVES page (load a save archive with a backup first; `saves-library/` credits AmericasLauncher), keep the launcher open with a live log, update check at every start and on PLAY, ADVANCED search box and group filter, drop-downs on the monitor the launcher is on, themed message boxes and file pickers. No shader recompile.
 - **v1.1.2** — input batch (#146 pad/KB+M ownership + short taps, #134 opt-in keyboard driving, #136 key-cap prompts in auto, #144 output-size HUD compositing), FG pacing judder fix (#186); AMD/Linux branches add PR #183 wide-heap (2M) lighting/water/facial replacement shaders (``bin\shader-replace\heap-2097152``) — use the UPDATE zip so the new shaders land too.
