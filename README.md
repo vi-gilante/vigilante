@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 2.0.0 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 2.0.1 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -136,11 +136,11 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (2.0.0, NVIDIA)
+## Install (2.0.1, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `vigilante.exe`.
-2. Download `VIgilante-2.0.0-nvidia.zip` from the
-   [2.0.0 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.0.0) and replace
+2. Download `VIgilante-2.0.1-nvidia.zip` from the
+   [2.0.1 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.0.1) and replace
    `VIgilante\bin\vigilante.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
 3. Run `vigilante.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
@@ -255,6 +255,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v2.0.1** — the default cache and data folders are beside the program (`VIgilante\cache`, `VIgilante\data`; older `%LOCALAPPDATA%` ones are moved there by a rename); the Default profiles keep the vehicle camera where you put it; from GIMZZY larp 2.0.0: `v_interp_p2_f16` obeys omod and clamp (blocky smoke, fire, blood), idle descriptor-table copies are freed, and `VIGILANTE_TILED_SHADOW_TOGETHER` (off) for the tiled shadow blocks. Programs using `v_interp_p2_f16` are translated again (a one-time shader rebuild for them).
 - **v2.0.0** — the new names. The program is **`vigilante.exe`** (the release zip also holds `larp.exe`, a copy, so scripts and shortcuts that say `larp.exe` keep working; the two are kept the same program by every update). The variables are **`VIGILANTE_X`** (`LARP_X` is still read; the new one wins); profiles saved with the old names are converted after a backup. The default folders are `%LOCALAPPDATA%\VIgilante\cache` and `\data` (the old `larp` ones are moved, never copied or deleted). Twelve Default profiles (Series X 1440p/1080p, Series S 1080p/720p, each High/Mid/Low), which cannot be renamed or deleted.
 - **v1.3.1** — launcher: Ctrl+A, Ctrl+C, Ctrl+X and Ctrl+V in the ADVANCED search box; both Default profiles set `LARP_QUAD_ASYNC=1` again (the stall it removes costs more than the early blocky shadows it may cause). Engine unchanged.
 - **v1.3.0** — mouse and keyboard: the GIMZZY 2.0.0 stack (`bindings.ini` pad, native 1:1 look, menu and map pointer) is now the default (`LARP_KBM_EXPERIMENTAL=0` brings the old one back); keyboard driving (W/S gas and brake, Shift/Ctrl lean, Space handbrake); the F1 menu takes the mouse; the F1 sensitivity and aim sensitivity scale the native look. The Series X Default profile uses DLSS quality. No shader recompile.
