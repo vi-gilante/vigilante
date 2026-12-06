@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn message(owner: HWND, text: &str, caption: &str, flags: u32) -> i32 {
+pub(super) fn message(owner: HWND, text: &str, caption: &str, flags: u32) -> i32 {
     let (t, c) = (wide(text), wide(caption));
     // SAFETY: zero-ended strings that live through the call.
     unsafe { MessageBoxW(owner, t.as_ptr(), c.as_ptr(), flags) }
@@ -44,6 +44,8 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             DestroyWindow(hwnd);
         },
         Action::Launch => launch(hwnd),
+        // Handled by the pre-warm box itself.
+        Action::PrewarmLaunch | Action::PrewarmSkip => {}
         Action::Browse => browse(hwnd),
         Action::Group(g) => {
             with_ui(|ui| {
@@ -264,53 +266,15 @@ fn launch(hwnd: HWND) {
     launch_now(hwnd);
 }
 
-/// Compiles the recorded pipelines first, in a console window; the launcher waits for it and
-/// stays answerable (its input is off). A failure is said and the game starts anyway.
-fn prewarm(hwnd: HWND, profile: &Profile, title: &str, orig: Option<&[String]>) {
-    with_ui(|ui| ui.say("Pre-warming the cache: see the console window", true));
-    // SAFETY: our own window.
-    unsafe {
-        InvalidateRect(hwnd, null(), 0);
-        UpdateWindow(hwnd);
-        EnableWindow(hwnd, 0);
-    }
-    let result = super::super::prewarm(profile, std::path::Path::new(title), orig).and_then(|mut child| {
-        loop {
-            if let Some(status) = child.try_wait()? {
-                return Ok(status);
-            }
-            // SAFETY: a message taken and passed on, on this thread.
-            unsafe {
-                let mut msg: MSG = std::mem::zeroed();
-                while PeekMessageW(&mut msg, null_mut(), 0, 0, PM_REMOVE) != 0 {
-                    TranslateMessage(&msg);
-                    DispatchMessageW(&msg);
-                }
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
-    });
-    // SAFETY: our own window.
-    unsafe { EnableWindow(hwnd, 1) };
-    match result {
-        Ok(status) if status.success() => {
-            with_ui(|ui| ui.say("Cache pre-warmed", true));
-        }
-        Ok(status) => {
-            message(hwnd, &format!("The pre-warm stopped ({status}). The game starts anyway."), "Pre-warm", 0x30);
-        }
-        Err(e) => {
-            message(hwnd, &format!("The pre-warm did not run: {e:#}. The game starts anyway."), "Pre-warm", 0x30);
-        }
-    }
-}
-
 /// Starts the title with the chosen profile (the questions are answered).
 pub(super) fn launch_now(hwnd: HWND) {
     let orig = with_ui(|ui| ui.orig.clone()).flatten();
     let Some((profile, title)) = with_ui(|ui| (ui.current().map(|s| s.profile.clone()), ui.title.clone())).and_then(|(p, t)| p.map(|p| (p, t))) else { return };
     if profile.menu.get("prewarm").is_some_and(|v| v == "1") {
-        prewarm(hwnd, &profile, &title, orig.as_deref());
+        // The pre-warm box: Skip hands the rest to the game's own warm-up; Esc backs out.
+        if super::prewarm::run(hwnd, &profile, &title, orig.as_deref()) == super::prewarm::Outcome::Cancel {
+            return;
+        }
     }
     match super::super::launch(&profile, std::path::Path::new(&title), orig.as_deref()) {
         Ok(mut child) => {

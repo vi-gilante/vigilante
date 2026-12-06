@@ -322,13 +322,16 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
         {
             cmd.stdout(out).stderr(err);
         }
+        // The pre-warm box reads the progress from the output.
+        if prewarm {
+            cmd.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+        }
     }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
-        cmd.creation_flags(if prewarm { CREATE_NEW_CONSOLE } else { CREATE_NO_WINDOW });
+        cmd.creation_flags(CREATE_NO_WINDOW);
     }
     // The profile's own environment (the ADVANCED page) goes last, so it has the final word.
     for (k, v) in &profile.env {

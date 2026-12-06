@@ -53,6 +53,8 @@ use super::heap;
 mod play;
 #[path = "win_popup.rs"]
 mod popup;
+#[path = "win_prewarm.rs"]
+mod prewarm;
 #[path = "win_proc.rs"]
 mod wproc;
 #[path = "win_profiles.rs"]
@@ -76,6 +78,7 @@ use wheap::*;
 use wsetup::{WM_SETUP, page_setup};
 use play::*;
 use popup::*;
+use prewarm::prewarm_proc;
 use profiles::*;
 use prompt::*;
 use settings::*;
@@ -159,6 +162,9 @@ enum Action {
     EnvOnlySet,
     EnvAdd,
     EnvClearAll,
+    /// The pre-warm box: start the game, or stop the compile and start it.
+    PrewarmLaunch,
+    PrewarmSkip,
 }
 
 fn wide(s: &str) -> Vec<u16> {
