@@ -86,7 +86,8 @@ pub(super) unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, w: WPARAM,
             WM_PAINT => {
                 let mut ps: PAINTSTRUCT = std::mem::zeroed();
                 let dc = BeginPaint(hwnd, &mut ps);
-                paint(hwnd, dc);
+                let _ = dc;
+                paint(hwnd);
                 EndPaint(hwnd, &ps);
                 0
             }
@@ -100,14 +101,14 @@ pub(super) unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, w: WPARAM,
                     c
                 });
                 if changed == Some(true) {
-                    InvalidateRect(hwnd, null(), 0);
+                    paint(hwnd);
                 }
                 0
             }
             WM_MOUSEWHEEL => {
                 let delta = (w >> 16) as u16 as i16 as i32;
                 with_pop(|p| p.wheel(delta));
-                InvalidateRect(hwnd, null(), 0);
+                paint(hwnd);
                 0
             }
             // The mouse is held, so a press anywhere comes here: inside it chooses, outside cancels.
@@ -134,14 +135,13 @@ pub(super) unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, w: WPARAM,
     }
 }
 
-fn paint(hwnd: HWND, dc: HDC) {
+fn paint(hwnd: HWND) {
     let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
-    // SAFETY: our window, and a memory DC and bitmap made and freed here.
-    unsafe {
-        GetClientRect(hwnd, &mut rc);
-        let mem = CreateCompatibleDC(dc);
-        let bmp = CreateCompatibleBitmap(dc, rc.right, rc.bottom);
-        let old = SelectObject(mem, bmp);
+    // SAFETY: our window.
+    unsafe { GetClientRect(hwnd, &mut rc) };
+    let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
+    // The corners are cut smooth by the layered window (`aa::present`).
+    super::aa::present(hwnd, rc.right, rc.bottom, (8.0 * k).round() as i32, |mem| {
         let _ = with_ui(|ui| {
             let mut hits = Vec::new();
             let g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover: None };
@@ -174,11 +174,7 @@ fn paint(hwnd: HWND, dc: HDC) {
                 }
             });
         });
-        BitBlt(dc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
-        SelectObject(mem, old);
-        DeleteObject(bmp);
-        DeleteDC(mem);
-    }
+    });
 }
 
 /// A drop-down under `below` (client pixels of `owner`); the chosen index.
@@ -217,13 +213,13 @@ pub(super) fn drop_down(owner: HWND, below: RECT, items: &[String], checked: Opt
             }
         });
         let class = wide("LarpPopup");
-        let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, class.as_ptr(), null(), WS_POPUP, at.x, at.y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
+        let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_LAYERED, class.as_ptr(), null(), WS_POPUP, at.x, at.y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if win.is_null() {
             POP.with(|p| *p.borrow_mut() = None);
             return None;
         }
-        SetWindowRgn(win, CreateRoundRectRgn(0, 0, w + 1, h + 1, sc(16), sc(16)), 1);
         ShowWindow(win, SW_SHOWNOACTIVATE);
+        paint(win);
         SetCapture(win);
         let mut msg: MSG = std::mem::zeroed();
         while !with_pop(|p| p.done).unwrap_or(true) {
@@ -235,14 +231,14 @@ pub(super) fn drop_down(owner: HWND, below: RECT, items: &[String], checked: Opt
             match msg.message {
                 WM_KEYDOWN | WM_SYSKEYDOWN => {
                     with_pop(|p| p.key(msg.wParam as u32));
-                    InvalidateRect(win, null(), 0);
+                    paint(win);
                     continue;
                 }
                 WM_KEYUP | WM_SYSKEYUP | WM_CHAR => continue,
                 WM_MOUSEWHEEL => {
                     let delta = (msg.wParam >> 16) as u16 as i16 as i32;
                     with_pop(|p| p.wheel(delta));
-                    InvalidateRect(win, null(), 0);
+                    paint(win);
                     continue;
                 }
                 _ => {}

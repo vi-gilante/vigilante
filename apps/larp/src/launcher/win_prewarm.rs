@@ -92,12 +92,13 @@ pub(super) unsafe extern "system" fn prewarm_proc(hwnd: HWND, msg: u32, w: WPARA
             WM_PAINT => {
                 let mut ps: PAINTSTRUCT = std::mem::zeroed();
                 let dc = BeginPaint(hwnd, &mut ps);
-                paint(hwnd, dc);
+                let _ = dc;
+                paint(hwnd);
                 EndPaint(hwnd, &ps);
                 0
             }
             WM_TIMER => {
-                InvalidateRect(hwnd, null(), 0);
+                paint(hwnd);
                 0
             }
             WM_MOUSEMOVE => {
@@ -109,7 +110,7 @@ pub(super) unsafe extern "system" fn prewarm_proc(hwnd: HWND, msg: u32, w: WPARA
                     c
                 });
                 if changed == Some(true) {
-                    InvalidateRect(hwnd, null(), 0);
+                    paint(hwnd);
                 }
                 0
             }
@@ -142,14 +143,13 @@ pub(super) unsafe extern "system" fn prewarm_proc(hwnd: HWND, msg: u32, w: WPARA
     }
 }
 
-fn paint(hwnd: HWND, dc: HDC) {
+fn paint(hwnd: HWND) {
     let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
-    // SAFETY: our window, and a memory DC and bitmap made and freed here.
-    unsafe {
-        GetClientRect(hwnd, &mut rc);
-        let mem = CreateCompatibleDC(dc);
-        let bmp = CreateCompatibleBitmap(dc, rc.right, rc.bottom);
-        let old = SelectObject(mem, bmp);
+    // SAFETY: our window.
+    unsafe { GetClientRect(hwnd, &mut rc) };
+    let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
+    // The corners are cut smooth by the layered window (`aa::present`).
+    super::aa::present(hwnd, rc.right, rc.bottom, (10.0 * k).round() as i32, |mem| {
         let _ = with_ui(|ui| {
             let (hover, shared, ready, status) = with_pre(|p| (p.hover, p.shared.clone(), p.ready, p.status.clone())).unwrap_or_default();
             let mut hits = Vec::new();
@@ -176,7 +176,7 @@ fn paint(hwnd: HWND, dc: HDC) {
                     g.grad_round(RECT { right: track.left + width, ..track }, 7, theme::ACCENT_FROM, theme::ACCENT_TO);
                 }
                 g.line(g.r(BOX_W - 26 - 50, 86, 50, 22), g.f.bold, &format!("{}%", (frac * 100.0).round() as i32), theme::VALUE, DT_RIGHT);
-                let hint = if ready { "Done. Launch starts the game." } else { "Skip starts the game now; the game's own warm-up does the rest." };
+                let hint = if ready { "Done." } else { "Skip starts the game now; the game's own warm-up does the rest." };
                 g.line(g.r(26, 118, BOX_W - 52, 20), g.f.small, hint, theme::DIM, 0);
                 let (bw, bh, by) = (128, 34, BOX_H - 26 - 34);
                 g.button(g.r(BOX_W - 26 - bw * 2 - 12, by, bw, bh), "Skip", Action::PrewarmSkip, false, true);
@@ -184,11 +184,7 @@ fn paint(hwnd: HWND, dc: HDC) {
             }
             let _ = with_pre(|p| p.hits = hits);
         });
-        BitBlt(dc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
-        SelectObject(mem, old);
-        DeleteObject(bmp);
-        DeleteDC(mem);
-    }
+    });
 }
 
 /// Runs the pre-warm in its box over `owner`; what the person chose.
@@ -219,18 +215,18 @@ pub(super) fn run(owner: HWND, profile: &Profile, title: &str, orig: Option<&[St
         let x = (at.left + (at.right - at.left - w) / 2).max(0);
         let y = (at.top + (at.bottom - at.top - h) / 2).max(0);
         let class = wide("LarpPrewarm");
-        let win = CreateWindowExW(WS_EX_TOOLWINDOW, class.as_ptr(), null(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
+        let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, class.as_ptr(), null(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if win.is_null() {
             let _ = child.kill();
             let _ = child.wait();
             PRE.with(|p| p.borrow_mut().take());
             return Outcome::Skip;
         }
-        SetWindowRgn(win, CreateRoundRectRgn(0, 0, w + 1, h + 1, sc(20), sc(20)), 1);
         EnableWindow(owner, 0);
         ShowWindow(win, SW_SHOW);
         SetForegroundWindow(win);
         SetFocus(win);
+        paint(win);
         SetTimer(win, 1, 120, None);
         let mut finished = false;
         let mut msg: MSG = std::mem::zeroed();
@@ -260,8 +256,12 @@ pub(super) fn run(owner: HWND, profile: &Profile, title: &str, orig: Option<&[St
                     if shared.total.load(Relaxed) > 0 && status.is_some_and(|s| s.success()) {
                         shared.done.store(shared.total.load(Relaxed), Relaxed);
                     }
+                    // At 100%, with nothing wrong, the game starts by itself.
+                    if status.is_some_and(|s| s.success()) && p.outcome.is_none() {
+                        p.outcome = Some(Outcome::Launch);
+                    }
                 });
-                InvalidateRect(win, null(), 0);
+                paint(win);
             }
         }
         KillTimer(win, 1);
