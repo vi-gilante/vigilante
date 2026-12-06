@@ -47,15 +47,50 @@ fn subdir(root: &Path, sub: &str) -> Result<PathBuf> {
     Ok(dir)
 }
 
-/// `%LOCALAPPDATA%/VIgilante/<name>` (elsewhere the XDG or home cache). Before 2.0.0 it was `.../larp/<name>`:
-/// that folder is moved to the new one the first time, and used as it is if it cannot be moved.
+/// The folder the program lives in, for what it keeps: the folder of the exe, or the one above it when the
+/// exe is in a folder called `bin` (the package's layout: `VIgilante\bin\vigilante.exe`, `VIgilante\cache`).
+pub fn home_of(exe_dir: &Path) -> PathBuf {
+    let in_bin = exe_dir.file_name().is_some_and(|n| n.eq_ignore_ascii_case("bin"));
+    match exe_dir.parent() {
+        Some(parent) if in_bin => parent.to_path_buf(),
+        _ => exe_dir.to_path_buf(),
+    }
+}
+
+/// `<home>/<name>`, beside the program (see [`home_of`]): where the cache and the data go when nothing
+/// says otherwise, so a folder that holds the program holds its files too. Before 2.0.0 they were in
+/// `%LOCALAPPDATA%\larp\<name>`, then `...\VIgilante\<name>`: such a folder is moved here once (a rename: same
+/// drive, nothing copied or deleted) and used where it is when it cannot be moved. Where the program's
+/// folder cannot be used (inside the source tree, not writable) it is `%LOCALAPPDATA%\VIgilante\<name>`.
 fn default_dir(name: &str) -> Result<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA")
         .or_else(|| std::env::var_os("XDG_CACHE_HOME"))
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
         .context("cannot determine a user directory; set LARP_CACHE_DIR and LARP_DATA_DIR")?;
-    Ok(settle_legacy_dir(&base.join("VIgilante").join(name), &base.join("larp").join(name)))
+    let local = base.join("VIgilante").join(name);
+    let older = [local.clone(), base.join("larp").join(name)];
+    if let Some(home) = std::env::current_exe().ok().and_then(|e| e.parent().map(home_of)) {
+        let beside = home.join(name);
+        if ensure_outside_repo(&beside).is_ok() && (beside.is_dir() || std::fs::create_dir_all(&beside).is_ok()) {
+            return Ok(settle_legacy_dirs(&beside, &older));
+        }
+    }
+    Ok(settle_legacy_dirs(&local, &older[1..]))
+}
+
+/// [`settle_legacy_dir`] over several old folders, the first that is there.
+pub fn settle_legacy_dirs(new: &Path, olds: &[PathBuf]) -> PathBuf {
+    for old in olds {
+        if old.is_dir() && dir_is_empty(new) {
+            return settle_legacy_dir(new, old);
+        }
+    }
+    new.to_path_buf()
+}
+
+fn dir_is_empty(dir: &Path) -> bool {
+    std::fs::read_dir(dir).is_ok_and(|mut d| d.next().is_none()) || !dir.exists()
 }
 
 /// `new`, once `old` (the folder of a version before 2.0.0) has been moved to it: only when `old` is
@@ -63,8 +98,12 @@ fn default_dir(name: &str) -> Result<PathBuf> {
 /// (the folder is in use, no rights) `old` is returned and used as it is, and the next start tries again.
 /// Whichever process asks first moves it; the other finds `new`.
 pub fn settle_legacy_dir(new: &Path, old: &Path) -> PathBuf {
-    if new.exists() || !old.is_dir() {
+    if !old.is_dir() || (new.exists() && !dir_is_empty(new)) {
         return new.to_path_buf();
+    }
+    // An empty folder made a moment ago to test the place: the move replaces it.
+    if new.is_dir() {
+        let _ = std::fs::remove_dir(new);
     }
     if let Some(parent) = new.parent()
         && std::fs::create_dir_all(parent).is_err()
@@ -94,6 +133,30 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn the_home_is_the_folder_above_bin_else_the_exe_folder() {
+        assert_eq!(home_of(Path::new("C:/Games/VIgilante/bin")), PathBuf::from("C:/Games/VIgilante"));
+        assert_eq!(home_of(Path::new("C:/Games/VIgilante/BIN")), PathBuf::from("C:/Games/VIgilante"));
+        assert_eq!(home_of(Path::new("C:/Tools/vigilante")), PathBuf::from("C:/Tools/vigilante"));
+    }
+
+    #[test]
+    fn an_empty_new_folder_does_not_stop_the_move_and_the_first_old_folder_that_is_there_wins() {
+        let root = temp("empty");
+        let (new, a, b) = (root.join("home").join("cache"), root.join("VIgilante").join("cache"), root.join("larp").join("cache"));
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        std::fs::write(a.join("x"), b"a").unwrap();
+        std::fs::write(b.join("y"), b"b").unwrap();
+        assert_eq!(settle_legacy_dirs(&new, &[a.clone(), b.clone()]), new);
+        assert!(new.join("x").is_file() && !a.exists() && b.join("y").is_file());
+        // Now the new folder has something in it: nothing more moves.
+        assert_eq!(settle_legacy_dirs(&new, &[b.clone()]), new);
+        assert!(b.join("y").is_file());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

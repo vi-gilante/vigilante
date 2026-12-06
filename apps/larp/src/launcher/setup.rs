@@ -56,7 +56,7 @@ impl Paths {
     }
 
     pub fn from_text(bin: &Path, text: &str, env: impl Fn(&str) -> Option<String>) -> Paths {
-        let above = bin.parent().map_or_else(|| bin.to_path_buf(), Path::to_path_buf);
+        let above = larp_core::config::home_of(bin);
         let mut ini = std::collections::HashMap::new();
         for line in text.lines() {
             let line = line.split(['#', ';']).next().unwrap_or("").trim();
@@ -111,7 +111,7 @@ impl Paths {
 
     /// Back to the default of `d` (beside `home`; `home` beside `bin`'s parent).
     pub fn reset(&mut self, d: Dir, bin: &Path) {
-        let above = bin.parent().map_or_else(|| bin.to_path_buf(), Path::to_path_buf);
+        let above = larp_core::config::home_of(bin);
         match d {
             Dir::Home => {
                 self.home = above;
