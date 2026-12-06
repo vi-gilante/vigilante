@@ -150,7 +150,7 @@ enum Command {
         /// Set the shader heap to 1024 or 2048 MiB (requires Administrator).
         #[arg(long, value_name = "MB")]
         mb: Option<u32>,
-        /// Remove the "Larp (shader heap)" profile (requires Administrator).
+        /// Remove the "VIgilante (shader heap)" profile (requires Administrator).
         #[arg(long)]
         remove: bool,
         /// Extra executable names to include alongside `larp.exe`.

@@ -92,9 +92,16 @@ pub const STARTS: &[Start] = &[
     Start {
         key: "sensitivity",
         label: "Mouse sensitivity",
-        about: "Mouse look sensitivity.",
+        about: "Mouse look sensitivity, 0.1 to 10 (1 is the default).",
         store: Store::Controls,
-        values: &[("1", "1"), ("0.25", "0.25"), ("0.5", "0.5"), ("0.75", "0.75"), ("1.25", "1.25"), ("1.5", "1.5"), ("2", "2"), ("3", "3")],
+        values: &[("1", "1"), ("0.1", "0.1"), ("0.15", "0.15"), ("0.2", "0.2"), ("0.25", "0.25"), ("0.3", "0.3"), ("0.4", "0.4"), ("0.5", "0.5"), ("0.6", "0.6"), ("0.7", "0.7"), ("0.8", "0.8"), ("0.9", "0.9"), ("1.25", "1.25"), ("1.5", "1.5"), ("1.75", "1.75"), ("2", "2"), ("2.5", "2.5"), ("3", "3"), ("3.5", "3.5"), ("4", "4"), ("5", "5"), ("6", "6"), ("7", "7"), ("8", "8"), ("9", "9"), ("10", "10")],
+    },
+    Start {
+        key: "aim_sensitivity",
+        label: "Aim sensitivity",
+        about: "Mouse look sensitivity while the aim button is held, 0.1 to 10. Independent of the normal one.",
+        store: Store::Controls,
+        values: &[("1", "1"), ("0.1", "0.1"), ("0.15", "0.15"), ("0.2", "0.2"), ("0.25", "0.25"), ("0.3", "0.3"), ("0.4", "0.4"), ("0.5", "0.5"), ("0.6", "0.6"), ("0.7", "0.7"), ("0.8", "0.8"), ("0.9", "0.9"), ("1.25", "1.25"), ("1.5", "1.5"), ("1.75", "1.75"), ("2", "2"), ("2.5", "2.5"), ("3", "3"), ("3.5", "3.5"), ("4", "4"), ("5", "5"), ("6", "6"), ("7", "7"), ("8", "8"), ("9", "9"), ("10", "10")],
     },
     Start { key: "invert_y", label: "Invert mouse Y", about: "Invert the vertical mouse look.", store: Store::Controls, values: OFF_ON },
     Start { key: "wheel_invert", label: "Invert wheel scroll", about: "Invert the mouse wheel in menus.", store: Store::Controls, values: OFF_ON },

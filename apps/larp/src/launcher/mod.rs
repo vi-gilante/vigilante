@@ -42,7 +42,7 @@ pub fn live_files(title_exe: &Path) -> Result<Live> {
     let dir = title_exe.parent().unwrap_or(Path::new("."));
     let manifest = std::fs::read_to_string(dir.join("MicrosoftGame.config")).unwrap_or_default();
     let title = larp_hle::runtime::Title::from_manifest(&manifest);
-    // The saves folder as chosen on the Setup page (else the environment, else beside the Larp home).
+    // The saves folder as chosen on the Setup page (else the environment, else beside the VIgilante home).
     let storage = paths().data.join(format!("{:08X}/storage", title.id));
     std::fs::create_dir_all(&storage).with_context(|| format!("creating {}", storage.display()))?;
     let settings = storage.with_file_name("settings.ini");
@@ -50,7 +50,7 @@ pub fn live_files(title_exe: &Path) -> Result<Live> {
 }
 
 /// `controls.ini` as `larp-hle` looks for it: `LARP_CONTROLS_INI`, one
-/// beside the Larp folder's root, one beside larp.exe, one in the current
+/// beside the VIgilante folder's root, one beside larp.exe, one in the current
 /// folder; else the place beside larp.exe where it would be made.
 fn controls_path() -> PathBuf {
     let mut places = Vec::new();
@@ -111,7 +111,7 @@ pub fn apply(profile: &Profile, live: &Live) -> Result<()> {
     Ok(())
 }
 
-/// The game folder: `LARP_GAME_DIR`, else `game-dir.txt` in the Larp folder
+/// The game folder: `LARP_GAME_DIR`, else `game-dir.txt` in the VIgilante folder
 /// (the one above `bin`), as the package's scripts read it.
 pub fn game_dir() -> Option<PathBuf> {
     if let Ok(cfg) = larp_core::Config::load()
@@ -197,7 +197,7 @@ pub fn run_args(exe: &Path, original: &[String], extra: &[String]) -> Vec<String
     out
 }
 
-/// The Larp folder: the one above `bin`.
+/// The VIgilante folder: the one above `bin`.
 pub fn larp_root() -> Option<PathBuf> {
     std::env::current_exe().ok()?.parent()?.parent().map(Path::to_path_buf)
 }
@@ -271,7 +271,7 @@ pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) 
     {
         cmd.env("LARP_GAME_DIR", d);
     }
-    // As the package's launch.ps1 starts it: from the Larp folder (the one above `bin`), not from
+    // As the package's launch.ps1 starts it: from the VIgilante folder (the one above `bin`), not from
     // the game's folder (a process started with that as its folder failed with "the request is
     // not supported"), with the cache, data and upscaler folders beside it, and the output in
     // logs\play.log.
@@ -292,7 +292,7 @@ pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) 
             cmd.current_dir(root);
         }
         // larp looks for shader-replace beside its executable (or two folders up). With larp.exe
-        // out of the package's `bin`, point it at the one in the Larp home.
+        // out of the package's `bin`, point it at the one in the VIgilante home.
         if std::env::var_os("LARP_SHADER_REPLACE").is_none()
             && !bin.join("shader-replace").is_dir()
             && let Some(d) = shader_replace_near(&bin, root)

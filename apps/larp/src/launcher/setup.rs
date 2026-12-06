@@ -1,4 +1,4 @@
-//! What makes the launcher stand on its own: where the Larp folders are
+//! What makes the launcher stand on its own: where the VIgilante folders are
 //! (home, shader cache, saves), the folders and files a first run needs,
 //! and the upscaler components (DLSS, Streamline, FSR, the D3D12 runtime)
 //! that can be fetched into the folders larp looks in.
@@ -41,7 +41,7 @@ pub enum Dir {
 }
 
 pub const DIRS: [(Dir, &str, &str, &str); 3] = [
-    (Dir::Home, "Larp home", "home", "Logs, options.ini and the game folder note. larp runs from here."),
+    (Dir::Home, "VIgilante home", "home", "Logs, options.ini and the game folder note. larp runs from here."),
     (Dir::Cache, "Shader cache", "cache", "Compiled shaders and pipelines. Large; safe to delete, it is rebuilt."),
     (Dir::Data, "Saves and settings", "data", "The title's saves, settings.ini and crash logs. Back this one up."),
 ];
@@ -155,7 +155,7 @@ impl Paths {
     /// What a first run needs that is not there.
     pub fn missing(&self) -> Vec<Missing> {
         let mut m = Vec::new();
-        for (path, what) in [(&self.home, "Larp home"), (&self.cache, "Shader cache"), (&self.data, "Saves and settings"), (&self.logs(), "Logs")] {
+        for (path, what) in [(&self.home, "VIgilante home"), (&self.cache, "Shader cache"), (&self.data, "Saves and settings"), (&self.logs(), "Logs")] {
             if !path.is_dir() {
                 m.push(Missing::Folder(path.clone(), what));
             }

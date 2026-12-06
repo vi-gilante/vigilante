@@ -108,7 +108,7 @@ pub(super) const ACTIONS: &[(&str, &str, &str, &str)] = &[
         "reset_mouse",
         "Reset mouse settings",
         "RESET",
-        "Sensitivity 1.0, vertical look not inverted, wheel not inverted. Takes effect at once.",
+        "Both sensitivities 1.0, vertical look not inverted, wheel not inverted. Takes effect at once.",
     ),
     (
         "reset_keys",
@@ -121,6 +121,7 @@ pub(super) const ACTIONS: &[(&str, &str, &str, &str)] = &[
 /// The options that are a slider: the ones whose values go up in steps.
 const SLIDERS: &[&str] = &[
     "sensitivity",
+    "aim_sensitivity",
     "upscaler_sharpening",
     "gamma",
     "exposure",
@@ -163,7 +164,7 @@ const LAYOUT: &[(&str, &[(&str, &[&str])])] = &[
     (
         "look.tab.controls",
         &[
-            ("look.section.mouse", &["+sensitivity", "+invert_y", "+wheel_invert", "+keyboard_driving", "!recenter", "!reset_mouse"]),
+            ("look.section.mouse", &["+sensitivity", "+aim_sensitivity", "+invert_y", "+wheel_invert", "+keyboard_driving", "!recenter", "!reset_mouse"]),
             ("look.section.camera", &["first_person", "+vehicle_auto_center"]),
             ("look.section.pad", &["+prompts", "+ds_triggers"]),
         ],
@@ -947,7 +948,7 @@ fn view(s: &State) -> View {
             let short = larp_core::i18n::text(if layer { "menu.value.default" } else { "menu.value.title" });
             let shown = opt.display_text(None);
             let whose = t(if layer { "look.default.layer_name" } else { "look.default.title_name" });
-            // "Default (Larp): DLSS ...", the value known after a colon.
+            // "Default (VIgilante): DLSS ...", the value known after a colon.
             let detail = shown.strip_prefix(short).map(str::trim).and_then(|d| d.strip_prefix('(')).and_then(|d| d.strip_suffix(')'));
             let default_text = match detail {
                 Some(d) if !d.is_empty() => format!("{whose}: {d}"),
@@ -1947,7 +1948,7 @@ mod tests {
         };
         View {
             chinese: false,
-            title: "LARP SETTINGS".into(),
+            title: "VIgilante SETTINGS".into(),
             tabs: (0..7).map(|i| format!("TAB NUMBER {i}")).collect(),
             tab: 5,
             lines: vec![Line::Heading("H".into()), row("one", Control::Choice), row("two", Control::Switch(true))],

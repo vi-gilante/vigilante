@@ -13,9 +13,9 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
 
 - **Launcher** with profiles (Play / Settings / Profiles pages), VIgilante art and Darner colours. It opens
   first, also when the game is started from AmericasLauncher. Opt out with `LARP_LAUNCHER=0` or a
-  `launcher-off.txt` file in the Larp folder (the launcher has a switch for it).
+  `launcher-off.txt` file in the VIgilante folder (the launcher has a switch for it).
 - **Setup page (standalone launcher):** a fourth tab, SETUP.
-  - *Folders:* choose the Larp home, the shader cache and the saves folder (Browse, or Default to reset). The choices are
+  - *Folders:* choose the VIgilante home, the shader cache and the saves folder (Browse, or Default to reset). The choices are
     kept in `launcher-paths.ini` beside `larp.exe` and become `LARP_CACHE_DIR`, `LARP_DATA_DIR` and the folder larp
     runs from; `logs\play.log` goes in the home. Moving the home moves the cache and saves with it unless they were
     chosen themselves. The game folder is the footer's title, shown here too.
@@ -147,7 +147,7 @@ Both the **untouched original `larp` release (`1c2a608`)** and our **Community E
 | **`exit -1073740791`** (`WaterTarget: no host copy`) | **Wrong GPU or out of VRAM.** Force `Larp\bin\larp.exe` to **High Performance** in Windows Graphics Settings (fixes laptops/iGPUs), launch `series-s.cmd`, and set `stream_budget = 2000` in `options.ini`. |
 | **`exit -2147483645`** (`+0x3e42541` in `crashes.log` after title screen) | **Missing texture DB file.** Verify `<game_dir>\data\ttdb\graphics\ttdb_graphics.ttpf` (`34,411,776` bytes) exists — incomplete game dumps sometimes omit the `graphics\` subfolder. |
 | **`exit -2147483645`** (`+0x247af2d` at `System Init`, Frame 0) | **Custom output resolution assert.** **Fixed in [v4+](https://github.com/gamingwithhomie/larp/releases/latest)** (`2560x1440`, `1920x1080`, `1664x936`, `1280x720` now launch cleanly via legacy UI layout + 2 MiB-aligned UI pool sizing). On older builds, delete `resolution = ...` from `settings.ini`. |
-| **`Error: no replacement shaders: none of these folders exists`** | You ran `larp.exe` outside the full Larp package. Place `larp.exe` inside **`Larp\bin\`** next to `shader-replace\`, `dlss\`, and `fsr\`, and launch via `series-s.cmd` / `series-x.cmd`. |
+| **`Error: no replacement shaders: none of these folders exists`** | You ran `larp.exe` outside the full VIgilante package. Place `larp.exe` inside **`Larp\bin\`** next to `shader-replace\`, `dlss\`, and `fsr\`, and launch via `series-s.cmd` / `series-x.cmd`. |
 | **Keyboard / Mouse / Controller doesn't respond at startup** | Wait for the pipeline compilation bar at the top of the screen to finish! For DualSense/controllers, also **close Steam and DS4Windows** so they don't hijack the controller. |
 | **Where is `controls.ini`? / How to transfer Darner saves?** | `controls.ini` is optional — copy [`docs/controls.example.ini`](docs/controls.example.ini) to `Larp\controls.ini` to customize keys. For saves, copy **both** `saves\` and `storage\` into `Larp\data\7952987A\` ([guide](docs/setup-and-quickstart.md#4-migrating-game-saves-darner--victory--foxhound--larp)). |
 | **Missing voice audio on phone calls** | **Fixed in [v5+](https://github.com/gamingwithhomie/larp/releases/latest)** — ported `DECODE_CONVERT_OPUS` + `CONVERT_PCM` sample-rate conversion (`xapu.dll`) and XMA2 overlap carry/resume (`acphal.dll`). Update `Larp\bin\larp.exe` to the latest release. |

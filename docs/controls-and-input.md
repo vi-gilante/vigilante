@@ -34,8 +34,8 @@ Stock `larp` only supported keyboard-as-gamepad buttons with no mouse input. Our
 | **Phone / D-Pad** | `1` `2` `3` `4` *(or Arrow Keys)* | D-Pad Up / Down / Left / Right |
 | **Camera Mode / View** | `V` | View / Select |
 | **Pause / Map** | `Esc` / `P` / `M` | Menu / Start |
-| **Larp Settings Menu** | **`F1`** | — |
-| **Larp Performance Overlay** | **`F3`** (shows it at level 1, then 1 > 2 > 3 > 1: fps only with frame generation; fps, graph, lows and basic stats; everything. `Shift+F3` hides it. `LARP_PERF_LEVEL=1-3` sets the level shown at start) | — |
+| **VIgilante Settings Menu** | **`F1`** | — |
+| **VIgilante Performance Overlay** | **`F3`** (shows it at level 1, then 1 > 2 > 3 > 1: fps only with frame generation; fps, graph, lows and basic stats; everything. `Shift+F3` hides it. `LARP_PERF_LEVEL=1-3` sets the level shown at start) | — |
 | **Borderless Window Toggle** | **`Alt + Enter`** | — |
 
 ### Optional Vehicle Controls (off by default)

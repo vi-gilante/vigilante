@@ -37,7 +37,7 @@ const UPSCALING: &[&str] = &[
     "motion_blur_scale",
 ];
 const ENGINE: &[&str] = &["stream_budget", "card_budget", "texture_detail", "nvapi_cvv", "advisor", "perf_overlay"];
-const GAME: &[&str] = &["prompts", "ds_triggers", "vehicle_auto_center", "sensitivity", "invert_y", "wheel_invert"];
+const GAME: &[&str] = &["prompts", "ds_triggers", "vehicle_auto_center", "sensitivity", "aim_sensitivity", "invert_y", "wheel_invert"];
 
 /// The groups in the order of the sidebar. Every option is in exactly one;
 /// the untested settings are the last group.

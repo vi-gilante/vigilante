@@ -54,6 +54,10 @@ static MOUSE_BUTTONS: AtomicU32 = AtomicU32::new(0);
 static CAPTURED: AtomicBool = AtomicBool::new(false);
 static REGISTERED: AtomicBool = AtomicBool::new(false);
 static SENS_BITS: AtomicU32 = AtomicU32::new(0);
+/// The look sensitivity while aiming (`aim_sensitivity`; 0 bits: the normal one).
+static AIM_SENS_BITS: AtomicU32 = AtomicU32::new(0);
+/// Whether the aim trigger was held at the last pad state.
+static AIMING: AtomicBool = AtomicBool::new(false);
 static INVERT_Y: AtomicBool = AtomicBool::new(false);
 static WHEEL_INVERT: AtomicBool = AtomicBool::new(false);
 static VEHICLE_AUTO_CENTER: AtomicBool = AtomicBool::new(true);
@@ -422,7 +426,7 @@ fn build_config() -> Bindings {
         if custom.is_empty() {
             tracing::warn!(
                 searched = %tried.join("; "),
-                "no controls.ini found (default keybinds in use). To customise keys, copy controls.example.ini to controls.ini in your Larp folder (next to options.ini), or set LARP_CONTROLS_INI to its full path"
+                "no controls.ini found (default keybinds in use). To customise keys, copy controls.example.ini to controls.ini in your VIgilante folder (next to options.ini), or set LARP_CONTROLS_INI to its full path"
             );
         }
 
@@ -448,7 +452,14 @@ fn build_config() -> Bindings {
             keyboard_driving = v == "1" || v.eq_ignore_ascii_case("true");
         }
 
-        SENS_BITS.store(sens.to_bits(), Ordering::Relaxed);
+        // Aiming has a sensitivity of its own (0.1 to 10); without the line it is the normal one.
+        let aim_sens = custom
+            .get("aim_sensitivity")
+            .and_then(|s| s.parse::<f32>().ok())
+            .filter(|v| v.is_finite() && *v >= 0.01)
+            .unwrap_or(sens);
+        AIM_SENS_BITS.store(aim_sens.min(10.0).to_bits(), Ordering::Relaxed);
+        SENS_BITS.store(sens.min(10.0).to_bits(), Ordering::Relaxed);
         INVERT_Y.store(invert_y, Ordering::Relaxed);
         WHEEL_INVERT.store(wheel_inv, Ordering::Relaxed);
         VEHICLE_AUTO_CENTER.store(auto_center, Ordering::Relaxed);
@@ -638,7 +649,13 @@ pub(super) fn discard_motion() {
 /// also the direct camera's multiplier (`mousehook`).
 pub fn look_sensitivity() -> f32 {
     let _ = load_config();
-    f32::from_bits(SENS_BITS.load(Ordering::Relaxed)).max(0.01)
+    active_sensitivity()
+}
+
+/// The sensitivity now: the aim one while the aim trigger is held, else the normal one.
+fn active_sensitivity() -> f32 {
+    let bits = if AIMING.load(Ordering::Relaxed) { &AIM_SENS_BITS } else { &SENS_BITS };
+    f32::from_bits(bits.load(Ordering::Relaxed)).max(0.01)
 }
 
 /// Whether the title's vehicle camera auto-center stays (`vehicle_auto_center`,
@@ -1096,7 +1113,8 @@ pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
 
     let dx = RAW_DX.swap(0, Ordering::Relaxed) as f32;
     let dy = RAW_DY.swap(0, Ordering::Relaxed) as f32;
-    let sens = f32::from_bits(SENS_BITS.load(Ordering::Relaxed)).max(0.01);
+    AIMING.store(left_trigger > 0.3, Ordering::Relaxed);
+    let sens = active_sensitivity();
     // With the direct camera (LARP_MOUSE_CAMERA=direct) live, the mouse turns the camera
     // itself (`mousehook`), not the stick; in menus, the map and the weapon wheel it stays here.
     let (mut rx, mut ry) = if crate::mousehook::camera_live() {

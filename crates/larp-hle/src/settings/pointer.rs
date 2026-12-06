@@ -73,7 +73,7 @@ pub(super) fn run_action(s: &mut State, a: usize) {
             println!("settings       menu: view re-centered");
         }
         "reset_mouse" => {
-            for (key, value) in [("sensitivity", "1"), ("invert_y", "0"), ("wheel_invert", "0")] {
+            for (key, value) in [("sensitivity", "1"), ("aim_sensitivity", "1"), ("invert_y", "0"), ("wheel_invert", "0")] {
                 let _ = extra::set_controls_value(key, value);
             }
             mouse::reload_config();
