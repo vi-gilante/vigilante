@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 2.0.10 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 2.0.11 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -136,11 +136,11 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (2.0.10, NVIDIA)
+## Install (2.0.11, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `vigilante.exe`.
-2. Download `VIgilante-2.0.10-nvidia.zip` from the
-   [2.0.10 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.0.10) and replace
+2. Download `VIgilante-2.0.11-nvidia.zip` from the
+   [2.0.11 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.0.11) and replace
    `VIgilante\bin\vigilante.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
 3. Run `vigilante.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
@@ -255,6 +255,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v2.0.11** — Fixes the black terrain, banded colours and missing ground that 2.0.9 and 2.0.10 could show: larp's "compact placed view shapes" change is taken out again (the bisect: with only that change reverted the picture is right). Launcher: derived profiles. A profile can be based on another (`base = <name>` in its file) and holds only what it overrides, so the Default profiles can keep improving while your own profiles follow them. The Settings page shows "Based on X, N overrides", an Overrides/All filter, an override chip with the base value and a reset on each changed row; the Profiles page lists derived profiles under their base and has New from this, Change base and Make standalone.
 - **v2.0.10** — Launcher: the update check, saves list and downloads use a built-in WinHTTP client instead of curl.exe (fixes "curl.exe is not available ... os error 50"). New Setup component "Replacement shaders": downloads or repairs the shader-replace folder from the release page, and the "Not running" box offers it when the game stops with "no replacement shaders". The DLSS SR marker in the CARD_TIMES log line. The larp changes to the DirectStorage store and to the retained descriptor bitmaps, tried after 2.0.9, are not in: a run with them looked worse and they are held back until checked.
 - **v2.0.9** — CPU-side trims from larp, always on and with no change in what is drawn: compact title-memory copy indices, borrowed release ranges and mip layouts, per-frame fault scratch and cached idle copy candidates, a lock-free range set for heap queries, views indexed by compact hashes, compact placed view shapes, and fewer clones in the ray-tracing live holds. New opt-in switches: VIGILANTE_REFLEX_SLEEP=0 (skip the driver's pre-tick Reflex sleep) and VIGILANTE_MOVREL_WATERFALL=1 (a translator lever from Darner).
 - **v2.0.8** — ports from Darner and veccnf, each opt-in: VIGILANTE_TITLE_PRIORITY_MAX (the title's threads held at a priority at most), VIGILANTE_SCREEN_EARLY (passes over the screen made first), VIGILANTE_POOL_SMALL (small textures of the alias pool at 4 KiB steps), VIGILANTE_LICM 1-3 (loop-invariant code motion in the shader translator) and VIGILANTE_WINDOW_POOL (card-mapped window buffers kept for reuse). The twelve Default profiles turn on the first two. VIGILANTE_PERF_OVERLAY=off/false/no now really mean off, and the overlay key is F3 in the texts.
