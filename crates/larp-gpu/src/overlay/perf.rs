@@ -60,17 +60,18 @@ fn level() -> u32 {
     LEVEL.load(Ordering::Relaxed).clamp(1, 3)
 }
 
-/// The F3 key: shows the panel at level 1 if it is hidden, else goes to the next level, 1, 2, 3
-/// and 1 again. `hide` (Shift+F3) hides it.
-pub fn cycle(hide: bool) {
+/// The F3 key: shows the panel at level 1 if it is hidden, else goes to the next level, 1, 2, 3,
+/// then hides it after 3 (so 1, 2, 3, hidden, 1 again).
+pub fn cycle() {
     let shown = toggles() % 2 == 1;
-    if hide {
-        if shown {
+    if shown {
+        if level() >= 3 {
+            // After the last level the panel goes away.
             toggle();
+        } else {
+            // The next present makes the panel anew.
+            LEVEL.store(level() + 1, Ordering::Relaxed);
         }
-    } else if shown {
-        // The next present makes the panel anew.
-        LEVEL.store(level() % 3 + 1, Ordering::Relaxed);
     } else {
         LEVEL.store(1, Ordering::Relaxed);
         toggle();
