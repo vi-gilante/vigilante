@@ -213,6 +213,7 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             launch_after: false,
             only_over: false,
             escroll: 0,
+            sscroll: 0,
             efilter: String::new(),
             eonly: false,
             efocus: false,

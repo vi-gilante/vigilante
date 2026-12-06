@@ -322,9 +322,18 @@ pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
     g.button(g.r(W - 28 - 230 - 12 - 230, 62, 230, 38), &if missing == 0 { "Folders: all there".to_owned() } else { format!("Create {missing} missing") }, Action::CreateAll, missing > 0, missing > 0);
     g.button(g.r(W - 28 - 230, 62, 230, 38), "Install missing components", Action::InstallAll, true, !busy);
 
-    g.line(g.r(28, 108, 400, 22), g.f.small, "FOLDERS", theme::ACCENT_FROM, 0);
-    let mut y = 132;
+    // Below the header the page scrolls (the wheel moves `sscroll`).
+    let (top, bottom) = (106, H - FOOT - 8);
+    let content = 132 + (DIRS.len() as i32 + 1) * 56 + 10 + 24 + COMPONENTS.len() as i32 * 54 + 30;
+    ui.sscroll = ui.sscroll.clamp(0, (content - bottom).max(0));
+    let off = ui.sscroll;
+    let rgn = g.clip(g.r(0, top, W, bottom - top));
+    // A row is live only when whole inside the window, so a half-hidden one never takes a click meant for the header.
+    let whole = |y: i32| y >= top && y + 50 <= bottom;
+    g.line(g.r(28, 108 - off, 400, 22), g.f.small, "FOLDERS", theme::ACCENT_FROM, 0);
+    let mut y = 132 - off;
     for (d, label, _, about) in DIRS {
+        let live = whole(y);
         let r = row(g, y);
         g.line(g.r(44, y + 6, 250, 22), g.f.bold, label, theme::MARK, 0);
         g.line(g.r(44, y + 28, 290, 18), g.f.small, about, theme::DIM, 0);
@@ -333,8 +342,8 @@ pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
         let tag = if ui.paths.chosen[d as usize] { "" } else { "  (default)" };
         g.line(g.r(340, y + 6, 540, 22), g.f.body, &format!("{p}{tag}"), if there { theme::VALUE } else { theme::LATER }, DT_END_ELLIPSIS);
         g.line(g.r(340, y + 28, 540, 18), g.f.small, if there { "exists" } else { "not made yet" }, theme::DIM, 0);
-        g.button(g.r(W - 28 - 96 - 8 - 96 - 8, y + 8, 96, 34), "Browse", Action::PathBrowse(d), false, true);
-        g.button(g.r(W - 28 - 96 - 8, y + 8, 96, 34), "Default", Action::PathDefault(d), false, ui.paths.chosen[d as usize]);
+        g.button(g.r(W - 28 - 96 - 8 - 96 - 8, y + 8, 96, 34), "Browse", Action::PathBrowse(d), false, live);
+        g.button(g.r(W - 28 - 96 - 8, y + 8, 96, 34), "Default", Action::PathDefault(d), false, live && ui.paths.chosen[d as usize]);
         let _ = r;
         y += 56;
     }
@@ -344,13 +353,14 @@ pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
     g.line(g.r(44, y + 28, 290, 18), g.f.small, "The unpacked game with game_scarlett_master.exe.", theme::DIM, 0);
     let shown = if ui.title.is_empty() { "not chosen".to_owned() } else { std::path::Path::new(&ui.title).parent().map_or(ui.title.clone(), |p| p.to_string_lossy().into_owned()) };
     g.line(g.r(340, y + 6, 540, 22), g.f.body, &shown, if ui.title.is_empty() { theme::LATER } else { theme::VALUE }, DT_END_ELLIPSIS);
-    g.button(g.r(W - 28 - 96 - 8 - 96 - 8, y + 8, 96, 34), "Browse", Action::Browse, false, true);
+    g.button(g.r(W - 28 - 96 - 8 - 96 - 8, y + 8, 96, 34), "Browse", Action::Browse, false, whole(y));
     let _ = r;
     y += 56 + 10;
 
     g.line(g.r(28, y, 600, 22), g.f.small, "COMPONENTS (fetched from the vendors' public repositories and the VIgilante release page, only when you ask)", theme::ACCENT_FROM, 0);
     y += 24;
     for (n, c) in COMPONENTS.iter().enumerate() {
+        let live = whole(y);
         let r = row(g, y);
         let ok = c.installed(&bin);
         g.line(g.r(44, y + 6, 560, 22), g.f.bold, c.name, theme::MARK, 0);
@@ -362,11 +372,12 @@ pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
             (format!("{left} of {} files missing \u{b7} {} MB", c.files.len(), c.mb), theme::LATER)
         };
         g.line(g.r(700, y + 14, 200, 22), g.f.body, &text, col, DT_RIGHT);
-        g.button(g.r(W - 28 - 130 - 8, y + 8, 130, 34), if ok { "Reinstall" } else { "Install" }, Action::Install(n), !ok, !busy);
+        g.button(g.r(W - 28 - 130 - 8, y + 8, 130, 34), if ok { "Reinstall" } else { "Install" }, Action::Install(n), !ok, !busy && live);
         let _ = r;
         y += 54;
     }
     if let Some(t) = &ui.installing {
         g.line(g.r(28, y + 2, W - 56, 22), g.f.bold, t, theme::VALUE, 0);
     }
+    g.unclip(rgn);
 }

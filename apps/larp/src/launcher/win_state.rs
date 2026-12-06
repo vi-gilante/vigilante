@@ -53,6 +53,8 @@ pub(super) struct Ui {
     pub(super) launch_after: bool,
     /// The ADVANCED page: scroll, the filter text and whether only the set variables show.
     pub(super) escroll: i32,
+    /// The SETUP page's scroll offset.
+    pub(super) sscroll: i32,
     pub(super) efilter: String,
     pub(super) eonly: bool,
     /// The search box has the keyboard, and the group the list is narrowed to (empty: all).
