@@ -523,6 +523,7 @@ pub fn file_stem(name: &str) -> String {
 /// first (Duplicate).
 pub const SHIPPED: &[&str] = &[
     include_str!("default-profiles/series-x-1440p-high.ini"),
+    include_str!("default-profiles/series-x-1440p-benchmark.ini"),
     include_str!("default-profiles/series-x-1440p-mid.ini"),
     include_str!("default-profiles/series-x-1440p-low.ini"),
     include_str!("default-profiles/series-x-1080p-high.ini"),
@@ -901,7 +902,7 @@ mod tests {
     #[test]
     fn shipped_profiles_are_read_whole_and_replaced_once_per_version() {
         let all = shipped();
-        assert_eq!(all.len(), 12);
+        assert_eq!(all.len(), 13);
         assert_eq!(all.iter().filter(|p| p.menu.get("console").map(String::as_str) == Some("series-s")).count(), 6);
         assert!(all.iter().all(|p| p.name.starts_with("Default - ") && p.env.get("VIGILANTE_PREMAKE_DRAWN").map(String::as_str) == Some("1") && p.env.get("VIGILANTE_SKIP_INTRO").map(String::as_str) == Some("1")));
         let by = |n: &str| all.iter().find(|p| p.name == n).unwrap_or_else(|| panic!("{n}"));
@@ -920,8 +921,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("larp-shipped-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let store = ProfileStore::new(&dir);
-        assert_eq!(store.install_shipped("1.2.1"), 12);
-        assert_eq!(store.list().len(), 12);
+        assert_eq!(store.install_shipped("1.2.1"), 13);
+        assert_eq!(store.list().len(), 13);
         assert!(store.list().iter().all(|s| is_shipped(&s.path)));
         // A change of the user's stays within the same version...
         let mut first = store.list().remove(0);
@@ -940,9 +941,9 @@ name = old
         assert!(store.rename(&first, "Mine").is_err() && store.delete(&first).is_err());
         assert!(store.delete(&copy).is_ok());
         let copy = store.duplicate(&first).unwrap();
-        assert_eq!(store.install_shipped("1.3.1"), 12);
+        assert_eq!(store.install_shipped("1.3.1"), 13);
         let again = store.list();
-        assert_eq!(again.len(), 13);
+        assert_eq!(again.len(), 14);
         assert!(!retired.exists(), "an earlier Default profile is taken away at the update");
         assert_ne!(again.iter().find(|s| s.path == first.path).unwrap().profile.settings.get("frame_rate").map(String::as_str), Some("30"));
         assert_eq!(again.iter().find(|s| s.path == copy.path).unwrap().profile.settings.get("frame_rate").map(String::as_str), Some("30"));
