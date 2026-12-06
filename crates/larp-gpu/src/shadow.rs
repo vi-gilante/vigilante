@@ -378,13 +378,103 @@ fn window_mapped_for(size: u64) -> Option<(ID3D12Resource, *mut u8)> {
         MAPPED[2].fetch_add(1, Ordering::Relaxed);
         return None;
     }
-    let made = host.card_mapped_buffer_as(crate::hostmem::Pool::Copies, size, true);
+    // `LARP_WINDOW_POOL=1`: a let-go window's buffer of the same size class first, else one of that class made.
+    let made = if window_pool_on() {
+        let class = window_class(size);
+        window_pool_take(class).or_else(|| host.card_mapped_buffer_as(crate::hostmem::Pool::Copies, class, true))
+    } else {
+        host.card_mapped_buffer_as(crate::hostmem::Pool::Copies, size, true)
+    };
     if made.is_none() {
         MAPPED[0].fetch_sub(size, Ordering::Relaxed);
     } else {
         MAPPED[1].fetch_add(1, Ordering::Relaxed);
     }
     made
+}
+
+/// `LARP_WINDOW_POOL=1` (off; VIGILANTE_WINDOW_POOL): the buffers of let-go mapped windows are kept for the next
+/// windows of their size class. A buffer in a GPU upload heap costs its making by its size (0.1 ms a MB on a 4090,
+/// 30-40 ms for the large windows a tester's play made again and again), and windows are let go when idle and
+/// made again at the next read ([`let_go_idle`]). Ported from veccnf (b85f5a2b); not measured here yet.
+///
+/// The next window refreshes what is read as any new copy does (its pages start never copied); bytes never read
+/// hold what the last window left instead of zeros. Views of a window are bounded by its length, not its
+/// buffer's ([`Shadow::host_shape`]).
+fn window_pool_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_WINDOW_POOL").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// Kept buffers by size class: each buffer and its mapping, and when it was kept. A window's copy is dropped only
+/// once no submission uses it (`crate::host::retire`) and no slot views it, so a kept buffer is free for the next.
+struct WindowPool {
+    by_class: std::collections::HashMap<u64, Vec<(ID3D12Resource, usize, std::time::Instant)>>,
+    bytes: u64,
+}
+
+// SAFETY: D3D12 resources are free-threaded; a kept mapping is written by no one until taken.
+unsafe impl Send for WindowPool {}
+
+static WINDOW_POOL: Mutex<Option<WindowPool>> = Mutex::new(None);
+
+/// The most bytes kept, and how long a buffer is kept untaken.
+const WINDOW_POOL_MOST: u64 = 1024 << 20;
+const WINDOW_POOL_AGE: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Window buffers taken from the pool and kept in it, since the start.
+pub(crate) static WINDOW_POOL_COUNTS: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+
+/// The size a window buffer of `size` bytes is made at: 64 KiB steps up to 1 MiB, then eighths of the power of two
+/// below (at most an eighth over), so that windows of near sizes share buffers.
+fn window_class(size: u64) -> u64 {
+    let size = size.max(1).next_multiple_of(1 << 16);
+    if size <= 1 << 20 {
+        return size;
+    }
+    let step = (1u64 << (63 - size.leading_zeros())) / 8;
+    size.next_multiple_of(step)
+}
+
+fn window_pool_take(class: u64) -> Option<(ID3D12Resource, *mut u8)> {
+    let mut pool = WINDOW_POOL.lock().unwrap_or_else(|e| e.into_inner());
+    let p = pool.as_mut()?;
+    let list = p.by_class.get_mut(&class)?;
+    let (buffer, data, _) = list.pop()?;
+    p.bytes -= class;
+    WINDOW_POOL_COUNTS[0].fetch_add(1, Ordering::Relaxed);
+    Some((buffer, data as *mut u8))
+}
+
+/// Keeps a let-go mapped window's buffer (its whole mapping at `data`), unless the pool is full.
+fn window_pool_keep(buffer: &ID3D12Resource, data: *mut u8) {
+    // SAFETY: a live buffer.
+    let class = unsafe { buffer.GetDesc() }.Width;
+    if class != window_class(class) {
+        return;
+    }
+    let mut pool = WINDOW_POOL.lock().unwrap_or_else(|e| e.into_inner());
+    let p = pool.get_or_insert_with(|| WindowPool { by_class: std::collections::HashMap::new(), bytes: 0 });
+    if p.bytes + class > WINDOW_POOL_MOST {
+        return;
+    }
+    p.by_class.entry(class).or_default().push((buffer.clone(), data as usize, std::time::Instant::now()));
+    p.bytes += class;
+    WINDOW_POOL_COUNTS[1].fetch_add(1, Ordering::Relaxed);
+}
+
+/// Lets go of kept window buffers no window took for [`WINDOW_POOL_AGE`].
+fn window_pool_prune() {
+    let mut pool = WINDOW_POOL.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(p) = pool.as_mut() else { return };
+    let mut freed = 0;
+    for (class, list) in &mut p.by_class {
+        let before = list.len();
+        list.retain(|(_, _, at)| at.elapsed() < WINDOW_POOL_AGE);
+        freed += (before - list.len()) as u64 * class;
+    }
+    p.by_class.retain(|_, list| !list.is_empty());
+    p.bytes -= freed;
 }
 
 /// The copies in the card's memory whose CPU side changed since they were
@@ -1357,6 +1447,10 @@ impl Drop for Shadow {
         let window = self.window;
         if self.mapped {
             MAPPED[0].fetch_sub(self.len, Ordering::Relaxed);
+            // A let-go window's buffer, named by nothing else, kept for the next window of its size class.
+            if window_pool_on() && window && !self.owned && crate::host::references(&self.buffer) == 1 {
+                window_pool_keep(&self.buffer, self.data);
+            }
         }
         if self.uploaded.is_some() {
             UPLOADED_LIVE[0].fetch_sub(1, Ordering::Relaxed);
@@ -1472,6 +1566,9 @@ pub(crate) fn window_use() -> [u64; 7] {
 /// again. Called before a submission starts, by the thread that submits.
 pub(crate) fn let_go_idle() {
     const IDLE_FRAMES: u64 = 4;
+    if window_pool_on() {
+        window_pool_prune();
+    }
     let gone: Vec<Arc<Shadow>> = {
         // Held from the look to the removal: `loose` hands a copy out
         // under the same lock, so none is handed out in between.
@@ -1810,7 +1907,10 @@ impl Shadow {
         *self.host_shape.get_or_init(|| {
             // SAFETY: a live buffer.
             let d = unsafe { self.buffer.GetDesc() };
-            (d.Width, d.Flags)
+            // A mapped window's buffer is of its size class, maybe larger than the window (`window_class`): views
+            // stop at the window, as when it was made at its length.
+            let width = if window_pool_on() && self.window && self.mapped { d.Width.min(self.len.max(1)) } else { d.Width };
+            (width, d.Flags)
         })
     }
 
@@ -4821,4 +4921,24 @@ fn zeroed_buffer(size: u64, owned: bool) -> Option<ID3D12Resource> {
     let buffer = if owned { host.owned_title_buffer(size, Some((&heap, at))) } else { host.uav_buffer_from(&heap, at, size) }?;
     crate::zeroheap::hold(&buffer, held);
     Some(buffer)
+}
+
+#[cfg(test)]
+mod window_pool_tests {
+    use super::window_class;
+
+    #[test]
+    fn window_sizes_round_to_classes_at_most_an_eighth_over() {
+        assert_eq!(window_class(1), 64 << 10);
+        assert_eq!(window_class(64 << 10), 64 << 10);
+        assert_eq!(window_class((64 << 10) + 1), 128 << 10);
+        assert_eq!(window_class(1 << 20), 1 << 20);
+        assert_eq!(window_class((1 << 20) + 1), (1 << 20) + (128 << 10));
+        for size in [3 << 20, (5 << 20) + 12345, 100 << 20, (300 << 20) + 7] {
+            let class = window_class(size);
+            assert!(class >= size && class - size <= size / 8, "{size} -> {class}");
+            // A class is its own class, so a kept buffer goes back to the list it came from.
+            assert_eq!(window_class(class), class);
+        }
+    }
 }
