@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 1.0.1 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 1.0.2 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -46,6 +46,19 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
   working set.
 - **AMD wave64 retry:** console wave64 compute programs the host's 64-lane form refuses are translated
   once more as for 32 lanes on cards that run both widths. Untested in play.
+- **Two mouse sensitivities:** `sensitivity` (normal view) and `aim_sensitivity` (while the aim button is held, the
+  right mouse button by default), each 0.1 to 10 and independent. Both are sliders in F1 > Controls and drop-downs in the
+  launcher's game options; without `aim_sensitivity` in `controls.ini` aiming uses `sensitivity`, as before. Reset
+  mouse settings puts both back to 1.
+- **Live frame stream (debug):** the launcher's "Debug: live frame stream log" (or
+  `LARP_DEBUG_LIVE_STREAM_LOG_FRAME=1`, also in F1 > HUD) writes `frames-live.csv` in the launcher's `logs` folder, one
+  line per frame: time since the last present, draws, pipelines being made, driver compiles running, CPU submit and GPU
+  wait ms, title-memory copy ms, copy-back ms, and the PC's free, the process's working-set and private memory. Watch it
+  while you play with `Get-Content -Wait logs\frames-live.csv`, then sort by `interval_ms` to see what ran around each
+  hitch. Off by default; nothing is opened or measured when off. The existing `slow frame:` lines in the profile log
+  remain.
+- **Named VIgilante:** the menu, launcher and docs say VIgilante where they said Larp. Environment variables
+  (`LARP_*`), `larp.exe`, the folder and the NVIDIA driver profile name are unchanged, so existing setups keep working.
 - **Loading is not compiling:** the top overlay says "Loading cached pipelines" while a batch comes from the cache and
   "Compiling pipelines" when it is compiled; the log line when the queue is ready says how many were loaded from the
   cache and how many compiled.
@@ -54,11 +67,11 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (1.0.1, NVIDIA)
+## Install (1.0.2, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `larp.exe`.
-2. Download `VIgilante-1.0.1-nvidia.zip` from the
-   [1.0.1 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.0.1) and replace
+2. Download `VIgilante-1.0.2-nvidia.zip` from the
+   [1.0.2 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.0.2) and replace
    `Larp\bin\larp.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
 3. Run `larp.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
