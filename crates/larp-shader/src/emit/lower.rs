@@ -11130,6 +11130,23 @@ impl<'a> Lower<'a> {
         Ok(f)
     }
 
+    /// Applies `omod` and `clamp` of `inst` (if VALU) to `f`, narrows it to f16 and writes it to the
+    /// destination half `opsel` (or SDWA) selects.
+    fn finish_f16(&mut self, inst: &Inst, mut f: V, guard: Option<V>) -> Result<(), Why> {
+        if let Fields::Valu(v) = &inst.fields {
+            if v.omod != 0 {
+                let factor = [1.0f32, 2.0, 4.0, 0.5][usize::from(v.omod)];
+                let factor = self.s.m.f32(factor.to_bits());
+                f = self.s.m.bin(self.cur, Bin::Mul, f, factor);
+            }
+            if v.clamp {
+                f = self.unary(7, f);
+            }
+        }
+        let h = self.f16_narrow(f);
+        self.write_half(inst, h, guard)
+    }
+
     /// Writes a 16-bit result (low bits of `x`) into the destination's low
     /// half, or its high half with op_sel bit 3 (or an SDWA WORD_1 select);
     /// the other half is kept (GFX10).
@@ -12387,9 +12404,10 @@ impl<'a> Lower<'a> {
                     let f = half(self, h)?.ok_or("a packed input half no element holds")?;
                     self.as_int(f)
                 } else if f16 {
+                    // Obeys omod, clamp and the destination's high half (it wrote the low half alone,
+                    // which showed as blocky smoke, fire and blood). From GIMZZY larp 2.0.0.
                     let f = half(self, h)?.ok_or("a packed input half no element holds")?;
-                    let lo = to_f16(self, f);
-                    self.low_half(inst, reg, lo)
+                    return self.finish_f16(inst, f, None);
                 } else if matches!(eval, Eval::Mode(1)) {
                     // The whole dword of a flat input: both halves.
                     let h = 2 * attribute.channel;
