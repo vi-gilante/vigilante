@@ -25,6 +25,7 @@ pub(super) fn paint(ui: &mut Ui, target: HDC) {
                 Page::Play => page_play(&mut g, ui),
                 Page::Settings => page_settings(&mut g, ui),
                 Page::Profiles => page_profiles(&mut g, ui),
+                Page::Setup => page_setup(&mut g, ui),
             }
             footer(&mut g, ui);
             top_bar(&mut g, ui);
@@ -46,7 +47,7 @@ fn top_bar(g: &mut G, ui: &Ui) {
     g.line(g.r(26, 6, name_w + 4, TOP - 6), g.f.brand, "VIgilante", theme::MARK, 0);
     g.line(g.r(26 + name_w + 10, 14, 90, TOP - 14), g.f.small, &format!("v{}", env!("CARGO_PKG_VERSION")), theme::DIM, 0);
     for (n, (page, name)) in PAGES.iter().enumerate() {
-        let r = g.r(250 + n as i32 * 128, 3, 120, TOP - 3);
+        let r = g.r(250 + n as i32 * 112, 3, 106, TOP - 3);
         let on = ui.page == *page;
         let hot = g.hovered(Action::Tab(*page));
         g.line(r, g.f.tab, name, if on || hot { theme::MARK } else { theme::DIM }, DT_CENTER);

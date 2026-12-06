@@ -106,7 +106,7 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                             ui.scroll[g] += by;
                         }
                         Page::Profiles => ui.pscroll += by,
-                        Page::Play => {}
+                        Page::Play | Page::Setup => {}
                     }
                 });
                 invalidate(hwnd);
@@ -122,6 +122,11 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
             }
             WM_HEAP => {
                 arrived();
+                invalidate(hwnd);
+                0
+            }
+            WM_SETUP => {
+                wsetup::arrived(hwnd);
                 invalidate(hwnd);
                 0
             }

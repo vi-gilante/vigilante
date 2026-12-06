@@ -168,6 +168,9 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             heap_waiting: None,
             orig: None,
             skip: super::super::skipped(),
+            paths: super::super::paths(),
+            installing: None,
+            launch_after: false,
         };
         if !heap::looks_nvidia(&ui.gpu) {
             ui.heap = Heap::NotNvidia;

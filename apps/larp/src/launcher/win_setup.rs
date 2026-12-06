@@ -1,0 +1,301 @@
+//! The SETUP page: where larp's folders are, what a first run creates, and
+//! the upscaler components that can be fetched. Nothing is created or
+//! downloaded without a click or an answer to a question.
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicIsize, Ordering};
+
+use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
+use windows_sys::Win32::UI::Shell::{BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS, BROWSEINFOW, SHBrowseForFolderW, SHGetPathFromIDListW};
+
+use super::super::setup::{self, COMPONENTS, DIRS};
+use super::*;
+
+/// Posted to the window when the installer has something to say.
+pub(super) const WM_SETUP: u32 = 0x8002;
+
+struct Progress {
+    text: String,
+    finished: bool,
+    errors: Vec<String>,
+    done: Vec<&'static str>,
+}
+
+static PROGRESS: Mutex<Progress> = Mutex::new(Progress { text: String::new(), finished: false, errors: Vec::new(), done: Vec::new() });
+static MAIN: AtomicIsize = AtomicIsize::new(0);
+
+fn post() {
+    // SAFETY: the window handle of this process; a failed post is harmless.
+    unsafe { PostMessageW(MAIN.load(Ordering::SeqCst) as HWND, WM_SETUP, 0, 0) };
+}
+
+fn ask_yes_no(hwnd: HWND, text: &str, caption: &str, flags: u32) -> i32 {
+    let (t, c) = (wide(text), wide(caption));
+    // SAFETY: zero-ended strings that live through the call.
+    unsafe { MessageBoxW(hwnd, t.as_ptr(), c.as_ptr(), flags) }
+}
+
+/// Installs the components `ids` on a thread of its own.
+pub(super) fn start_install(hwnd: HWND, ids: Vec<&'static str>) {
+    MAIN.store(hwnd as isize, Ordering::SeqCst);
+    {
+        let mut p = PROGRESS.lock().unwrap_or_else(|e| e.into_inner());
+        *p = Progress { text: "Starting...".to_owned(), finished: false, errors: Vec::new(), done: Vec::new() };
+    }
+    with_ui(|ui| ui.installing = Some("Starting...".to_owned()));
+    let bin = super::super::bin_dir();
+    std::thread::spawn(move || {
+        for id in ids {
+            let Some(c) = COMPONENTS.iter().find(|c| c.id == id) else { continue };
+            let say = |t: &str| {
+                PROGRESS.lock().unwrap_or_else(|e| e.into_inner()).text = t.to_owned();
+                post();
+            };
+            match setup::install(c, &bin, &say) {
+                Ok(()) => PROGRESS.lock().unwrap_or_else(|e| e.into_inner()).done.push(c.name),
+                Err(e) => PROGRESS.lock().unwrap_or_else(|e| e.into_inner()).errors.push(format!("{}: {e:#}", c.name)),
+            }
+            post();
+        }
+        PROGRESS.lock().unwrap_or_else(|e| e.into_inner()).finished = true;
+        post();
+    });
+}
+
+/// A message from the installer thread arrives.
+pub(super) fn arrived(hwnd: HWND) {
+    let (text, finished, errors, done) = {
+        let p = PROGRESS.lock().unwrap_or_else(|e| e.into_inner());
+        (p.text.clone(), p.finished, p.errors.clone(), p.done.clone())
+    };
+    if !finished {
+        with_ui(|ui| ui.installing = Some(text));
+        return;
+    }
+    let again = with_ui(|ui| {
+        ui.installing = None;
+        if errors.is_empty() {
+            ui.say(&format!("Installed: {}", if done.is_empty() { "nothing to do".to_owned() } else { done.join(", ") }), true);
+        } else {
+            ui.say(&errors.join(" | "), false);
+        }
+        std::mem::take(&mut ui.launch_after)
+    })
+    .unwrap_or(false);
+    if again && errors.is_empty() {
+        super::actions::launch_now(hwnd);
+    } else if again {
+        ask_yes_no(hwnd, &format!("Some downloads failed, so the game was not started:\n\n{}", errors.join("\n")), "VIgilante", 0x30);
+    }
+}
+
+/// What to do when LAUNCH is pressed and something is missing. True: start
+/// the game now; false: stay (a question was cancelled, downloads run, or a
+/// folder could not be made).
+pub(super) fn preflight(hwnd: HWND) -> bool {
+    let Some((installing, paths, gpu)) = with_ui(|ui| (ui.installing.is_some(), ui.paths.clone(), ui.gpu.clone())) else { return true };
+    if installing {
+        ask_yes_no(hwnd, "Downloads are still running. The game starts when they are done if you pressed LAUNCH for them; otherwise wait for the footer to say so.", "VIgilante", 0x40);
+        return false;
+    }
+    let missing = paths.missing();
+    if !missing.is_empty() {
+        let list: Vec<String> = missing.iter().map(setup::Missing::describe).collect();
+        // MB_YESNO | MB_ICONQUESTION
+        let a = ask_yes_no(hwnd, &format!("These do not exist yet:\n\n{}\n\nCreate them now?", list.join("\n")), "First run", 0x4 | 0x20);
+        if a == 6 {
+            match paths.create() {
+                Ok(n) => {
+                    with_ui(|ui| ui.say(&format!("Made {n} folder{} and file{}", if n == 1 { "" } else { "s" }, if n == 1 { "" } else { "s" }), true));
+                }
+                Err(e) => {
+                    ask_yes_no(hwnd, &format!("{e:#}"), "Not made", 0x10);
+                    return false;
+                }
+            }
+        }
+    }
+    let bin = super::super::bin_dir();
+    let declined = setup::declined(&bin);
+    let wanted: Vec<_> = COMPONENTS.iter().filter(|c| c.wanted_for(&gpu) && !c.installed(&bin) && !declined.iter().any(|d| d == c.id)).collect();
+    if wanted.is_empty() {
+        return true;
+    }
+    let mb: u32 = wanted.iter().map(|c| c.mb).sum();
+    let names: Vec<String> = wanted.iter().map(|c| format!("{} (about {} MB)", c.name, c.mb)).collect();
+    // MB_YESNOCANCEL | MB_ICONQUESTION
+    let a = ask_yes_no(
+        hwnd,
+        &format!(
+            "Missing for {gpu}:\n\n{}\n\nThey are downloaded from the vendors' public repositories (about {mb} MB in all).\n\nYes: download now, then start the game\nNo: start without them (not asked again; the Setup page can install them)\nCancel: stay here",
+            names.join("\n")
+        ),
+        "Upscaler components",
+        0x3 | 0x20,
+    );
+    match a {
+        6 => {
+            with_ui(|ui| ui.launch_after = true);
+            start_install(hwnd, wanted.iter().map(|c| c.id).collect());
+            false
+        }
+        7 => {
+            let ids: Vec<&str> = wanted.iter().map(|c| c.id).collect();
+            let _ = setup::decline(&bin, &ids);
+            true
+        }
+        _ => false,
+    }
+}
+
+/// A folder picked in the system's dialog.
+fn pick_folder(hwnd: HWND, title: &str, start: &std::path::Path) -> Option<std::path::PathBuf> {
+    let t = wide(title);
+    let _ = start;
+    // SAFETY: the struct and the strings live through the call; the returned
+    // item list is freed with CoTaskMemFree.
+    unsafe {
+        CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32);
+        let mut bi: BROWSEINFOW = std::mem::zeroed();
+        bi.hwndOwner = hwnd;
+        bi.lpszTitle = t.as_ptr();
+        bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+        let pidl = SHBrowseForFolderW(&bi);
+        if pidl.is_null() {
+            return None;
+        }
+        let mut buf = vec![0u16; 1024];
+        let ok = SHGetPathFromIDListW(pidl, buf.as_mut_ptr()) != 0;
+        CoTaskMemFree(pidl.cast());
+        if !ok {
+            return None;
+        }
+        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        Some(std::path::PathBuf::from(String::from_utf16_lossy(&buf[..end])))
+    }
+}
+
+fn save_paths(ui: &mut Ui) {
+    match ui.paths.save(&super::super::bin_dir()) {
+        Ok(()) => ui.say("Folders saved. They apply the next time the game starts.", true),
+        Err(e) => ui.say(&format!("Not saved: {e}"), false),
+    }
+}
+
+pub(super) fn click(hwnd: HWND, a: Action) {
+    match a {
+        Action::PathBrowse(d) => {
+            let Some((title, cur)) = with_ui(|ui| (DIRS[d as usize].1, ui.paths.get(d).to_path_buf())) else { return };
+            if let Some(p) = pick_folder(hwnd, &format!("Choose the folder for: {title}"), &cur) {
+                with_ui(|ui| {
+                    ui.paths.set(d, p);
+                    save_paths(ui);
+                });
+            }
+        }
+        Action::PathDefault(d) => {
+            with_ui(|ui| {
+                ui.paths.reset(d, &super::super::bin_dir());
+                save_paths(ui);
+            });
+        }
+        Action::CreateAll => {
+            with_ui(|ui| match ui.paths.create() {
+                Ok(0) => ui.say("Nothing to make: every folder and file is there.", true),
+                Ok(n) => ui.say(&format!("Made {n} missing folder{} or file{}", if n == 1 { "" } else { "s" }, if n == 1 { "" } else { "s" }), true),
+                Err(e) => ui.say(&format!("Not made: {e:#}"), false),
+            });
+        }
+        Action::Install(n) => {
+            let Some(c) = COMPONENTS.get(n) else { return };
+            if with_ui(|ui| ui.installing.is_some()) == Some(true) {
+                return;
+            }
+            // MB_OKCANCEL | MB_ICONQUESTION
+            if ask_yes_no(hwnd, &format!("Download {} (about {} MB)?\n\n{}", c.name, c.mb, c.about), "Install component", 0x1 | 0x20) == 1 {
+                start_install(hwnd, vec![c.id]);
+            }
+        }
+        Action::InstallAll => {
+            if with_ui(|ui| ui.installing.is_some()) == Some(true) {
+                return;
+            }
+            let bin = super::super::bin_dir();
+            let gpu = with_ui(|ui| ui.gpu.clone()).unwrap_or_default();
+            let todo: Vec<_> = COMPONENTS.iter().filter(|c| (c.wanted_for(&gpu) || c.wanted == setup::Wanted::Any) && !c.installed(&bin)).collect();
+            if todo.is_empty() {
+                with_ui(|ui| ui.say("Everything for this card is installed.", true));
+                return;
+            }
+            let mb: u32 = todo.iter().map(|c| c.mb).sum();
+            let names: Vec<&str> = todo.iter().map(|c| c.name).collect();
+            if ask_yes_no(hwnd, &format!("Download {} (about {mb} MB)?", names.join(", ")), "Install missing", 0x1 | 0x20) == 1 {
+                start_install(hwnd, todo.iter().map(|c| c.id).collect());
+            }
+        }
+        _ => {}
+    }
+}
+
+fn row(g: &mut G, y: i32) -> RECT {
+    let r = g.r(28, y, W - 56, 50);
+    g.round(r, 8, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    r
+}
+
+pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
+    let bin = super::super::bin_dir();
+    g.line(g.r(28, 62, 300, 36), g.f.title, "Setup", theme::ACCENT_FROM, 0);
+    let busy = ui.installing.is_some();
+    let missing = ui.paths.missing().len();
+    g.button(g.r(W - 28 - 230 - 12 - 230, 62, 230, 38), &if missing == 0 { "Folders: all there".to_owned() } else { format!("Create {missing} missing") }, Action::CreateAll, missing > 0, missing > 0);
+    g.button(g.r(W - 28 - 230, 62, 230, 38), "Install missing components", Action::InstallAll, true, !busy);
+
+    g.line(g.r(28, 108, 400, 22), g.f.small, "FOLDERS", theme::ACCENT_FROM, 0);
+    let mut y = 132;
+    for (d, label, _, about) in DIRS {
+        let r = row(g, y);
+        g.line(g.r(44, y + 6, 250, 22), g.f.bold, label, theme::MARK, 0);
+        g.line(g.r(44, y + 28, 290, 18), g.f.small, about, theme::DIM, 0);
+        let p = ui.paths.get(d).to_string_lossy().into_owned();
+        let there = ui.paths.get(d).is_dir();
+        let tag = if ui.paths.chosen[d as usize] { "" } else { "  (default)" };
+        g.line(g.r(340, y + 6, 540, 22), g.f.body, &format!("{p}{tag}"), if there { theme::VALUE } else { theme::LATER }, DT_END_ELLIPSIS);
+        g.line(g.r(340, y + 28, 540, 18), g.f.small, if there { "exists" } else { "not made yet" }, theme::DIM, 0);
+        g.button(g.r(W - 28 - 96 - 8 - 96 - 8, y + 8, 96, 34), "Browse", Action::PathBrowse(d), false, true);
+        g.button(g.r(W - 28 - 96 - 8, y + 8, 96, 34), "Default", Action::PathDefault(d), false, ui.paths.chosen[d as usize]);
+        let _ = r;
+        y += 56;
+    }
+    // The game folder: the title chosen in the footer.
+    let r = row(g, y);
+    g.line(g.r(44, y + 6, 250, 22), g.f.bold, "Game folder", theme::MARK, 0);
+    g.line(g.r(44, y + 28, 290, 18), g.f.small, "The unpacked game with game_scarlett_master.exe.", theme::DIM, 0);
+    let shown = if ui.title.is_empty() { "not chosen".to_owned() } else { std::path::Path::new(&ui.title).parent().map_or(ui.title.clone(), |p| p.to_string_lossy().into_owned()) };
+    g.line(g.r(340, y + 6, 540, 22), g.f.body, &shown, if ui.title.is_empty() { theme::LATER } else { theme::VALUE }, DT_END_ELLIPSIS);
+    g.button(g.r(W - 28 - 96 - 8 - 96 - 8, y + 8, 96, 34), "Browse", Action::Browse, false, true);
+    let _ = r;
+    y += 56 + 10;
+
+    g.line(g.r(28, y, 600, 22), g.f.small, "UPSCALER AND RUNTIME COMPONENTS (fetched from the vendors' public repositories, only when you ask)", theme::ACCENT_FROM, 0);
+    y += 24;
+    for (n, c) in COMPONENTS.iter().enumerate() {
+        let r = row(g, y);
+        let ok = c.installed(&bin);
+        g.line(g.r(44, y + 6, 560, 22), g.f.bold, c.name, theme::MARK, 0);
+        g.line(g.r(44, y + 28, 640, 18), g.f.small, c.about, theme::DIM, DT_END_ELLIPSIS);
+        let (text, col) = if ok {
+            ("Installed".to_owned(), theme::NOW)
+        } else {
+            let left = c.absent(&bin).len();
+            (format!("{left} of {} files missing \u{b7} {} MB", c.files.len(), c.mb), theme::LATER)
+        };
+        g.line(g.r(700, y + 14, 200, 22), g.f.body, &text, col, DT_RIGHT);
+        g.button(g.r(W - 28 - 130 - 8, y + 8, 130, 34), if ok { "Reinstall" } else { "Install" }, Action::Install(n), !ok, !busy);
+        let _ = r;
+        y += 54;
+    }
+    if let Some(t) = &ui.installing {
+        g.line(g.r(28, y + 2, W - 56, 22), g.f.bold, t, theme::VALUE, 0);
+    }
+}

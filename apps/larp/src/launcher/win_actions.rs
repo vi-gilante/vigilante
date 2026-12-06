@@ -117,6 +117,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
                 }
             }
         }
+        Action::PathBrowse(_) | Action::PathDefault(_) | Action::CreateAll | Action::Install(_) | Action::InstallAll => super::wsetup::click(hwnd, a),
         Action::HeapSet => set(hwnd),
         Action::HeapRefresh => refresh(hwnd),
         Action::HeapSize => {
@@ -234,8 +235,7 @@ fn browse(hwnd: HWND) {
 }
 
 fn launch(hwnd: HWND) {
-    let orig = with_ui(|ui| ui.orig.clone()).flatten();
-    let Some((profile, title)) = with_ui(|ui| (ui.current().map(|s| s.profile.clone()), ui.title.clone())).and_then(|(p, t)| p.map(|p| (p, t))) else {
+    let Some((_profile, title)) = with_ui(|ui| (ui.current().map(|s| s.profile.clone()), ui.title.clone())).and_then(|(p, t)| p.map(|p| (p, t))) else {
         message(hwnd, "Choose or make a profile first.", "VIgilante", 0x30);
         return;
     };
@@ -243,6 +243,17 @@ fn launch(hwnd: HWND) {
         message(hwnd, "Choose the title first: the game folder's game_scarlett_master.exe.", "VIgilante", 0x30);
         return;
     }
+    // First run: folders to make, components to fetch. Asked, never done unasked.
+    if !super::wsetup::preflight(hwnd) {
+        return;
+    }
+    launch_now(hwnd);
+}
+
+/// Starts the title with the chosen profile (the questions are answered).
+pub(super) fn launch_now(hwnd: HWND) {
+    let orig = with_ui(|ui| ui.orig.clone()).flatten();
+    let Some((profile, title)) = with_ui(|ui| (ui.current().map(|s| s.profile.clone()), ui.title.clone())).and_then(|(p, t)| p.map(|p| (p, t))) else { return };
     match super::super::launch(&profile, std::path::Path::new(&title), orig.as_deref()) {
         Ok(()) => {
             with_ui(|ui| {

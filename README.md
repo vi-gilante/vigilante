@@ -14,6 +14,10 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
 - **Launcher** with profiles (Play / Settings / Profiles pages), VIgilante art and Darner colours. It opens
   first, also when the game is started from AmericasLauncher. Opt out with `LARP_LAUNCHER=0` or a
   `launcher-off.txt` file in the Larp folder (the launcher has a switch for it).
+- **Setup page (standalone launcher):** choose the Larp home, shader cache and saves folders (`launcher-paths.ini`
+  beside `larp.exe`), create the missing folders and `options.ini` after asking, and download DLSS, FSR, the D3D12
+  runtime and (optionally) Streamline into `dlss`, `fsr`, `D3D12`, `streamline` from the vendors' public
+  repositories. Nothing is created or downloaded without a click or a Yes. Not yet run end to end on a clean folder.
 - **Keyboard and mouse:** Darner's bindings ported. Keyboard driving is on by default (F1 > Controls
   switches it off, or `LARP_KEYBOARD_DRIVING=0`): W/S throttle and brake, A/D steer, Space handbrake.
   F5 forces on-foot controls, F6 toggles mouse capture.

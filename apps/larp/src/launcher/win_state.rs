@@ -40,6 +40,12 @@ pub(super) struct Ui {
     pub(super) orig: Option<Vec<String>>,
     /// launcher-off.txt exists: the launcher is skipped when the game starts.
     pub(super) skip: bool,
+    /// The folders as chosen on the Setup page.
+    pub(super) paths: super::super::setup::Paths,
+    /// What the installer says while it runs.
+    pub(super) installing: Option<String>,
+    /// LAUNCH was pressed for downloads: start the game when they are done.
+    pub(super) launch_after: bool,
 }
 
 thread_local! {

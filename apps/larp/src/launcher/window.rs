@@ -57,6 +57,8 @@ mod profiles;
 mod prompt;
 #[path = "win_settings.rs"]
 mod settings;
+#[path = "win_setup.rs"]
+mod wsetup;
 #[path = "win_start.rs"]
 mod startup;
 #[path = "win_state.rs"]
@@ -66,6 +68,7 @@ use actions::*;
 use chrome::*;
 use gfx::*;
 use wheap::*;
+use wsetup::{WM_SETUP, page_setup};
 use play::*;
 use profiles::*;
 use prompt::*;
@@ -103,8 +106,9 @@ enum Page {
     Play,
     Settings,
     Profiles,
+    Setup,
 }
-const PAGES: [(Page, &str); 3] = [(Page::Play, "PLAY"), (Page::Settings, "SETTINGS"), (Page::Profiles, "PROFILES")];
+const PAGES: [(Page, &str); 4] = [(Page::Play, "PLAY"), (Page::Settings, "SETTINGS"), (Page::Profiles, "PROFILES"), (Page::Setup, "SETUP")];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Action {
@@ -132,6 +136,11 @@ enum Action {
     HeapSet,
     HeapRefresh,
     SkipLauncher,
+    PathBrowse(super::setup::Dir),
+    PathDefault(super::setup::Dir),
+    CreateAll,
+    Install(usize),
+    InstallAll,
 }
 
 fn wide(s: &str) -> Vec<u16> {

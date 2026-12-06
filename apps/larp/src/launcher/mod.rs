@@ -9,6 +9,7 @@
 //! `controls.ini`, and `window.rs` for the window.
 
 mod layout;
+pub mod setup;
 #[cfg(windows)]
 mod heap;
 pub mod profile;
@@ -38,11 +39,12 @@ pub struct Live {
 /// file beside the title's saves (as `larp run` finds them), `controls.ini`
 /// where the layer looks for it.
 pub fn live_files(title_exe: &Path) -> Result<Live> {
-    let cfg = larp_core::Config::load()?;
     let dir = title_exe.parent().unwrap_or(Path::new("."));
     let manifest = std::fs::read_to_string(dir.join("MicrosoftGame.config")).unwrap_or_default();
     let title = larp_hle::runtime::Title::from_manifest(&manifest);
-    let storage = cfg.data_subdir(&format!("{:08X}/storage", title.id))?;
+    // The saves folder as chosen on the Setup page (else the environment, else beside the Larp home).
+    let storage = paths().data.join(format!("{:08X}/storage", title.id));
+    std::fs::create_dir_all(&storage).with_context(|| format!("creating {}", storage.display()))?;
     let settings = storage.with_file_name("settings.ini");
     Ok(Live { menu: settings.with_file_name("menu_style.ini"), settings, controls: controls_path() })
 }
@@ -117,11 +119,19 @@ pub fn game_dir() -> Option<PathBuf> {
     {
         return Some(d);
     }
-    let exe = std::env::current_exe().ok()?;
-    let root = exe.parent()?.parent()?;
-    let text = std::fs::read_to_string(root.join("game-dir.txt")).ok()?;
+    let text = std::fs::read_to_string(paths().home.join("game-dir.txt")).ok()?;
     let line = text.lines().next()?.trim().trim_matches('"');
     (!line.is_empty()).then(|| PathBuf::from(line))
+}
+
+/// The folder `larp.exe` is in.
+pub fn bin_dir() -> PathBuf {
+    std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)).unwrap_or_default()
+}
+
+/// The folders as chosen on the Setup page (see `setup::Paths`).
+pub fn paths() -> setup::Paths {
+    setup::Paths::load(&bin_dir())
 }
 
 /// What the launcher is opened for when the game is started without it.
@@ -265,23 +275,23 @@ pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) 
     // the game's folder (a process started with that as its folder failed with "the request is
     // not supported"), with the cache, data and upscaler folders beside it, and the output in
     // logs\play.log.
-    let bin = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
-    let root = bin.as_deref().and_then(Path::parent).map(Path::to_path_buf);
-    if let Some(root) = &root {
-        for (var, sub) in [("LARP_CACHE_DIR", "cache"), ("LARP_DATA_DIR", "data")] {
+    let bin = bin_dir();
+    let chosen = paths();
+    {
+        let root = &chosen.home;
+        // Paths::load already counts the environment, so these are the final values.
+        for (var, dir) in chosen.env() {
+            cmd.env(var, dir);
+        }
+        for (var, sub) in [("LARP_DLSS_PATH", "dlss"), ("LARP_FSR_PATH", "fsr")] {
             if std::env::var_os(var).is_none() {
-                cmd.env(var, root.join(sub));
+                cmd.env(var, bin.join(sub));
             }
         }
-        if let Some(bin) = &bin {
-            for (var, sub) in [("LARP_DLSS_PATH", "dlss"), ("LARP_FSR_PATH", "fsr")] {
-                if std::env::var_os(var).is_none() {
-                    cmd.env(var, bin.join(sub));
-                }
-            }
+        if root.is_dir() {
+            cmd.current_dir(root);
         }
-        cmd.current_dir(root);
-        let logs = root.join("logs");
+        let logs = chosen.logs();
         if std::fs::create_dir_all(&logs).is_ok()
             && let (Ok(out), Ok(err)) = (std::fs::File::create(logs.join("play.log")), std::fs::File::create(logs.join("play.log.err")))
         {
