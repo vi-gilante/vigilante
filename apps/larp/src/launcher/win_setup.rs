@@ -219,7 +219,7 @@ pub(super) fn preflight(hwnd: HWND) -> bool {
     let a = ask_yes_no(
         hwnd,
         &format!(
-            "Missing for {gpu}:\n\n{}\n\nThey are downloaded from the vendors' public repositories (about {mb} MB in all).\n\nYes: download now, then start the game\nNo: start without them (not asked again; the Setup page can install them)\nCancel: stay here",
+            "Missing for {gpu}:\n\n{}\n\nThey are downloaded from the vendors' public repositories and the VIgilante release page (about {mb} MB in all).\n\nYes: download now, then start the game\nNo: start without them (not asked again; the Setup page can install them)\nCancel: stay here",
             names.join("\n")
         ),
         "Upscaler components",
@@ -348,7 +348,7 @@ pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
     let _ = r;
     y += 56 + 10;
 
-    g.line(g.r(28, y, 600, 22), g.f.small, "UPSCALER AND RUNTIME COMPONENTS (fetched from the vendors' public repositories, only when you ask)", theme::ACCENT_FROM, 0);
+    g.line(g.r(28, y, 600, 22), g.f.small, "COMPONENTS (fetched from the vendors' public repositories and the VIgilante release page, only when you ask)", theme::ACCENT_FROM, 0);
     y += 24;
     for (n, c) in COMPONENTS.iter().enumerate() {
         let r = row(g, y);

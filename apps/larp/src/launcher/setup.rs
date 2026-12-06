@@ -233,6 +233,9 @@ pub enum Wanted {
     Optional,
 }
 
+/// The package of the replacement shaders: the `shader-replace` zip on the release page tagged `shader-replace`.
+pub const SHADER_REPLACE_URL: &str = "https://git.gtahub.st/johnders/VIgilante/releases/download/shader-replace/shader-replace.zip";
+
 /// Where a component's files come from.
 #[derive(Clone, Copy, Debug)]
 pub enum Source {
@@ -241,6 +244,9 @@ pub enum Source {
     /// A zip, from which the files named are taken wherever they are in it.
     /// `avoid` is a text that a path in the zip must not hold.
     Zip { url: &'static str, files: &'static [&'static str], avoid: &'static [&'static str], need: &'static str },
+    /// A zip that is the whole folder (with `manifest.txt`, the list of its files, at its root). Installing
+    /// replaces the folder, so it also repairs one with files missing or changed.
+    Folder { url: &'static str },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -256,7 +262,17 @@ pub struct Component {
     pub wanted: Wanted,
 }
 
-pub const COMPONENTS: [Component; 4] = [
+pub const COMPONENTS: [Component; 5] = [
+    Component {
+        id: "shaders",
+        name: "Replacement shaders",
+        about: "The ready shader replacements the game needs (shader-replace, built from VIgilante's own sources; from the VIgilante release page).",
+        folder: "shader-replace",
+        files: &["manifest.txt"],
+        source: Source::Folder { url: SHADER_REPLACE_URL },
+        mb: 10,
+        wanted: Wanted::Any,
+    },
     Component {
         id: "dlss",
         name: "NVIDIA DLSS",
@@ -326,6 +342,11 @@ impl Component {
     /// The files of it that are not in its folder.
     pub fn absent(&self, bin: &Path) -> Vec<&'static str> {
         let dir = self.dir(bin);
+        if matches!(self.source, Source::Folder { .. }) {
+            // larp also finds one in the home folder's bin (what the launcher points it at).
+            let near = super::shader_replace_near(bin, bin.parent().unwrap_or(bin));
+            return if folder_complete(&dir) || near.is_some_and(|d| folder_complete(&d)) { Vec::new() } else { self.files.to_vec() };
+        }
         self.files.iter().copied().filter(|f| std::fs::metadata(dir.join(f)).map_or(true, |m| m.len() == 0)).collect()
     }
 
@@ -341,6 +362,45 @@ impl Component {
             Wanted::Optional => false,
         }
     }
+}
+
+/// Whether a package folder is whole: every file its `manifest.txt` lists is there. A folder with no
+/// manifest (the one of the full release package) counts when it holds compiled shaders.
+fn folder_complete(dir: &Path) -> bool {
+    match std::fs::read_to_string(dir.join("manifest.txt")) {
+        Ok(list) => list.lines().map(str::trim).filter(|l| !l.is_empty()).all(|f| std::fs::metadata(dir.join(f)).is_ok_and(|m| m.len() > 0)),
+        Err(_) => std::fs::read_dir(dir).is_ok_and(|d| d.flatten().any(|e| e.path().extension().is_some_and(|x| x == "dxil"))),
+    }
+}
+
+/// Puts the zip at `url` in place of the folder `dir`: unpacked beside it first, so a failed download or
+/// unpacking leaves what was there.
+fn install_folder(c: &Component, url: &str, dir: &Path, say: &dyn Fn(&str)) -> Result<()> {
+    let tmp = std::env::temp_dir().join(format!("vigilante-{}.zip", c.id));
+    say(&format!("{}: downloading about {} MB", c.name, c.mb));
+    download(url, &tmp)?;
+    say(&format!("{}: unpacking", c.name));
+    let fresh = dir.with_extension("new");
+    let _ = std::fs::remove_dir_all(&fresh);
+    std::fs::create_dir_all(&fresh).with_context(|| format!("{} not made", fresh.display()))?;
+    let tar = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from("tar.exe"), |r| PathBuf::from(r).join("System32").join("tar.exe"));
+    let out = quiet(Command::new(tar).arg("-xf").arg(&tmp).arg("-C").arg(&fresh)).output().context("tar.exe not started")?;
+    let _ = std::fs::remove_file(&tmp);
+    if !out.status.success() || !fresh.join("manifest.txt").is_file() || !folder_complete(&fresh) {
+        let _ = std::fs::remove_dir_all(&fresh);
+        bail!("unpacking failed: {}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    let old = dir.with_extension("old");
+    let _ = std::fs::remove_dir_all(&old);
+    if dir.exists() {
+        std::fs::rename(dir, &old).with_context(|| format!("{} is in use and was not replaced", dir.display()))?;
+    }
+    if let Err(e) = std::fs::rename(&fresh, dir) {
+        let _ = std::fs::rename(&old, dir);
+        return Err(e).with_context(|| format!("{} not put in place", dir.display()));
+    }
+    let _ = std::fs::remove_dir_all(&old);
+    Ok(())
 }
 
 /// The text of the PowerShell that takes `files` out of a zip. A path in the
@@ -391,6 +451,15 @@ fn download(url: &str, to: &Path) -> Result<()> {
 /// Puts a component's files in its folder; `say` is told what is happening.
 pub fn install(c: &Component, bin: &Path, say: &dyn Fn(&str)) -> Result<()> {
     let dir = c.dir(bin);
+    if let Source::Folder { url } = c.source {
+        std::fs::create_dir_all(bin).with_context(|| format!("{} not made", bin.display()))?;
+        install_folder(c, url, &dir, say)?;
+        let left = c.absent(bin);
+        if !left.is_empty() {
+            bail!("still missing: {}", left.join(", "));
+        }
+        return Ok(());
+    }
     std::fs::create_dir_all(&dir).with_context(|| format!("{} not made", dir.display()))?;
     match c.source {
         Source::Files(files) => {
@@ -423,6 +492,7 @@ pub fn install(c: &Component, bin: &Path, say: &dyn Fn(&str)) -> Result<()> {
                 std::fs::rename(dir.join(format!("{f}.part")), dir.join(f)).with_context(|| format!("{f} not put in place"))?;
             }
         }
+        Source::Folder { .. } => unreachable!("handled above"),
     }
     let left = c.absent(bin);
     if !left.is_empty() {
@@ -516,6 +586,44 @@ mod tests {
     }
 
     #[test]
+    fn a_package_folder_is_whole_when_its_manifest_is_met() {
+        let dir = std::env::temp_dir().join(format!("vigilante-folder-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        assert!(!folder_complete(&dir), "empty folder");
+        std::fs::write(dir.join("a.dxil"), b"x").unwrap();
+        assert!(folder_complete(&dir), "no manifest: compiled shaders count");
+        std::fs::write(dir.join("manifest.txt"), "a.dxil\nsub/b.dxil\n").unwrap();
+        assert!(!folder_complete(&dir), "b.dxil is listed and absent");
+        std::fs::write(dir.join("sub").join("b.dxil"), b"y").unwrap();
+        assert!(folder_complete(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Needs the network: `cargo test -p larp --bin vigilante live_shader_install -- --ignored`.
+    #[test]
+    #[ignore]
+    fn live_shader_install() {
+        let bin = std::env::temp_dir().join(format!("vigilante-bin-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bin);
+        let c = COMPONENTS.iter().find(|c| c.id == "shaders").unwrap();
+        assert!(!c.installed(&bin));
+        install(c, &bin, &|_| {}).unwrap();
+        assert!(c.installed(&bin));
+        let n = std::fs::read_dir(c.dir(&bin)).unwrap().count();
+        assert!(n > 100, "{n}");
+        assert!(c.dir(&bin).join("heap-2097152").is_dir());
+        std::fs::remove_file(c.dir(&bin).join("manifest.txt")).unwrap();
+        std::fs::write(c.dir(&bin).join("manifest.txt"), "gone.dxil
+").unwrap();
+        assert!(!c.installed(&bin), "a listed file is missing: repair is offered");
+        install(c, &bin, &|_| {}).unwrap();
+        assert!(c.installed(&bin));
+        assert!(!c.dir(&bin).with_extension("old").exists() && !c.dir(&bin).with_extension("new").exists());
+        let _ = std::fs::remove_dir_all(&bin);
+    }
+
+    #[test]
     fn launch_offers_dlss_only_for_nvidia_and_never_streamline() {
         let by = |id: &str| COMPONENTS.iter().find(|c| c.id == id).unwrap();
         assert!(by("dlss").wanted_for("NVIDIA GeForce RTX 4080"));
@@ -530,6 +638,7 @@ mod tests {
             match c.source {
                 Source::Files(f) => assert_eq!(f.iter().map(|x| x.1).collect::<Vec<_>>(), c.files, "{}", c.id),
                 Source::Zip { files, .. } => assert_eq!(files, c.files, "{}", c.id),
+                Source::Folder { .. } => {}
             }
         }
     }
