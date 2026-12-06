@@ -154,6 +154,7 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
         class("LarpPrompt", Some(prompt_proc), brush_bg, inst)?;
         class("LarpPopup", Some(popup_proc), null_mut(), inst)?;
         class("LarpPrewarm", Some(prewarm_proc), null_mut(), inst)?;
+        class("LarpUpdateBox", Some(updatebox_proc), null_mut(), inst)?;
         class("LarpMsg", Some(msgbox_proc), null_mut(), inst)?;
         class("LarpFiles", Some(files_proc), null_mut(), inst)?;
 

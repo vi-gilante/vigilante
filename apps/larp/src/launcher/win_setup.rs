@@ -120,11 +120,17 @@ Download it (about {mb} MB) and replace vigilante.exe? The launcher then restart
                 return true;
             }
             with_ui(|ui| ui.installing = Some(format!("Downloading {}...", r.tag)));
+            // The update box stays over the launcher while the work is done on a thread of its own.
+            let progress = std::sync::Arc::new(update::Progress::default());
+            let finished = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let (p, f, tag) = (progress.clone(), finished.clone(), r.tag.clone());
             std::thread::spawn(move || {
-                let res = std::env::current_exe().map_err(anyhow::Error::from).and_then(|exe| update::install(&r, &exe)).map_err(|e| format!("{e:#}"));
+                let res = std::env::current_exe().map_err(anyhow::Error::from).and_then(|exe| update::install(&r, &exe, &p)).map_err(|e| format!("{e:#}"));
                 *UPDATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Update::Installed(res));
-                post();
+                f.store(true, Ordering::SeqCst);
             });
+            super::updatebox::run(hwnd, &tag, progress, &finished);
+            post();
         }
         Update::Installed(res) => {
             with_ui(|ui| ui.installing = None);

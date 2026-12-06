@@ -12,6 +12,18 @@ use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 
+/// What an install is at, for the update box: the step, and the bytes of the download so far.
+#[derive(Default)]
+pub struct Progress {
+    pub stage: std::sync::atomic::AtomicU8,
+    pub done: std::sync::atomic::AtomicU64,
+    pub total: std::sync::atomic::AtomicU64,
+}
+
+pub const STAGE_DOWNLOAD: u8 = 0;
+pub const STAGE_UNPACK: u8 = 1;
+pub const STAGE_PLACE: u8 = 2;
+
 const API: &str = "https://git.gtahub.st/api/v1/repos/johnders/VIgilante/releases/latest";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,16 +91,37 @@ pub fn latest() -> Result<Release> {
 
 /// Downloads the release and puts its `larp.exe` in place of `exe`, keeping the old one beside it
 /// as `<exe>.old`.
-pub fn install(r: &Release, exe: &Path) -> Result<()> {
+pub fn install(r: &Release, exe: &Path, progress: &Progress) -> Result<()> {
+    use std::sync::atomic::Ordering::Relaxed;
+    progress.total.store(r.size, Relaxed);
+    progress.stage.store(STAGE_DOWNLOAD, Relaxed);
     let work = std::env::temp_dir().join(format!("vigilante-update-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work)?;
     let result = (|| {
         let zip = work.join("release.zip");
-        let out = quiet(Command::new(curl()).args(["--silent", "--show-error", "--fail", "--location", "--retry", "2", "--connect-timeout", "20", "--output"]).arg(&zip).arg(&r.url)).output().context("curl.exe is not available")?;
-        if !out.status.success() {
-            bail!("download failed: {}", String::from_utf8_lossy(&out.stderr).trim());
+        // curl runs on its own while the size of the file it writes is watched: the update box shows it.
+        let mut child = quiet(Command::new(curl()).args(["--silent", "--show-error", "--fail", "--location", "--retry", "2", "--connect-timeout", "20", "--output"]).arg(&zip).arg(&r.url))
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .context("curl.exe is not available")?;
+        let status = loop {
+            progress.done.store(std::fs::metadata(&zip).map_or(0, |m| m.len()), Relaxed);
+            if let Some(s) = child.try_wait()? {
+                break s;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        };
+        if !status.success() {
+            let mut why = String::new();
+            if let Some(mut e) = child.stderr.take() {
+                let _ = std::io::Read::read_to_string(&mut e, &mut why);
+            }
+            bail!("download failed: {}", why.trim());
         }
+        progress.done.store(std::fs::metadata(&zip).map_or(0, |m| m.len()), Relaxed);
+        progress.stage.store(STAGE_UNPACK, Relaxed);
         if r.size > 0 && std::fs::metadata(&zip).map_or(0, |m| m.len()) != r.size {
             bail!("the download is not the size the release says ({} bytes)", r.size);
         }
@@ -110,6 +143,7 @@ pub fn install(r: &Release, exe: &Path) -> Result<()> {
         // It takes the place of the running exe, and of the other name when that is there (or this one is
         // the old name): vigilante.exe and larp.exe stay the same program, so a script or a shortcut that
         // still says larp.exe goes on working.
+        progress.stage.store(STAGE_PLACE, Relaxed);
         swap(&fresh, exe)?;
         if let Some(dir) = exe.parent() {
             for name in [NEW_EXE, OLD_EXE] {

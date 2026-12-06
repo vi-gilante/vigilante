@@ -56,6 +56,8 @@ mod play;
 mod aa;
 #[path = "win_popup.rs"]
 mod popup;
+#[path = "win_updatebox.rs"]
+mod updatebox;
 #[path = "win_prewarm.rs"]
 mod prewarm;
 #[path = "win_proc.rs"]
@@ -90,6 +92,7 @@ use popup::*;
 use files::files_proc;
 use msgbox::msgbox_proc;
 use prewarm::prewarm_proc;
+use updatebox::updatebox_proc;
 use profiles::*;
 use prompt::*;
 use settings::*;
