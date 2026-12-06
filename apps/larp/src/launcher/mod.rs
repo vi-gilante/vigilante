@@ -360,6 +360,10 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
             cmd.env("LARP_SHADER_REPLACE", d);
         }
         let logs = chosen.logs();
+        // The run's profile log goes to the same `logs` folder as play.log.
+        if std::env::var_os("LARP_LOGS_DIR").is_none() {
+            cmd.env("LARP_LOGS_DIR", &logs);
+        }
         if std::env::var_os("LARP_LIVE_FRAME_FILE").is_none() {
             cmd.env("LARP_LIVE_FRAME_FILE", logs.join("frames-live.csv"));
         }

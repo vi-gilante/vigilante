@@ -110,7 +110,8 @@ impl std::io::Write for ProfileSink {
 /// Starts the profile file for a run of the title: every log line (the frame line with its fps
 /// and the milliseconds of preparing, copying and GPU time, the card's time by what ran, the
 /// pipeline, memory and compile reports) goes to `larp-profile-<UTC date and time>.log` in the
-/// folder of the running binary, so it can be sent as it is. The card's time by what ran
+/// `logs` folder (`LARP_LOGS_DIR`, which the launcher sets to the VIgilante home's `logs`; else
+/// `logs` beside the running binary; made on first use), so it can be sent as it is. The card's time by what ran
 /// (`LARP_CARD_TIMES`) costs frame time (timestamps on every list, every Sleep call of the title
 /// wrapped), so it is switched on only by `LARP_PROFILE_LOG=full` or by setting `LARP_CARD_TIMES`
 /// itself. Returns the file's path.
@@ -123,11 +124,17 @@ pub fn start_profile_file() -> Option<std::path::PathBuf> {
     }
     let name = format!("larp-profile-{}.log", utc_stamp(std::time::SystemTime::now()));
     let exe_dir = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf));
-    let (path, file) = [exe_dir, std::env::current_dir().ok()]
+    let wanted = std::env::var_os("LARP_LOGS_DIR").filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
+    let (path, file) = profile_dirs(wanted, exe_dir, std::env::current_dir().ok())
         .into_iter()
-        .flatten()
         .map(|dir| dir.join(&name))
-        .find_map(|path| std::fs::File::create(&path).ok().map(|file| (path, file)))?;
+        .find_map(|path| {
+            // The `logs` folder is made on first use; a folder that cannot be made is passed over.
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            std::fs::File::create(&path).ok().map(|file| (path, file))
+        })?;
     if std::env::var_os("LARP_CARD_TIMES").is_none() && std::env::var("LARP_PROFILE_LOG").is_ok_and(|v| v.trim().eq_ignore_ascii_case("full")) {
         // SAFETY: called once at the start of a run, before the title's threads exist.
         unsafe { std::env::set_var("LARP_CARD_TIMES", "1") };
@@ -140,6 +147,19 @@ pub fn start_profile_file() -> Option<std::path::PathBuf> {
         "profile: this run's log is written to the file (LARP_PROFILE_LOG=0 turns it off)"
     );
     Some(path)
+}
+
+/// The folders a profile file is tried in, in order: the folder named by `LARP_LOGS_DIR`; the `logs`
+/// folder beside the binary; the binary's own folder and the current folder's `logs`, if neither
+/// of those can be made or written.
+fn profile_dirs(wanted: Option<std::path::PathBuf>, exe_dir: Option<std::path::PathBuf>, cwd: Option<std::path::PathBuf>) -> Vec<std::path::PathBuf> {
+    let mut dirs = Vec::new();
+    dirs.extend(wanted);
+    dirs.extend(exe_dir.iter().map(|d| d.join("logs")));
+    dirs.extend(exe_dir);
+    dirs.extend(cwd.iter().map(|d| d.join("logs")));
+    dirs.extend(cwd);
+    dirs
 }
 
 /// `YYYYMMDD-HHMMSS` in UTC.
@@ -161,8 +181,19 @@ fn utc_stamp(at: std::time::SystemTime) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::utc_stamp;
+    use super::{profile_dirs, utc_stamp};
+    use std::path::PathBuf;
     use std::time::{Duration, UNIX_EPOCH};
+
+    #[test]
+    fn the_profile_file_goes_to_a_logs_folder_first() {
+        let p = |s: &str| Some(PathBuf::from(s));
+        let dirs = profile_dirs(p("H/logs"), p("B"), p("C"));
+        assert_eq!(dirs, [PathBuf::from("H/logs"), PathBuf::from("B").join("logs"), PathBuf::from("B"), PathBuf::from("C").join("logs"), PathBuf::from("C")]);
+        let dirs = profile_dirs(None, p("B"), None);
+        assert_eq!(dirs, [PathBuf::from("B").join("logs"), PathBuf::from("B")]);
+        assert!(profile_dirs(None, None, None).is_empty());
+    }
 
     #[test]
     fn the_stamp_is_the_utc_date_and_time() {
