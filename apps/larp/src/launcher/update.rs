@@ -149,7 +149,15 @@ fn swap(fresh: &Path, exe: &Path) -> Result<()> {
 /// started with. The caller ends this process once it returns `Ok`.
 pub fn relaunch() -> Result<()> {
     let exe = std::env::current_exe().context("own path")?;
-    Command::new(&exe).args(std::env::args_os().skip(1)).spawn().with_context(|| format!("{} could not be started", exe.display()))?;
+    // The launcher has no console, so its own standard handles are invalid: a child that inherits them
+    // fails with "The handle is invalid" (os error 6). Give it null handles instead.
+    Command::new(&exe)
+        .args(std::env::args_os().skip(1))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .with_context(|| format!("{} could not be started", exe.display()))?;
     Ok(())
 }
 
