@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 1.1.1 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 1.1.2 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -53,6 +53,7 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
   starts, after everything the launcher sets itself. They are kept in the profile's `[env]` section.
 - **Launcher drop-downs and value lists (1.0.9):** every drop-down is a window in the launcher's own colours. On the ADVANCED page a variable with a fixed set of values opens a list (unset, the values with the default marked, a value of your own); the ones the code only names offer unset / 1 / 0 / your own.
 - **Upstream performance ports (1.0.9, none changes a shader, so no recompile expected):** larp #497 (descriptor reader no longer spins while a writer is preempted), #528 (default pipeline workers capped by RAM), #552 (faster pipeline compile, caching and startup queuing), #525 (draw and heap tables, lock-free descriptor heap, write-watch pruning, pool caps) and #526 (xmem page reuse, DirectStorage stall fix, audio scratch reuse; its F10 menu fast-path is left out until the upstream F10 changes are in). Not yet measured on this build.
+- **Ray tracing off switch (1.1.2, untested on the title):** the launcher's Engine & Memory > Ray tracing (or `LARP_RT=0`) turns host ray tracing off for the run, the path a card below DXR tier 1.1 takes: no structures are built, the programs that need them are dropped, and their memory and the 512 MB positions' pool are not used. On by default. The ADVANCED page also lists `LARP_MEM_LINE`, `LARP_MEM_OWNERS`, `LARP_SHADERS_HINTS` and `LARP_TLS_WATCH` now.
 - **New banner (1.1.1):** the launcher's PLAY page has a new illustration.
 - **Launcher polish (1.1.0):** smooth rounded corners and borders everywhere, the text box in the launcher's own look, the pre-warm box with progress bar (it starts the game by itself at 100%; Skip hands the warming to the game) and a Pre-warm on/off shortcut on the PLAY page, profile Export / Import, and SETUP > Check for update.
 - **Diagnostics (1.1.0, off by default):** `LARP_MEM_OWNERS=1` logs live D3D12 memory by heap type and creation stack; `LARP_MEM_LINE=1` writes the memory account (card target and use) at the normal log level.
@@ -96,11 +97,11 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (1.1.1, NVIDIA)
+## Install (1.1.2, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `larp.exe`.
-2. Download `VIgilante-1.1.1-nvidia.zip` from the
-   [1.1.1 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.1.1) and replace
+2. Download `VIgilante-1.1.2-nvidia.zip` from the
+   [1.1.2 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.1.2) and replace
    `Larp\bin\larp.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
 3. Run `larp.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and

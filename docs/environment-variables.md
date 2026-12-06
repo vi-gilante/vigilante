@@ -30,6 +30,7 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `larp.exe ru
 | `LARP_MOUSE_SENS` | float (e.g. `1.0`, `1.5`) | `1.0` | Mouse look sensitivity multiplier (can also be set in `controls.ini`). |
 | `LARP_MOUSE_INVERT_Y` | `0`, `1` | `0` | Inverts vertical mouse look when `1`. |
 | `LARP_WHEEL_SCROLL_INVERT` | `0`, `1` | `0` | Inverts scroll-wheel weapon/radio cycling direction. |
+| `LARP_RT` | `0` | on | `0` turns host ray tracing off for the run (the path a card below DXR tier 1.1 takes): no ray-tracing structures are built, the programs that need them are dropped, and their memory and the positions' pool are not used. Also the launcher's Ray tracing option (Engine & Memory). Untested on the title; try it before relying on it. |
 | `LARP_MEM_LINE` | `1` | off | Writes the layer's memory account at the normal log level (it is a debug line otherwise), every 30 s and when the card's use passes its budget: the card's target and use, what each pool holds, the streamed textures' heaps, and how many textures were placed past the target. Also on with `LARP_MEM_OWNERS=1`. |
 | `LARP_MEM_OWNERS` | `1` | off | Diagnostic: counts live D3D12 memory by heap type and by creation call stack, logged every 30 s (stacks are `larp.exe` offsets, resolved against `larp.pdb`). Slows resource creation a little; leave off for play. |
 | `LARP_VEHICLE_AUTO_CENTER` | `0`, `1` | `1` | Set `0` to keep the vehicle camera where you left it (no auto-center; build 1.0.2.1). Also `vehicle_auto_center` in `controls.ini`. |

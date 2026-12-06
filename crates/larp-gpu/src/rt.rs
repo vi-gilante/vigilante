@@ -217,8 +217,19 @@ fn made() -> Option<&'static Ready> {
     READY.get().and_then(Option::as_ref)
 }
 
+/// `LARP_RT=0` turns host ray tracing off for the run: the same path as a card below tier 1.1
+/// (no structures are built, the programs that need them are dropped, the title's own memory
+/// functions run), and the positions' pool and structure buffers are not made.
+fn switched_off() -> bool {
+    std::env::var_os("LARP_RT").is_some_and(|v| v == "0")
+}
+
 fn make_ready() -> Option<Ready> {
     let _zone = larp_tracy::zone!("ray tracing: set-up");
+    if switched_off() {
+        tracing::info!("host ray tracing: switched off (LARP_RT=0)");
+        return None;
+    }
     let host = host()?;
     let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS5::default();
     // SAFETY: a plain query into a struct of its size.
