@@ -2275,8 +2275,9 @@ fn host_texture(
         let formats: Vec<windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT> =
             casts.iter().map(|&f| windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT(f as i32)).collect();
         let mut texture: Option<ID3D12Resource> = None;
-        if let Some((pool_heap, offset)) = &in_pool {
+        if let Some((pool_heap, offset, align)) = &in_pool {
             let _zone = larp_tracy::zone!("host texture: CreatePlacedResource2");
+            let desc1 = D3D12_RESOURCE_DESC1 { Alignment: if *align != 0 { *align } else { desc1.Alignment }, ..desc1 };
             // SAFETY: as the committed creation below, in a live heap at
             // an offset of its layout's.
             let made = unsafe {

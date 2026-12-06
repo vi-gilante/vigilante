@@ -31,7 +31,8 @@ fn toggles() -> u32 {
     if t != UNREAD {
         return t;
     }
-    let on = std::env::var("LARP_PERF_OVERLAY").is_ok_and(|v| !matches!(v.trim(), "" | "0"));
+    // Off for 0, off, false, no (any case) or nothing: only a word that asks for it shows the panel.
+    let on = std::env::var("LARP_PERF_OVERLAY").is_ok_and(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "" | "0" | "off" | "false" | "no"));
     if let Some(l) = std::env::var("LARP_PERF_LEVEL").ok().and_then(|v| v.trim().parse::<u32>().ok()) {
         LEVEL.store(l.clamp(1, 3), Ordering::Relaxed);
     }

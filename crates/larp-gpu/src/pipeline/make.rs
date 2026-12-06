@@ -1505,7 +1505,18 @@ impl Ord for ComputeEntry {
     }
 }
 
+/// `LARP_SCREEN_EARLY=1` (off; VIGILANTE_SCREEN_EARLY): a pass over the screen ([`GraphicsState::screen_pass`]) is
+/// queued, when the title creates it, in a list the workers take from before the other graphics pipelines (not
+/// behind them), so it is made before the world's first draw asks for it. Ported from Darner
+/// (`DARNER_SCREEN_EARLY`, on there: screen passes had sat 104 s behind about 2,100 slow creates and the title's
+/// 30 s watchdog killed it). Not measured here yet.
+fn screen_early() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("LARP_SCREEN_EARLY").is_some_and(|v| v == "1"))
+}
+
 struct Queue {
+    screens: VecDeque<Arc<Pending>>,
     queued: VecDeque<Arc<Pending>>,
     queued_compute: VecDeque<Arc<Pending>>,
     queued_heavy_compute: BinaryHeap<ComputeEntry>,
@@ -1516,6 +1527,7 @@ struct Queue {
 impl Queue {
     const fn new() -> Self {
         Self {
+            screens: VecDeque::new(),
             queued: VecDeque::new(),
             queued_compute: VecDeque::new(),
             queued_heavy_compute: BinaryHeap::new(),
@@ -1534,6 +1546,8 @@ impl Queue {
         p.queue_state.store(priority, Ordering::Relaxed);
         if priority == REQUESTED {
             self.requested.push_back(p.clone());
+        } else if !p.computes() && screen_early() && p.graphics.as_deref().is_some_and(|g| g.screen_pass()) {
+            self.screens.push_back(p.clone());
         } else if p.computes() {
             let size = p.shader_bytes();
             if size >= HEAVY_COMPUTE_BYTES {
@@ -1552,6 +1566,16 @@ impl Queue {
     fn pop_requested(&mut self) -> Option<Arc<Pending>> {
         while let Some(p) = self.requested.pop_front() {
             if p.queue_state.load(Ordering::Relaxed) == REQUESTED {
+                p.queue_state.store(MAKING, Ordering::Relaxed);
+                return Some(p);
+            }
+        }
+        None
+    }
+
+    fn pop_screen(&mut self) -> Option<Arc<Pending>> {
+        while let Some(p) = self.screens.pop_front() {
+            if p.queue_state.load(Ordering::Relaxed) == QUEUED {
                 p.queue_state.store(MAKING, Ordering::Relaxed);
                 return Some(p);
             }
@@ -1620,6 +1644,10 @@ impl Queue {
     ) -> Option<Arc<Pending>> {
         // 1. Live draws/dispatches always take highest priority.
         if let Some(p) = self.pop_requested() {
+            return Some(p);
+        }
+        // 1b. Passes over the screen (`LARP_SCREEN_EARLY=1`), before the other pipelines.
+        if let Some(p) = self.pop_screen() {
             return Some(p);
         }
         // 2. Keep up to `max_heavy` heavy compute shaders running continuously

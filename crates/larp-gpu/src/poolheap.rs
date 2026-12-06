@@ -64,7 +64,7 @@ use windows::Win32::Graphics::Direct3D12::{
     D3D12_FEATURE_D3D12_OPTIONS, D3D12_FEATURE_DATA_D3D12_OPTIONS, D3D12_HEAP_DESC, D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS,
     D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES, D3D12_HEAP_FLAG_ALLOW_ONLY_RT_DS_TEXTURES, D3D12_HEAP_FLAG_NONE,
     D3D12_HEAP_FLAGS, D3D12_HEAP_PROPERTIES, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_DESC, D3D12_RESOURCE_DIMENSION_BUFFER,
-    D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, D3D12_RESOURCE_HEAP_TIER_2, ID3D12Heap,
+    D3D12_RESOURCE_DIMENSION_TEXTURE2D, D3D12_SMALL_RESOURCE_PLACEMENT_ALIGNMENT, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, D3D12_RESOURCE_HEAP_TIER_2, ID3D12Heap,
     ID3D12Resource,
 };
 
@@ -84,10 +84,28 @@ struct Member {
     casts: Box<[u32]>,
 }
 
+/// `LARP_POOL_SMALL=1` (off; VIGILANTE_POOL_SMALL): a small texture (its first level 64 KiB or less, not a target,
+/// no casts) is laid out and made at a multiple of 4 KiB, not of 64 KiB, so the pool's host copies take less of the
+/// card's memory. Ported from Darner (`DARNER_POOL_SMALL`, on for a discrete NVIDIA card there: about 2.4 GB less
+/// on the card, twice as many textures kept while driving), but this pool is another one: not measured here, and
+/// Darner saw two device losses from small textures on another card's driver, so it stays opt-in.
+fn small_wanted() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var_os("LARP_POOL_SMALL").is_some_and(|v| v == "1");
+        if on {
+            tracing::info!("alias pool: small textures at 4 KiB steps (VIGILANTE_POOL_SMALL)");
+        }
+        on
+    })
+}
+
 /// Where a member's host copy lies.
 struct Place {
     heap: usize,
     offset: u64,
+    /// The alignment its host copy is made with (0: as the title's description says).
+    align: u64,
     desc: D3D12_RESOURCE_DESC,
 }
 
@@ -161,12 +179,12 @@ pub(crate) fn gone(object: usize, address: usize) {
 /// Where the host copy of the texture at `address`, of host description
 /// `desc`, is placed: the heap and the offset. `None`: it is made with
 /// memory of its own.
-pub(crate) fn texture(address: usize, desc: &D3D12_RESOURCE_DESC) -> Option<(ID3D12Heap, u64)> {
+pub(crate) fn texture(address: usize, desc: &D3D12_RESOURCE_DESC) -> Option<(ID3D12Heap, u64, u64)> {
     let found = place(address, desc);
     if found.is_some() {
         COUNT[PLACED_TEXTURES].fetch_add(1, Relaxed);
     }
-    found
+    found.map(|(h, o, a)| (h, o, a))
 }
 
 /// As [`texture`], for the host copy of the buffer at `address` of `size`
@@ -176,7 +194,7 @@ pub(crate) fn buffer(address: usize, size: u64) -> Option<(ID3D12Heap, u64)> {
     if found.is_some() {
         COUNT[PLACED_BUFFERS].fetch_add(1, Relaxed);
     }
-    found
+    found.map(|(h, o, _)| (h, o))
 }
 
 /// A placement the host refused: the caller made the copy on its own.
@@ -225,7 +243,7 @@ fn same(a: &D3D12_RESOURCE_DESC, b: &D3D12_RESOURCE_DESC) -> bool {
         == (b.Dimension, b.Width, b.Height, b.DepthOrArraySize, b.MipLevels, b.Format, b.SampleDesc.Count, b.SampleDesc.Quality, b.Flags)
 }
 
-fn place(address: usize, desc: &D3D12_RESOURCE_DESC) -> Option<(ID3D12Heap, u64)> {
+fn place(address: usize, desc: &D3D12_RESOURCE_DESC) -> Option<(ID3D12Heap, u64, u64)> {
     let range = crate::regions::pool_range_of(address)?;
     if !crate::cardmem::share_pool() {
         return None;
@@ -265,7 +283,7 @@ fn place(address: usize, desc: &D3D12_RESOURCE_DESC) -> Option<(ID3D12Heap, u64)
         COUNT[UNLIKE].fetch_add(1, Relaxed);
         return None;
     }
-    Some((layout.heaps[place.heap].clone(), place.offset))
+    Some((layout.heaps[place.heap].clone(), place.offset, place.align))
 }
 
 enum Why {
@@ -300,6 +318,7 @@ fn lay_out(members: &BTreeMap<usize, Member>, range: (usize, usize), placement: 
         desc: D3D12_RESOURCE_DESC,
         size: u64,
         alignment: u64,
+        small: bool,
         heap: usize,
     }
     let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS::default();
@@ -337,12 +356,33 @@ fn lay_out(members: &BTreeMap<usize, Member>, range: (usize, usize), placement: 
             // What it takes made castable, where the host says: no less
             // than that.
             let castable = castable_info(host, &m.desc, &m.casts);
-            (
-                info.SizeInBytes.max(castable.map_or(0, |c| c.0)),
-                info.Alignment.max(castable.map_or(0, |c| c.1)).max(PAGE as u64),
-            )
+            // A small texture at 4 KiB steps (`LARP_POOL_SMALL`), where the device says it can be.
+            let mut small = None;
+            if small_wanted()
+                && m.casts.is_empty()
+                && m.desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D
+                && m.desc.SampleDesc.Count == 1
+                && (m.desc.Flags & (D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL)).0 == 0
+            {
+                let mut asked = m.desc;
+                asked.Alignment = u64::from(D3D12_SMALL_RESOURCE_PLACEMENT_ALIGNMENT);
+                // SAFETY: a plain query on a live device.
+                let info = unsafe { host.device.GetResourceAllocationInfo(0, &[asked]) };
+                if info.SizeInBytes != u64::MAX && info.Alignment == u64::from(D3D12_SMALL_RESOURCE_PLACEMENT_ALIGNMENT) {
+                    small = Some(info.SizeInBytes);
+                }
+            }
+            if let Some(size) = small {
+                (size, u64::from(D3D12_SMALL_RESOURCE_PLACEMENT_ALIGNMENT))
+            } else {
+                (
+                    info.SizeInBytes.max(castable.map_or(0, |c| c.0)),
+                    info.Alignment.max(castable.map_or(0, |c| c.1)).max(PAGE as u64),
+                )
+            }
         };
-        ones.push(One { address, desc: m.desc, size, alignment, heap: if one_heap { 0 } else { kind(&m.desc) } });
+        let small = alignment == u64::from(D3D12_SMALL_RESOURCE_PLACEMENT_ALIGNMENT);
+        ones.push(One { address, desc: m.desc, size, alignment, small, heap: if one_heap { 0 } else { kind(&m.desc) } });
     }
     let mut shares: Vec<Vec<bool>> = vec![vec![false; ones.len()]; ones.len()];
     for there in by_page.values() {
@@ -428,7 +468,7 @@ fn lay_out(members: &BTreeMap<usize, Member>, range: (usize, usize), placement: 
     let places = ones
         .iter()
         .enumerate()
-        .map(|(i, o)| (o.address, Place { heap: o.heap, offset: offsets[i], desc: o.desc }))
+        .map(|(i, o)| (o.address, Place { heap: o.heap, offset: offsets[i], align: if o.small { o.alignment } else { 0 }, desc: o.desc }))
         .collect();
     Ok(Layout { range, placement, heaps, places })
 }

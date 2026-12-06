@@ -452,7 +452,7 @@ const ERROR_MOD_NOT_FOUND: u32 = 126;
 const ERROR_PROC_NOT_FOUND: u32 = 127;
 
 pub(crate) fn module() -> HleModule {
-    HleModule {
+    let mut module = HleModule {
         name: "kernel",
         dlls: &[
             "kernel32.dll",
@@ -487,6 +487,55 @@ pub(crate) fn module() -> HleModule {
             hle_export!(__p___argv),
             hle_export!(_register_thread_local_exe_atexit_callback),
         ],
+    };
+    // Only when asked for: without the variable the title's own calls reach Windows as before.
+    if priority_max().is_some() {
+        module.exports.push(hle_export!(SetThreadPriority));
+    }
+    module
+}
+
+/// `LARP_TITLE_PRIORITY_MAX=n` (-1 to 2, off by default; VIGILANTE_TITLE_PRIORITY_MAX): every title thread is
+/// held at `n` at most, but "time critical" (the title's audio thread), which is kept. Ten of the title's job
+/// threads ask for "highest" and spin while they wait; above the submitting thread and its helpers they take
+/// their processors from them. Ported from Darner (`DARNER_TITLE_PRIORITY_MAX`), where `n = 0` took a fixed
+/// bench from 52.6 to 48.1 ms a frame; not measured here yet.
+fn priority_max() -> Option<i32> {
+    static MAX: std::sync::OnceLock<Option<i32>> = std::sync::OnceLock::new();
+    *MAX.get_or_init(|| {
+        let max = std::env::var("LARP_TITLE_PRIORITY_MAX").ok().and_then(|v| v.trim().parse::<i32>().ok()).map(|n| n.clamp(-1, 2));
+        if let Some(n) = max {
+            tracing::info!(n, "the title's thread priorities are capped (VIGILANTE_TITLE_PRIORITY_MAX), time critical kept");
+        }
+        max
+    })
+}
+
+/// `given` held at `max` at most, "time critical" (15) kept.
+fn held_at(given: i32, max: Option<i32>) -> i32 {
+    match max {
+        Some(max) if given != 15 => given.min(max),
+        _ => given,
+    }
+}
+
+/// The title's `SetThreadPriority`, with the cap of [`priority_max`] (registered only when it is set).
+pub extern "system" fn SetThreadPriority(thread: *mut c_void, priority: i32) -> i32 {
+    let given = held_at(priority, priority_max());
+    // SAFETY: the title passes a thread handle.
+    unsafe { windows_sys::Win32::System::Threading::SetThreadPriority(thread, given) }
+}
+
+#[cfg(test)]
+mod priority_tests {
+    use super::held_at;
+    #[test]
+    fn the_cap_holds_all_but_time_critical() {
+        let asks = [-15, -2, -1, 0, 1, 2, 15];
+        let held = |max| asks.iter().map(|&p| held_at(p, max)).collect::<Vec<_>>();
+        assert_eq!(held(None), asks);
+        assert_eq!(held(Some(0)), [-15, -2, -1, 0, 0, 0, 15]);
+        assert_eq!(held(Some(-1)), [-15, -2, -1, -1, -1, -1, 15]);
     }
 }
 

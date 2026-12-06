@@ -193,7 +193,23 @@ pub fn loop_report() -> bool {
 /// does).
 pub fn shader_opt() -> u32 {
     static PASSES: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *PASSES.get_or_init(|| parse_shader_opt(std::env::var("LARP_SHADER_OPT").ok().as_deref()))
+    *PASSES.get_or_init(|| {
+        parse_shader_opt(std::env::var("LARP_SHADER_OPT").ok().as_deref()) | parse_licm(std::env::var("LARP_LICM").ok().as_deref())
+    })
+}
+
+/// `LARP_LICM` (off; VIGILANTE_LICM): loop-invariant code motion over a translated program. `1`: pure values
+/// leave their loops; `2`: also constant buffer rows at constant indices from blocks the loop runs only
+/// sometimes; `3`: also descriptor handles. Ported from Darner, where level 2 is the default; not measured here.
+/// Part of the translation: it is in `shader_opt`'s bits, which the shader cache keys.
+fn parse_licm(value: Option<&str>) -> u32 {
+    use bitcode::opt::{LICM, LICM_CBUF, LICM_HANDLES};
+    match value.map(str::trim) {
+        Some("1") => LICM,
+        Some("2") => LICM | LICM_CBUF,
+        Some("3") => LICM | LICM_CBUF | LICM_HANDLES,
+        _ => 0,
+    }
 }
 
 /// `LARP_SHADER_OPT`'s value; every pass when it is unset or
@@ -205,7 +221,7 @@ fn parse_shader_opt(value: Option<&str>) -> u32 {
             Some(hex) => u32::from_str_radix(hex, 16).ok(),
             None => v.parse().ok(),
         });
-    parsed.map_or(bitcode::opt::ALL, |n| n & bitcode::opt::ALL)
+    parsed.map_or(bitcode::opt::ALL, |n| n & (bitcode::opt::ALL | bitcode::opt::OPT_IN))
 }
 
 /// `LARP_SHADER_LOOP_LIMIT`'s value; the default when it is unset,

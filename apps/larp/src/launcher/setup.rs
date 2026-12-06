@@ -304,7 +304,7 @@ pub const COMPONENTS: [Component; 4] = [
     Component {
         id: "streamline",
         name: "NVIDIA Streamline",
-        about: "Optional: only for LARP_FG_BACKEND=streamline (v2.14.16, NVIDIA-RTX/Streamline on GitHub). A large download.",
+        about: "Optional: only for VIGILANTE_FG_BACKEND=streamline (v2.14.16, NVIDIA-RTX/Streamline on GitHub). A large download.",
         folder: "streamline",
         files: &["sl.interposer.dll", "sl.common.dll", "sl.dlss_g.dll", "sl.reflex.dll", "sl.pcl.dll"],
         source: Source::Zip {
