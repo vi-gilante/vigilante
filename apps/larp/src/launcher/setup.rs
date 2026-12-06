@@ -380,7 +380,7 @@ fn quiet(cmd: &mut Command) -> &mut Command {
 /// Downloads `url` to `to` (through a `.part` file).
 fn download(url: &str, to: &Path) -> Result<()> {
     let part = to.with_extension("download");
-    let curl = if cfg!(windows) { "curl.exe" } else { "curl" };
+    let curl = super::update::curl();
     let out = quiet(Command::new(curl).args(["--location", "--fail", "--silent", "--show-error", "--retry", "2", "--connect-timeout", "20", "--output"]).arg(&part).arg(url))
         .output()
         .context("curl.exe is not available (Windows 10 and later ship it)")?;

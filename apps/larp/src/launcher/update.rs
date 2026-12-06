@@ -76,8 +76,20 @@ fn quiet(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
-fn curl() -> &'static str {
-    if cfg!(windows) { "curl.exe" } else { "curl" }
+/// The curl to run: on Windows the one in System32 by its full path, so the search of PATH (where a
+/// mapped or offline entry can fail the spawn with "The request is not supported") is not needed.
+pub(crate) fn curl() -> std::path::PathBuf {
+    if cfg!(windows) {
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            let p = std::path::Path::new(&root).join("System32").join("curl.exe");
+            if p.is_file() {
+                return p;
+            }
+        }
+        "curl.exe".into()
+    } else {
+        "curl".into()
+    }
 }
 
 /// The newest release.

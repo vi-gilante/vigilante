@@ -282,7 +282,7 @@ fn encode_name(name: &str) -> String {
 /// Downloads `url` to `to` with curl.exe.
 pub fn download(url: &str, to: &Path) -> Result<()> {
     let tmp = to.with_extension("part");
-    let out = quiet(Command::new(if cfg!(windows) { "curl.exe" } else { "curl" }).args(["--silent", "--show-error", "--fail", "--location", "--connect-timeout", "20", "--max-time", "120", "--retry", "2", "--output"]).arg(&tmp).arg(url))
+    let out = quiet(Command::new(super::update::curl()).args(["--silent", "--show-error", "--fail", "--location", "--connect-timeout", "20", "--max-time", "120", "--retry", "2", "--output"]).arg(&tmp).arg(url))
         .output()
         .context("curl.exe is not available")?;
     if !out.status.success() {
@@ -296,7 +296,7 @@ pub fn download(url: &str, to: &Path) -> Result<()> {
 /// The save list as `(name, url)`.
 pub fn fetch_list() -> Result<Vec<(String, String)>> {
     let get = |url: &str| -> Result<Vec<(String, String)>> {
-        let out = quiet(Command::new(if cfg!(windows) { "curl.exe" } else { "curl" }).args(["--silent", "--show-error", "--fail", "--location", "--connect-timeout", "15", "--max-time", "30", "--header", "User-Agent: VIgilante", url]))
+        let out = quiet(Command::new(super::update::curl()).args(["--silent", "--show-error", "--fail", "--location", "--connect-timeout", "15", "--max-time", "30", "--header", "User-Agent: VIgilante", url]))
             .output()
             .context("curl.exe is not available")?;
         if !out.status.success() {
