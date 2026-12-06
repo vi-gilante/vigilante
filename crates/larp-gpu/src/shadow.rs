@@ -1896,7 +1896,10 @@ impl Shadow {
         });
         let buffer = match pooled {
             Some(buffer) => buffer,
-            None => host()?.owned_title_buffer(size, None)?,
+            None => match zeroed_buffer(size, true) {
+                Some(buffer) => buffer,
+                None => host()?.owned_title_buffer(size, None)?,
+            },
         };
         crate::host::name(&buffer, || format!("title memory {start:#x}+{len:#x}, the GPU's"));
         // SAFETY: a live buffer.
@@ -2065,7 +2068,10 @@ impl Shadow {
     fn uploaded_copy(object: Arc<crate::bufobj::Object>) -> Option<Shadow> {
         let (start, len) = (object.start as u64, object.len as u64);
         let size = len.next_multiple_of(1 << 16);
-        let buffer = host()?.uav_buffer(crate::hostmem::Pool::Copies, size)?;
+        let buffer = match zeroed_buffer(size, false) {
+            Some(buffer) => buffer,
+            None => host()?.uav_buffer(crate::hostmem::Pool::Copies, size)?,
+        };
         crate::host::name(&buffer, || format!("buffer object {start:#x}+{len:#x}, uploaded"));
         // SAFETY: a live buffer.
         let gpu = unsafe { buffer.GetGPUVirtualAddress() };
@@ -4803,4 +4809,16 @@ mod tests {
         // under a key of its own.
         assert_eq!(window_of(0x403f_ff00, 0x4040_0001, WINDOW), (0x4000_0000, 2 * WINDOW));
     }
+}
+
+/// A buffer of `size` bytes in the card's memory placed in a zeroed heap of ours
+/// (`crate::zeroheap`, `LARP_ZEROED_HEAPS=1`), starting on zeros as a committed one does: for a copy of title
+/// memory the card owns (`owned`, made as `Host::owned_title_buffer`'s) or of a buffer object (as
+/// `Host::uav_buffer`'s). `None`: commit it, as before. From veccnf (c5c3d132).
+fn zeroed_buffer(size: u64, owned: bool) -> Option<ID3D12Resource> {
+    let host = host()?;
+    let (heap, at, held) = crate::zeroheap::take(&host.device, size)?;
+    let buffer = if owned { host.owned_title_buffer(size, Some((&heap, at))) } else { host.uav_buffer_from(&heap, at, size) }?;
+    crate::zeroheap::hold(&buffer, held);
+    Some(buffer)
 }
