@@ -45,6 +45,8 @@ mod advanced;
 mod chrome;
 #[path = "win_gfx.rs"]
 mod gfx;
+#[path = "win_clip.rs"]
+mod clip;
 #[path = "win_heap.rs"]
 mod wheap;
 use super::heap;

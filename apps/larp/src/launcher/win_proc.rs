@@ -119,13 +119,50 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                     if !(ui.efocus && ui.page == Page::Advanced) {
                         return false;
                     }
+                    let owner = hwnd.cast::<std::ffi::c_void>();
                     match c {
-                        8 => {
-                            ui.efilter.pop();
+                        // Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V reach the window as these control characters.
+                        1 => {
+                            ui.esel = !ui.efilter.is_empty();
+                            return true;
                         }
-                        27 | 13 => ui.efocus = false,
+                        3 => {
+                            clip::set_text(owner, &ui.efilter);
+                            return false;
+                        }
+                        24 => {
+                            clip::set_text(owner, &ui.efilter);
+                            ui.efilter.clear();
+                            ui.esel = false;
+                        }
+                        22 => {
+                            if let Some(text) = clip::get_text(owner) {
+                                if ui.esel {
+                                    ui.efilter.clear();
+                                }
+                                let line = text.lines().next().unwrap_or("");
+                                ui.efilter.extend(line.chars().filter(|c| !c.is_control()));
+                            }
+                            ui.esel = false;
+                        }
+                        8 => {
+                            if ui.esel {
+                                ui.efilter.clear();
+                            } else {
+                                ui.efilter.pop();
+                            }
+                            ui.esel = false;
+                        }
+                        27 | 13 => {
+                            ui.efocus = false;
+                            ui.esel = false;
+                        }
                         _ if c >= 32 && c != 127 => {
                             if let Some(ch) = char::from_u32(c) {
+                                if ui.esel {
+                                    ui.efilter.clear();
+                                }
+                                ui.esel = false;
                                 ui.efilter.push(ch);
                             }
                         }
@@ -141,7 +178,10 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
             }
             WM_LBUTTONDOWN => {
                 let (x, y) = xy(l);
-                with_ui(|ui| ui.efocus = false);
+                with_ui(|ui| {
+                    ui.efocus = false;
+                    ui.esel = false;
+                });
                 if let Some(Some(a)) = with_ui(|ui| top_hit(ui, x, y).0) {
                     click(hwnd, a);
                 }

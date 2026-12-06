@@ -180,6 +180,7 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             efilter: String::new(),
             eonly: false,
             efocus: false,
+            esel: false,
             egroup: String::new(),
             keep: super::super::keep_open(),
             lib: Vec::new(),

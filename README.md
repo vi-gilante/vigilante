@@ -25,7 +25,7 @@ VIgilante exists to make the game run **smoothly** and to make **starting and ma
 | Freezes of 1 to 14 s after a world entry: a pipeline a draw asks for is made on the drawing thread | The pipelines a draw asked for in earlier runs are noted and made and kept while the game warms up; the start takes about 1 to 2 minutes longer | `LARP_PREMAKE_DRAWN`, `LARP_DRAWN_KEEP_MAX`, `LARP_PREMAKE_EXTRA` |
 | A big texture's host copy is allocated on first use, with the card's memory under pressure | Copies of the texture descriptions the title asks for again and again (and those earlier runs asked for) are made ahead by a thread of their own, within a card-memory budget | `LARP_TEXTURE_AHEAD`, `_MB`, `_MAX` |
 | A list waits for its scratch buffer to be made | Full-size scratch chunks are kept made ahead | `LARP_SCRATCH_AHEAD` |
-| A draw waits for a not-yet-made quad-mask variant | It can go on with the base pipeline for the moment (can show blocky shadows early on, so it is not in the Default profiles) | `LARP_QUAD_ASYNC` |
+| A draw waits for a not-yet-made quad-mask variant | It can go on with the base pipeline for the moment (it is in the Default profiles: it removes stalls; blocky shadows may show early on) | `LARP_QUAD_ASYNC` |
 | Memory growth, the driver's shader cache filling RAM | Orphaned copies let go; the driver cache trimmed | `LARP_MEMORY_ORPHANS`, `LARP_DRIVER_CACHE_TRIM` |
 | "Where did that frame go?" | Every thread's stack is printed for stalls shorter than the watchdog's, to be read against the matching `.pdb` | `LARP_STALL_SAMPLE_MS` |
 

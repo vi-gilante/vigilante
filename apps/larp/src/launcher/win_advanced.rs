@@ -132,7 +132,13 @@ pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
     if ui.efilter.is_empty() && !ui.efocus {
         g.line(inner, g.f.body, "Search variables\u{2026}  (words match name, text or group)", theme::DIM, DT_END_ELLIPSIS);
     } else {
-        let shown = if ui.efocus { format!("{}|", ui.efilter) } else { ui.efilter.clone() };
+        if ui.esel && ui.efocus {
+            // Ctrl+A: the text sits on the accent band.
+            let w = g.width(g.f.body, &ui.efilter).min(inner.right - inner.left);
+            let band = RECT { left: inner.left - g.s(2), right: inner.left + w + g.s(2), top: inner.top + g.s(6), bottom: inner.bottom - g.s(6) };
+            g.round(band, 3, Some(theme::SELECTED_BAND), None);
+        }
+        let shown = if ui.efocus && !ui.esel { format!("{}|", ui.efilter) } else { ui.efilter.clone() };
         g.line(inner, g.f.body, &shown, theme::MARK, DT_END_ELLIPSIS);
     }
     if !ui.efilter.is_empty() {
