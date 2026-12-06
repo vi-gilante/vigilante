@@ -110,7 +110,7 @@ fn first_profile(ui: &mut Ui) {
     ui.profiles = ui.store.list();
 }
 
-pub(super) fn run() -> Result<()> {
+pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
     // SAFETY: Win32 calls on this thread, every pointer to a value that lives through its call.
     unsafe {
         FreeConsole();
@@ -166,6 +166,8 @@ pub(super) fn run() -> Result<()> {
             heap: Heap::Unknown,
             heap_choice: heap::DEFAULT_CHOICE,
             heap_waiting: None,
+            orig: None,
+            skip: super::super::skipped(),
         };
         if !heap::looks_nvidia(&ui.gpu) {
             ui.heap = Heap::NotNvidia;
@@ -173,6 +175,14 @@ pub(super) fn run() -> Result<()> {
         let read_heap = ui.heap == Heap::Unknown;
         let from_game = super::super::game_dir().and_then(|d| super::super::title_in(&d)).map(|p| p.to_string_lossy().into_owned());
         ui.title = [Some(last.title.clone()), from_game].into_iter().flatten().find(|t| !t.is_empty() && std::path::Path::new(t).is_file()).unwrap_or_default();
+        if let Some(s) = &start {
+            ui.title = s.title.to_string_lossy().into_owned();
+            let kept: Vec<&str> = s.args.iter().map(String::as_str).take_while(|a| *a != "--").filter(|a| *a != "--execute").collect();
+            if !kept.is_empty() {
+                ui.say(&format!("Options from the command line are kept: {}", kept.join(" ")), true);
+            }
+            ui.orig = Some(s.args.clone());
+        }
         ui.profiles = ui.store.list();
         if ui.profiles.is_empty() {
             first_profile(&mut ui);

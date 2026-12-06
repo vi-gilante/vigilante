@@ -36,6 +36,10 @@ pub(super) struct Ui {
     pub(super) heap: Heap,
     pub(super) heap_choice: usize,
     pub(super) heap_waiting: Option<u32>,
+    /// The run command's arguments when the launcher opened in its place.
+    pub(super) orig: Option<Vec<String>>,
+    /// launcher-off.txt exists: the launcher is skipped when the game starts.
+    pub(super) skip: bool,
 }
 
 thread_local! {

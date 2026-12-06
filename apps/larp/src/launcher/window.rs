@@ -131,6 +131,7 @@ enum Action {
     HeapSize,
     HeapSet,
     HeapRefresh,
+    SkipLauncher,
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -149,6 +150,6 @@ fn inside(r: &RECT, x: i32, y: i32) -> bool {
     x >= r.left && x < r.right && y >= r.top && y < r.bottom
 }
 
-pub fn run() -> Result<()> {
-    startup::run()
+pub fn run(start: Option<super::Start>) -> Result<()> {
+    startup::run(start)
 }

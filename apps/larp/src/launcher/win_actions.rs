@@ -106,6 +106,17 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             });
         }
         Action::Bindings(..) => edit_bindings(hwnd),
+        Action::SkipLauncher => {
+            let want = with_ui(|ui| !ui.skip).unwrap_or(false);
+            match super::super::set_skipped(want) {
+                Ok(()) => {
+                    with_ui(|ui| ui.skip = want);
+                }
+                Err(e) => {
+                    with_ui(|ui| ui.say(&format!("Not saved: {e}"), false));
+                }
+            }
+        }
         Action::HeapSet => set(hwnd),
         Action::HeapRefresh => refresh(hwnd),
         Action::HeapSize => {
@@ -223,6 +234,7 @@ fn browse(hwnd: HWND) {
 }
 
 fn launch(hwnd: HWND) {
+    let orig = with_ui(|ui| ui.orig.clone()).flatten();
     let Some((profile, title)) = with_ui(|ui| (ui.current().map(|s| s.profile.clone()), ui.title.clone())).and_then(|(p, t)| p.map(|p| (p, t))) else {
         message(hwnd, "Choose or make a profile first.", "VIgilante", 0x30);
         return;
@@ -231,7 +243,7 @@ fn launch(hwnd: HWND) {
         message(hwnd, "Choose the title first: the game folder's game_scarlett_master.exe.", "VIgilante", 0x30);
         return;
     }
-    match super::super::launch(&profile, std::path::Path::new(&title)) {
+    match super::super::launch(&profile, std::path::Path::new(&title), orig.as_deref()) {
         Ok(()) => {
             with_ui(|ui| {
                 let dir = ui.store.dir.clone();

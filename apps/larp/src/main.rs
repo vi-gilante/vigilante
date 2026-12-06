@@ -222,6 +222,12 @@ fn main() -> Result<()> {
         } => {
             // The start options chosen in the settings menu, where the
             // environment and the command line leave them.
+            // Started without the launcher (as AmericasLauncher does): its window first, which then
+            // starts this run again with the same arguments.
+            #[cfg(windows)]
+            if execute && let Some(r) = launcher::before_run(&exe) {
+                return r;
+            }
             let (stream_budget, card_budget) = run::menu_choices(&exe, stream_budget, card_budget);
             if execute {
                 // Before anything that can pull a mod in (see `host_name::apply`).

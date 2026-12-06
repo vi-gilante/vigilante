@@ -37,7 +37,17 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
 
     // About.
     let about = format!("VIgilante v{} | a launcher for larp, the Xbox Series compatibility layer for Windows | GPL-3.0", env!("CARGO_PKG_VERSION"));
-    g.line(g.r(28, 598, W - 56, 24), g.f.small, &about, theme::DIM, 0);
+    g.line(g.r(28, 598, W - 56 - 410, 24), g.f.small, &about, theme::DIM, 0);
+    // Skip the launcher next time.
+    let sk = g.r(W - 28 - 400, 598, 400, 24);
+    let box_ = RECT { right: sk.left + g.s(18), top: sk.top + g.s(3), bottom: sk.top + g.s(21), ..sk };
+    g.round(box_, 4, Some(theme::BACKGROUND), Some(if g.hovered(Action::SkipLauncher) { theme::ACCENT_FROM } else { theme::BORDER }));
+    if ui.skip {
+        g.grad_round(RECT { left: box_.left + 3, top: box_.top + 3, right: box_.right - 3, bottom: box_.bottom - 3 }, 2, theme::ACCENT_FROM, super::chrome::PINK2);
+    }
+    let words = if ui.skip { "Skipped when the game starts \u{b7} larp.exe launcher opens it" } else { "Skip the launcher next time" };
+    g.line(RECT { left: box_.right + g.s(10), ..sk }, g.f.small, words, if ui.skip { theme::TEXT } else { theme::DIM }, 0);
+    g.hit(sk, Action::SkipLauncher);
     let (cy, ch, gap) = (470, 120, 12);
     let cw = (W - 56 - gap * 3) / 4;
     let custom = ui.current().map_or(0, |s| s.profile.settings.len() + s.profile.menu.len() + s.profile.controls.len());

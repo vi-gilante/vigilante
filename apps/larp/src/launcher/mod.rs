@@ -124,6 +124,117 @@ pub fn game_dir() -> Option<PathBuf> {
     (!line.is_empty()).then(|| PathBuf::from(line))
 }
 
+/// What the launcher is opened for when the game is started without it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Start {
+    /// The title's executable from the run command.
+    pub title: PathBuf,
+    /// Every other argument of the run command, as given (flags and the
+    /// title's own after `--`).
+    pub args: Vec<String>,
+}
+
+const VALUE_FLAGS: [&str; 4] = ["--unimplemented", "--console", "--stream-budget", "--card-budget"];
+
+fn flag_name(a: &str) -> &str {
+    a.split('=').next().unwrap_or(a)
+}
+
+/// Whether `larp run` shows the launcher first: not when the launcher
+/// started it (`from_launcher`: LARP_FROM_LAUNCHER set), not when it is
+/// switched off (`opt`: LARP_LAUNCHER=0 / off / false / no, or the off
+/// file), and only with a desktop to show it on.
+pub fn should_show(from_launcher: Option<&str>, opt: Option<&str>, off_file: bool, desktop: bool) -> bool {
+    let from = from_launcher.is_some_and(|v| !v.trim().is_empty() && v.trim() != "0");
+    let off = opt.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
+    !from && !off && !off_file && desktop
+}
+
+/// The run command's arguments without `run` and the title: `raw` is the
+/// command line after the program name.
+pub fn rest_args(raw: &[String], exe: &Path) -> Vec<String> {
+    let at = raw.iter().position(|a| a == "run").map_or(0, |i| i + 1);
+    let mut out: Vec<String> = raw[at.min(raw.len())..].to_vec();
+    let stop = out.iter().position(|a| a == "--").unwrap_or(out.len());
+    if let Some(i) = out[..stop].iter().position(|a| Path::new(a) == exe) {
+        out.remove(i);
+    }
+    out
+}
+
+/// The command line of the run the launcher starts: `run <title>`, the
+/// original arguments as they were (`--execute` added if missing), then what
+/// the profile asks for in `extra` unless the original names that flag
+/// already (the original wins), and the title's own arguments last.
+pub fn run_args(exe: &Path, original: &[String], extra: &[String]) -> Vec<String> {
+    let split = original.iter().position(|a| a == "--").unwrap_or(original.len());
+    let (mut head, tail) = (original[..split].to_vec(), original[split..].to_vec());
+    if !head.iter().any(|a| a == "--execute") {
+        head.push("--execute".to_owned());
+    }
+    let mut i = 0;
+    while i < extra.len() {
+        let flag = flag_name(&extra[i]).to_owned();
+        let n = if VALUE_FLAGS.contains(&flag.as_str()) && !extra[i].contains('=') { 2 } else { 1 };
+        if !head.iter().any(|a| flag_name(a) == flag) {
+            head.extend(extra[i..(i + n).min(extra.len())].iter().cloned());
+        }
+        i += n;
+    }
+    let mut out = vec!["run".to_owned(), exe.to_string_lossy().into_owned()];
+    out.extend(head);
+    out.extend(tail);
+    out
+}
+
+/// The Larp folder: the one above `bin`.
+pub fn larp_root() -> Option<PathBuf> {
+    std::env::current_exe().ok()?.parent()?.parent().map(Path::to_path_buf)
+}
+
+const OFF_FILE: &str = "launcher-off.txt";
+
+pub fn skip_file() -> Option<PathBuf> {
+    larp_root().map(|r| r.join(OFF_FILE))
+}
+
+pub fn skipped() -> bool {
+    skip_file().is_some_and(|f| f.is_file())
+}
+
+/// Writes or removes launcher-off.txt.
+pub fn set_skipped(on: bool) -> std::io::Result<()> {
+    let Some(f) = skip_file() else { return Ok(()) };
+    if on {
+        std::fs::write(f, "The launcher is skipped when the game is started. Delete this file, or tick the box on the launcher's PLAY page, to show it again.\n")
+    } else if f.is_file() {
+        std::fs::remove_file(f)
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(windows)]
+fn has_desktop() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CMONITORS};
+    // SAFETY: a plain query.
+    unsafe { GetSystemMetrics(SM_CMONITORS) > 0 }
+}
+
+/// For `larp run <exe> --execute ...` started without the launcher: the
+/// launcher's own window instead, or `None` to go on and run the title.
+#[cfg(windows)]
+pub fn before_run(exe: &Path) -> Option<Result<()>> {
+    #[cfg(windows)]
+    let desktop = has_desktop();
+    if !should_show(std::env::var("LARP_FROM_LAUNCHER").ok().as_deref(), std::env::var("LARP_LAUNCHER").ok().as_deref(), skipped(), desktop) {
+        return None;
+    }
+    let raw: Vec<String> = std::env::args().skip(1).collect();
+    let start = Start { title: exe.to_path_buf(), args: rest_args(&raw, exe) };
+    Some(window::run(Some(start)))
+}
+
 /// The title's executable in a game folder, if it is there.
 pub fn title_in(dir: &Path) -> Option<PathBuf> {
     let p = dir.join("game_scarlett_master.exe");
@@ -132,15 +243,21 @@ pub fn title_in(dir: &Path) -> Option<PathBuf> {
 
 /// Writes the profile into the live files and starts `larp run <title>
 /// --execute` in a console of its own. Returns once it has started.
-pub fn launch(profile: &Profile, title_exe: &Path) -> Result<()> {
+pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) -> Result<()> {
     anyhow::ensure!(title_exe.is_file(), "the title is not there: {}", title_exe.display());
     let live = live_files(title_exe)?;
     apply(profile, &live)?;
     let me = std::env::current_exe().context("own path")?;
     let mut cmd = std::process::Command::new(me);
-    cmd.arg("run").arg(title_exe).arg("--execute");
+    // Started from the run command: its arguments as they were; else the plain run. Either way
+    // the new process does not open the launcher again.
+    match original {
+        Some(orig) => cmd.args(run_args(title_exe, orig, &[])),
+        None => cmd.arg("run").arg(title_exe).arg("--execute"),
+    };
+    cmd.env("LARP_FROM_LAUNCHER", "1");
     if std::env::var_os("LARP_GAME_DIR").is_none()
-        && let Some(d) = game_dir()
+        && let Some(d) = original.and_then(|_| title_exe.parent().map(Path::to_path_buf)).or_else(game_dir)
     {
         cmd.env("LARP_GAME_DIR", d);
     }
@@ -185,10 +302,51 @@ pub fn launch(profile: &Profile, title_exe: &Path) -> Result<()> {
 pub fn run() -> Result<()> {
     #[cfg(windows)]
     {
-        window::run()
+        window::run(None)
     }
     #[cfg(not(windows))]
     {
         anyhow::bail!("the launcher window is for Windows")
+    }
+}
+
+#[cfg(test)]
+mod gate_tests {
+    use super::*;
+
+    fn v(a: &[&str]) -> Vec<String> {
+        a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn the_launcher_shows_unless_something_says_not() {
+        assert!(should_show(None, None, false, true));
+        assert!(should_show(Some(""), Some("1"), false, true));
+        assert!(!should_show(Some("1"), None, false, true));
+        assert!(!should_show(None, Some("0"), false, true));
+        assert!(!should_show(None, Some("Off"), false, true));
+        assert!(!should_show(None, None, true, true));
+        assert!(!should_show(None, None, false, false));
+        assert!(should_show(Some("0"), None, false, true));
+    }
+
+    #[test]
+    fn the_run_command_gives_its_arguments_back() {
+        let exe = Path::new("G:\\GTA6\\Game\\game_scarlett_master.exe");
+        let raw = v(&["run", "G:\\GTA6\\Game\\game_scarlett_master.exe", "--execute", "--console", "series-s", "--", "-windowed"]);
+        assert_eq!(rest_args(&raw, exe), v(&["--execute", "--console", "series-s", "--", "-windowed"]));
+        let raw = v(&["run", "--execute", "G:\\GTA6\\Game\\game_scarlett_master.exe", "--stream-budget", "4096"]);
+        assert_eq!(rest_args(&raw, exe), v(&["--execute", "--stream-budget", "4096"]));
+    }
+
+    #[test]
+    fn the_original_wins_and_the_title_arguments_stay_last() {
+        let exe = Path::new("t.exe");
+        let orig = v(&["--execute", "--console", "series-s", "--", "-x", "--console"]);
+        let got = run_args(exe, &orig, &v(&["--console", "series-x", "--stream-budget", "3000", "--strict"]));
+        assert_eq!(got, v(&["run", "t.exe", "--execute", "--console", "series-s", "--stream-budget", "3000", "--strict", "--", "-x", "--console"]));
+        assert_eq!(run_args(exe, &[], &[]), v(&["run", "t.exe", "--execute"]));
+        let eq = run_args(exe, &v(&["--stream-budget=2000"]), &v(&["--stream-budget", "3000"]));
+        assert_eq!(eq, v(&["run", "t.exe", "--stream-budget=2000", "--execute"]));
     }
 }
