@@ -102,8 +102,8 @@ use state::*;
 use wproc::*;
 
 /// The window's size before scaling.
-const W: i32 = 1120;
-const H: i32 = 720;
+const W: i32 = 1344;
+const H: i32 = 864;
 const TOP: i32 = 56;
 const FOOT: i32 = 84;
 const ROW_H: i32 = 68;

@@ -26,7 +26,8 @@ fn draw_banner(g: &G, ui: &mut Ui, br: RECT) {
 }
 
 pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
-    let (bx, by, bw, bh) = (28, 70, W - 56, 380);
+    let dy = H - 720;
+    let (bx, by, bw, bh) = (28, 70, W - 56, 380 + dy);
     let br = g.r(bx, by, bw, bh);
     if ui.show_log {
         super::wsaves::draw_log(g, ui, br);
@@ -51,8 +52,8 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     // About.
     let about = format!("VIgilante v{} \u{b7} GPL-3.0", env!("CARGO_PKG_VERSION"));
     let aw = g.width(g.f.small, &about);
-    g.line(g.r(28, 592, aw + 8, 24), g.f.small, &about, theme::DIM, 0);
-    let up = g.r(28 + aw + 18, 591, 170, 24);
+    g.line(g.r(28, 592 + dy, aw + 8, 24), g.f.small, &about, theme::DIM, 0);
+    let up = g.r(28 + aw + 18, 591 + dy, 170, 24);
     let busy = ui.installing.is_some();
     let uh = g.hovered(Action::UpdateCheck) && !busy;
     g.round(up, 12, Some(if uh { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if uh { theme::ACCENT_FROM } else { theme::BORDER }));
@@ -72,10 +73,10 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
         g.hit(sk, a);
     };
     let words = if ui.skip { "Skipped when the game starts \u{b7} the launcher opens it" } else { "Skip the launcher next time" };
-    check(g, 578, ui.skip, Action::SkipLauncher, words);
+    check(g, 578 + dy, ui.skip, Action::SkipLauncher, words);
     let keep = if ui.keep { "Stays open while the game runs \u{b7} live log here" } else { "Keep the launcher open while the game runs (live log)" };
-    check(g, 604, ui.keep, Action::KeepOpen, keep);
-    let (cy, ch, gap) = (462, 106, 12);
+    check(g, 604 + dy, ui.keep, Action::KeepOpen, keep);
+    let (cy, ch, gap) = (462 + dy, 106, 12);
     let cw = (W - 56 - gap * 4) / 5;
     let custom = ui.current().map_or(0, |s| s.profile.settings.len() + s.profile.menu.len() + s.profile.controls.len());
     let (console, mode) = ui.target_summary();

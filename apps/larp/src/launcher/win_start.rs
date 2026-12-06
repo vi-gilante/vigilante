@@ -141,19 +141,16 @@ fn first_profile(ui: &mut Ui) {
     ui.profiles = ui.store.list();
 }
 
-/// How much larger than the system scale the launcher is drawn.
-const UI_ZOOM: f32 = 1.2;
-
 pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
     // SAFETY: Win32 calls on this thread, every pointer to a value that lives through its call.
     unsafe {
         FreeConsole();
         SetProcessDPIAware();
         dark_menus();
-        // The launcher is drawn 20% larger than the system scale, and always fits the screen.
+        // The window is 20% larger (W x H), its contents keep their size; it always fits the screen.
         let (sx, sy) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
         let fit = (sx as f32 * 0.96 / W as f32).min(sy as f32 * 0.92 / H as f32);
-        let scale = (GetDpiForSystem() as f32 / 96.0 * UI_ZOOM).min(fit);
+        let scale = (GetDpiForSystem() as f32 / 96.0).min(fit);
         let inst = GetModuleHandleW(null());
         let brush_bg = CreateSolidBrush(rgb(theme::BACKGROUND));
         class("LarpLauncher", Some(main_proc), null_mut(), inst)?;
