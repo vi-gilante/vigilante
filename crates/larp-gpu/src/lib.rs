@@ -132,6 +132,7 @@ mod titleviews;
 pub mod planes;
 mod stall;
 mod threadcpu;
+mod ecores;
 pub mod streamed;
 pub mod tablefill;
 mod vmcalls;

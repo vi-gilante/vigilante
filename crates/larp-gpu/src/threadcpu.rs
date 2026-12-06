@@ -185,7 +185,11 @@ fn run() {
             if ok == 0 || ft(&exited) != 0 {
                 continue;
             }
-            let name = if h.name.is_empty() { unnamed(tid, h.start.as_deref()) } else { h.name.clone() };
+            let mut name = if h.name.is_empty() { unnamed(tid, h.start.as_deref()) } else { h.name.clone() };
+            if crate::ecores::moved(tid) {
+                // (Moved to the efficiency cores by `LARP_BACKGROUND_ECORES`.)
+                name.push_str(" (E)");
+            }
             now.push(Reading { tid, name, user: ft(&user), kernel: ft(&kernel) });
         }
         let shares = tracker.step(&now, (wall.as_nanos() / 100) as u64);
@@ -215,15 +219,21 @@ unsafe extern "system" {
 /// start address with.
 #[cfg(windows)]
 fn threads() -> Vec<(u32, windows_sys::Win32::Foundation::HANDLE)> {
+    threads_with(windows_sys::Win32::System::Threading::THREAD_QUERY_INFORMATION)
+}
+
+/// [`threads`] with the handles opened for `access` (`ecores.rs` sets a thread's CPU set and priority).
+#[cfg(windows)]
+pub(crate) fn threads_with(access: u32) -> Vec<(u32, windows_sys::Win32::Foundation::HANDLE)> {
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
-    use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetThreadId, THREAD_QUERY_INFORMATION};
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetThreadId};
 
     let mut out = Vec::new();
     let mut cursor: HANDLE = std::ptr::null_mut();
     loop {
         let mut next: HANDLE = std::ptr::null_mut();
         // SAFETY: the current process's pseudo handle, a cursor this loop owns, and a handle to fill.
-        let status = unsafe { NtGetNextThread(GetCurrentProcess(), cursor, THREAD_QUERY_INFORMATION, 0, 0, &mut next) };
+        let status = unsafe { NtGetNextThread(GetCurrentProcess(), cursor, access, 0, 0, &mut next) };
         if !cursor.is_null() {
             // SAFETY: the handle the last step made; each is kept in `out` as a copy of its own.
             let tid = unsafe { GetThreadId(cursor) };
@@ -244,7 +254,7 @@ fn threads() -> Vec<(u32, windows_sys::Win32::Foundation::HANDLE)> {
 
 /// The name a thread was given (`SetThreadDescription`), or empty.
 #[cfg(windows)]
-fn name_of(handle: windows_sys::Win32::Foundation::HANDLE) -> String {
+pub(crate) fn name_of(handle: windows_sys::Win32::Foundation::HANDLE) -> String {
     use windows_sys::Win32::System::Threading::GetThreadDescription;
     // SAFETY: the system's string, freed with `LocalFree`.
     unsafe {
