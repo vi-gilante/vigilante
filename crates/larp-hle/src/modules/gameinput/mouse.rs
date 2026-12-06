@@ -373,6 +373,13 @@ pub(crate) fn recenter_view() {
 
 fn build_config() -> Bindings {
     {
+        // A variable that is set wins over controls.ini (the profile's ADVANCED page, a launch script).
+        let set = |name: &str, old: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty()) || std::env::var_os(old).is_some_and(|v| !v.is_empty());
+        let env_sens = std::env::var("LARP_MOUSE_SENS").or_else(|_| std::env::var("DARNER_MOUSE_SENS")).is_ok_and(|s| s.trim().parse::<f32>().is_ok_and(|v| v.is_finite() && v > 0.05));
+        let env_invert = set("LARP_MOUSE_INVERT_Y", "DARNER_MOUSE_INVERT_Y");
+        let env_wheel = set("LARP_WHEEL_SCROLL_INVERT", "DARNER_WHEEL_SCROLL_INVERT");
+        let env_center = set("LARP_VEHICLE_AUTO_CENTER", "DARNER_VEHICLE_AUTO_CENTER");
+        let env_driving = set("LARP_KEYBOARD_DRIVING", "LARP_KEYBOARD_DRIVING");
         let mut sens = std::env::var("LARP_MOUSE_SENS")
             .or_else(|_| std::env::var("DARNER_MOUSE_SENS"))
             .ok()
@@ -434,21 +441,22 @@ fn build_config() -> Bindings {
             .get("sensitivity")
             .or_else(|| custom.get("mouse_sensitivity"))
             .and_then(|s| s.parse::<f32>().ok())
+            .filter(|_| !env_sens)
         {
             if v.is_finite() && v >= 0.01 {
                 sens = v;
             }
         }
-        if let Some(v) = custom.get("invert_y") {
+        if let Some(v) = custom.get("invert_y").filter(|_| !env_invert) {
             invert_y = v == "1" || v.eq_ignore_ascii_case("true");
         }
-        if let Some(v) = custom.get("wheel_invert") {
+        if let Some(v) = custom.get("wheel_invert").filter(|_| !env_wheel) {
             wheel_inv = v == "1" || v.eq_ignore_ascii_case("true");
         }
-        if let Some(v) = custom.get("vehicle_auto_center") {
+        if let Some(v) = custom.get("vehicle_auto_center").filter(|_| !env_center) {
             auto_center = !(v == "0" || v.eq_ignore_ascii_case("false"));
         }
-        if let Some(v) = custom.get("keyboard_driving") {
+        if let Some(v) = custom.get("keyboard_driving").filter(|_| !env_driving) {
             keyboard_driving = v == "1" || v.eq_ignore_ascii_case("true");
         }
 
