@@ -1,3 +1,11 @@
+# VIgilante
+
+Build from Darner x CNF-larp
+
+VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
+
+---
+
 # larp (Community Enhanced Fork)
 
 A modified version of [VIctory](https://github.com/Marvisak/VIctory), a
