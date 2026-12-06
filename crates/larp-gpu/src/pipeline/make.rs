@@ -152,7 +152,8 @@ impl Pending {
         // and released again, 102,687 in 43 to 47 s of the menu's hold
         // (two runs: 17 GB of blobs read). A draw asking for it
         // since makes it now; one asking later finds it released.
-        let warming = !self.computes() && self.asked.load(Ordering::Relaxed) == u64::MAX;
+        let premake = !self.computes() && premake_wanted(&self.key);
+        let warming = !self.computes() && self.asked.load(Ordering::Relaxed) == u64::MAX && !premake;
         let (mut made, passed) = super::blobs::unless_on_disk(warming, host);
         if passed {
             let released = {
@@ -173,7 +174,7 @@ impl Pending {
             made = host();
         }
         let compute = made.is_some() && self.computes();
-        let keep = made.is_none() || compute || {
+        let keep = made.is_none() || compute || premake_keep(premake && made.is_some()) || {
             let _queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
             let asked = self.asked.load(Ordering::Relaxed) != u64::MAX;
             if !asked {
@@ -341,10 +342,12 @@ pub(crate) fn waiting() -> u64 {
 /// queues it on first use.
 pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
     let frame = crate::frame::current();
-    if p.asked.load(Ordering::Relaxed) == u64::MAX
-        && p.asked.compare_exchange(u64::MAX, frame, Ordering::Relaxed, Ordering::Relaxed).is_ok()
-        && let Some(base) = &p.base
-    {
+    let first = p.asked.load(Ordering::Relaxed) == u64::MAX
+        && p.asked.compare_exchange(u64::MAX, frame, Ordering::Relaxed, Ordering::Relaxed).is_ok();
+    if first {
+        super::created::note_drawn(p.key());
+    }
+    if first && let Some(base) = &p.base {
         // The next start makes the variant with its pipeline ([`listed`]).
         super::created::note_quad(&base.key);
     }
@@ -373,6 +376,22 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
     p.made.get()?.as_ref()
 }
 
+/// Pipelines kept before play for `LARP_PREMAKE_DRAWN=1` (most: `LARP_DRAWN_KEEP_MAX`, default 6000).
+static PREMADE: AtomicU64 = AtomicU64::new(0);
+
+fn premake_wanted(key: &str) -> bool {
+    super::created::premake_drawn() && super::created::drawn_before().contains(key)
+}
+
+fn premake_keep(premake: bool) -> bool {
+    if !premake {
+        return false;
+    }
+    static MAX: OnceLock<u64> = OnceLock::new();
+    let max = *MAX.get_or_init(|| std::env::var("LARP_DRAWN_KEEP_MAX").ok().and_then(|v| v.parse().ok()).unwrap_or(6000));
+    PREMADE.fetch_add(1, Ordering::Relaxed) < max
+}
+
 /// `LARP_QUAD_ASYNC=1`: [`ready_quad`] does not wait for a quad mask variant that is not made yet.
 fn quad_async() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -388,10 +407,12 @@ pub(crate) fn ready_quad(p: &Arc<Pending>) -> Option<&HostPipeline> {
         return ready(p);
     }
     let frame = crate::frame::current();
-    if p.asked.load(Ordering::Relaxed) == u64::MAX
-        && p.asked.compare_exchange(u64::MAX, frame, Ordering::Relaxed, Ordering::Relaxed).is_ok()
-        && let Some(base) = &p.base
-    {
+    let first = p.asked.load(Ordering::Relaxed) == u64::MAX
+        && p.asked.compare_exchange(u64::MAX, frame, Ordering::Relaxed, Ordering::Relaxed).is_ok();
+    if first {
+        super::created::note_drawn(p.key());
+    }
+    if first && let Some(base) = &p.base {
         super::created::note_quad(&base.key);
     }
     if p.made.get().is_none() {
