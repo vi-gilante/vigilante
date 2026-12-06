@@ -403,7 +403,7 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
         Ok(child) => Ok(child),
         Err(first) => {
             let _ = cmd.current_dir(&bin);
-            cmd.spawn().with_context(|| format!("larp run not started: {first} (and again from {}: it failed too)", bin.display()))
+            cmd.spawn().with_context(|| format!("vigilante run not started: {first} (and again from {}: it failed too)", bin.display()))
         }
     }
 }

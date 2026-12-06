@@ -207,14 +207,14 @@ fn load_winmm(host_name: Option<&str>) {
     let n = unsafe { GetSystemDirectoryW(system.as_mut_ptr(), system.len() as u32) };
     let system = String::from_utf16_lossy(&system[..n as usize]).to_ascii_lowercase();
     let is_system = path.to_ascii_lowercase().starts_with(&system);
-    let kind = if is_system { "Windows' own" } else { "proxy beside larp" };
+    let kind = if is_system { "Windows' own" } else { "proxy beside vigilante.exe" };
     let when = if already { "already loaded at startup" } else { "loaded now" };
     let host = host_name.map_or("real name".to_owned(), |n| format!("shown as {n}"));
     tracing::info!(path = %path, kind, when, host = %host, "winmm.dll");
     println!("mods           winmm.dll: {path} ({kind}, {when}); program {host} while it loaded");
     if is_system && beside.is_some() {
-        tracing::warn!("a winmm.dll beside larp.exe exists, but Windows' own is the one loaded");
-        println!("mods           winmm.dll beside larp.exe NOT in use: Windows' own was loaded first");
+        tracing::warn!("a winmm.dll beside vigilante.exe exists, but Windows' own is the one loaded");
+        println!("mods           winmm.dll beside vigilante.exe NOT in use: Windows' own was loaded first");
     }
 }
 

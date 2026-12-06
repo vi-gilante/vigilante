@@ -78,7 +78,7 @@ pub const STARTS: &[Start] = &[
     Start { key: "ds_triggers", label: "DualSense triggers", about: "Adaptive trigger effects on a DualSense pad.", store: Store::Menu, values: OFF_ON },
     Start { key: "mfg_unlocker", label: "Frame-generation unlocker", about: "Offer frame generation the title would otherwise hide.", store: Store::Menu, values: OFF_ON },
     Start { key: "perf_overlay", label: "Performance overlay", about: "Frame time and memory overlay.", store: Store::Menu, values: OFF_ON },
-    Start { key: "prewarm", label: "Pre-warm cache before launch", about: "Before the game starts, compile the pipelines recorded in earlier runs (larp shaders precompile) in a box with a progress bar; the game starts when it is done, or at once on Skip, and its own warm-up does the rest. Also a shortcut on the PLAY page. Useful after a driver or build change; costs time at every launch when everything is cached already (a few seconds).", store: Store::Menu, values: OFF_ON },
+    Start { key: "prewarm", label: "Pre-warm cache before launch", about: "Before the game starts, compile the pipelines recorded in earlier runs (vigilante shaders precompile) in a box with a progress bar; the game starts when it is done, or at once on Skip, and its own warm-up does the rest. Also a shortcut on the PLAY page. Useful after a driver or build change; costs time at every launch when everything is cached already (a few seconds).", store: Store::Menu, values: OFF_ON },
     Start { key: "ray_tracing", label: "Ray tracing", about: "Off builds no ray-tracing structures and drops the programs that need them (the picture loses what ray tracing adds: reflections, shadows, lighting), and frees the structures' memory and the positions' pool (512 MB). On is the default. Same as LARP_RT=0.", store: Store::Menu, values: ON_OFF },
     Start { key: "even_pace", label: "Even frame pacing", about: "Hold a present that is ready early so frames reach the screen at an even beat (not with frame generation or Reflex). Off by default; aimed at 1% lows.", store: Store::Menu, values: OFF_ON },
     Start {
@@ -190,7 +190,7 @@ impl Profile {
 
     /// The profile as text.
     pub fn to_text(&self) -> String {
-        let mut out = String::from("; larp launcher profile: values that differ from the default\n[profile]\n");
+        let mut out = String::from("; VIgilante launcher profile: values that differ from the default\n[profile]\n");
         out.push_str(&format!("name = {}\n", one_line(&self.name)));
         if self.default {
             out.push_str("default = 1\n");

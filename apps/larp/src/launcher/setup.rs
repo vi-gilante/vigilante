@@ -41,7 +41,7 @@ pub enum Dir {
 }
 
 pub const DIRS: [(Dir, &str, &str, &str); 3] = [
-    (Dir::Home, "VIgilante home", "home", "Logs, options.ini and the game folder note. larp runs from here."),
+    (Dir::Home, "VIgilante home", "home", "Logs, options.ini and the game folder note. VIgilante runs from here."),
     (Dir::Cache, "Shader cache", "cache", "Compiled shaders and pipelines. Large; safe to delete, it is rebuilt."),
     (Dir::Data, "Saves and settings", "data", "The title's saves, settings.ini and crash logs. Back this one up."),
 ];

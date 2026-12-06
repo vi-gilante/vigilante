@@ -12,7 +12,7 @@
 | `larp.exe nv-profile` | Shows the current NVIDIA driver shader heap (`0x001ABC0F`) setting for `larp.exe` (no Admin needed). |
 | `larp.exe nv-profile --mb 2048` *(or `1024`)* | Creates/updates the `"VIgilante (shader heap)"` NVIDIA driver profile (run from **Administrator** PowerShell/CMD). |
 | `larp.exe nv-profile --remove` | Removes the `"VIgilante (shader heap)"` NVIDIA profile (requires Administrator). |
-| `larp.exe zip-logs` | Bundles `logs/*.log`, `options.ini`, `controls.ini`, `crashes.log`, and `settings.ini` into `Larp\logs\larp-logs-<timestamp>.zip` with your Windows username stripped out. |
+| `vigilante.exe zip-logs` | Bundles `logs/*.log`, `options.ini`, `controls.ini`, `crashes.log`, and `settings.ini` into `logs\vigilante-logs-<timestamp>.zip` in your VIgilante home with your Windows username stripped out. |
 | `larp.exe config` | Displays active `VIGILANTE_GAME_DIR`, `VIGILANTE_CACHE_DIR`, and `VIGILANTE_DATA_DIR` paths. |
 | `larp.exe shaders export <out.hints> [--from <file.hints>...] [--no-local] [--build <label>]` | Exports recorded pipelines (`created-pipelines.bin` + `quad-pipelines.txt`) from your local cache (and/or merges existing `.hints` files) into a compressed, BLAKE3-checksummed `.hints` bundle containing **no copyrighted game shader code**. |
 | `larp.exe shaders info <file.hints>` | Verifies a `.hints` recording's checksum and prints its build label, pipeline count, quad-mask variant count, and unique shader hashes per stage. |

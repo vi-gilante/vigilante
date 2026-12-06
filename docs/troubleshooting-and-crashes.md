@@ -151,8 +151,8 @@ If your issue isn't solved above, bundle your logs safely in one click (this **a
    ```powershell
    & "C:\path\to\Larp\bin\larp.exe" zip-logs
    ```
-2. Find the generated `larp-logs-<timestamp>.zip` inside **`Larp\logs\`**.
+2. Find the generated `vigilante-logs-<timestamp>.zip` inside **`Larp\logs\`**.
 3. Open a new issue at **[github.com/gamingwithhomie/larp/issues](https://github.com/gamingwithhomie/larp/issues)** and attach:
-   - The `larp-logs-*.zip` file
+   - The `vigilante-logs-*.zip` file
    - Your **GPU model + VRAM**, **driver version**, **CPU**, and **RAM**
    - Whether you launched **`series-s.cmd`** or **`series-x.cmd`**
