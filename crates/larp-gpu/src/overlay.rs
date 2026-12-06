@@ -127,7 +127,42 @@ static CHANGING: Mutex<()> = Mutex::new(());
 static NUMBER: AtomicU64 = AtomicU64::new(0);
 
 fn put(place: Place, panel: Panel) {
-    put_content(place, Content::Panel(panel));
+    put_content(place, Content::Panel(fit(panel)));
+}
+
+/// The panel widened so that no row's text runs into the right-aligned text after it: the
+/// texts are translated and a longer language is longer than the width the panel was laid out
+/// for. A panel whose rows fit is returned as it is.
+fn fit(mut panel: Panel) -> Panel {
+    let width = |s: &str| larp_core::i18n::display_width(s) as u32;
+    let columns = u32::from(panel.columns);
+    let mut extra = 0u32;
+    for row in &panel.rows {
+        for (i, right) in row.spans.iter().enumerate() {
+            // Right-aligned: it ends at the panel's edge.
+            if right.column == 0 || u32::from(right.column) + width(&right.text) != columns {
+                continue;
+            }
+            for left in row.spans.iter().take(i).filter(|l| l.column < right.column) {
+                let end = u32::from(left.column) + width(&left.text);
+                // One column between them.
+                extra = extra.max((end + 1).saturating_sub(u32::from(right.column)));
+            }
+        }
+    }
+    if extra == 0 {
+        return panel;
+    }
+    let extra = extra.min(u32::from(u16::MAX) - columns) as u16;
+    for row in &mut panel.rows {
+        for span in &mut row.spans {
+            if span.column != 0 && u32::from(span.column) + width(&span.text) == columns {
+                span.column += extra;
+            }
+        }
+    }
+    panel.columns += extra;
+    panel
 }
 
 fn put_content(place: Place, panel: Content) {
@@ -1065,5 +1100,28 @@ mod copy {
         let at = ((width - f.Width) / 2, (height - f.Height) / 2);
         super::blend::draw(host, list, back, format, (width, height), buffer, f.RowPitch, at, (f.Width, f.Height))
             .then(|| buffer.clone())
+    }
+}
+
+#[cfg(test)]
+mod fit_tests {
+    use super::*;
+
+    fn span(column: u16, text: &str) -> Span {
+        Span { column, text: text.into(), tone: Tone::Text }
+    }
+
+    #[test]
+    fn a_long_title_widens_the_panel_instead_of_running_into_the_count() {
+        // "Chargement du cache des pipelines" (33) and "69668 / 84011" (13) on 40 columns.
+        let title = "Chargement du cache des pipelines";
+        let count = "69668 / 84011";
+        let panel = Panel { columns: 40, rows: vec![Row { band: Band::Plain, spans: vec![span(0, title), span(27, count)] }] };
+        let fitted = fit(panel);
+        assert_eq!(fitted.columns, 47);
+        assert_eq!(fitted.rows[0].spans[1].column, 34);
+        // One that fits is left alone.
+        let ok = Panel { columns: 40, rows: vec![Row { band: Band::Plain, spans: vec![span(0, "Loading"), span(27, count)] }] };
+        assert_eq!(fit(ok.clone()), ok);
     }
 }
