@@ -65,6 +65,7 @@ mod constcheck;
 pub mod passrec;
 #[cfg(feature = "diagnostics")]
 mod copystat;
+mod cullfirst;
 pub mod descriptor;
 pub mod device;
 mod draw;

@@ -286,6 +286,17 @@ impl GraphicsState {
         out
     }
 
+    /// Whether the draws are a pass over the screen (DILIH's `screen_pass`): no vertex input, no depth or
+    /// stencil test, a target, triangles. Such passes fill what later passes and frames read, so one is never
+    /// skipped while its pipeline is made (`LARP_COMPILE_ASYNC`, `make::ready`).
+    pub(crate) fn screen_pass(&self) -> bool {
+        self.inputs.is_empty()
+            && (self.depth_format == DXGI_FORMAT_UNKNOWN
+                || !self.depth.DepthEnable.as_bool() && !self.depth.StencilEnable.as_bool())
+            && self.targets.NumRenderTargets > 0
+            && self.topology == D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE
+    }
+
     fn depth1(&self) -> D3D12_DEPTH_STENCIL_DESC1 {
         let d = &self.depth;
         D3D12_DEPTH_STENCIL_DESC1 {

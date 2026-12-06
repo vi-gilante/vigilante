@@ -61,6 +61,8 @@ pub(crate) struct Pending {
     /// one-time draw unknown to [`Pending::lasting`] can only be lost once
     /// per pipeline, not forever (#335).
     dropped_once: AtomicBool,
+    /// `LARP_COMPILE_ASYNC`: the title frame this pipeline's draws were first skipped at (`u64::MAX`: not yet).
+    async_from: AtomicU64,
     /// The quad mask variant of this one's pipeline ([`Pending::quad_of`]),
     /// made with its graphics state.
     base: Option<Arc<Pending>>,
@@ -86,6 +88,7 @@ impl Pending {
             #[cfg(feature = "diagnostics")]
             dropped: Mutex::new(None),
             dropped_once: AtomicBool::new(false),
+            async_from: AtomicU64::new(u64::MAX),
             base: None,
         }
     }
@@ -105,6 +108,7 @@ impl Pending {
             #[cfg(feature = "diagnostics")]
             dropped: Mutex::new(None),
             dropped_once: AtomicBool::new(false),
+            async_from: AtomicU64::new(u64::MAX),
             base: Some(base.clone()),
         }
     }
@@ -353,6 +357,10 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
     }
     if p.made.get().is_none() {
         start(p, REQUESTED);
+        if skips_while_made(p, frame) {
+            note_skip();
+            return None;
+        }
         if !p.lasting()
             && !p.dropped_once.load(Ordering::Relaxed)
             && let Some(budget) = pipeline_wait_budget()
@@ -374,6 +382,56 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
         }
     }
     p.made.get()?.as_ref()
+}
+
+/// `LARP_COMPILE_ASYNC=1` (experimental, off): an ordinary draw whose pipeline is not made yet is skipped for
+/// that frame while the workers make it (it is queued by [`start`] at once), so no title thread waits or
+/// compiles at a first draw. From GIMZZY larp 2.0.0, where it is on and ended a first start's world-entry
+/// hitches (a 7.7 s frame, 108 frames over 50 ms); it was measured by nobody here yet.
+///
+/// What would be lost for good still waits as before: the culling chain (`crate::cullfirst`: trees and
+/// objects flicker with another frame's counts), compute and bake draws ([`Pending::lasting`]) and passes
+/// over the screen ([`GraphicsState::screen_pass`]). GIMZZY also saw two cold runs drop one-time set-up
+/// draws (hair strands, the sky's and the lights' caches) that then stayed wrong for minutes, so nothing is
+/// skipped before the title frame `LARP_COMPILE_ASYNC_AFTER` (default 2400: the load and the first
+/// minutes of the world wait as always), and a pipeline's draws are skipped for `LARP_COMPILE_ASYNC_WINDOW`
+/// title frames (default 300) from its first: after that it is waited for as without the flag, so no
+/// draw of one pipeline is lost for good. The skipped draws are counted in the log.
+fn skips_while_made(p: &Pending, frame: u64) -> bool {
+    static ON: OnceLock<Option<(u64, u64)>> = OnceLock::new();
+    let on = *ON.get_or_init(|| {
+        let on = std::env::var("LARP_COMPILE_ASYNC").is_ok_and(|v| v.trim() == "1");
+        let after = std::env::var("LARP_COMPILE_ASYNC_AFTER").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(2400);
+        if on {
+            tracing::info!(after_frame = after, "pipelines: a draw whose pipeline is not made yet is skipped while the workers make it (LARP_COMPILE_ASYNC, experimental)");
+        }
+        let window = std::env::var("LARP_COMPILE_ASYNC_WINDOW").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(300);
+        on.then_some((after, window))
+    });
+    let Some((after, window)) = on else { return false };
+    if frame < after || p.lasting() || p.shaders.iter().any(|s| s.cull) {
+        return false;
+    }
+    let graphics = p.graphics.as_deref().or_else(|| p.base.as_ref().and_then(|b| b.graphics.as_deref()));
+    if graphics.is_none_or(|g| g.screen_pass()) {
+        return false;
+    }
+    // Its draws are skipped for a window of frames from the first; then it is waited for as without the flag.
+    let from = match p.async_from.compare_exchange(u64::MAX, frame, Ordering::Relaxed, Ordering::Relaxed) {
+        Ok(_) => frame,
+        Err(from) => from,
+    };
+    frame.saturating_sub(from) < window
+}
+
+/// Draws skipped while their pipeline was made ([`skips_while_made`]); said at the first and then every 100th.
+static SKIPPED: AtomicU64 = AtomicU64::new(0);
+
+fn note_skip() {
+    let n = SKIPPED.fetch_add(1, Ordering::Relaxed) + 1;
+    if n == 1 || n.is_multiple_of(100) {
+        tracing::info!(skipped = n, being_made = WAITING.load(Ordering::Relaxed), "pipelines: draws skipped while their pipeline is made on the workers");
+    }
 }
 
 /// Pipelines kept before play for `LARP_PREMAKE_DRAWN=1` (most: `LARP_DRAWN_KEEP_MAX`, default 6000).
