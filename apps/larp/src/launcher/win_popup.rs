@@ -32,9 +32,13 @@ fn with_pop<R>(f: impl FnOnce(&mut Pop) -> R) -> Option<R> {
 }
 
 impl Pop {
+    /// The first answer stands: letting go of the mouse afterwards says "capture changed", which
+    /// must not turn a choice into a cancel.
     fn finish(&mut self, result: Option<usize>) {
-        self.result = result;
-        self.done = true;
+        if !self.done {
+            self.result = result;
+            self.done = true;
+        }
     }
 
     fn wheel(&mut self, delta: i32) {
