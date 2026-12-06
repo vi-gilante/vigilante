@@ -368,7 +368,17 @@ pub(super) fn launch_now(hwnd: HWND) {
                 if let Ok(Some(status)) = child.try_wait() {
                     let logs = super::super::paths().logs();
                     let tail = super::super::run_error_tail(&logs);
-                    message(hwnd, &format!("The game stopped right away ({status}).\n\n{tail}\n\nFull output: {}", logs.join("play.log.err").display()), "Not running", 0x10);
+                    let full = format!("The game stopped right away ({status}).\n\n{tail}\n\nFull output: {}", logs.join("play.log.err").display());
+                    if tail.contains("no replacement shaders") {
+                        // The replacement shaders are missing: offer to fetch (or repair) them from here.
+                        // MB_YESNO | MB_ICONERROR
+                        if super::msgbox::show(hwnd, &format!("{full}\n\nThe replacement shaders are missing. Download and repair them now, then start the game?"), "Not running", 0x4 | 0x10) == 6 {
+                            with_ui(|ui| ui.launch_after = true);
+                            super::wsetup::start_install(hwnd, vec!["shaders"]);
+                        }
+                        return;
+                    }
+                    message(hwnd, &full, "Not running", 0x10);
                     return;
                 }
             }
