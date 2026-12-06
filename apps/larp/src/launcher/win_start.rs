@@ -141,13 +141,19 @@ fn first_profile(ui: &mut Ui) {
     ui.profiles = ui.store.list();
 }
 
+/// How much larger than the system scale the launcher is drawn.
+const UI_ZOOM: f32 = 1.2;
+
 pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
     // SAFETY: Win32 calls on this thread, every pointer to a value that lives through its call.
     unsafe {
         FreeConsole();
         SetProcessDPIAware();
         dark_menus();
-        let scale = GetDpiForSystem() as f32 / 96.0;
+        // The launcher is drawn 20% larger than the system scale, and always fits the screen.
+        let (sx, sy) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+        let fit = (sx as f32 * 0.96 / W as f32).min(sy as f32 * 0.92 / H as f32);
+        let scale = (GetDpiForSystem() as f32 / 96.0 * UI_ZOOM).min(fit);
         let inst = GetModuleHandleW(null());
         let brush_bg = CreateSolidBrush(rgb(theme::BACKGROUND));
         class("LarpLauncher", Some(main_proc), null_mut(), inst)?;
@@ -159,7 +165,6 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
         class("LarpFiles", Some(files_proc), null_mut(), inst)?;
 
         let (pw, ph) = ((W as f32 * scale).round() as i32, (H as f32 * scale).round() as i32);
-        let (sx, sy) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
         let (cn, title) = (wide("LarpLauncher"), wide("VIgilante"));
         let style = WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU;
         let main = CreateWindowExW(WS_EX_APPWINDOW, cn.as_ptr(), title.as_ptr(), style, ((sx - pw) / 2).max(0), ((sy - ph) / 2).max(0), pw, ph, null_mut(), null_mut(), inst, null());
