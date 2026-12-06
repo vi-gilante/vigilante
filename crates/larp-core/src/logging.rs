@@ -109,7 +109,7 @@ impl std::io::Write for ProfileSink {
 
 /// Starts the profile file for a run of the title: every log line (the frame line with its fps
 /// and the milliseconds of preparing, copying and GPU time, the card's time by what ran, the
-/// pipeline, memory and compile reports) goes to `larp-profile-<UTC date and time>.log` in the
+/// pipeline, memory and compile reports) goes to `vigilante-profile-<UTC date and time>.log` in the
 /// `logs` folder (`LARP_LOGS_DIR`, which the launcher sets to the VIgilante home's `logs`; else
 /// `logs` beside the running binary; made on first use), so it can be sent as it is. The card's time by what ran
 /// (`LARP_CARD_TIMES`) costs frame time (timestamps on every list, every Sleep call of the title
@@ -122,7 +122,7 @@ pub fn start_profile_file() -> Option<std::path::PathBuf> {
     if std::env::var("LARP_PROFILE_LOG").is_ok_and(|v| v.trim() == "0") {
         return None;
     }
-    let name = format!("larp-profile-{}.log", utc_stamp(std::time::SystemTime::now()));
+    let name = format!("vigilante-profile-{}.log", utc_stamp(std::time::SystemTime::now()));
     let exe_dir = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf));
     let wanted = std::env::var_os("LARP_LOGS_DIR").filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
     let (path, file) = profile_dirs(wanted, exe_dir, std::env::current_dir().ok())
@@ -147,6 +147,46 @@ pub fn start_profile_file() -> Option<std::path::PathBuf> {
         "profile: this run's log is written to the file (LARP_PROFILE_LOG=0 turns it off)"
     );
     Some(path)
+}
+
+/// What `migrate_old_logs` did.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Migrated {
+    /// Files moved into the logs folder under their new name.
+    pub moved: usize,
+    /// Files left where they are: the new name was taken, or the file could not be moved (open).
+    pub left: usize,
+}
+
+/// The name a log of the old `larp-` naming has now (`vigilante-` instead), or none for a file that
+/// is not such a log (`larp-<something>.log`, the logs of every earlier version).
+pub fn new_log_name(old: &str) -> Option<String> {
+    let rest = old.strip_prefix("larp-")?;
+    (rest.len() > ".log".len() && rest.ends_with(".log")).then(|| format!("vigilante-{rest}"))
+}
+
+/// Moves the `larp-*.log` files that lie directly in `from` into `logs` as `vigilante-*.log`. A move,
+/// never a copy or a delete: a file whose new name exists in `logs`, or that cannot be renamed
+/// (still open), stays and is counted in `left`. Nothing is ever overwritten. Run again, it finds
+/// nothing more to move. `logs` is made only when there is something to move.
+pub fn migrate_old_logs(from: &std::path::Path, logs: &std::path::Path) -> Migrated {
+    let mut done = Migrated::default();
+    let Ok(entries) = std::fs::read_dir(from) else { return done };
+    let mut old: Vec<(std::path::PathBuf, String)> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter_map(|e| new_log_name(&e.file_name().to_string_lossy()).map(|new| (e.path(), new)))
+        .collect();
+    old.sort();
+    for (path, new) in old {
+        let target = logs.join(&new);
+        if target.exists() || std::fs::create_dir_all(logs).is_err() || std::fs::rename(&path, &target).is_err() {
+            done.left += 1;
+        } else {
+            done.moved += 1;
+        }
+    }
+    done
 }
 
 /// The folders a profile file is tried in, in order: the folder named by `LARP_LOGS_DIR`; the `logs`
@@ -181,7 +221,50 @@ fn utc_stamp(at: std::time::SystemTime) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{profile_dirs, utc_stamp};
+    use super::{migrate_old_logs, new_log_name, profile_dirs, utc_stamp, Migrated};
+
+    #[test]
+    fn old_log_names_become_vigilante_names() {
+        assert_eq!(new_log_name("larp-profile-20261206-014551.log").as_deref(), Some("vigilante-profile-20261206-014551.log"));
+        assert_eq!(new_log_name("larp-x.log").as_deref(), Some("vigilante-x.log"));
+        assert_eq!(new_log_name("larp-.log"), None);
+        assert_eq!(new_log_name("larp-logs-1.zip"), None);
+        assert_eq!(new_log_name("vigilante-profile-1.log"), None);
+        assert_eq!(new_log_name("play.log"), None);
+        assert_eq!(new_log_name("larp.exe"), None);
+    }
+
+    #[test]
+    fn old_logs_are_moved_once_and_never_overwritten() {
+        let root = std::env::temp_dir().join(format!("vigilante-migrate-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (from, logs) = (root.join("home"), root.join("home").join("logs"));
+        std::fs::create_dir_all(&from).unwrap();
+        for (name, text) in [("larp-profile-1.log", "one"), ("larp-profile-2.log", "two"), ("larp-logs-9.zip", "z"), ("larp.exe", "x"), ("play.log", "p")] {
+            std::fs::write(from.join(name), text).unwrap();
+        }
+        // The logs folder does not exist yet and is made; one new name is already taken.
+        std::fs::create_dir_all(&logs).unwrap();
+        std::fs::write(logs.join("vigilante-profile-2.log"), "kept").unwrap();
+        assert_eq!(migrate_old_logs(&from, &logs), Migrated { moved: 1, left: 1 });
+        assert_eq!(std::fs::read_to_string(logs.join("vigilante-profile-1.log")).unwrap(), "one");
+        assert_eq!(std::fs::read_to_string(logs.join("vigilante-profile-2.log")).unwrap(), "kept");
+        // The one that was not moved is still where it was, with its text; the others are untouched.
+        assert_eq!(std::fs::read_to_string(from.join("larp-profile-2.log")).unwrap(), "two");
+        assert!(!from.join("larp-profile-1.log").exists());
+        for name in ["larp-logs-9.zip", "larp.exe", "play.log"] {
+            assert!(from.join(name).exists(), "{name}");
+        }
+        // Again: the same file is left, nothing else to move, nothing overwritten.
+        assert_eq!(migrate_old_logs(&from, &logs), Migrated { moved: 0, left: 1 });
+        assert_eq!(std::fs::read_to_string(logs.join("vigilante-profile-2.log")).unwrap(), "kept");
+        // A folder with nothing to move does not make the logs folder.
+        let (empty, never) = (root.join("empty"), root.join("empty").join("logs"));
+        std::fs::create_dir_all(&empty).unwrap();
+        assert_eq!(migrate_old_logs(&empty, &never), Migrated::default());
+        assert!(!never.exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
     use std::path::PathBuf;
     use std::time::{Duration, UNIX_EPOCH};
 

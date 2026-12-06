@@ -249,6 +249,24 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             first_profile(&mut ui);
         }
         ui.sel = ui.profiles.iter().position(|s| s.profile.name == last.profile).or((!ui.profiles.is_empty()).then_some(0));
+        // Logs of the old `larp-` naming lying in the home or beside the program move into `logs` as
+        // `vigilante-*` (a move: nothing is copied, deleted or overwritten).
+        {
+            let logs = ui.paths.logs();
+            let mut from = vec![ui.paths.home.clone()];
+            if let Some(exe_dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(std::path::Path::to_path_buf)).filter(|d| *d != ui.paths.home) {
+                from.push(exe_dir);
+            }
+            let (mut moved, mut left) = (0, 0);
+            for dir in &from {
+                let done = larp_core::logging::migrate_old_logs(dir, &logs);
+                (moved, left) = (moved + done.moved, left + done.left);
+            }
+            if moved > 0 || left > 0 {
+                let kept = if left > 0 { format!(", {left} left where they are (new name taken or file in use)") } else { String::new() };
+                ui.say(&format!("Old larp-* logs: {moved} moved into the logs folder as vigilante-*{kept}"), left == 0);
+            }
+        }
         UI.with(|u| *u.borrow_mut() = Some(ui));
 
         if read_heap {

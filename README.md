@@ -79,7 +79,7 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
 - **Menus:** F1 settings menu with mouse support, sliders and a Keys tab; Darner theme; F3 levels.
 - **NVIDIA shader heap:** a launcher button, or once as administrator
   `vigilante.exe nv-profile --mb 2048` (`--mb 1024` for 8 GB cards).
-- **Memory guard** (low-memory compile gate) and a **profile log** `larp-profile-*.log` next to `vigilante.exe`
+- **Memory guard** (low-memory compile gate) and a **profile log** `vigilante-profile-*.log` in the `logs` folder of the VIgilante home
   (`LARP_PROFILE_LOG=0` turns it off, `full` adds per-card timings, which cost frame time). Frames of
   60 ms or more are named in it with the draws, pipelines being made, driver compiles, free memory and
   working set.
@@ -153,7 +153,7 @@ The one exe runs on NVIDIA and AMD; "NVIDIA" in the name is the tested status, n
 - AMD (RDNA2): device removal in play, cause not found. Run with `LARP_D3D12_DRED=1` and send `play.log`
   and `data\<title id>\crashes.log` with the driver version.
 - Micro-stutter in busy scenes (about 9000 draws a frame) is being investigated; send the newest
-  `larp-profile-*.log` after a few minutes of play.
+  `vigilante-profile-*.log` (in the `logs` folder) after a few minutes of play.
 - New menu texts are English only.
 - The Setup page's downloads and folder picker have been run on one machine only; the FSR zip is a samples package
   (the three DLLs are taken from its FSR sample).

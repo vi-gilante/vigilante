@@ -115,14 +115,18 @@ pub fn run() -> Result<()> {
     };
 
     // 1. logs\*.log beside larp
-    // (and the profile logs a run writes beside the binary, `larp-profile-*.log`)
+    // (the profile logs a run writes, `vigilante-profile-*.log`, are in the logs folder; the ones of
+    // earlier versions, `larp-profile-*.log`, may still lie beside the binary)
     for dir in [root.join("logs"), bin_dir.join("logs"), bin_dir.to_path_buf()] {
         let profiles_only = dir == bin_dir;
         if let Ok(rd) = fs::read_dir(&dir) {
             for ent in rd.flatten() {
                 let p = ent.path();
                 if profiles_only
-                    && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("larp-profile-"))
+                    && !p.file_name().is_some_and(|n| {
+                        let n = n.to_string_lossy();
+                        n.starts_with("vigilante-profile-") || n.starts_with("larp-profile-")
+                    })
                 {
                     continue;
                 }
