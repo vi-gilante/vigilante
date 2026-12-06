@@ -5,8 +5,6 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicIsize, Ordering};
 
-use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
-use windows_sys::Win32::UI::Shell::{BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS, BROWSEINFOW, SHBrowseForFolderW, SHGetPathFromIDListW};
 
 use super::super::setup::{self, COMPONENTS, DIRS};
 use super::super::update;
@@ -219,31 +217,9 @@ pub(super) fn preflight(hwnd: HWND) -> bool {
     }
 }
 
-/// A folder picked in the system's dialog.
+/// A folder picked in the launcher's picker.
 fn pick_folder(hwnd: HWND, title: &str, start: &std::path::Path) -> Option<std::path::PathBuf> {
-    let t = wide(title);
-    let _ = start;
-    // SAFETY: the struct and the strings live through the call; the returned
-    // item list is freed with CoTaskMemFree.
-    unsafe {
-        CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32);
-        let mut bi: BROWSEINFOW = std::mem::zeroed();
-        bi.hwndOwner = hwnd;
-        bi.lpszTitle = t.as_ptr();
-        bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
-        let pidl = SHBrowseForFolderW(&bi);
-        if pidl.is_null() {
-            return None;
-        }
-        let mut buf = vec![0u16; 1024];
-        let ok = SHGetPathFromIDListW(pidl, buf.as_mut_ptr()) != 0;
-        CoTaskMemFree(pidl.cast());
-        if !ok {
-            return None;
-        }
-        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-        Some(std::path::PathBuf::from(String::from_utf16_lossy(&buf[..end])))
-    }
+    super::files::pick(hwnd, super::files::Mode::Folder, title, "", "", start)
 }
 
 fn save_paths(ui: &mut Ui) {

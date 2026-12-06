@@ -43,7 +43,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         },
         Action::Launch => launch(hwnd),
         // Handled by the pre-warm box itself.
-        Action::PrewarmLaunch | Action::PrewarmSkip | Action::PromptOk | Action::PromptCancel | Action::MsgButton(_) => {}
+        Action::PrewarmLaunch | Action::PrewarmSkip | Action::PromptOk | Action::PromptCancel | Action::MsgButton(_) | Action::FileRow(_) | Action::FileUp | Action::FileDrive(_) | Action::FileAll | Action::FileOk | Action::FileCancel => {}
         Action::PrewarmCell => with_ui(|ui| {
             let Some(sel) = ui.sel else { return };
             let Some(def) = start("prewarm") else { return };
@@ -218,30 +218,10 @@ fn duplicate_profile() {
     });
 }
 
-/// A file chosen (or named, if `save`) in the system dialog.
+/// A file chosen (or named, if `save`) in the launcher's picker.
 fn pick_file(hwnd: HWND, save: bool, filter: &str, name: &str) -> Option<std::path::PathBuf> {
-    let z = char::from(0u8);
-    let mut file = vec![0u16; 1024];
-    for (i, c) in name.encode_utf16().take(1000).enumerate() {
-        file[i] = c;
-    }
-    let filter: Vec<u16> = format!("{filter}{z}All files{z}*.*{z}{z}").encode_utf16().collect();
-    let ext = wide("ini");
-    // SAFETY: the struct and the buffers live through the call.
-    let ok = unsafe {
-        let mut ofn: OPENFILENAMEW = std::mem::zeroed();
-        ofn.lStructSize = size_of::<OPENFILENAMEW>() as u32;
-        ofn.hwndOwner = hwnd;
-        ofn.lpstrFilter = filter.as_ptr();
-        ofn.lpstrFile = file.as_mut_ptr();
-        ofn.nMaxFile = file.len() as u32;
-        ofn.lpstrDefExt = ext.as_ptr();
-        // OFN_NOCHANGEDIR, plus OVERWRITEPROMPT | PATHMUSTEXIST, or FILEMUSTEXIST | PATHMUSTEXIST
-        ofn.Flags = 0x8 | if save { 0x2 | 0x800 } else { 0x1000 | 0x800 };
-        if save { GetSaveFileNameW(&mut ofn) != 0 } else { GetOpenFileNameW(&mut ofn) != 0 }
-    };
-    let end = file.iter().position(|&c| c == 0).unwrap_or(file.len());
-    ok.then(|| std::path::PathBuf::from(String::from_utf16_lossy(&file[..end])))
+    let (mode, title) = if save { (super::files::Mode::Save, "Save profile") } else { (super::files::Mode::Open, "Open profile") };
+    super::files::pick(hwnd, mode, title, filter, name, std::path::Path::new(""))
 }
 
 /// Writes the selected profile (picture settings, start options, controls and LARP_ variables) to a file.
@@ -285,28 +265,12 @@ fn delete_profile(hwnd: HWND) {
 }
 
 fn browse(hwnd: HWND) {
-    let z = char::from(0u8);
-    let mut file = vec![0u16; 1024];
-    let filter: Vec<u16> = format!("Title executable{z}game_scarlett_master.exe;*.exe{z}All files{z}*.*{z}{z}").encode_utf16().collect();
-    // SAFETY: the struct and the buffers live through the call.
-    let picked = unsafe {
-        let mut ofn: OPENFILENAMEW = std::mem::zeroed();
-        ofn.lStructSize = size_of::<OPENFILENAMEW>() as u32;
-        ofn.hwndOwner = hwnd;
-        ofn.lpstrFilter = filter.as_ptr();
-        ofn.lpstrFile = file.as_mut_ptr();
-        ofn.nMaxFile = file.len() as u32;
-        // OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR
-        ofn.Flags = 0x1000 | 0x800 | 0x8;
-        GetOpenFileNameW(&mut ofn) != 0
-    };
-    if !picked {
+    let start = with_ui(|ui| std::path::PathBuf::from(&ui.title)).unwrap_or_default();
+    let Some(path) = super::files::pick(hwnd, super::files::Mode::Open, "Choose the title", "Title executable game_scarlett_master.exe;*.exe", "", &start) else {
         return;
-    }
-    let end = file.iter().position(|&c| c == 0).unwrap_or(file.len());
-    let path = String::from_utf16_lossy(&file[..end]);
+    };
     with_ui(|ui| {
-        ui.title = path;
+        ui.title = path.to_string_lossy().into_owned();
         ui.note = None;
     });
 }

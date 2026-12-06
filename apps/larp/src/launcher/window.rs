@@ -27,7 +27,6 @@ use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::Console::FreeConsole;
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
 use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, KEY_READ, RegCloseKey, RegOpenKeyExW, RegQueryValueExW};
-use windows_sys::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, GetSaveFileNameW, OPENFILENAMEW};
 use windows_sys::Win32::UI::Controls::SetWindowTheme;
 use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_ESCAPE, VK_RETURN};
@@ -61,6 +60,8 @@ mod prewarm;
 mod wproc;
 #[path = "win_profiles.rs"]
 mod profiles;
+#[path = "win_files.rs"]
+mod files;
 #[path = "win_msgbox.rs"]
 mod msgbox;
 #[path = "win_prompt.rs"]
@@ -82,6 +83,7 @@ use wheap::*;
 use wsetup::{WM_SETUP, page_setup};
 use play::*;
 use popup::*;
+use files::files_proc;
 use msgbox::msgbox_proc;
 use prewarm::prewarm_proc;
 use profiles::*;
@@ -180,6 +182,13 @@ enum Action {
     PrewarmSkip,
     /// The message box's buttons, by position.
     MsgButton(usize),
+    /// The file picker: a row, Up, a drive, the all-files switch, OK, Cancel.
+    FileRow(usize),
+    FileUp,
+    FileDrive(u8),
+    FileAll,
+    FileOk,
+    FileCancel,
 }
 
 fn wide(s: &str) -> Vec<u16> {

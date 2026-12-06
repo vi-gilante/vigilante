@@ -124,6 +124,7 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
         class("LarpPopup", Some(popup_proc), null_mut(), inst)?;
         class("LarpPrewarm", Some(prewarm_proc), null_mut(), inst)?;
         class("LarpMsg", Some(msgbox_proc), null_mut(), inst)?;
+        class("LarpFiles", Some(files_proc), null_mut(), inst)?;
 
         let (pw, ph) = ((W as f32 * scale).round() as i32, (H as f32 * scale).round() as i32);
         let (sx, sy) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));

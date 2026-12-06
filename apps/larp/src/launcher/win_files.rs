@@ -1,0 +1,495 @@
+//! The launcher's file and folder picker: open a file, save one under a name, or choose a
+//! folder, in the launcher's own look (smooth corners, plum face, pink buttons) in place of
+//! the system's file dialogs. Drive chips, an Up button, the folder's list (folders first,
+//! the wheel scrolls it; a double click opens a folder or takes a file), a name field, and
+//! an "All files" switch where the picker was asked for a kind of file.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use super::*;
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Mode {
+    Open,
+    Save,
+    Folder,
+}
+
+struct Entry {
+    name: String,
+    dir: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Cmd {
+    Accept,
+}
+
+struct Fp {
+    mode: Mode,
+    title: String,
+    /// The kinds of file shown: `*.ext` or a whole name, lower case.
+    patterns: Vec<String>,
+    all: bool,
+    dir: PathBuf,
+    entries: Vec<Entry>,
+    scroll: usize,
+    sel: Option<usize>,
+    /// The file name typed (Save) or taken from the list (Open).
+    name: String,
+    drives: Vec<u8>,
+    hits: Vec<(RECT, Action)>,
+    hover: Option<Action>,
+    last_click: Option<(usize, Instant)>,
+    cmd: Option<Cmd>,
+    result: Option<Option<PathBuf>>,
+}
+
+thread_local! {
+    /// The folder the last pick ended in, where the next starts without one given.
+    static LAST: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    static FP: RefCell<Option<Fp>> = const { RefCell::new(None) };
+}
+
+fn with_fp<R>(f: impl FnOnce(&mut Fp) -> R) -> Option<R> {
+    FP.with(|p| p.try_borrow_mut().ok().and_then(|mut g| g.as_mut().map(f)))
+}
+
+const BOX_W: i32 = 640;
+const BOX_H: i32 = 520;
+const ROWS: usize = 10;
+const ROW_PX: i32 = 28;
+const LIST_Y: i32 = 128;
+
+const VK_BACK_: u32 = 0x08;
+const VK_PRIOR_: u32 = 0x21;
+const VK_NEXT_: u32 = 0x22;
+const VK_END_: u32 = 0x23;
+const VK_HOME_: u32 = 0x24;
+const VK_UP_: u32 = 0x26;
+const VK_DOWN_: u32 = 0x28;
+const WM_CHAR_: u32 = 0x102;
+const WM_MOUSEWHEEL_: u32 = 0x20A;
+
+impl Fp {
+    fn matches(&self, name: &str) -> bool {
+        if self.all || self.patterns.is_empty() {
+            return true;
+        }
+        let low = name.to_lowercase();
+        self.patterns.iter().any(|p| match p.strip_prefix('*') {
+            Some(tail) => low.ends_with(tail),
+            None => low == *p,
+        })
+    }
+
+    fn load(&mut self) {
+        let mut v: Vec<Entry> = Vec::new();
+        if let Ok(rd) = std::fs::read_dir(&self.dir) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().into_owned();
+                let Ok(md) = e.metadata() else { continue };
+                // Hidden or system entries stay out of the list.
+                if std::os::windows::fs::MetadataExt::file_attributes(&md) & 0x6 != 0 {
+                    continue;
+                }
+                let dir = md.is_dir();
+                if dir || (self.mode != Mode::Folder && self.matches(&name)) {
+                    v.push(Entry { name, dir });
+                }
+            }
+        }
+        v.sort_by(|a, b| b.dir.cmp(&a.dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        self.entries = v;
+        self.scroll = 0;
+        self.sel = None;
+    }
+
+    fn enter(&mut self, dir: PathBuf) {
+        self.dir = dir;
+        if self.mode != Mode::Save {
+            self.name.clear();
+        }
+        self.load();
+    }
+
+    fn up(&mut self) {
+        if let Some(p) = self.dir.parent() {
+            let p = p.to_path_buf();
+            self.enter(p);
+        }
+    }
+
+    fn select(&mut self, i: usize) {
+        if i >= self.entries.len() {
+            return;
+        }
+        self.sel = Some(i);
+        if i < self.scroll {
+            self.scroll = i;
+        } else if i >= self.scroll + ROWS {
+            self.scroll = i + 1 - ROWS;
+        }
+        let e = &self.entries[i];
+        if !e.dir && self.mode != Mode::Folder {
+            self.name = e.name.clone();
+        }
+    }
+
+    fn max_scroll(&self) -> usize {
+        self.entries.len().saturating_sub(ROWS)
+    }
+
+    /// What Enter or a double click on the selected row does: open a folder, or take the choice.
+    fn activate(&mut self, i: usize) {
+        let Some(e) = self.entries.get(i) else { return };
+        if e.dir {
+            let p = self.dir.join(&e.name);
+            self.enter(p);
+        } else {
+            self.select(i);
+            self.cmd = Some(Cmd::Accept);
+        }
+    }
+
+    fn click(&mut self, a: Action) {
+        match a {
+            Action::FileRow(i) => {
+                let now = Instant::now();
+                let twice = self.last_click.is_some_and(|(j, at)| j == i && now.duration_since(at) < Duration::from_millis(450));
+                self.last_click = Some((i, now));
+                self.select(i);
+                if twice {
+                    self.activate(i);
+                }
+            }
+            Action::FileUp => self.up(),
+            Action::FileDrive(d) => self.enter(PathBuf::from(format!("{}:\\", char::from(b'A' + d)))),
+            Action::FileAll => {
+                self.all = !self.all;
+                self.load();
+            }
+            Action::FileOk => self.cmd = Some(Cmd::Accept),
+            Action::FileCancel => self.result = Some(None),
+            _ => {}
+        }
+    }
+}
+
+fn paint(hwnd: HWND) {
+    let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    // SAFETY: our window.
+    unsafe { GetClientRect(hwnd, &mut rc) };
+    let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
+    super::aa::present(hwnd, rc.right, rc.bottom, (10.0 * k).round() as i32, |mem| {
+        let _ = with_ui(|ui| {
+            let hover = with_fp(|p| p.hover).flatten();
+            let mut hits = Vec::new();
+            {
+                let mut g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover };
+                g.fill(rc, theme::BACKGROUND);
+                g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 10, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
+                let _ = with_fp(|p| {
+                    g.line(g.r(26, 14, BOX_W - 52, 36), g.f.title, &p.title, theme::ACCENT_FROM, 0);
+                    // Drive chips.
+                    let mut x = 26;
+                    for &d in &p.drives {
+                        let here = p.dir.to_string_lossy().to_uppercase().starts_with(char::from(b'A' + d));
+                        g.button(g.r(x, 58, 46, 28), &format!("{}:", char::from(b'A' + d)), Action::FileDrive(d), here, true);
+                        x += 52;
+                    }
+                    // The folder's path, and Up.
+                    g.button(g.r(26, 92, 60, 28), "Up", Action::FileUp, false, p.dir.parent().is_some());
+                    g.round(g.r(96, 92, BOX_W - 96 - 26, 28), 6, Some(theme::TITLE_BAND), Some(theme::BORDER));
+                    g.line(g.r(106, 92, BOX_W - 96 - 46, 28), g.f.body, &p.dir.to_string_lossy(), theme::VALUE, 0);
+                    // The list.
+                    let list = g.r(26, LIST_Y, BOX_W - 52, ROW_PX * ROWS as i32 + 8);
+                    g.round(list, 6, Some(theme::TITLE_BAND), Some(theme::BORDER));
+                    if p.entries.is_empty() {
+                        g.line(g.r(40, LIST_Y + 8, BOX_W - 80, ROW_PX), g.f.body, "Nothing here to choose.", theme::DIM, 0);
+                    }
+                    for (n, e) in p.entries.iter().enumerate().skip(p.scroll).take(ROWS) {
+                        let y = LIST_Y + 4 + (n - p.scroll) as i32 * ROW_PX;
+                        let row = g.r(30, y, BOX_W - 60 - 12, ROW_PX);
+                        let a = Action::FileRow(n);
+                        if p.sel == Some(n) {
+                            g.round(row, 5, Some(theme::SELECTED_BAND), None);
+                        } else if g.hovered(a) {
+                            g.round(row, 5, Some(theme::BACKGROUND), None);
+                        }
+                        g.hit(row, a);
+                        let (label, colour) = if e.dir { (format!("\u{25b8}  {}", e.name), theme::VALUE) } else { (format!("     {}", e.name), theme::TEXT) };
+                        g.line(g.r(40, y, BOX_W - 90 - 12, ROW_PX), g.f.body, &label, colour, 0);
+                    }
+                    // A thumb for what is scrolled past.
+                    if p.entries.len() > ROWS {
+                        let track = ROW_PX * ROWS as i32;
+                        let thumb = (track * ROWS as i32 / p.entries.len() as i32).max(24);
+                        let at = (track - thumb) * p.scroll as i32 / p.max_scroll().max(1) as i32;
+                        g.round(g.r(BOX_W - 26 - 12, LIST_Y + 4 + at, 6, thumb), 3, Some(theme::MARK), None);
+                    }
+                    // The name.
+                    let (label, text) = match p.mode {
+                        Mode::Folder => ("Folder", match p.sel.and_then(|i| p.entries.get(i)) {
+                            Some(e) if e.dir => p.dir.join(&e.name).to_string_lossy().into_owned(),
+                            _ => p.dir.to_string_lossy().into_owned(),
+                        }),
+                        Mode::Save => ("Name", format!("{}|", p.name)),
+                        Mode::Open => ("File", p.name.clone()),
+                    };
+                    g.line(g.r(26, 424, 60, 30), g.f.small, label, theme::DIM, 0);
+                    g.round(g.r(96, 424, BOX_W - 96 - 26, 30), 6, Some(theme::TITLE_BAND), Some(theme::BORDER));
+                    g.line(g.r(106, 424, BOX_W - 96 - 46, 30), g.f.body, &text, theme::TEXT, 0);
+                    // The buttons.
+                    let y = BOX_H - 26 - 34;
+                    if p.mode != Mode::Folder && !p.patterns.is_empty() {
+                        g.button(g.r(26, y, 140, 34), if p.all { "Only matching" } else { "All files" }, Action::FileAll, false, true);
+                    }
+                    let ok = match p.mode {
+                        Mode::Open => "Open",
+                        Mode::Save => "Save",
+                        Mode::Folder => "Choose",
+                    };
+                    g.button(g.r(BOX_W - 26 - 116 * 2 - 12, y, 116, 34), "Cancel", Action::FileCancel, false, true);
+                    g.button(g.r(BOX_W - 26 - 116, y, 116, 34), ok, Action::FileOk, true, true);
+                });
+            }
+            let _ = with_fp(|p| p.hits = hits);
+        });
+    });
+}
+
+fn at(l: LPARAM) -> (i32, i32) {
+    (((l & 0xFFFF) as i16) as i32, (((l >> 16) & 0xFFFF) as i16) as i32)
+}
+
+pub(super) unsafe extern "system" fn files_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    // SAFETY: Win32 calls with this window's own handles.
+    unsafe {
+        match msg {
+            WM_ERASEBKGND => 1,
+            WM_PAINT => {
+                let mut ps: PAINTSTRUCT = std::mem::zeroed();
+                BeginPaint(hwnd, &mut ps);
+                EndPaint(hwnd, &ps);
+                paint(hwnd);
+                0
+            }
+            WM_MOUSEMOVE => {
+                let (x, y) = at(l);
+                let changed = with_fp(|p| {
+                    let found = p.hits.iter().find(|(r, _)| x >= r.left && x < r.right && y >= r.top && y < r.bottom).map(|(_, a)| *a);
+                    let c = found != p.hover;
+                    p.hover = found;
+                    c
+                });
+                if changed == Some(true) {
+                    paint(hwnd);
+                }
+                0
+            }
+            WM_MOUSEWHEEL_ => {
+                let delta = ((w >> 16) & 0xFFFF) as u16 as i16 as i32;
+                with_fp(|p| {
+                    let step = (delta / 120).unsigned_abs() as usize * 3;
+                    p.scroll = if delta > 0 { p.scroll.saturating_sub(step) } else { (p.scroll + step).min(p.max_scroll()) };
+                });
+                paint(hwnd);
+                0
+            }
+            WM_LBUTTONDOWN => {
+                let (x, y) = at(l);
+                with_fp(|p| {
+                    if let Some(a) = p.hits.iter().find(|(r, _)| x >= r.left && x < r.right && y >= r.top && y < r.bottom).map(|(_, a)| *a) {
+                        p.click(a);
+                    }
+                });
+                paint(hwnd);
+                0
+            }
+            WM_CLOSE => {
+                with_fp(|p| p.result = Some(None));
+                0
+            }
+            _ => DefWindowProcW(hwnd, msg, w, l),
+        }
+    }
+}
+
+fn bad_in_name(c: char) -> bool {
+    c.is_control() || "<>:\"/\\|?*".contains(c)
+}
+
+/// What a key does: the list moves, Enter takes the choice, Esc leaves.
+fn key(p: &mut Fp, k: u32) {
+    let n = p.entries.len();
+    let at = p.sel;
+    match k {
+        0x1B => p.result = Some(None),
+        0x0D => match at {
+            Some(i) => p.activate(i),
+            None => p.cmd = Some(Cmd::Accept),
+        },
+        VK_UP_ if n > 0 => p.select(at.map_or(n - 1, |i| i.saturating_sub(1))),
+        VK_DOWN_ if n > 0 => p.select(at.map_or(0, |i| (i + 1).min(n - 1))),
+        VK_PRIOR_ if n > 0 => p.select(at.map_or(0, |i| i.saturating_sub(ROWS))),
+        VK_NEXT_ if n > 0 => p.select(at.map_or(0, |i| (i + ROWS).min(n - 1))),
+        VK_HOME_ if n > 0 => p.select(0),
+        VK_END_ if n > 0 => p.select(n - 1),
+        VK_BACK_ => {
+            if p.mode == Mode::Save && !p.name.is_empty() {
+                p.name.pop();
+            } else {
+                p.up();
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The chosen path for the state as it stands, if it is one; a save over a file asks first.
+fn accept(owner: HWND) -> Option<PathBuf> {
+    let (mode, dir, name, sel, ext) = with_fp(|p| {
+        let sel = p.sel.and_then(|i| p.entries.get(i)).map(|e| (e.name.clone(), e.dir));
+        (p.mode, p.dir.clone(), p.name.clone(), sel, p.patterns.iter().find_map(|s| s.strip_prefix("*.")).map(str::to_owned))
+    })?;
+    match mode {
+        Mode::Folder => Some(match sel {
+            Some((n, true)) => dir.join(n),
+            _ => dir,
+        }),
+        Mode::Open => {
+            let path = dir.join(name.trim());
+            path.is_file().then_some(path)
+        }
+        Mode::Save => {
+            let name = name.trim().trim_end_matches('.').to_owned();
+            if name.is_empty() {
+                return None;
+            }
+            let name = match (&ext, name.contains('.')) {
+                (Some(e), false) => format!("{name}.{e}"),
+                _ => name,
+            };
+            let path = dir.join(&name);
+            if path.exists() && super::msgbox::show(owner, &format!("{name} is already there. Replace it?"), "Save", 0x4 | 0x30 | 0x100) != 6 {
+                return None;
+            }
+            Some(path)
+        }
+    }
+}
+
+/// The patterns of a filter: the words after the label, `*.ini` or `a.exe;*.exe`.
+fn patterns(filter: &str) -> Vec<String> {
+    filter.split_whitespace().last().unwrap_or("").split(';').filter(|s| !s.is_empty()).map(str::to_lowercase).collect()
+}
+
+fn start_dir(start: &Path) -> PathBuf {
+    let mut p = start.to_path_buf();
+    while !p.is_dir() {
+        if !p.pop() {
+            return std::env::var_os("USERPROFILE").map(PathBuf::from).filter(|p| p.is_dir()).unwrap_or_else(|| PathBuf::from("C:\\"));
+        }
+    }
+    p
+}
+
+/// Shows the picker over `owner`: `filter` is a label then patterns (`Label *.ini`, empty for
+/// any), `name` the file name to start with, `start` the folder (or a file in it).
+pub(super) fn pick(owner: HWND, mode: Mode, title: &str, filter: &str, name: &str, start: &Path) -> Option<PathBuf> {
+    let remembered = LAST.with(|l| l.borrow().clone());
+    let start = if start.as_os_str().is_empty() { remembered.as_deref().unwrap_or(start) } else { start };
+    let drives: Vec<u8> = (2u8..26).filter(|d| Path::new(&format!("{}:\\", char::from(b'A' + d))).exists()).collect();
+    let mut fp = Fp {
+        mode,
+        title: title.to_owned(),
+        patterns: patterns(filter),
+        all: false,
+        dir: start_dir(start),
+        entries: Vec::new(),
+        scroll: 0,
+        sel: None,
+        name: name.to_owned(),
+        drives,
+        hits: Vec::new(),
+        hover: None,
+        last_click: None,
+        cmd: None,
+        result: None,
+    };
+    fp.load();
+    FP.with(|p| *p.borrow_mut() = Some(fp));
+    let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
+    let px = |v: i32| (v as f32 * k).round() as i32;
+    // SAFETY: Win32 calls on this thread; strings and structs live through their calls.
+    let answer = unsafe {
+        let mut at = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        let have_owner = !owner.is_null() && GetWindowRect(owner, &mut at) != 0;
+        let (w, h) = (px(BOX_W), px(BOX_H));
+        let (x, y) = if have_owner {
+            ((at.left + (at.right - at.left - w) / 2).max(0), (at.top + (at.bottom - at.top - h) / 2).max(0))
+        } else {
+            ((GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2)
+        };
+        let class = wide("LarpFiles");
+        let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TOPMOST, class.as_ptr(), null(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
+        if win.is_null() {
+            FP.with(|p| p.borrow_mut().take());
+            return None;
+        }
+        if have_owner {
+            EnableWindow(owner, 0);
+        }
+        ShowWindow(win, SW_SHOW);
+        paint(win);
+        SetForegroundWindow(win);
+        let mut msg: MSG = std::mem::zeroed();
+        let mut chosen: Option<PathBuf> = None;
+        while chosen.is_none() && with_fp(|p| p.result.is_none()).unwrap_or(false) {
+            if GetMessageW(&mut msg, null_mut(), 0, 0) <= 0 {
+                PostQuitMessage(0);
+                with_fp(|p| p.result = Some(None));
+                break;
+            }
+            if msg.message == WM_KEYDOWN {
+                let k = msg.wParam as u32;
+                with_fp(|p| key(p, k));
+                paint(win);
+            } else if msg.message == WM_CHAR_ {
+                let c = char::from_u32(msg.wParam as u32).unwrap_or('\0');
+                with_fp(|p| {
+                    if p.mode == Mode::Save && !bad_in_name(c) && p.name.chars().count() < 120 {
+                        p.name.push(c);
+                    }
+                });
+                paint(win);
+            } else {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            if with_fp(|p| p.cmd.take().is_some()).unwrap_or(false) {
+                chosen = accept(win);
+                paint(win);
+            }
+        }
+        let result = chosen.or_else(|| with_fp(|p| p.result.clone()).flatten().flatten());
+        if have_owner {
+            EnableWindow(owner, 1);
+        }
+        DestroyWindow(win);
+        if have_owner {
+            SetForegroundWindow(owner);
+            InvalidateRect(owner, null(), 0);
+            UpdateWindow(owner);
+        }
+        result
+    };
+    FP.with(|p| p.borrow_mut().take());
+    if let Some(p) = &answer {
+        let dir = if mode == Mode::Folder { Some(p.as_path()) } else { p.parent() };
+        LAST.with(|l| *l.borrow_mut() = dir.map(Path::to_path_buf));
+    }
+    answer
+}
