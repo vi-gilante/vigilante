@@ -9,7 +9,42 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
 
-## What VIgilante adds
+## Goals
+
+VIgilante exists to make the game run **smoothly** and to make **starting and managing it painless**. Everything below serves one of two aims:
+
+1. **A smooth experience.** Average frame rate is not the problem on a modern card: the problem is the stalls, the one-second to fourteen-second freezes when the world is entered and the title makes pipelines, textures and buffers it was not given ahead of time on the thread that draws. The work here finds what stalls the frame, names the cause in the logs, and makes it ready before it is needed, even at the price of a longer first minute or two at the start. The measure is the **1% low** and the **worst frame**, not the average.
+2. **A quality-of-life launcher.** One window that sets the game up, keeps your settings in profiles, installs what is missing, loads your saves safely, updates itself and tells you what is happening, so nobody has to edit `.ini` files or type environment variables.
+
+## What was improved
+
+### Smooth play (the engine)
+
+| Problem seen | What now happens | Switch |
+|---|---|---|
+| Freezes of 1 to 14 s after a world entry: a pipeline a draw asks for is made on the drawing thread | The pipelines a draw asked for in earlier runs are noted and made and kept while the game warms up; the start takes about 1 to 2 minutes longer | `LARP_PREMAKE_DRAWN`, `LARP_DRAWN_KEEP_MAX`, `LARP_PREMAKE_EXTRA` |
+| A big texture's host copy is allocated on first use, with the card's memory under pressure | Copies of the texture descriptions the title asks for again and again (and those earlier runs asked for) are made ahead by a thread of their own, within a card-memory budget | `LARP_TEXTURE_AHEAD`, `_MB`, `_MAX` |
+| A list waits for its scratch buffer to be made | Full-size scratch chunks are kept made ahead | `LARP_SCRATCH_AHEAD` |
+| A draw waits for a not-yet-made quad-mask variant | It can go on with the base pipeline for the moment (can show blocky shadows early on, so it is not in the Default profiles) | `LARP_QUAD_ASYNC` |
+| Memory growth, the driver's shader cache filling RAM | Orphaned copies let go; the driver cache trimmed | `LARP_MEMORY_ORPHANS`, `LARP_DRIVER_CACHE_TRIM` |
+| "Where did that frame go?" | Every thread's stack is printed for stalls shorter than the watchdog's, to be read against the matching `.pdb` | `LARP_STALL_SAMPLE_MS` |
+
+**Measured** on an RTX 4070, 4-minute runs on the same route, against the same build without the switches: stalls over one second **10 down to 1 or 2 per run**, time lost to stalls **about 50 s down to about 7 s**, the worst stall **12.8 s down to about 1.7 s**, the 1% low **1.6 fps up to 8 to 28 fps** (it varies from run to run; one stall of about 1.6 s remains at a texture or buffer made on first use). All of it is **off by default**: new behaviour is an option, and a shared product's default does not change. Every variable is on the launcher's ADVANCED page and in `docs/environment-variables.md`.
+
+### Quality-of-life launcher
+
+- **Profiles, and two ready-made ones.** *Default - Series S Medium 1080p-1440p* and *Default - Series X High 1440p* carry the tested engine options, the console, the resolution through DLSS, the frame cap, the intro skipped. They are written again at every update (the launcher says so), so Duplicate one to keep changes; your own profiles are never touched.
+- **Everything on one page set:** PLAY, SETTINGS, PROFILES, SAVES, SETUP (folders, DLSS / FSR / the D3D12 runtime fetched on a click) and ADVANCED (every `LARP_*` variable with its values, default and meaning, a search box and a group filter).
+- **Saves with a safety net:** load a save from the bundled library or any `.zip`; what was there is copied to `saves-backups` first and can be restored.
+- **A live log** of the running game on the PLAY page (hide it and bring it back), so a crash or a long start is not a black box.
+- **Updates without ceremony:** the launcher checks at every start, downloads the new `larp.exe` on a yes, and **restarts itself into it**.
+- **Looks and behaves like one program:** themed message boxes and file pickers instead of Windows dialogs, drop-downs that open on the monitor the launcher is on, the right layout at 125% and 150% scaling.
+
+### Mouse and keyboard
+
+The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on the map) stays the default. **`LARP_KBM_EXPERIMENTAL=1`** switches to the stack of GIMZZY larp 2.0.0, itself Darner's code carried further: a `bindings.ini` beside `larp.exe` (written with a default on first use; or point `LARP_MNK_BINDINGS` at one) turns keys and mouse buttons into the pad's buttons, triggers and left stick; the mouse look is a native 1:1 look hook; the title's menus and the map get a real pointer. It is experimental: read the notes in `docs/environment-variables.md` and report what you see.
+
+## All changes, in detail
 
 - **Launcher** with profiles (Play / Settings / Profiles pages), VIgilante art and Darner colours. It opens
   first, also when the game is started from AmericasLauncher. Opt out with `LARP_LAUNCHER=0` or a
@@ -259,6 +294,7 @@ cargo build --release -p larp
 
 - **[VIctory](https://github.com/Marvisak/VIctory)** by Marvisak and contributors (`GPL-3.0-or-later`).
 - **[Darner](https://github.com/tyr0nsur/Darner)** and contributors (`GPL-3.0-or-later`) for DualSense HID, button prompts, `nv-profile`, HDR10, exposure, AMD `amdxc64` fixes, and Z-ROX controller hold.
+- **GIMZZY larp 2.0.0** (`GPL-3.0-or-later`): the `bindings.ini` mouse and keyboard pad, the native 1:1 mouse look and the menu and map pointer behind `LARP_KBM_EXPERIMENTAL=1` (`mnk.rs`, `menumouse.rs`, `mouselook.rs`) are taken from it; they are Darner's code (v2026.12.04.01) carried further, see their headers.
 - **[AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher)** by isaac-btw and contributors (`GPL-2.0-only`): the save archives in [`saves-library/`](saves-library/README.md) are copied from its `saves` folder, and the SAVES page follows its Auto Save idea. Thank you.
 - **[XCL](https://github.com/ivall/xcl)** by ivall and contributors (`GPL-2.0-only`) as behavioral reference.
 

@@ -226,7 +226,11 @@ pub fn run(
     crate::hooks::rain_height_range(&hash, image.base());
     // The mouse on the world map (build 1.0.2.1 only), before the title runs.
     // SAFETY: the mapped title image; no title thread runs yet.
-    unsafe { larp_hle::mapmouse::install(image.base()) };
+    if larp_hle::modules::gameinput::kbm_experimental() {
+        larp_hle::mouselook::install_for(&hash, image.base());
+    } else {
+        unsafe { larp_hle::mapmouse::install(image.base()) };
+    }
     crate::copyback::install(&hash, image.base()).map_err(anyhow::Error::msg)?;
     #[cfg(feature = "diagnostics")]
     crate::hooks::mip_counts(&hash, image.base());
@@ -236,7 +240,9 @@ pub fn run(
     crate::heap_events::heap_events(&hash, image.base());
     // Direct 1:1 mouse camera (`LARP_MOUSE_CAMERA=direct`), before the title runs.
     // SAFETY: the mapped title image; no title thread runs yet.
-    unsafe { larp_hle::mousehook::install(image.base()) };
+    if !larp_hle::modules::gameinput::kbm_experimental() {
+        unsafe { larp_hle::mousehook::install(image.base()) };
+    }
     // Keyboard driving and the vehicle camera auto-center switch (both opt-in).
     // SAFETY: the mapped title image; no title thread runs yet.
     unsafe { larp_hle::vehicle::install(&hash, image.base()) };

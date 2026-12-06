@@ -25,7 +25,27 @@ use super::xgameruntime::{HRESULT, S_OK};
 use crate::{HleExport, HleModule};
 
 pub mod mouse;
+pub(crate) mod menumouse;
+pub(crate) mod mnk;
+pub(crate) use mnk::aim_settings;
 mod taps;
+
+/// `LARP_KBM_EXPERIMENTAL=1`: the mouse and keyboard of GIMZZY 2.0.0 (Darner's `bindings.ini` pad, the 1:1
+/// native look, the menu and map cursor) instead of the layer's own (`LARP_CONTROLS`).
+pub fn kbm_experimental() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_KBM_EXPERIMENTAL").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// The mouse pointer was freed (`F2` in GIMZZY): not in this layer.
+pub(crate) fn cursor_free() -> bool {
+    false
+}
+
+/// The settings overlay has the input (GIMZZY's F10 menu is this layer's F1 overlay).
+pub(crate) fn f10_open() -> bool {
+    mnk::MENU_OPEN.load(Ordering::Relaxed)
+}
 mod playstation;
 mod script;
 mod sdl;
@@ -281,6 +301,11 @@ trait Source: Send {
 type Rumbler = Box<dyn FnMut(usize, u16, u16) + Send>;
 
 fn fallback(keys: &[KeyState]) -> PadState {
+    if kbm_experimental()
+        && let Some(pad) = mnk::sample(keys)
+    {
+        return pad;
+    }
     if mouse::mnk_enabled() {
         return mouse::mnk_pad(keys);
     }
@@ -429,6 +454,7 @@ fn menu_input(pads: &[Option<PadState>; PADS], keys: &[KeyState]) -> bool {
     static PRESSED: Mutex<Vec<u8>> = Mutex::new(Vec::new());
     let was_listening = menu::listening();
     let taken = menu::input(held, anything);
+    mnk::MENU_OPEN.store(taken, Ordering::Relaxed);
     let now: Vec<u8> = keys.iter().map(|k| k.virtual_key).collect();
     let mut before = PRESSED.lock().unwrap_or_else(|e| e.into_inner());
     if was_listening
@@ -830,7 +856,7 @@ impl State {
             mouse::discard_motion();
         }
         let typed = if mapped { fallback(&keys) } else { PadState::default() };
-        let capture = mapped && mouse::mouse_captured();
+        let capture = mapped && if kbm_experimental() { crate::mouselook::captured() } else { mouse::mouse_captured() };
         let fallback = (!any_pad).then(PadState::default);
         for (slot, pad) in pads.into_iter().chain([fallback]).enumerate() {
             // The keyboard also presses every connected pad: hosts list

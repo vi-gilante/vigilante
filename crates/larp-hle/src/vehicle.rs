@@ -242,7 +242,7 @@ unsafe fn hold(ac: u64, h: f32, p: f32) {
 
 /// The title is in play: no front end, pause or map, and a local player.
 fn in_play(base: usize) -> bool {
-    if crate::mapmouse::is_map_active() {
+    if crate::mapmouse::is_map_active() || (crate::modules::gameinput::kbm_experimental() && crate::mouselook::map_active()) {
         return false;
     }
     // SAFETY: `.data` globals of the 1.0.2.1 image.

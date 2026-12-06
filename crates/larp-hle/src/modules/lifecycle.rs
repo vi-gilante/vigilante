@@ -303,7 +303,11 @@ extern "system" fn window_proc(
     if larp_gpu::alt_enter(hwnd, message, wparam, lparam) {
         return 0;
     }
-    if super::gameinput::mouse::handle_window_message(hwnd, message, wparam, lparam) {
+    if super::gameinput::kbm_experimental() {
+        if let Some(result) = super::gameinput::mnk::window_message(hwnd, message, wparam, lparam) {
+            return result;
+        }
+    } else if super::gameinput::mouse::handle_window_message(hwnd, message, wparam, lparam) {
         return 0;
     }
     // SAFETY: the procedure `hook` stored, called the way the system would.
