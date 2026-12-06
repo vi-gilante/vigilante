@@ -251,6 +251,7 @@ cargo build --release -p larp
 
 - **[VIctory](https://github.com/Marvisak/VIctory)** by Marvisak and contributors (`GPL-3.0-or-later`).
 - **[Darner](https://github.com/tyr0nsur/Darner)** and contributors (`GPL-3.0-or-later`) for DualSense HID, button prompts, `nv-profile`, HDR10, exposure, AMD `amdxc64` fixes, and Z-ROX controller hold.
+- **[AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher)** by isaac-btw and contributors (`GPL-2.0-only`): the save archives in [`saves-library/`](saves-library/README.md) are copied from its `saves` folder, and the SAVES page follows its Auto Save idea. Thank you.
 - **[XCL](https://github.com/ivall/xcl)** by ivall and contributors (`GPL-2.0-only`) as behavioral reference.
 
 Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE).

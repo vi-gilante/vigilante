@@ -46,8 +46,9 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
 
     // About.
     let about = format!("VIgilante v{} \u{b7} GPL-3.0", env!("CARGO_PKG_VERSION"));
-    g.line(g.r(28, 586, 300, 24), g.f.small, &about, theme::DIM, 0);
-    let up = g.r(28, 610, 190, 24);
+    let aw = g.width(g.f.small, &about);
+    g.line(g.r(28, 610, aw + 8, 24), g.f.small, &about, theme::DIM, 0);
+    let up = g.r(28 + aw + 18, 610, 170, 24);
     let busy = ui.installing.is_some();
     let uh = g.hovered(Action::UpdateCheck) && !busy;
     g.round(up, 12, Some(if uh { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if uh { theme::ACCENT_FROM } else { theme::BORDER }));

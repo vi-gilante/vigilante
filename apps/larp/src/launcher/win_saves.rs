@@ -41,8 +41,8 @@ pub(super) fn page_saves(g: &mut G, ui: &mut Ui) {
     if ui.lib.is_empty() {
         g.round(area, 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
         g.line(g.r(48, ly + 16, 400, 26), g.f.bold, "No save archives yet", theme::MARK, 0);
-        g.line(g.r(48, ly + 48, 400, 22), g.f.small, "Fetch the list for the AmericasLauncher saves,", theme::DIM, 0);
-        g.line(g.r(48, ly + 70, 400, 22), g.f.small, "or load a .zip you already have.", theme::DIM, 0);
+        g.line(g.r(48, ly + 48, 400, 22), g.f.small, "Put save .zip files in the saves-library folder", theme::DIM, 0);
+        g.line(g.r(48, ly + 70, 400, 22), g.f.small, "of the VIgilante folder, or load a .zip you have.", theme::DIM, 0);
     }
     for (n, (name, _)) in ui.lib.iter().enumerate().take(12) {
         let r = g.r(28, ly + n as i32 * row, 440, row - 6);
@@ -61,7 +61,7 @@ pub(super) fn page_saves(g: &mut G, ui: &mut Ui) {
     let has_backups = !saves::backups(&backups_dir(ui)).is_empty();
     g.button(g.r(500, 110, 210, 46), "Load selected", Action::SaveLoad, true, have && has_target);
     g.button(g.r(500, 166, 210, 46), "Load a zip\u{2026}", Action::SaveZip, false, has_target);
-    g.button(g.r(500, 222, 210, 46), "Fetch the list", Action::SaveFetch, false, true);
+    g.button(g.r(500, 222, 210, 46), "Update the list", Action::SaveFetch, false, true);
     g.button(g.r(500, 278, 210, 46), "Restore a backup\u{2026}", Action::SaveRestore, false, has_backups && has_target);
     g.button(g.r(500, 334, 210, 46), "Open saves folder", Action::SaveOpen, false, has_target);
     g.button(g.r(500, 390, 210, 46), "Open backups", Action::SaveBackups, false, has_backups);
