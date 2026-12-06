@@ -145,6 +145,7 @@ enum Action {
     Rename,
     Duplicate,
     Export,
+    UpdateCheck,
     Import,
     Delete,
     HeapSize,

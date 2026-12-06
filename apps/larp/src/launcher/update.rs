@@ -1,0 +1,172 @@
+//! Updating the launcher (larp.exe) from the project's releases. Asked for with a button, and
+//! the download is only made after a yes. Nothing runs by itself.
+//!
+//! The newest release is read from the Gitea API; its zip is downloaded with the `curl.exe`
+//! Windows ships and `larp.exe` is taken out with `tar.exe`. The running exe cannot be
+//! overwritten but can be renamed: it becomes `larp.exe.old` (removed at the next start) and the
+//! new one takes its place. The new version runs the next time the launcher is opened.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anyhow::{Context, Result, bail};
+
+const API: &str = "https://git.gtahub.st/api/v1/repos/johnders/VIgilante/releases/latest";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Release {
+    pub tag: String,
+    pub url: String,
+    pub size: u64,
+}
+
+fn parts(v: &str) -> Vec<u64> {
+    v.trim().trim_start_matches(['v', 'V']).split(['.', '-']).map_while(|p| p.parse().ok()).collect()
+}
+
+/// Is release `tag` newer than `current` (numeric, part by part: 1.0.10 > 1.0.9)?
+pub fn newer(current: &str, tag: &str) -> bool {
+    let (a, b) = (parts(current), parts(tag));
+    !b.is_empty() && b > a
+}
+
+/// The text after `"key":` up to the closing quote, first match at or after `from`.
+fn string_after(json: &str, key: &str, from: usize) -> Option<(String, usize)> {
+    let pat = format!("\"{key}\":\"");
+    let at = json[from..].find(&pat)? + from + pat.len();
+    let end = json[at..].find('"')? + at;
+    Some((json[at..end].replace("\\u0026", "&").replace("\\/", "/"), end))
+}
+
+/// The tag and the first zip asset from the API's answer.
+pub fn parse_release(json: &str) -> Result<Release> {
+    let (tag, _) = string_after(json, "tag_name", 0).context("no release found")?;
+    let assets = json.find("\"assets\"").context("the release has no files")?;
+    let mut from = assets;
+    while let Some((url, end)) = string_after(json, "browser_download_url", from) {
+        if url.to_ascii_lowercase().ends_with(".zip") {
+            // `size` comes before the url in each asset.
+            let size = json[assets..end].rfind("\"size\":").and_then(|i| json[assets + i + 7..].split([',', '}']).next()?.trim().parse().ok()).unwrap_or(0);
+            return Ok(Release { tag, url, size });
+        }
+        from = end;
+    }
+    bail!("the release {tag} has no zip")
+}
+
+fn quiet(cmd: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd
+}
+
+fn curl() -> &'static str {
+    if cfg!(windows) { "curl.exe" } else { "curl" }
+}
+
+/// The newest release.
+pub fn latest() -> Result<Release> {
+    let out = quiet(Command::new(curl()).args(["--silent", "--show-error", "--fail", "--location", "--connect-timeout", "15", "--max-time", "30", API])).output().context("curl.exe is not available")?;
+    if !out.status.success() {
+        bail!("could not reach the releases: {}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    parse_release(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// Downloads the release and puts its `larp.exe` in place of `exe`, keeping the old one beside it
+/// as `<exe>.old`.
+pub fn install(r: &Release, exe: &Path) -> Result<()> {
+    let work = std::env::temp_dir().join(format!("vigilante-update-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&work);
+    std::fs::create_dir_all(&work)?;
+    let result = (|| {
+        let zip = work.join("release.zip");
+        let out = quiet(Command::new(curl()).args(["--silent", "--show-error", "--fail", "--location", "--retry", "2", "--connect-timeout", "20", "--output"]).arg(&zip).arg(&r.url)).output().context("curl.exe is not available")?;
+        if !out.status.success() {
+            bail!("download failed: {}", String::from_utf8_lossy(&out.stderr).trim());
+        }
+        if r.size > 0 && std::fs::metadata(&zip).map_or(0, |m| m.len()) != r.size {
+            bail!("the download is not the size the release says ({} bytes)", r.size);
+        }
+        let name = exe.file_name().context("own name")?.to_string_lossy().into_owned();
+        let out = quiet(Command::new("tar").arg("-xf").arg(&zip).arg("-C").arg(&work).arg(&name)).output().context("tar.exe is not available (Windows 10 and later ship it)")?;
+        let fresh = work.join(&name);
+        if !out.status.success() || !fresh.is_file() {
+            bail!("{name} is not in the download {}", String::from_utf8_lossy(&out.stderr).trim());
+        }
+        if std::fs::metadata(&fresh)?.len() < 1_000_000 {
+            bail!("the {name} in the download is too small to be right");
+        }
+        swap(&fresh, exe)
+    })();
+    let _ = std::fs::remove_dir_all(&work);
+    result
+}
+
+/// `fresh` takes the place of `exe`; the one that was there stays as `exe.old`. Put back if the
+/// new one cannot be moved in.
+fn swap(fresh: &Path, exe: &Path) -> Result<()> {
+    let old = old_path(exe);
+    let _ = std::fs::remove_file(&old);
+    std::fs::rename(exe, &old).with_context(|| format!("{} could not be set aside (is another copy running?)", exe.display()))?;
+    // A rename does not work across drives: copy beside, then rename.
+    let beside = exe.with_extension("exe.new");
+    let put = std::fs::copy(fresh, &beside).and_then(|_| std::fs::rename(&beside, exe));
+    if let Err(e) = put {
+        let _ = std::fs::remove_file(&beside);
+        let _ = std::fs::rename(&old, exe);
+        bail!("the new file could not be put in place: {e}");
+    }
+    Ok(())
+}
+
+fn old_path(exe: &Path) -> PathBuf {
+    exe.with_extension("exe.old")
+}
+
+/// Removes the copy a past update set aside, if nothing holds it.
+pub fn cleanup() {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = std::fs::remove_file(old_path(&exe));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn versions_compare_by_number_not_text() {
+        assert!(newer("1.0.9", "v1.0.10"));
+        assert!(newer("1.0.10", "v1.1.0"));
+        assert!(!newer("1.0.10", "v1.0.10"));
+        assert!(!newer("1.0.10", "v1.0.9"));
+        assert!(!newer("1.0.10", "nightly"));
+    }
+
+    #[test]
+    fn the_release_text_gives_tag_zip_and_size() {
+        let j = r#"{"id":1,"tag_name":"v1.0.11","assets":[{"id":5,"name":"notes.txt","size":10,"browser_download_url":"https://h/x/notes.txt"},{"id":6,"name":"V.zip","size":6473456,"browser_download_url":"https://h/x/a&b/V.zip"}]}"#;
+        let r = parse_release(j).unwrap();
+        assert_eq!(r, Release { tag: "v1.0.11".into(), url: "https://h/x/a&b/V.zip".to_owned(), size: 6473456 });
+        assert!(parse_release(r#"{"tag_name":"v1","assets":[]}"#).is_err());
+        assert!(parse_release("{}").is_err());
+    }
+
+    #[test]
+    fn a_swap_keeps_the_old_file_and_puts_the_new_one_in_place() {
+        let d = std::env::temp_dir().join(format!("larp-swap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let (exe, fresh) = (d.join("larp.exe"), d.join("new.bin"));
+        std::fs::write(&exe, "old").unwrap();
+        std::fs::write(&fresh, "new").unwrap();
+        swap(&fresh, &exe).unwrap();
+        assert_eq!(std::fs::read_to_string(&exe).unwrap(), "new");
+        assert_eq!(std::fs::read_to_string(old_path(&exe)).unwrap(), "old");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

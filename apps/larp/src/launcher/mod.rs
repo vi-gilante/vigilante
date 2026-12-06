@@ -15,6 +15,7 @@ pub mod setup;
 mod heap;
 pub mod profile;
 mod theme;
+pub mod update;
 #[cfg(windows)]
 mod window;
 
@@ -382,6 +383,8 @@ pub fn run_error_tail(logs: &Path) -> String {
 
 /// Opens the launcher window; returns when it is closed.
 pub fn run() -> Result<()> {
+    // The copy an update set aside is no longer needed.
+    update::cleanup();
     #[cfg(windows)]
     {
         window::run(None)

@@ -9,6 +9,7 @@ use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, 
 use windows_sys::Win32::UI::Shell::{BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS, BROWSEINFOW, SHBrowseForFolderW, SHGetPathFromIDListW};
 
 use super::super::setup::{self, COMPONENTS, DIRS};
+use super::super::update;
 use super::*;
 
 /// Posted to the window when the installer has something to say.
@@ -62,8 +63,80 @@ pub(super) fn start_install(hwnd: HWND, ids: Vec<&'static str>) {
     });
 }
 
+/// What the update thread has to say: the newest release, or the end of the install.
+enum Update {
+    Latest(Result<update::Release, String>),
+    Installed(Result<(), String>),
+}
+static UPDATE: Mutex<Option<Update>> = Mutex::new(None);
+
+/// UPDATE: asks the releases for the newest version, on a thread of its own.
+pub(super) fn check_update(hwnd: HWND) {
+    if with_ui(|ui| ui.installing.is_some()) != Some(false) {
+        return;
+    }
+    MAIN.store(hwnd as isize, Ordering::SeqCst);
+    with_ui(|ui| ui.installing = Some("Checking for a new version...".to_owned()));
+    std::thread::spawn(|| {
+        *UPDATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Update::Latest(update::latest().map_err(|e| format!("{e:#}"))));
+        post();
+    });
+}
+
+/// The update thread has something: ask before downloading, say what happened after.
+fn update_arrived(hwnd: HWND) -> bool {
+    let Some(msg) = UPDATE.lock().unwrap_or_else(|e| e.into_inner()).take() else { return false };
+    let current = env!("CARGO_PKG_VERSION");
+    match msg {
+        Update::Latest(Err(e)) => {
+            with_ui(|ui| {
+                ui.installing = None;
+                ui.say(&format!("No update check: {e}"), false);
+            });
+        }
+        Update::Latest(Ok(r)) if !update::newer(current, &r.tag) => {
+            with_ui(|ui| {
+                ui.installing = None;
+                ui.say(&format!("VIgilante v{current} is the newest ({})", r.tag), true);
+            });
+        }
+        Update::Latest(Ok(r)) => {
+            let mb = r.size.div_ceil(1 << 20);
+            // MB_OKCANCEL | MB_ICONQUESTION
+            let yes = ask_yes_no(hwnd, &format!("{} is out (you have v{current}).
+
+Download it (about {mb} MB) and replace larp.exe? The old one is kept as larp.exe.old until the next start, and the new one runs the next time you open the launcher.", r.tag), "Update", 0x1 | 0x20) == 1;
+            if !yes {
+                with_ui(|ui| ui.installing = None);
+                return true;
+            }
+            with_ui(|ui| ui.installing = Some(format!("Downloading {}...", r.tag)));
+            std::thread::spawn(move || {
+                let res = std::env::current_exe().map_err(anyhow::Error::from).and_then(|exe| update::install(&r, &exe)).map_err(|e| format!("{e:#}"));
+                *UPDATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Update::Installed(res));
+                post();
+            });
+        }
+        Update::Installed(res) => {
+            with_ui(|ui| ui.installing = None);
+            match res {
+                Ok(()) => {
+                    ask_yes_no(hwnd, "Updated. Close the launcher and open it again to run the new version.", "Update", 0x40);
+                }
+                Err(e) => {
+                    with_ui(|ui| ui.say(&format!("Not updated: {e}"), false));
+                }
+            }
+        }
+    }
+    true
+}
+
 /// A message from the installer thread arrives.
 pub(super) fn arrived(hwnd: HWND) {
+    if update_arrived(hwnd) {
+        return;
+    }
     let (text, finished, errors, done) = {
         let p = PROGRESS.lock().unwrap_or_else(|e| e.into_inner());
         (p.text.clone(), p.finished, p.errors.clone(), p.done.clone())
@@ -248,6 +321,7 @@ pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
     g.line(g.r(28, 62, 300, 36), g.f.title, "Setup", theme::ACCENT_FROM, 0);
     let busy = ui.installing.is_some();
     let missing = ui.paths.missing().len();
+    g.button(g.r(W - 28 - 230 * 2 - 24 - 200, 62, 200, 38), "Check for update", Action::UpdateCheck, false, !busy);
     g.button(g.r(W - 28 - 230 - 12 - 230, 62, 230, 38), &if missing == 0 { "Folders: all there".to_owned() } else { format!("Create {missing} missing") }, Action::CreateAll, missing > 0, missing > 0);
     g.button(g.r(W - 28 - 230, 62, 230, 38), "Install missing components", Action::InstallAll, true, !busy);
 

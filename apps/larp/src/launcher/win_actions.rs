@@ -153,6 +153,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::Rename => rename_profile(hwnd),
         Action::Duplicate => duplicate_profile(),
         Action::Export => export_profile(hwnd),
+        Action::UpdateCheck => super::wsetup::check_update(hwnd),
         Action::Import => import_profile(hwnd),
         Action::Delete => delete_profile(hwnd),
     }
