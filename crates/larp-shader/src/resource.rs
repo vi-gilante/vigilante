@@ -364,6 +364,42 @@ pub fn track(
             out.waterfall.loads.extend(loads);
         }
     }
+    // Waterfall loops over an M0 register index (`LARP_MOVREL_WATERFALL=1`, off; from Darner): the compiler loops
+    // `v_readfirstlane_b32 sX, vI; v_cmp_eq vcc, sX, vI; s_and_saveexec; s_mov m0, sX; v_movreld/v_movrels;
+    // exec ^= vcc` until every lane wrote (or read) its own register. Lowered per lane, M0 can be each lane's
+    // own index: proven like a descriptor's loop, one pass serves every lane instead of one pass per distinct
+    // index, each pass a select over the whole register range. Unproven, the loop is lowered as it stands.
+    if crate::emit::shader_opt() & crate::emit::bitcode_opt_movrel() != 0 {
+        let mut movrel_at = std::collections::BTreeMap::<usize, (Vec<usize>, Vec<Value>)>::new();
+        for (b, block) in p.blocks.iter().enumerate() {
+            for (i, inst) in block.insts.iter().enumerate() {
+                if !inst.name().starts_with("v_movrel") {
+                    continue;
+                }
+                let Some(m0) = inst.read(Reg::S(crate::ir::M0)) else {
+                    continue;
+                };
+                let Term::Value(x) = t.origin(m0) else {
+                    continue;
+                };
+                if t.first_lane_source(x).is_none() || t.defs[x.0 as usize].is_none_or(|at| at.0 != b) {
+                    continue;
+                }
+                let (accesses, reads) = movrel_at.entry(b).or_default();
+                accesses.push(i);
+                if !reads.contains(&x) {
+                    reads.push(x);
+                }
+            }
+        }
+        for (block, (accesses, mut reads)) in movrel_at {
+            reads.sort_unstable();
+            if let Ok(proof) = t.waterfall(block, &accesses, &reads) {
+                out.waterfall.compares.extend(proof.compares);
+                out.waterfall.reads.extend(proof.reads);
+            }
+        }
+    }
     out.lane_copied = t.lane_copied.take();
     out.lane_copied.sort_unstable();
     out.lane_copied.dedup();

@@ -194,8 +194,15 @@ pub fn loop_report() -> bool {
 pub fn shader_opt() -> u32 {
     static PASSES: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
     *PASSES.get_or_init(|| {
-        parse_shader_opt(std::env::var("LARP_SHADER_OPT").ok().as_deref()) | parse_licm(std::env::var("LARP_LICM").ok().as_deref())
+        parse_shader_opt(std::env::var("LARP_SHADER_OPT").ok().as_deref())
+            | parse_licm(std::env::var("LARP_LICM").ok().as_deref())
+            | if std::env::var("LARP_MOVREL_WATERFALL").is_ok_and(|v| v.trim() == "1") { bitcode::opt::MOVREL } else { 0 }
     })
+}
+
+/// The bit of [`shader_opt`] that asks for `LARP_MOVREL_WATERFALL` (`resource.rs`).
+pub(crate) fn bitcode_opt_movrel() -> u32 {
+    bitcode::opt::MOVREL
 }
 
 /// `LARP_LICM` (off; VIGILANTE_LICM): loop-invariant code motion over a translated program. `1`: pure values

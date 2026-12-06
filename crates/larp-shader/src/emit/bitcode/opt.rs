@@ -75,8 +75,11 @@ pub const LICM: u32 = 128;
 pub const LICM_CBUF: u32 = 1 << 10;
 /// With [`LICM_CBUF`]: descriptor handles too (making one reads nothing until it is used).
 pub const LICM_HANDLES: u32 = 1 << 11;
-/// The opt-in bits: asked for with `LARP_LICM`, or in `LARP_SHADER_OPT` by number.
-pub const OPT_IN: u32 = LICM | LICM_CBUF | LICM_HANDLES;
+/// Not a pass over the module: waterfall loops over an M0 register index are proven and run once per lane
+/// (`resource.rs`, `LARP_MOVREL_WATERFALL=1`). A bit here so the shader cache keys it with the rest.
+pub const MOVREL: u32 = 1 << 12;
+/// The opt-in bits: asked for with `LARP_LICM` or `LARP_MOVREL_WATERFALL`, or in `LARP_SHADER_OPT` by number.
+pub const OPT_IN: u32 = LICM | LICM_CBUF | LICM_HANDLES | MOVREL;
 /// The passes over the module.
 pub const MODULE: u32 = DEAD | FOLD | REUSE | FACTS | LOADS | FIXED;
 /// Every pass.
