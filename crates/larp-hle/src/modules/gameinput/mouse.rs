@@ -172,11 +172,11 @@ fn parse_vk(name: &str) -> Option<u8> {
     }
     match s.as_str() {
         // Mouse buttons and the wheel, as Darner's `bindings.ini` names them.
-        "MOUSE1" | "LMB" => Some(0x01),
-        "MOUSE2" | "RMB" => Some(0x02),
+        "MOUSE1" | "LMB" | "LEFTMOUSE" => Some(0x01),
+        "MOUSE2" | "RMB" | "RIGHTMOUSE" => Some(0x02),
         "MOUSE3" | "MMB" => Some(0x04),
-        "MOUSE4" => Some(0x05),
-        "MOUSE5" => Some(0x06),
+        "MOUSE4" | "XBUTTON1" => Some(0x05),
+        "MOUSE5" | "XBUTTON2" => Some(0x06),
         "WHEELUP" => Some(WHEEL_UP),
         "WHEELDOWN" => Some(WHEEL_DOWN),
         "SPACE" | "SPACEBAR" => Some(0x20),
@@ -495,7 +495,7 @@ fn build_config() -> Bindings {
         push_bind(&["map"], b'M', MENU);
         push_bind(&["a", "sprint"], 0x10, A);
         push_bind(&["confirm"], 0x0D, A);
-        push_bind(&["x", "jump"], 0x20, X);
+        push_bind(&["x", "jump", "melee"], 0x20, X);
         push_bind(&["b", "reload"], b'R', B);
         push_bind(&["cancel"], 0x08, B);
         push_bind(&["y", "enter_vehicle"], b'F', Y);
@@ -963,6 +963,45 @@ fn smooth_mouse_stick(dx: f32, dy: f32, sens: f32, invert_y: bool) -> (f32, f32)
     ((vx * gain).clamp(-1.0, 1.0), (vy * gain).clamp(-1.0, 1.0))
 }
 
+/// Whether `vk` is a mouse button (Mouse1..Mouse5), not a keyboard key.
+fn is_mouse_vk(vk: u8) -> bool {
+    matches!(vk, 0x01 | 0x02 | 0x04 | 0x05 | 0x06)
+}
+
+/// What the mouse buttons press by themselves, before the file's binds: the wheel click is RS,
+/// Mouse4 LB, Mouse5 RB, the right button is the left trigger and the left button the right
+/// trigger. A button the file binds to anything (a pad button, a trigger, a stick direction)
+/// loses its own job, so `melee = Mouse4` does not also open the weapon wheel, and binding a
+/// trigger to a mouse button frees LMB / RMB from their hard claim.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct HardClaims {
+    buttons: u32,
+    left_trigger: bool,
+    right_trigger: bool,
+}
+
+fn hard_mouse_claims(cfg: &Bindings, mb: u32) -> HardClaims {
+    let bound = |vk: u8| {
+        cfg.buttons.iter().any(|(k, _)| *k == vk)
+            || [&cfg.left_trigger, &cfg.right_trigger, &cfg.move_up, &cfg.move_down, &cfg.move_left, &cfg.move_right, &cfg.look_up, &cfg.look_down, &cfg.look_left, &cfg.look_right]
+                .iter()
+                .any(|list| list.contains(&vk))
+    };
+    let mut c = HardClaims::default();
+    if mb & MB_MIDDLE != 0 && !bound(0x04) {
+        c.buttons |= RIGHT_STICK;
+    }
+    if mb & MB_X1 != 0 && !bound(0x05) {
+        c.buttons |= LEFT_SHOULDER;
+    }
+    if mb & MB_X2 != 0 && !bound(0x06) {
+        c.buttons |= RIGHT_SHOULDER;
+    }
+    c.left_trigger = mb & MB_RIGHT != 0 && !cfg.left_trigger.iter().any(|&v| is_mouse_vk(v));
+    c.right_trigger = mb & MB_LEFT != 0 && !cfg.right_trigger.iter().any(|&v| is_mouse_vk(v));
+    c
+}
+
 /// Builds a `PadState` from PC Mouse & Keyboard when `LARP_CONTROLS=mnk` or mouse is captured.
 /// `F5` puts the on-foot bindings back while keyboard driving is on (for seats where the
 /// title expects the normal prompts).
@@ -1002,17 +1041,11 @@ pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
     }
 
     // The hard-wired mouse buttons and wheel: `bindings_only` leaves them to the file
-    // (`Mouse3 = RS`, `WheelUp = DpadLeft`, ...).
+    // (`Mouse3 = RS`, `WheelUp = DpadLeft`, ...). A mouse button the file binds to anything
+    // does only that (see [`hard_mouse_claims`]).
+    let claims = hard_mouse_claims(&cfg, mb);
     if !cfg.only {
-        if mb & MB_MIDDLE != 0 {
-            buttons |= RIGHT_STICK;
-        }
-        if mb & MB_X1 != 0 {
-            buttons |= LEFT_SHOULDER;
-        }
-        if mb & MB_X2 != 0 {
-            buttons |= RIGHT_SHOULDER;
-        }
+        buttons |= claims.buttons;
         let wheel = WHEEL_ACCUM.swap(0, Ordering::Relaxed);
         if wheel > 0 {
             buttons |= LEFT;
@@ -1023,8 +1056,8 @@ pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
         WHEEL_ACCUM.store(0, Ordering::Relaxed);
     }
 
-    let mut left_trigger = if !cfg.only && mb & MB_RIGHT != 0 { 1.0 } else { any(&cfg.left_trigger) };
-    let mut right_trigger = if !cfg.only && mb & MB_LEFT != 0 { 1.0 } else { any(&cfg.right_trigger) };
+    let mut left_trigger = if !cfg.only && claims.left_trigger { 1.0 } else { any(&cfg.left_trigger) };
+    let mut right_trigger = if !cfg.only && claims.right_trigger { 1.0 } else { any(&cfg.right_trigger) };
     let mut left_y = any(&cfg.move_up) - any(&cfg.move_down);
     if driving {
         // Move up / down are gas / brake, Shift / Ctrl lean, Space is A; the left mouse button
@@ -1163,6 +1196,32 @@ mod tests {
         assert!(!key_held(&keys, 0xA1), "explicit RSHIFT must not match VK_LSHIFT");
         assert!(key_held(&keys, 0x11), "generic CTRL must match VK_RCONTROL");
         assert!(key_held(&keys, 0x12), "generic ALT must match VK_LMENU");
+    }
+
+    #[test]
+    fn a_bound_mouse_button_does_only_what_it_is_bound_to() {
+        let plain = default_bindings();
+        let all = MB_MIDDLE | MB_X1 | MB_X2;
+        assert_eq!(hard_mouse_claims(&plain, all).buttons, RIGHT_STICK | LEFT_SHOULDER | RIGHT_SHOULDER);
+        // `melee = Mouse4`: Mouse4 is X (through the buttons list), no longer LB.
+        let mut b = default_bindings();
+        b.buttons.push((0x05, X));
+        assert_eq!(hard_mouse_claims(&b, MB_X1).buttons, 0);
+        assert_eq!(hard_mouse_claims(&b, MB_X2).buttons, RIGHT_SHOULDER);
+        // `rt = Mouse4`: the trigger list holds it, Mouse4 is not LB, and the left button is free.
+        let mut b = default_bindings();
+        b.right_trigger = vec![0x05];
+        assert_eq!(hard_mouse_claims(&b, MB_X1).buttons, 0);
+        assert!(!hard_mouse_claims(&b, MB_LEFT).right_trigger, "rt bound to a mouse button frees LMB");
+        assert!(hard_mouse_claims(&b, MB_RIGHT).left_trigger, "the other trigger keeps its claim");
+        assert!(hard_mouse_claims(&plain, MB_LEFT).right_trigger);
+    }
+
+    #[test]
+    fn mouse_names_the_file_may_use() {
+        for (name, vk) in [("Mouse1", 0x01), ("LMB", 0x01), ("LeftMouse", 0x01), ("Mouse2", 0x02), ("RightMouse", 0x02), ("XButton1", 0x05), ("XButton2", 0x06)] {
+            assert_eq!(parse_vk(name), Some(vk), "{name}");
+        }
     }
 
     fn default_bindings() -> Bindings {
