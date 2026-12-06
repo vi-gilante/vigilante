@@ -640,7 +640,7 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
         return None;
     }
     let p = pipeline(this);
-    make::ready(p.quad.get_or_init(|| make::shared(make::Pending::quad_of(&p.host))))
+    make::ready_quad(p.quad.get_or_init(|| make::shared(make::Pending::quad_of(&p.host))))
 }
 
 /// Host pipelines queued and not made yet.
@@ -958,6 +958,11 @@ static FUNCTIONS: Table<24> = {
 };
 
 mod blobs;
+
+/// The folder of the pipeline caches (blobs and lists), if there is one.
+pub(crate) fn cache_dir() -> Option<&'static std::path::PathBuf> {
+    blobs::dir()
+}
 pub(crate) use blobs::{WindowsIdentity, set_windows_identity};
 mod created;
 pub(crate) mod host;

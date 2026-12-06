@@ -21,6 +21,7 @@ pub mod framewaits;
 mod aftermath;
 mod allocators;
 mod askwhy;
+mod texahead;
 mod texheap;
 mod barriers;
 mod byteviews;
@@ -80,6 +81,8 @@ mod halves;
 pub mod hdr;
 pub(crate) mod hudless;
 mod host;
+#[cfg(windows)]
+mod drivercache;
 #[cfg(windows)]
 mod memhook;
 pub mod nvapi;

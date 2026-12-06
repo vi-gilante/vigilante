@@ -249,7 +249,7 @@ fn after_s() -> u64 {
 /// Starts the thread that watches for stalls, once.
 pub(crate) fn start() {
     static ONCE: std::sync::Once = std::sync::Once::new();
-    if after_s() == 0 {
+    if after_s() == 0 && sampling().is_none() {
         return;
     }
     ONCE.call_once(|| {
@@ -260,14 +260,25 @@ pub(crate) fn start() {
             // Said at the time, and once more at three times it (what
             // moved between the two tells a slow wait from a stuck one).
             let mut said = 0;
+            let mut sampled = false;
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(100));
                 COARSE.store(now_ms(), Relaxed);
                 crate::host::tick();
                 let now = crate::frame::current();
                 if now != frame {
-                    (frame, since, said) = (now, std::time::Instant::now(), 0);
+                    (frame, since, said, sampled) = (now, std::time::Instant::now(), 0, false);
                     continue;
+                }
+                if let Some((ms, max)) = sampling()
+                    && !sampled
+                    && since.elapsed().as_millis() as u64 >= ms
+                    && SAMPLES.fetch_add(1, Relaxed) < max
+                    && let Some(dump) = STACKS.get()
+                {
+                    sampled = true;
+                    tracing::warn!(ms, "stall sample: no frame begun yet; every thread's stack follows");
+                    dump();
                 }
                 let s = since.elapsed().as_secs();
                 if (said == 0 && s >= after_s()) || (said == 1 && s >= 3 * after_s()) {
@@ -281,6 +292,20 @@ pub(crate) fn start() {
         });
     });
 }
+
+/// `LARP_STALL_SAMPLE_MS=<ms>[,<most>]`: every stall that lasts `ms` has every thread's stack printed once
+/// (at most `most` times, 30 by default), for stalls too short for `LARP_STALL_S`.
+fn sampling() -> Option<(u64, u64)> {
+    static S: std::sync::OnceLock<Option<(u64, u64)>> = std::sync::OnceLock::new();
+    *S.get_or_init(|| {
+        let v = std::env::var("LARP_STALL_SAMPLE_MS").ok()?;
+        let mut it = v.split(',');
+        let ms = it.next()?.trim().parse().ok().filter(|m| *m > 0)?;
+        Some((ms, it.next().and_then(|m| m.trim().parse().ok()).unwrap_or(30)))
+    })
+}
+
+static SAMPLES: AtomicU64 = AtomicU64::new(0);
 
 /// What prints every thread's stack (`larp_loader::dump_stacks`,
 /// [`stacks_with`]).

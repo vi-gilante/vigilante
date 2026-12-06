@@ -195,6 +195,53 @@ pub(crate) fn note_quad(key: &str) {
     }
 }
 
+/// `LARP_PREMAKE_DRAWN=1`: the pipelines a draw asked for are noted (file `drawn-pipelines.txt`) and the
+/// next start makes and keeps them while it warms up, so a draw does not create them on the title's thread.
+pub(crate) fn premake_drawn() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_PREMAKE_DRAWN").is_ok_and(|v| v == "1"))
+}
+
+const DRAWN_FILE: &str = "drawn-pipelines.txt";
+static DRAWN_NOW: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+static DRAWN_BEFORE: std::sync::OnceLock<HashSet<String>> = std::sync::OnceLock::new();
+
+/// The keys the earlier runs' draws asked for (read once).
+pub(crate) fn drawn_before() -> &'static HashSet<String> {
+    DRAWN_BEFORE.get_or_init(|| {
+        if !premake_drawn() {
+            return HashSet::new();
+        }
+        super::blobs::dir().map_or_else(HashSet::new, |dir| {
+            std::fs::read_to_string(dir.join(DRAWN_FILE))
+                .unwrap_or_default()
+                .lines()
+                .filter(|l| !l.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+    })
+}
+
+/// A draw asked for the pipeline with `key` for the first time this run.
+pub(crate) fn note_drawn(key: &str) {
+    if !premake_drawn() {
+        return;
+    }
+    let Some(dir) = super::blobs::dir() else { return };
+    if drawn_before().contains(key) {
+        return;
+    }
+    let mut now = DRAWN_NOW.lock().unwrap_or_else(|e| e.into_inner());
+    if now.get_or_insert_with(HashSet::new).insert(key.to_owned()) {
+        let _ = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(dir.join(DRAWN_FILE))
+            .and_then(|mut f| f.write_all(format!("{key}\n").as_bytes()));
+    }
+}
+
 /// Whether anything waits for a save.
 pub(crate) fn waiting() -> bool {
     NOTED
