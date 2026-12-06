@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 1.0.8 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 1.0.9 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -51,13 +51,13 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
   profile. Click a row to type its value, the cross puts it back to unset, Filter finds by name, text or group, "Only
   set" shows what the profile changes, Add takes any other `LARP_NAME=value`. The values are given to the game when it
   starts, after everything the launcher sets itself. They are kept in the profile's `[env]` section.
-- **Launcher drop-downs and value lists (1.0.6):** every drop-down is a window in the launcher's own colours. On the ADVANCED page a variable with a fixed set of values opens a list (unset, the values with the default marked, a value of your own); the ones the code only names offer unset / 1 / 0 / your own.
-- **Upstream performance ports (1.0.6, none changes a shader, so no recompile expected):** larp #497 (descriptor reader no longer spins while a writer is preempted), #528 (default pipeline workers capped by RAM), #552 (faster pipeline compile, caching and startup queuing), #525 (draw and heap tables, lock-free descriptor heap, write-watch pruning, pool caps) and #526 (xmem page reuse, DirectStorage stall fix, audio scratch reuse; its F10 menu fast-path is left out until the upstream F10 changes are in). Not yet measured on this build.
-- **Environment variables win over controls.ini (1.0.8):** `LARP_MOUSE_SENS`, `LARP_MOUSE_INVERT_Y`, `LARP_WHEEL_SCROLL_INVERT`, `LARP_VEHICLE_AUTO_CENTER` and `LARP_KEYBOARD_DRIVING`, when set (the ADVANCED page, a script), are no longer overridden by the same line in controls.ini.
-- **Launcher drop-downs work by mouse (1.0.8):** a click chooses, a click elsewhere or Esc closes, and nothing is left drawn behind.
-- **Overlay panels fit longer translations (1.0.8):** a panel widens when a row's text would run into the right-aligned text (the French pipeline cache title over its count).
-- **Shareable pipeline recordings (1.0.7, larp #530):** `larp.exe shaders export|info|import|precompile`: a `.hints` file lists the pipelines a run created (no game shader code in it), so another PC can compile them offline from its own game files and skip first-draw stutter. A `.hints` file placed in `hints\` beside larp.exe is imported at launch (`LARP_SHADERS_HINTS=0` turns that off); with none there, nothing changes. No shader or translator change, so no recompile. See docs/environment-variables.md.
-- **Shader timing log (1.0.6):** the debug "shaders" line says how many seconds went into getting host shaders, to tell translation from pipeline compiles on a run that translates.
+- **Launcher drop-downs and value lists (1.0.9):** every drop-down is a window in the launcher's own colours. On the ADVANCED page a variable with a fixed set of values opens a list (unset, the values with the default marked, a value of your own); the ones the code only names offer unset / 1 / 0 / your own.
+- **Upstream performance ports (1.0.9, none changes a shader, so no recompile expected):** larp #497 (descriptor reader no longer spins while a writer is preempted), #528 (default pipeline workers capped by RAM), #552 (faster pipeline compile, caching and startup queuing), #525 (draw and heap tables, lock-free descriptor heap, write-watch pruning, pool caps) and #526 (xmem page reuse, DirectStorage stall fix, audio scratch reuse; its F10 menu fast-path is left out until the upstream F10 changes are in). Not yet measured on this build.
+- **Environment variables win over controls.ini (1.0.9):** `LARP_MOUSE_SENS`, `LARP_MOUSE_INVERT_Y`, `LARP_WHEEL_SCROLL_INVERT`, `LARP_VEHICLE_AUTO_CENTER` and `LARP_KEYBOARD_DRIVING`, when set (the ADVANCED page, a script), are no longer overridden by the same line in controls.ini.
+- **Launcher drop-downs work by mouse (1.0.9):** a click chooses, a click elsewhere or Esc closes, and nothing is left drawn behind.
+- **Overlay panels fit longer translations (1.0.9):** a panel widens when a row's text would run into the right-aligned text (the French pipeline cache title over its count).
+- **Shareable pipeline recordings (1.0.9, larp #530):** `larp.exe shaders export|info|import|precompile`: a `.hints` file lists the pipelines a run created (no game shader code in it), so another PC can compile them offline from its own game files and skip first-draw stutter. A `.hints` file placed in `hints\` beside larp.exe is imported at launch (`LARP_SHADERS_HINTS=0` turns that off); with none there, nothing changes. No shader or translator change, so no recompile. See docs/environment-variables.md.
+- **Shader timing log (1.0.9):** the debug "shaders" line says how many seconds went into getting host shaders, to tell translation from pipeline compiles on a run that translates.
 - **Launcher fixes:** the title bar shows the real version (it said v0.1.0); the game is started with no standard input
   and, if Windows refuses with "the request is not supported" (os error 50), once more from larp.exe's own folder, and
   the message then says both attempts.
@@ -89,11 +89,11 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (1.0.8, NVIDIA)
+## Install (1.0.9, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `larp.exe`.
-2. Download `VIgilante-1.0.8-nvidia.zip` from the
-   [1.0.8 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.0.8) and replace
+2. Download `VIgilante-1.0.9-nvidia.zip` from the
+   [1.0.9 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.0.9) and replace
    `Larp\bin\larp.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
 3. Run `larp.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
