@@ -157,7 +157,7 @@ fn paint(hwnd: HWND, dc: HDC) {
                 let mut g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover };
                 g.fill(rc, theme::BACKGROUND);
                 g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 10, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
-                g.line(g.r(26, 18, BOX_W - 52, 30), g.f.big, "Pre-warming the shader cache", theme::MARK, 0);
+                g.line(g.r(26, 14, BOX_W - 52, 36), g.f.title, "Pre-warming the shader cache", theme::ACCENT_FROM, 0);
                 let (done, total) = (shared.done.load(Relaxed), shared.total.load(Relaxed));
                 let line = if !status.is_empty() {
                     status
