@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 1.0.0 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 1.0.1 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -14,13 +14,29 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
 - **Launcher** with profiles (Play / Settings / Profiles pages), VIgilante art and Darner colours. It opens
   first, also when the game is started from AmericasLauncher. Opt out with `LARP_LAUNCHER=0` or a
   `launcher-off.txt` file in the Larp folder (the launcher has a switch for it).
-- **Setup page (standalone launcher):** choose the Larp home, shader cache and saves folders (`launcher-paths.ini`
-  beside `larp.exe`), create the missing folders and `options.ini` after asking, and download DLSS, FSR, the D3D12
-  runtime and (optionally) Streamline into `dlss`, `fsr`, `D3D12`, `streamline` from the vendors' public
-  repositories. Nothing is created or downloaded without a click or a Yes. Not yet run end to end on a clean folder.
+- **Setup page (standalone launcher):** a fourth tab, SETUP.
+  - *Folders:* choose the Larp home, the shader cache and the saves folder (Browse, or Default to reset). The choices are
+    kept in `launcher-paths.ini` beside `larp.exe` and become `LARP_CACHE_DIR`, `LARP_DATA_DIR` and the folder larp
+    runs from; `logs\play.log` goes in the home. Moving the home moves the cache and saves with it unless they were
+    chosen themselves. The game folder is the footer's title, shown here too.
+  - *First run:* LAUNCH asks before it makes anything that is missing (the folders, `logs`, a default `options.ini`;
+    an existing `options.ini` is never overwritten).
+  - *Components:* DLSS (NVIDIA/DLSS v310.9.16: super resolution, ray reconstruction, frame generation), FSR (FidelityFX
+    SDK v2.3.0), the D3D12 Agility runtime 1.620.2 and, optionally, NVIDIA Streamline v2.14.16 are fetched from the
+    vendors' public repositories into `dlss`, `fsr`, `D3D12`, `streamline` beside `larp.exe` (about 113, 127, 35 and
+    276 MB). Each has Install / Reinstall, and one button installs what is missing. At LAUNCH, anything missing that suits
+    the card (DLSS only on NVIDIA) is offered with Yes (download, then start), No (start without; not asked again,
+    `setup-declined.txt`) or Cancel. Downloads use Windows' own `curl.exe` and PowerShell. Nothing is created or
+    downloaded without a click or a Yes.
+  - *What it cannot fetch:* `shader-replace` (the ready shader replacements) comes only with the release package. With
+    `larp.exe` outside `bin`, the launcher points larp at `<home>\bin\shader-replace` when it is there.
+  - If the game stops within three seconds of LAUNCH, the launcher stays open and shows the last lines of
+    `logs\play.log.err` instead of closing.
 - **Keyboard and mouse:** Darner's bindings ported. Keyboard driving is on by default (F1 > Controls
   switches it off, or `LARP_KEYBOARD_DRIVING=0`): W/S throttle and brake, A/D steer, Space handbrake.
-  F5 forces on-foot controls, F6 toggles mouse capture.
+  F5 forces on-foot controls, F6 toggles mouse capture. A mouse button bound in `controls.ini` (Mouse1 to
+  Mouse5, also `LeftMouse`, `RightMouse`, `XButton1`, `XButton2`) does only that: `melee = Mouse4` (melee is the
+  jump / X button) no longer also opens the weapon wheel, and `rt = Mouse4` frees the left button from its trigger.
 - **Menus:** F1 settings menu with mouse support, sliders and a Keys tab; Darner theme; F3 levels.
 - **NVIDIA shader heap:** a launcher button, or once as administrator
   `larp.exe nv-profile --mb 2048` (`--mb 1024` for 8 GB cards).
@@ -30,16 +46,25 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
   working set.
 - **AMD wave64 retry:** console wave64 compute programs the host's 64-lane form refuses are translated
   once more as for 32 lanes on cards that run both widths. Untested in play.
-- **Upstream larp fixes** merged up to 2026-12-06 (d16 integer views, one-time pipelines never
-  budget-dropped, DXIL validator, both descriptor heap sizes, and more).
+- **Loading is not compiling:** the top overlay says "Loading cached pipelines" while a batch comes from the cache and
+  "Compiling pipelines" when it is compiled; the log line when the queue is ready says how many were loaded from the
+  cache and how many compiled.
+- **Upstream larp fixes** merged up to 2026-12-06 (d16 integer views, one-time pipelines never budget-dropped, DXIL
+  validator, both descriptor heap sizes, native pipeline blobs scoped to the adapter and driver, the crash
+  diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
+  guard, and more).
 
-## Install (1.0.0, NVIDIA)
+## Install (1.0.1, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `larp.exe`.
-2. Download `VIgilante-1.0.0-nvidia.zip` from the
-   [1.0.0 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.0.0) and replace
-   `Larp\bin\larp.exe` with the one inside.
-3. Run `larp.exe nv-profile --mb 2048` once as administrator.
+2. Download `VIgilante-1.0.1-nvidia.zip` from the
+   [1.0.1 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.0.1) and replace
+   `Larp\bin\larp.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
+3. Run `larp.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
+4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
+   driver now.
+
+The one exe runs on NVIDIA and AMD; "NVIDIA" in the name is the tested status, not a separate build.
 
 ## Known issues
 
@@ -48,6 +73,10 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
 - Micro-stutter in busy scenes (about 9000 draws a frame) is being investigated; send the newest
   `larp-profile-*.log` after a few minutes of play.
 - New menu texts are English only.
+- The Setup page's downloads and folder picker have been run on one machine only; the FSR zip is a samples package
+  (the three DLLs are taken from its FSR sample).
+- A shader cache of tens of GB on a nearly full system drive is a suspect for stutter: keep room on the drive that holds
+  `%LOCALAPPDATA%\D3DSCache` and `NVIDIA\DXCache`, and the Windows pagefile.
 
 ---
 
