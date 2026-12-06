@@ -27,10 +27,12 @@ pub(super) fn page_profiles(g: &mut G, ui: &mut Ui) {
     }
     g.unclip(rgn);
     let has = ui.current().is_some();
+    // A Default profile ships with the launcher: it can be duplicated, not renamed or deleted.
+    let editable = has && !ui.current().is_some_and(|s| s.profile.default);
     g.button(g.r(500, 110, 210, 46), "New", Action::New, true, true);
-    g.button(g.r(500, 166, 210, 46), "Rename", Action::Rename, false, has);
+    g.button(g.r(500, 166, 210, 46), "Rename", Action::Rename, false, editable);
     g.button(g.r(500, 222, 210, 46), "Duplicate", Action::Duplicate, false, has);
-    g.button(g.r(500, 278, 210, 46), "Delete", Action::Delete, false, has);
+    g.button(g.r(500, 278, 210, 46), "Delete", Action::Delete, false, editable);
     g.button(g.r(500, 334, 210, 46), "Import…", Action::Import, false, true);
     g.button(g.r(500, 390, 210, 46), "Export…", Action::Export, false, has);
     g.round(g.r(740, 110, W - 28 - 740, 214), 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
@@ -52,7 +54,7 @@ pub(super) fn page_profiles(g: &mut G, ui: &mut Ui) {
     for (n, l) in lines.iter().enumerate() {
         g.line(g.r(760, 188 + n as i32 * 28, W - 28 - 760 - 16, 24), g.f.small, l, theme::TEXT, 0);
     }
-    if super::super::profile::is_shipped(&s.path) {
-        g.line(g.r(760, 300, W - 28 - 760 - 16, 22), g.f.small, "Shipped profile: replaced at every update. Duplicate it to keep changes.", theme::ACCENT_FROM, 0);
+    if s.profile.default || super::super::profile::is_shipped(&s.path) {
+        g.line(g.r(760, 300, W - 28 - 760 - 16, 22), g.f.small, "Default profile: replaced at every update, cannot be renamed or deleted. Duplicate it to keep changes.", theme::ACCENT_FROM, 0);
     }
 }

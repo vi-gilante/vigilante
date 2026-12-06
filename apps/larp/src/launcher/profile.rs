@@ -126,6 +126,9 @@ pub fn start(key: &str) -> Option<&'static Start> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Profile {
     pub name: String,
+    /// `default = 1` in the file: a profile that ships with the launcher. It is written again at every
+    /// update and cannot be renamed or deleted; a copy of it (Duplicate) is not one.
+    pub default: bool,
     /// `settings.ini` keys -> the choice's text.
     pub settings: BTreeMap<String, String>,
     /// `menu_style.ini` keys -> value.
@@ -179,6 +182,9 @@ impl Profile {
     pub fn to_text(&self) -> String {
         let mut out = String::from("; larp launcher profile: values that differ from the default\n[profile]\n");
         out.push_str(&format!("name = {}\n", one_line(&self.name)));
+        if self.default {
+            out.push_str("default = 1\n");
+        }
         for (head, map) in [("settings", &self.settings), ("menu", &self.menu), ("controls", &self.controls), ("env", &self.env)] {
             out.push_str(&format!("\n[{head}]\n"));
             for (k, v) in map {
@@ -209,6 +215,7 @@ impl Profile {
             }
             match section.as_str() {
                 "profile" if k == "name" => p.name = v.to_owned(),
+                "profile" if k == "default" => p.default = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"),
                 "settings" if !v.is_empty() => {
                     p.settings.insert(k.to_owned(), v.to_owned());
                 }
@@ -583,7 +590,9 @@ impl ProfileStore {
     }
 
     /// A new profile; the name must be free.
-    pub fn create(&self, profile: Profile) -> io::Result<Stored> {
+    pub fn create(&self, mut profile: Profile) -> io::Result<Stored> {
+        // Only the launcher ships a Default profile: a new, copied or imported one never is.
+        profile.default = false;
         let name = profile.name.trim();
         if name.is_empty() {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "a profile needs a name"));
@@ -605,11 +614,15 @@ impl ProfileStore {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "that file is not a VIgilante profile"));
         }
         profile.name = self.free_name(&profile.name);
+        profile.default = false;
         self.create(profile)
     }
 
     /// The profile under a new name, its file renamed to match.
     pub fn rename(&self, from: &Stored, to: &str) -> io::Result<Stored> {
+        if from.profile.default {
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "a Default profile cannot be renamed: Duplicate it"));
+        }
         let to = to.trim();
         if to.is_empty() {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "a profile needs a name"));
@@ -635,10 +648,13 @@ impl ProfileStore {
     /// A copy under a free name (`<name> copy`, `<name> copy 2`, ...).
     pub fn duplicate(&self, from: &Stored) -> io::Result<Stored> {
         let name = self.free_name(&format!("{} copy", from.profile.name));
-        self.create(Profile { name, ..from.profile.clone() })
+        self.create(Profile { name, default: false, ..from.profile.clone() })
     }
 
     pub fn delete(&self, from: &Stored) -> io::Result<()> {
+        if from.profile.default {
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "a Default profile cannot be deleted"));
+        }
         std::fs::remove_file(&from.path)
     }
 }
@@ -747,6 +763,10 @@ mod tests {
 name = old
 ").unwrap();
         assert!(!is_shipped(&copy.path));
+        assert!(first.profile.default && !copy.profile.default);
+        assert!(store.rename(&first, "Mine").is_err() && store.delete(&first).is_err());
+        assert!(store.delete(&copy).is_ok());
+        let copy = store.duplicate(&first).unwrap();
         assert_eq!(store.install_shipped("1.3.1"), 12);
         let again = store.list();
         assert_eq!(again.len(), 13);
