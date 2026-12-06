@@ -325,6 +325,18 @@ mod tests {
     }
 
     #[test]
+    fn the_texture_ahead_sizes_are_pick_lists() {
+        assert_eq!(choices("512, 1024, 1536"), Some(vec!["512".to_owned(), "1024".to_owned(), "1536".to_owned()]));
+        for (name, default) in [("VIGILANTE_TEXTURE_AHEAD_MB", "1536"), ("VIGILANTE_TEXTURE_AHEAD_MAX", "16"), ("VIGILANTE_TEXTURE_AHEAD_LET_GO_S", "300")] {
+            let v = ENV.iter().find(|v| v.name == name).expect(name);
+            let list = choices(v.values).unwrap_or_default();
+            assert!(list.len() >= 4, "{name} offers {list:?}");
+            assert!(list.iter().any(|x| x == default), "{name} lacks its default {default}");
+            assert_eq!(v.default, default);
+        }
+    }
+
+    #[test]
     fn added_variables_are_checked() {
         assert_eq!(parse_added("larp_foo=2"), Some(("VIGILANTE_FOO".to_owned(), "2".to_owned())));
         assert_eq!(parse_added(" LARP_BAR "), Some(("VIGILANTE_BAR".to_owned(), "1".to_owned())));
