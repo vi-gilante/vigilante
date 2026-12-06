@@ -31,6 +31,9 @@ impl G<'_> {
     }
 
     pub(super) fn round(&self, r: RECT, rad: i32, fill: Option<Rgb>, border: Option<Rgb>) {
+        if super::aa::round_rect(self.dc, r, self.s(rad), fill.map_or(super::aa::Fill::None, super::aa::Fill::Solid), border) {
+            return;
+        }
         // SAFETY: GDI calls on our memory DC; objects made here are selected out and freed.
         unsafe {
             let pen = border.map_or(GetStockObject(NULL_PEN), |c| CreatePen(PS_SOLID, 1, rgb(c)));
@@ -60,6 +63,9 @@ impl G<'_> {
 
     /// A gradient inside rounded corners.
     pub(super) fn grad_round(&self, r: RECT, rad: i32, a: Rgb, b: Rgb) {
+        if super::aa::round_rect(self.dc, r, self.s(rad), super::aa::Fill::Across(a, b), None) {
+            return;
+        }
         // SAFETY: a region made, used and freed here.
         unsafe {
             let d = self.s(rad) * 2;

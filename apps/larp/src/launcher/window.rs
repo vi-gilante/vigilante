@@ -51,6 +51,8 @@ mod wheap;
 use super::heap;
 #[path = "win_play.rs"]
 mod play;
+#[path = "win_aa.rs"]
+mod aa;
 #[path = "win_popup.rs"]
 mod popup;
 #[path = "win_prewarm.rs"]
