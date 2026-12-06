@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 2.0.13 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 2.0.14 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -136,11 +136,11 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (2.0.13, NVIDIA)
+## Install (2.0.14, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `vigilante.exe`.
-2. Download `VIgilante-2.0.13-nvidia.zip` from the
-   [2.0.13 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.0.13) and replace
+2. Download `VIgilante-2.0.14-nvidia.zip` from the
+   [2.0.14 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.0.14) and replace
    `VIgilante\bin\vigilante.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
 3. Run `vigilante.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
@@ -255,6 +255,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v2.0.14** — Run logs go into a `logs` folder in your VIgilante folder and are named `vigilante-profile-<time>.log`; at the launcher's start, your existing `larp-*.log` files are moved there (renamed, never deleted or overwritten) and the status line says how many. The `larp.exe` copy beside `vigilante.exe` is no longer kept or updated (an old one on disk is left alone and ignored). Visible texts say VIgilante, not larp. New opt-in `VIGILANTE_BACKGROUND_ECORES=1`: on a CPU with efficiency cores (Intel hybrid), the Direct3D background workers and the pipeline threads are moved to them so they stop competing with the title's threads; it does nothing on other CPUs. Advanced: the texture-ahead memory (MB), seconds and maximum rows are pick-lists. The version is part of the shader cache key, so the first start recompiles shaders once.
 - **v2.0.13** — Launcher: the window is 20% bigger (1344 x 864) and uses the room on the Play, Settings and Profiles pages. New Default profile `Default - Series X - 1440p - Benchmark` (40 fps, DLSS Quality, LICM 2, PACE 1, overlay off): the profile that rendered cleanly in the colour tests. The run log gains, once a second, where the title's time goes outside "preparing" (submission-lock wait, frame-cap sleep, time in Present) and a line of CPU time by thread (`VIGILANTE_THREAD_TIMES=0` turns it off). New opt-in texture-ahead options, all off: `VIGILANTE_TEXTURE_AHEAD_CARD`, `_BIG`, `_DEEP`, `_LET_GO_S`. Known and not understood: with the `Default - Series X - 1440p - High` profile some builds showed posterised colours that the Benchmark profile did not; the cause is not found yet. The version number is part of the shader cache key, so the first start recompiles shaders once.
 - **v2.0.12** — Launcher: the Setup page scrolls with the mouse wheel, so every component (including Replacement shaders and Streamline) can be reached. The version is part of the shader cache key, so the first start recompiles shaders once.
 - **v2.0.11** — Fixes the black terrain, banded colours and missing ground that 2.0.9 and 2.0.10 could show: larp's "compact placed view shapes" change is taken out again (the bisect: with only that change reverted the picture is right). Launcher: derived profiles. A profile can be based on another (`base = <name>` in its file) and holds only what it overrides, so the Default profiles can keep improving while your own profiles follow them. The Settings page shows "Based on X, N overrides", an Overrides/All filter, an override chip with the base value and a reset on each changed row; the Profiles page lists derived profiles under their base and has New from this, Change base and Make standalone.
