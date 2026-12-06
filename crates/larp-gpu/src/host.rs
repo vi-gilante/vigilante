@@ -12644,6 +12644,9 @@ struct Meter {
     /// ([`Meter::intervals_line`]).
     presented: Option<std::time::Instant>,
     intervals: Vec<u32>,
+    /// The draws counted and the time of the last spike line ([`Meter::frame`]).
+    spike_draws: u64,
+    spike_logged: Option<std::time::Instant>,
     /// The caption the window had, once read.
     caption: Option<Vec<u16>>,
     plots: Plots,
@@ -12661,6 +12664,8 @@ impl Meter {
             logged: now,
             presented: None,
             intervals: Vec::new(),
+            spike_draws: crate::draw::drawn(),
+            spike_logged: None,
             caption: None,
             plots: Plots::new(),
         }
@@ -12704,6 +12709,27 @@ impl Meter {
         let now = std::time::Instant::now();
         if let Some(before) = self.presented.replace(now) {
             self.intervals.push((now - before).as_micros().min(u128::from(u32::MAX)) as u32);
+            // A frame of 60 ms or more is named in the log with what ran around it (at most
+            // one line a second): the pipelines being made, the draws of the frame, the
+            // pipeline compiles and the memory the PC had left.
+            let spike = now - before;
+            let drawn = crate::draw::drawn();
+            if spike >= std::time::Duration::from_millis(60)
+                && self.spike_logged.is_none_or(|l| l.elapsed() >= std::time::Duration::from_secs(1))
+            {
+                self.spike_logged = Some(now);
+                tracing::info!(
+                    target: "larp_gpu::host",
+                    "slow frame: {:.0} ms between presents; {} draws that frame, {} pipelines being made, {}",
+                    spike.as_secs_f64() * 1e3,
+                    drawn.saturating_sub(self.spike_draws),
+                    crate::pipeline::making(),
+                    crate::compilemem::spike_context(),
+                );
+            }
+            self.spike_draws = drawn;
+        } else {
+            self.spike_draws = crate::draw::drawn();
         }
         #[cfg(feature = "diagnostics")]
         tracing::trace!(target: "larp_gpu::frame", token = crate::frame::current(), "present: counted");

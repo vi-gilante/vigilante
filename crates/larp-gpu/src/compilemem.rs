@@ -313,6 +313,20 @@ fn sampler() {
     }
 }
 
+/// What the compiles and the PC's memory were at a slow frame ([`crate::host`]'s "slow frame"
+/// line): the compiles running, the PC's free memory, and the process's working set against its
+/// private memory (a working set far under it means the OS has paged the process out).
+pub(crate) fn spike_context() -> String {
+    let running = gate().state.try_lock().map_or(0, |s| s.running.len());
+    let p = process_memory();
+    let free = crate::memguard::memory_status().map_or(0, |m| m.ullAvailPhys >> 20);
+    format!(
+        "{running} driver compiles running, PC free {free} MB, process working set {} MB of {} MB private",
+        p.working >> 20,
+        p.private >> 20,
+    )
+}
+
 static LINES: AtomicU64 = AtomicU64::new(0);
 
 fn line(g: &Gate) {
