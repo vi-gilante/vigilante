@@ -31,9 +31,7 @@ fn post() {
 }
 
 fn ask_yes_no(hwnd: HWND, text: &str, caption: &str, flags: u32) -> i32 {
-    let (t, c) = (wide(text), wide(caption));
-    // SAFETY: zero-ended strings that live through the call.
-    unsafe { MessageBoxW(hwnd, t.as_ptr(), c.as_ptr(), flags) }
+    super::msgbox::show(hwnd, text, caption, flags)
 }
 
 /// Installs the components `ids` on a thread of its own.

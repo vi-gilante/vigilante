@@ -3,9 +3,7 @@
 use super::*;
 
 pub(super) fn message(owner: HWND, text: &str, caption: &str, flags: u32) -> i32 {
-    let (t, c) = (wide(text), wide(caption));
-    // SAFETY: zero-ended strings that live through the call.
-    unsafe { MessageBoxW(owner, t.as_ptr(), c.as_ptr(), flags) }
+    super::msgbox::show(owner, text, caption, flags)
 }
 
 /// A popup menu under `below` (client pixels); the chosen index.
@@ -45,7 +43,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         },
         Action::Launch => launch(hwnd),
         // Handled by the pre-warm box itself.
-        Action::PrewarmLaunch | Action::PrewarmSkip | Action::PromptOk | Action::PromptCancel => {}
+        Action::PrewarmLaunch | Action::PrewarmSkip | Action::PromptOk | Action::PromptCancel | Action::MsgButton(_) => {}
         Action::PrewarmCell => with_ui(|ui| {
             let Some(sel) = ui.sel else { return };
             let Some(def) = start("prewarm") else { return };

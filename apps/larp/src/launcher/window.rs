@@ -61,6 +61,8 @@ mod prewarm;
 mod wproc;
 #[path = "win_profiles.rs"]
 mod profiles;
+#[path = "win_msgbox.rs"]
+mod msgbox;
 #[path = "win_prompt.rs"]
 mod prompt;
 #[path = "win_settings.rs"]
@@ -80,6 +82,7 @@ use wheap::*;
 use wsetup::{WM_SETUP, page_setup};
 use play::*;
 use popup::*;
+use msgbox::msgbox_proc;
 use prewarm::prewarm_proc;
 use profiles::*;
 use prompt::*;
@@ -175,6 +178,8 @@ enum Action {
     PrewarmCell,
     PromptCancel,
     PrewarmSkip,
+    /// The message box's buttons, by position.
+    MsgButton(usize),
 }
 
 fn wide(s: &str) -> Vec<u16> {
