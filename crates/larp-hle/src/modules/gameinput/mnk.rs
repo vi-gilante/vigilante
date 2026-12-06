@@ -504,13 +504,47 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
     let moving = axes[2..6].iter().any(|a| *a != 0.0);
     let sprint_wanted = ui == UiMode::None && moving && b.sprint.iter().copied().any(held);
     let sprint_buttons = lock_sprint().step(sprint_wanted, now, b.sprint_mode);
+    // Keyboard driving (`crate::vehicle`, on unless `LARP_KEYBOARD_DRIVING=0`): in the driver's seat of a car,
+    // boat or bike W and S are gas and brake, A and D steer, Shift and Ctrl lean (the left stick up and down),
+    // Space is the handbrake (A) and the left mouse button is RB; the keys' on-foot jobs (sprint, crouch) rest.
+    let driving = ui == UiMode::None && crate::vehicle::keyboard_driving() && crate::vehicle::seat() == crate::vehicle::Seat::Driver;
+    let lean_key = |vk: u8| matches!(vk, 0x10 | 0x11 | 0x20 | 0xA0..=0xA3);
+    let mut buttons = b
+        .buttons
+        .iter()
+        .filter(|(vk, _)| !(driving && lean_key(*vk)) && held(*vk))
+        .fold(ui_pad.buttons, |v, (_, bit)| v | bit)
+        | if driving { 0 } else { sprint_buttons };
+    let (mut left_trigger, mut right_trigger) = (axes[0].max(ui_pad.left_trigger), axes[1].max(ui_pad.right_trigger));
+    let mut left_y = axes[5] - axes[4];
+    if driving {
+        left_trigger = left_trigger.max(axes[4]);
+        right_trigger = right_trigger.max(axes[5]);
+        left_y = f32::from(u8::from(key_held(keys, 0x10))) - f32::from(u8::from(key_held(keys, 0x11)));
+        if key_held(keys, 0x20) {
+            buttons |= A;
+        }
+        if !crate::mouselook::radial_wheel_active() && held(1) {
+            buttons |= RIGHT_SHOULDER;
+        }
+    }
+    // One line when LB (the weapon wheel's key) goes down or up and when the title shows or hides its wheel.
+    static LB_WAS: AtomicBool = AtomicBool::new(false);
+    static WHEEL_WAS: AtomicBool = AtomicBool::new(false);
+    let lb = buttons & LEFT_SHOULDER != 0;
+    if LB_WAS.swap(lb, Relaxed) != lb {
+        tracing::info!(down = lb, driving, "mouse and keyboard: LB (weapon wheel key)");
+    }
+    let wheel_shown = crate::mouselook::radial_wheel_active();
+    if WHEEL_WAS.swap(wheel_shown, Relaxed) != wheel_shown {
+        tracing::info!(shown = wheel_shown, "mouse and keyboard: the title's wheel");
+    }
     Some(PadState {
-        buttons: b.buttons.iter().filter(|(vk, _)| held(*vk)).fold(ui_pad.buttons, |v, (_, bit)| v | bit)
-            | sprint_buttons,
-        left_trigger: axes[0].max(ui_pad.left_trigger),
-        right_trigger: axes[1].max(ui_pad.right_trigger),
+        buttons,
+        left_trigger,
+        right_trigger,
         left_x: axes[3] - axes[2],
-        left_y: axes[5] - axes[4],
+        left_y,
         // The look keys over the mouse while one is held.
         right_x: if axes[7] - axes[6] != 0.0 { axes[7] - axes[6] } else { m.stick[0] },
         right_y: if axes[9] - axes[8] != 0.0 { axes[9] - axes[8] } else { m.stick[1] },
