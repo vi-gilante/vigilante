@@ -4,7 +4,7 @@
 
 use larp_game::settings::{Page, SETTINGS};
 
-use super::profile::{Profile, STARTS, start};
+use super::profile::{Profile, STARTS, Store, start};
 
 /// One row of the settings page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,6 +111,50 @@ impl Item {
                 n => format!("{n} lines"),
             },
             _ => self.options().get(self.current(p)).cloned().unwrap_or_default(),
+        }
+    }
+
+    /// Whether the profile's value of this option is not `base`'s.
+    pub fn differs(self, p: &Profile, base: &Profile) -> bool {
+        match self {
+            Item::Setting(i) => p.settings.get(SETTINGS[i].key) != base.settings.get(SETTINGS[i].key),
+            Item::Start(i) => {
+                let s = &STARTS[i];
+                let of = |q: &Profile| match s.store {
+                    Store::Menu => q.menu.get(s.key).cloned(),
+                    Store::Controls => q.controls.get(s.key).cloned(),
+                };
+                of(p) != of(base)
+            }
+            Item::Bindings => bindings(p) != bindings(base),
+        }
+    }
+
+    /// Puts this option back to what `base` has.
+    pub fn reset_to(self, p: &mut Profile, base: &Profile) {
+        fn copy(to: &mut std::collections::BTreeMap<String, String>, from: &std::collections::BTreeMap<String, String>, key: &str) {
+            match from.get(key) {
+                Some(v) => to.insert(key.to_owned(), v.clone()),
+                None => to.remove(key),
+            };
+        }
+        match self {
+            Item::Setting(i) => copy(&mut p.settings, &base.settings, SETTINGS[i].key),
+            Item::Start(i) => {
+                let s = &STARTS[i];
+                match s.store {
+                    Store::Menu => copy(&mut p.menu, &base.menu, s.key),
+                    Store::Controls => copy(&mut p.controls, &base.controls, s.key),
+                }
+            }
+            Item::Bindings => {
+                p.controls.retain(|k, _| start(k).is_some());
+                for (k, v) in &base.controls {
+                    if start(k).is_none() {
+                        p.controls.insert(k.clone(), v.clone());
+                    }
+                }
+            }
         }
     }
 

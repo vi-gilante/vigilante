@@ -9,8 +9,10 @@ pub(super) fn page_profiles(g: &mut G, ui: &mut Ui) {
     ui.pscroll = ui.pscroll.clamp(0, max);
     let area = g.r(28, ly, 440, lh);
     let rgn = g.clip(area);
-    for (n, s) in ui.profiles.iter().enumerate() {
-        let y = ly + n as i32 * row - ui.pscroll;
+    let order = ui.tree_order();
+    for (pos, &(n, depth)) in order.iter().enumerate() {
+        let s = &ui.profiles[n];
+        let y = ly + pos as i32 * row - ui.pscroll;
         if y + row < ly || y > ly + lh {
             continue;
         }
@@ -22,7 +24,20 @@ pub(super) fn page_profiles(g: &mut G, ui: &mut Ui) {
             let bar = RECT { left: r.left + 1, top: r.top + g.s(8), right: r.left + g.s(5), bottom: r.bottom - g.s(8) };
             g.grad(bar, theme::ACCENT_FROM, theme::ACCENT_TO, true);
         }
-        g.line(RECT { left: r.left + g.s(20), right: r.right - g.s(12), ..r }, g.f.bold, &s.profile.name, theme::MARK, 0);
+        let indent = g.s(22) * depth as i32;
+        let name = if depth > 0 { format!("\u{21b3} {}", s.profile.name) } else { s.profile.name.clone() };
+        let note = match &s.base {
+            Some(b) => {
+                let n = s.profile.overrides_vs(b);
+                format!("{n} override{}", if n == 1 { "" } else { "s" })
+            }
+            None => String::new(),
+        };
+        let note_w = if note.is_empty() { 0 } else { g.s(110) };
+        g.line(RECT { left: r.left + g.s(20) + indent, right: r.right - g.s(12) - note_w, ..r }, g.f.bold, &name, theme::MARK, DT_END_ELLIPSIS);
+        if !note.is_empty() {
+            g.line(RECT { right: r.right - g.s(14), ..r }, g.f.small, &note, theme::DIM, DT_RIGHT);
+        }
         g.hit(RECT { top: r.top.max(area.top), bottom: r.bottom.min(area.bottom), ..r }, a);
     }
     g.unclip(rgn);
@@ -35,6 +50,10 @@ pub(super) fn page_profiles(g: &mut G, ui: &mut Ui) {
     g.button(g.r(500, 278, 210, 46), "Delete", Action::Delete, false, editable);
     g.button(g.r(500, 334, 210, 46), "Import…", Action::Import, false, true);
     g.button(g.r(500, 390, 210, 46), "Export…", Action::Export, false, has);
+    g.button(g.r(740, 340, 230, 46), "New from this", Action::ProfDerive, false, has);
+    g.button(g.r(980, 340, W - 28 - 980, 46), "Change base…", Action::ProfRebase, false, editable);
+    let derived = ui.current().is_some_and(|s| s.profile.base.is_some());
+    g.button(g.r(740, 396, 230, 46), "Make standalone", Action::ProfStandalone, false, editable && derived);
     g.round(g.r(740, 110, W - 28 - 740, 214), 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
     let Some(s) = ui.current() else {
         g.line(g.r(760, 124, 300, 26), g.f.small, "No profile yet. Make one with New.", theme::DIM, 0);
@@ -46,7 +65,11 @@ pub(super) fn page_profiles(g: &mut G, ui: &mut Ui) {
     g.line(g.r(760, 150, 320, 30), g.f.bold, &p.name, theme::MARK, 0);
     let file = s.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let lines = [
-        format!("{} picture settings, {} start options, {} controls, {} variables", p.settings.len(), p.menu.len(), p.controls.len(), p.env.len()),
+        match (&p.base, &s.base) {
+            (Some(b), Some(base)) => format!("Based on: {b} \u{b7} {} overrides", p.overrides_vs(base)),
+            (Some(b), None) => format!("Base \"{b}\" not found: last values kept"),
+            _ => format!("{} picture settings, {} start options, {} controls, {} variables", p.settings.len(), p.menu.len(), p.controls.len(), p.env.len()),
+        },
         format!("Target: {console} \u{b7} {mode}"),
         format!("Upscaler: {}", ui.render_summary()),
         format!("File: profiles/{file}"),

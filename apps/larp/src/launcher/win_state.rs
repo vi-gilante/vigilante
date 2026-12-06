@@ -21,6 +21,8 @@ pub(super) struct Ui {
     pub(super) scroll: Vec<i32>,
     pub(super) pscroll: i32,
     pub(super) focus: Option<(usize, usize)>,
+    /// A derived profile's settings page shows only what it overrides.
+    pub(super) only_over: bool,
     pub(super) hover: Option<Action>,
     pub(super) hits: Vec<(RECT, Action)>,
     pub(super) groups: Vec<Group>,
@@ -94,8 +96,15 @@ impl Ui {
         let Some(i) = self.sel else { return };
         let (path, profile) = (self.profiles[i].path.clone(), self.profiles[i].profile.clone());
         match self.store.save(&path, &profile) {
-            Ok(()) if super::super::profile::is_shipped(&path) => self.say(super::super::profile::SHIPPED_WARNING, false),
-            Ok(()) => self.say(&format!("Saved profile \"{}\"", profile.name), true),
+            Ok(()) if super::super::profile::is_shipped(&path) => {
+                self.reload(Some(&profile.name));
+                self.say(super::super::profile::SHIPPED_WARNING, false)
+            }
+            Ok(()) => {
+                // What derives from it (and the override counts) are read again.
+                self.reload(Some(&profile.name));
+                self.say(&format!("Saved profile \"{}\"", profile.name), true)
+            }
             Err(e) => self.say(&format!("Not saved: {e}"), false),
         }
     }
@@ -104,6 +113,51 @@ impl Ui {
         self.profiles = self.store.list();
         let at = select.and_then(|n| self.profiles.iter().position(|s| s.profile.name.eq_ignore_ascii_case(n)));
         self.sel = at.or(self.sel.filter(|&i| i < self.profiles.len())).or((!self.profiles.is_empty()).then_some(0));
+    }
+
+    /// The profiles as the PROFILES page lists them: each under its base, indented. (index, depth)
+    pub(super) fn tree_order(&self) -> Vec<(usize, usize)> {
+        fn walk(ps: &[Stored], at: usize, depth: usize, out: &mut Vec<(usize, usize)>, seen: &mut Vec<usize>) {
+            if seen.contains(&at) || depth > 8 {
+                return;
+            }
+            seen.push(at);
+            out.push((at, depth));
+            for (j, c) in ps.iter().enumerate() {
+                if c.base.is_some() && c.profile.base.as_deref().is_some_and(|b| b.eq_ignore_ascii_case(&ps[at].profile.name)) {
+                    walk(ps, j, depth + 1, out, seen);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        let mut seen = Vec::new();
+        for (i, s) in self.profiles.iter().enumerate() {
+            if s.base.is_none() {
+                walk(&self.profiles, i, 0, &mut out, &mut seen);
+            }
+        }
+        for i in 0..self.profiles.len() {
+            if !seen.contains(&i) {
+                out.push((i, 0));
+            }
+        }
+        out
+    }
+
+    /// The indexes of the profile `i` and of every one derived from it, however far.
+    pub(super) fn with_descendants(&self, i: usize) -> Vec<usize> {
+        let mut out = vec![i];
+        let mut k = 0;
+        while k < out.len() {
+            let name = self.profiles[out[k]].profile.name.clone();
+            for (j, c) in self.profiles.iter().enumerate() {
+                if !out.contains(&j) && c.profile.base.as_deref().is_some_and(|b| b.eq_ignore_ascii_case(&name)) {
+                    out.push(j);
+                }
+            }
+            k += 1;
+        }
+        out
     }
 
     fn setting(&self, key: &str) -> Option<String> {

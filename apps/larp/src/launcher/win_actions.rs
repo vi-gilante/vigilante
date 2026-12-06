@@ -212,6 +212,24 @@ pub(super) fn click(hwnd: HWND, a: Action) {
                 });
             }
         }
+        Action::ResetRow(g, i) => {
+            with_ui(|ui| {
+                let Some(sel) = ui.sel else { return };
+                let item = ui.groups[g].items[i];
+                let Some(base) = ui.profiles[sel].base.clone() else { return };
+                item.reset_to(&mut ui.profiles[sel].profile, &base);
+                ui.save_current();
+            });
+        }
+        Action::OverrideFilter => {
+            with_ui(|ui| {
+                ui.only_over = !ui.only_over;
+                ui.scroll.iter_mut().for_each(|s| *s = 0);
+            });
+        }
+        Action::ProfDerive => derive_profile(hwnd),
+        Action::ProfRebase => rebase_profile(hwnd, a),
+        Action::ProfStandalone => standalone_profile(),
         Action::New => new_profile(hwnd),
         Action::Rename => rename_profile(hwnd),
         Action::Duplicate => duplicate_profile(),
@@ -243,6 +261,69 @@ fn new_profile(hwnd: HWND) {
             ui.say(&format!("Made profile \"{n}\""), true);
         }
         Err(e) => ui.say(&format!("Not made: {e}"), false),
+    });
+}
+
+/// A profile whose values follow the selected one: it starts with every value inherited.
+fn derive_profile(hwnd: HWND) {
+    let Some(Some((cur, suggest))) = with_ui(|ui| ui.current().cloned().map(|c| (ui.store.free_name(&format!("{} custom", c.profile.name)), c)).map(|(n, c)| (c, n))) else { return };
+    let Some(name) = ask(hwnd, "New profile from this one", &format!("Name of the new profile. It starts as {} and follows it: only what you change is its own.", cur.profile.name), &suggest, false) else { return };
+    with_ui(|ui| match ui.store.derive(&cur, &name) {
+        Ok(s) => {
+            let n = s.profile.name.clone();
+            ui.reload(Some(&n));
+            ui.say(&format!("Made \"{n}\", based on \"{}\"", cur.profile.name), true);
+        }
+        Err(e) => ui.say(&format!("Not made: {e}"), false),
+    });
+}
+
+/// Another base for the selected profile (or none): the values it has now stay, what it overrides changes.
+fn rebase_profile(hwnd: HWND, a: Action) {
+    let Some(Some((r, cur, names, cur_at, ids))) = with_ui(|ui| {
+        let sel = ui.sel?;
+        let skip = ui.with_descendants(sel);
+        let mut names = vec!["(none: a profile of its own)".to_owned()];
+        let mut ids = vec![None];
+        for (i, s) in ui.profiles.iter().enumerate() {
+            if !skip.contains(&i) {
+                names.push(s.profile.name.clone());
+                ids.push(Some(i));
+            }
+        }
+        let cur_base = ui.profiles[sel].profile.base.clone().unwrap_or_default();
+        let at = ids.iter().position(|i| i.is_some_and(|i| ui.profiles[i].profile.name.eq_ignore_ascii_case(&cur_base))).unwrap_or(0);
+        Some((rect_of(ui, a), ui.profiles[sel].clone(), names, at, ids))
+    }) else {
+        return;
+    };
+    let Some(n) = popup(hwnd, r, &names, Some(cur_at)) else { return };
+    with_ui(|ui| {
+        let base = ids[n].map(|i| ui.profiles[i].profile.name.clone());
+        match ui.store.rebase(&cur, base.as_deref()) {
+            Ok(()) => {
+                ui.reload(Some(&cur.profile.name));
+                match base {
+                    Some(b) => ui.say(&format!("\"{}\" is now based on \"{b}\": its values are unchanged, what differs from \"{b}\" is its own", cur.profile.name), true),
+                    None => ui.say(&format!("\"{}\" has no base now: all its values are its own", cur.profile.name), true),
+                }
+            }
+            Err(e) => ui.say(&format!("Not changed: {e}"), false),
+        }
+    });
+}
+
+/// The selected profile keeps its values and stops following its base.
+fn standalone_profile() {
+    with_ui(|ui| {
+        let Some(cur) = ui.current().cloned() else { return };
+        match ui.store.rebase(&cur, None) {
+            Ok(()) => {
+                ui.reload(Some(&cur.profile.name));
+                ui.say(&format!("\"{}\" is a profile of its own now", cur.profile.name), true);
+            }
+            Err(e) => ui.say(&format!("Not changed: {e}"), false),
+        }
     });
 }
 
@@ -283,7 +364,7 @@ fn pick_file(hwnd: HWND, save: bool, filter: &str, name: &str) -> Option<std::pa
 fn export_profile(hwnd: HWND) {
     let Some(Some(cur)) = with_ui(|ui| ui.current().cloned()) else { return };
     let Some(to) = pick_file(hwnd, true, "VIgilante profile *.ini", &format!("{}.ini", super::super::profile::file_stem(&cur.profile.name))) else { return };
-    with_ui(|ui| match std::fs::write(&to, cur.profile.to_text()) {
+    with_ui(|ui| match std::fs::write(&to, cur.profile.flat_text()) {
         Ok(()) => ui.say(&format!("Exported to {}", to.display()), true),
         Err(e) => ui.say(&format!("Not exported: {e}"), false),
     });

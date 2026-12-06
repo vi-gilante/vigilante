@@ -67,18 +67,42 @@ pub(super) fn page_settings(g: &mut G, ui: &mut Ui) {
     let items = ui.groups[gi].items.clone();
     let (cx, cwid) = (300, W - 28 - 300);
     g.line(g.r(cx, 66, 520, 36), g.f.title, ui.groups[gi].name, theme::ACCENT_FROM, 0);
-    g.line(g.r(cx + cwid - 200, 66, 200, 36), g.f.small, &format!("{} options", items.len()), theme::DIM, DT_RIGHT);
+    match ui.current() {
+        Some(s) if s.base.is_some() => {
+            // The strip: where the values come from, and the filter.
+            let (p, b) = (&s.profile, s.base.as_ref().expect("checked"));
+            let count = p.overrides_vs(b);
+            let name = s.profile.base.clone().unwrap_or_default();
+            let (on, a) = (ui.only_over, Action::OverrideFilter);
+            let pill = g.r(cx + cwid - 118, 70, 118, 28);
+            g.round(pill, 8, Some(if on { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if on || g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
+            g.line(pill, g.f.small, &if on { format!("Overrides ({count})") } else { format!("All options ({})", items.len()) }, if on { theme::ACCENT_FROM } else { theme::TEXT }, DT_CENTER);
+            g.hit(pill, a);
+            g.line(g.r(cx + 300, 74, cwid - 300 - 128, 22), g.f.small, &format!("Based on {name} \u{b7} {count} override{}", if count == 1 { "" } else { "s" }), theme::ACCENT_FROM, DT_RIGHT | DT_END_ELLIPSIS);
+        }
+        Some(s) if s.profile.base.is_some() => {
+            let name = s.profile.base.clone().unwrap_or_default();
+            g.line(g.r(cx + 300, 74, cwid - 300, 22), g.f.small, &format!("Base \"{name}\" not found: its last values are kept"), theme::LATER, DT_RIGHT | DT_END_ELLIPSIS);
+        }
+        _ => g.line(g.r(cx + cwid - 200, 66, 200, 36), g.f.small, &format!("{} options", items.len()), theme::DIM, DT_RIGHT),
+    }
     let (ry, rh) = (110, H - FOOT - 110 - 96);
     let extra = ui.groups[gi].name == "Game & Cache";
-    let total = items.len() as i32 * ROW_H + if extra { HEAP_H } else { 0 };
+    // A derived profile: what it overrides, or every option.
+    let pair = ui.current().and_then(|s| s.base.as_ref().map(|b| (s.profile.clone(), b.clone())));
+    let only = ui.only_over && pair.is_some();
+    let visible: Vec<usize> = (0..items.len()).filter(|&i| !only || pair.as_ref().is_some_and(|(p, b)| items[i].differs(p, b))).collect();
+    let total = visible.len() as i32 * ROW_H + if extra { HEAP_H } else { 0 };
     let max = (total - rh).max(0);
     ui.scroll[gi] = ui.scroll[gi].clamp(0, max);
     let off = ui.scroll[gi];
     let area = g.r(cx, ry, cwid, rh);
     let profile = ui.current().map(|s| s.profile.clone());
+    let base = ui.current().and_then(|s| s.base.clone());
     let rgn = g.clip(area);
-    for (i, item) in items.iter().enumerate() {
-        let y = ry + i as i32 * ROW_H - off + if extra { HEAP_H } else { 0 };
+    for (n, &i) in visible.iter().enumerate() {
+        let item = &items[i];
+        let y = ry + n as i32 * ROW_H - off + if extra { HEAP_H } else { 0 };
         if y + ROW_H < ry || y > ry + rh {
             continue;
         }
@@ -88,10 +112,25 @@ pub(super) fn page_settings(g: &mut G, ui: &mut Ui) {
             g.round(row, 8, Some((24, 18, 40)), None);
         }
         g.fill(RECT { top: row.bottom - 1, ..row }, theme::RULE);
-        g.line(g.r(cx + 14, y + 12, cwid - 330, 24), g.f.bold, item.label(), theme::MARK, 0);
-        g.line(g.r(cx + 14, y + 38, cwid - 330, 22), g.f.small, item.about(), theme::DIM, 0);
+        let label_w = if base.is_some() { cwid - 500 } else { cwid - 330 };
+        g.line(g.r(cx + 14, y + 12, label_w, 24), g.f.bold, item.label(), theme::MARK, 0);
+        g.line(g.r(cx + 14, y + 38, label_w, 22), g.f.small, item.about(), theme::DIM, DT_END_ELLIPSIS);
         if let Some(p) = &profile {
             control(g, *item, p, (gi, i), y, cx + cwid - 30, area);
+            if let Some(b) = &base {
+                // Where this value comes from: the base, or an override that can go back to it.
+                let right = cx + cwid - 30 - if item.switch().is_some() { 150 } else { 230 } - 14;
+                if item.differs(p, b) {
+                    let a = Action::ResetRow(gi, i);
+                    let chip = g.r(right - 112, y + 10, 112, 24);
+                    g.round(chip, 8, Some(theme::SELECTED_BAND), Some(if g.hovered(a) { (255, 255, 255) } else { theme::ACCENT_FROM }));
+                    g.line(chip, g.f.small, "override \u{21ba}", theme::ACCENT_FROM, DT_CENTER);
+                    g.hit(RECT { top: chip.top.max(area.top), bottom: chip.bottom.min(area.bottom), ..chip }, a);
+                    g.line(g.r(right - 190, y + 38, 190, 20), g.f.small, &format!("base: {}", item.shown(b)), theme::DIM, DT_RIGHT | DT_END_ELLIPSIS);
+                } else {
+                    g.line(g.r(right - 190, y + 24, 190, 20), g.f.small, "from base", theme::DIM, DT_RIGHT);
+                }
+            }
         }
     }
     if extra {

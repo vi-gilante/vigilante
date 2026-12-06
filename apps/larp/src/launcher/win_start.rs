@@ -211,6 +211,7 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             paths: super::super::paths(),
             installing: None,
             launch_after: false,
+            only_over: false,
             escroll: 0,
             efilter: String::new(),
             eonly: false,

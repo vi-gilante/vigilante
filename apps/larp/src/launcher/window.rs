@@ -164,6 +164,13 @@ enum Action {
     Seg(usize, usize, bool),
     Bindings(usize, usize),
     ProfSel(usize),
+    /// Settings page: put one option back to the base's value; show only the overrides.
+    ResetRow(usize, usize),
+    OverrideFilter,
+    /// Profiles page: a profile derived from the selected one; another base for it; no base.
+    ProfDerive,
+    ProfRebase,
+    ProfStandalone,
     New,
     Rename,
     Duplicate,

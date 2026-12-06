@@ -12,6 +12,11 @@
 //!   `menu_style.ini` beside `settings.ini`.
 //! * `[controls]`: mouse and key lines -> `controls.ini`.
 //!
+//! A profile can be **derived**: `base = <profile name>` in its `[profile]` section. Its file then holds only
+//! what it overrides; a key the base has and it does not is `key = @default` (back to the default). The
+//! launcher keeps every profile in memory as its *effective* values (the base chain applied), so the rest of the
+//! code never sees the difference; [`ProfileStore::save`] writes the overrides again.
+//!
 //! The file formats are the layer's own and are left as they are: this
 //! module only edits lines, keeping every comment and unknown key.
 
@@ -122,10 +127,15 @@ pub fn start(key: &str) -> Option<&'static Start> {
     STARTS.iter().find(|s| s.key == key)
 }
 
+/// What a derived profile's file holds for a key its base has and it has not: back to the default.
+pub const UNSET: &str = "@default";
+
 /// A named set of values.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Profile {
     pub name: String,
+    /// `base = <name>`: the profile this one is derived from (its values are the base's, but for what it overrides).
+    pub base: Option<String>,
     /// `default = 1` in the file: a profile that ships with the launcher. It is written again at every
     /// update and cannot be renamed or deleted; a copy of it (Duplicate) is not one.
     pub default: bool,
@@ -185,6 +195,9 @@ impl Profile {
         if self.default {
             out.push_str("default = 1\n");
         }
+        if let Some(base) = &self.base {
+            out.push_str(&format!("base = {}\n", one_line(base)));
+        }
         for (head, map) in [("settings", &self.settings), ("menu", &self.menu), ("controls", &self.controls), ("env", &self.env)] {
             out.push_str(&format!("\n[{head}]\n"));
             for (k, v) in map {
@@ -215,6 +228,7 @@ impl Profile {
             }
             match section.as_str() {
                 "profile" if k == "name" => p.name = v.to_owned(),
+                "profile" if k == "base" && !v.is_empty() => p.base = Some(v.to_owned()),
                 "profile" if k == "default" => p.default = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"),
                 "settings" if !v.is_empty() => {
                     p.settings.insert(k.to_owned(), v.to_owned());
@@ -241,6 +255,32 @@ impl Profile {
         p
     }
 
+    /// The profile as a standalone file: no base, every value.
+    pub fn flat_text(&self) -> String {
+        Profile { base: None, ..self.clone() }.to_text()
+    }
+
+    /// How many keys of this profile (effective values) differ from `base`'s: what it overrides.
+    pub fn overrides_vs(&self, base: &Profile) -> usize {
+        diff_maps(&self.settings, &base.settings).len()
+            + diff_maps(&self.menu, &base.menu).len()
+            + diff_maps(&self.controls, &base.controls).len()
+            + diff_maps(&self.env, &base.env).len()
+    }
+
+    /// This profile as its file holds it when derived from `base` (both effective): the overrides only.
+    pub fn raw_against(&self, base: &Profile) -> Profile {
+        Profile {
+            name: self.name.clone(),
+            default: false,
+            base: self.base.clone(),
+            settings: diff_maps(&self.settings, &base.settings),
+            menu: diff_maps(&self.menu, &base.menu),
+            controls: diff_maps(&self.controls, &base.controls),
+            env: diff_maps(&self.env, &base.env),
+        }
+    }
+
     /// Takes the values the live files have now (a new profile starting
     /// from what the title runs with today). Only keys the launcher knows
     /// in `settings.ini` and the menu file; every line of `controls.ini`.
@@ -264,6 +304,63 @@ impl Profile {
         }
         p
     }
+}
+
+/// The keys of `own` that differ from `base`, and `UNSET` for those only `base` has.
+fn diff_maps(own: &BTreeMap<String, String>, base: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    for (k, v) in own {
+        if base.get(k) != Some(v) {
+            out.insert(k.clone(), v.clone());
+        }
+    }
+    for k in base.keys() {
+        if !own.contains_key(k) {
+            out.insert(k.clone(), UNSET.to_owned());
+        }
+    }
+    out
+}
+
+/// `raw`'s maps laid over `under`'s: `UNSET` takes a key out.
+fn overlay(under: &BTreeMap<String, String>, raw: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut out = under.clone();
+    for (k, v) in raw {
+        if v == UNSET {
+            out.remove(k);
+        } else {
+            out.insert(k.clone(), v.clone());
+        }
+    }
+    out
+}
+
+/// The effective profile of `raw` (as its file holds it) among all the raw profiles, and its base's effective
+/// profile when it has one that exists. `seen` holds the names being resolved: a base that leads back to one is
+/// treated as missing, so a cycle ends.
+fn resolve(raw: &Profile, all: &[Profile], seen: &mut Vec<String>) -> (Profile, Option<Profile>) {
+    let flat = |p: &Profile| Profile { settings: overlay(&BTreeMap::new(), &p.settings), menu: overlay(&BTreeMap::new(), &p.menu), controls: overlay(&BTreeMap::new(), &p.controls), env: overlay(&BTreeMap::new(), &p.env), ..p.clone() };
+    let Some(base_name) = raw.base.clone() else { return (flat(raw), None) };
+    seen.push(raw.name.to_lowercase());
+    let base = (seen.len() < 12 && !seen.contains(&base_name.to_lowercase())).then(|| all.iter().find(|p| p.name.eq_ignore_ascii_case(&base_name))).flatten();
+    let out = match base {
+        Some(b) => {
+            let (base_eff, _) = resolve(b, all, seen);
+            let eff = Profile {
+                name: raw.name.clone(),
+                default: raw.default,
+                base: raw.base.clone(),
+                settings: overlay(&base_eff.settings, &raw.settings),
+                menu: overlay(&base_eff.menu, &raw.menu),
+                controls: overlay(&base_eff.controls, &raw.controls),
+                env: overlay(&base_eff.env, &raw.env),
+            };
+            (eff, Some(base_eff))
+        }
+        None => (flat(raw), None),
+    };
+    seen.pop();
+    out
 }
 
 /// Whether a profile's text has a `LARP_X` key in its `[env]` section.
@@ -467,8 +564,11 @@ pub struct ProfileStore {
 /// One profile and its file.
 #[derive(Clone, Debug)]
 pub struct Stored {
+    /// The effective values (a derived profile's base applied).
     pub profile: Profile,
     pub path: PathBuf,
+    /// For a derived profile whose base exists: the base's effective values.
+    pub base: Option<Profile>,
 }
 
 impl ProfileStore {
@@ -479,6 +579,21 @@ impl ProfileStore {
     /// Every `*.ini` profile of the directory except `launcher.ini`, by
     /// name (case-insensitive).
     pub fn list(&self) -> Vec<Stored> {
+        let raw = self.list_raw();
+        let all: Vec<Profile> = raw.iter().map(|s| s.profile.clone()).collect();
+        let mut out: Vec<Stored> = raw
+            .into_iter()
+            .map(|s| {
+                let (profile, base) = resolve(&s.profile, &all, &mut Vec::new());
+                Stored { profile, path: s.path, base }
+            })
+            .collect();
+        out.sort_by_key(|s| s.profile.name.to_lowercase());
+        out
+    }
+
+    /// The profiles as their files hold them (the overrides of a derived one).
+    fn list_raw(&self) -> Vec<Stored> {
         let mut out = Vec::new();
         let Ok(rd) = std::fs::read_dir(&self.dir) else { return out };
         for e in rd.flatten() {
@@ -489,11 +604,20 @@ impl ProfileStore {
                 continue;
             }
             if let Ok(text) = std::fs::read_to_string(&path) {
-                out.push(Stored { profile: Profile::from_text(&text, &stem), path });
+                out.push(Stored { profile: Profile::from_text(&text, &stem), path, base: None });
             }
         }
-        out.sort_by_key(|s| s.profile.name.to_lowercase());
         out
+    }
+
+    /// `name`'s effective profile, with `own` kept out of its chain (a profile cannot lead back to itself).
+    fn effective(&self, name: &str, own: &str) -> Option<Profile> {
+        let raw: Vec<Profile> = self.list_raw().into_iter().map(|s| s.profile).collect();
+        if name.eq_ignore_ascii_case(own) {
+            return None;
+        }
+        let b = raw.iter().find(|p| p.name.eq_ignore_ascii_case(name))?;
+        Some(resolve(b, &raw, &mut vec![own.to_lowercase()]).0)
     }
 
     fn taken(&self, name: &str, except: Option<&Path>) -> bool {
@@ -535,7 +659,7 @@ impl ProfileStore {
             let Ok(text) = std::fs::read_to_string(&path) else { continue };
             let fallback = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             let profile = Profile::from_text(&text, &fallback);
-            if self.save(&path, &profile).is_ok() {
+            if self.save_raw(&path, &profile).is_ok() {
                 changed += 1;
             }
         }
@@ -582,10 +706,26 @@ impl ProfileStore {
 
     /// Writes `profile` to its file (through a new file put in place), the
     /// directory made first.
+    ///
+    /// `profile` holds effective values. One with a base that exists is written as its overrides; with a
+    /// base that does not (deleted, or leading back to itself) as it stands, so nothing it has is lost.
     pub fn save(&self, path: &Path, profile: &Profile) -> io::Result<()> {
+        let text = match profile.base.as_deref().and_then(|b| self.effective(b, &profile.name)) {
+            Some(base) => profile.raw_against(&base).to_text(),
+            None => profile.to_text(),
+        };
+        self.write_text(path, &text)
+    }
+
+    /// Writes `profile` exactly as it is (already the overrides of a derived one).
+    fn save_raw(&self, path: &Path, profile: &Profile) -> io::Result<()> {
+        self.write_text(path, &profile.to_text())
+    }
+
+    fn write_text(&self, path: &Path, text: &str) -> io::Result<()> {
         std::fs::create_dir_all(&self.dir)?;
         let tmp = path.with_extension("ini.new");
-        std::fs::write(&tmp, profile.to_text())?;
+        std::fs::write(&tmp, text)?;
         std::fs::rename(&tmp, path)
     }
 
@@ -603,13 +743,28 @@ impl ProfileStore {
         let path = self.path_for(name);
         let profile = Profile { name: name.to_owned(), ..profile };
         self.save(&path, &profile)?;
-        Ok(Stored { profile, path })
+        let base = profile.base.as_deref().and_then(|b| self.effective(b, &profile.name));
+        Ok(Stored { profile, path, base })
+    }
+
+    /// A new profile derived from `from`: its effective values, every one inherited.
+    pub fn derive(&self, from: &Stored, name: &str) -> io::Result<Stored> {
+        self.create(Profile { name: name.to_owned(), default: false, base: Some(from.profile.name.clone()), ..from.profile.clone() })
     }
 
     /// A profile read from exported text, kept under a free name (the file's own name, or
     /// `fallback`, with a number added if taken). Text with nothing of a profile in it is refused.
     pub fn import_text(&self, text: &str, fallback: &str) -> io::Result<Stored> {
         let mut profile = Profile::from_text(text, fallback);
+        // A file with a base: its values are overrides. With the base here they become effective values (and are
+        // written as overrides again); without it the profile is kept as it stands, standalone.
+        if let Some(base) = profile.base.clone() {
+            let all: Vec<Profile> = self.list_raw().into_iter().map(|s| s.profile).collect();
+            profile = resolve(&profile, &all, &mut Vec::new()).0;
+            if !all.iter().any(|p| p.name.eq_ignore_ascii_case(&base)) {
+                profile.base = None;
+            }
+        }
         if profile.settings.is_empty() && profile.menu.is_empty() && profile.controls.is_empty() && profile.env.is_empty() && !text.contains("[profile]") {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "that file is not a VIgilante profile"));
         }
@@ -642,20 +797,38 @@ impl ProfileStore {
         if !same_file {
             let _ = std::fs::remove_file(&from.path);
         }
-        Ok(Stored { profile, path })
+        // The profiles derived from it follow the new name.
+        for child in self.list_raw() {
+            if child.profile.base.as_deref().is_some_and(|b| b.eq_ignore_ascii_case(&from.profile.name)) {
+                let _ = self.save_raw(&child.path, &Profile { base: Some(to.to_owned()), ..child.profile.clone() });
+            }
+        }
+        let base = profile.base.as_deref().and_then(|b| self.effective(b, &profile.name));
+        Ok(Stored { profile, path, base })
     }
 
     /// A copy under a free name (`<name> copy`, `<name> copy 2`, ...).
     pub fn duplicate(&self, from: &Stored) -> io::Result<Stored> {
         let name = self.free_name(&format!("{} copy", from.profile.name));
-        self.create(Profile { name, default: false, ..from.profile.clone() })
+        self.create(Profile { name, default: false, base: None, ..from.profile.clone() })
     }
 
     pub fn delete(&self, from: &Stored) -> io::Result<()> {
         if from.profile.default {
             return Err(io::Error::new(io::ErrorKind::PermissionDenied, "a Default profile cannot be deleted"));
         }
+        // What derives from it keeps its values, standalone.
+        for child in self.list() {
+            if child.profile.base.as_deref().is_some_and(|b| b.eq_ignore_ascii_case(&from.profile.name)) {
+                let _ = self.save_raw(&child.path, &Profile { base: None, ..child.profile.clone() });
+            }
+        }
         std::fs::remove_file(&from.path)
+    }
+
+    /// `profile` (effective values) under another base, or none: the values stay, what is overridden changes.
+    pub fn rebase(&self, from: &Stored, base: Option<&str>) -> io::Result<()> {
+        self.save(&from.path, &Profile { base: base.map(str::to_owned), ..from.profile.clone() })
     }
 }
 
@@ -943,6 +1116,137 @@ foo = 1
         last.save(&dir).unwrap();
         assert_eq!(Last::load(&dir), last);
         assert_eq!(store.list().len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod derived_tests {
+    use super::*;
+
+    fn temp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("larp-launcher-derived-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    fn base_profile(store: &ProfileStore) -> Stored {
+        let mut p = Profile::new("Base");
+        p.settings.insert("frame_rate".into(), "60".into());
+        p.settings.insert("upscaler".into(), "dlss".into());
+        p.env.insert("VIGILANTE_PACE".into(), "1".into());
+        store.create(p).unwrap()
+    }
+
+    #[test]
+    fn a_derived_file_holds_only_its_overrides() {
+        let dir = temp("file");
+        let store = ProfileStore::new(&dir);
+        let base = base_profile(&store);
+        let mut d = store.derive(&base, "Child").unwrap();
+        let text = std::fs::read_to_string(&d.path).unwrap();
+        assert!(text.contains("base = Base") && !text.contains("frame_rate"), "{text}");
+        d.profile.settings.insert("frame_rate".into(), "30".into());
+        d.profile.settings.remove("upscaler");
+        d.profile.env.insert("VIGILANTE_SCREEN_EARLY".into(), "1".into());
+        store.save(&d.path, &d.profile).unwrap();
+        let text = std::fs::read_to_string(&d.path).unwrap();
+        assert!(text.contains("frame_rate = 30") && text.contains("upscaler = @default") && text.contains("VIGILANTE_SCREEN_EARLY = 1"), "{text}");
+        assert!(!text.contains("VIGILANTE_PACE"), "inherited keys are not written: {text}");
+        let again = store.list().into_iter().find(|s| s.profile.name == "Child").unwrap();
+        assert_eq!(again.profile.settings.get("frame_rate").map(String::as_str), Some("30"));
+        assert!(!again.profile.settings.contains_key("upscaler"));
+        assert_eq!(again.profile.env.get("VIGILANTE_PACE").map(String::as_str), Some("1"));
+        assert_eq!(again.profile.overrides_vs(again.base.as_ref().unwrap()), 3);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_change_of_the_base_reaches_the_child_but_not_what_it_overrides() {
+        let dir = temp("follow");
+        let store = ProfileStore::new(&dir);
+        let base = base_profile(&store);
+        let mut d = store.derive(&base, "Child").unwrap();
+        d.profile.settings.insert("frame_rate".into(), "30".into());
+        store.save(&d.path, &d.profile).unwrap();
+        let mut b = base.profile.clone();
+        b.settings.insert("upscaler".into(), "fsr".into());
+        b.settings.insert("frame_rate".into(), "90".into());
+        store.save(&base.path, &b).unwrap();
+        let child = store.list().into_iter().find(|s| s.profile.name == "Child").unwrap();
+        assert_eq!(child.profile.settings.get("upscaler").map(String::as_str), Some("fsr"), "inherited value follows the base");
+        assert_eq!(child.profile.settings.get("frame_rate").map(String::as_str), Some("30"), "the override stays");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_override_equal_to_the_base_is_not_kept() {
+        let dir = temp("equal");
+        let store = ProfileStore::new(&dir);
+        let base = base_profile(&store);
+        let mut d = store.derive(&base, "Child").unwrap();
+        d.profile.settings.insert("frame_rate".into(), "30".into());
+        store.save(&d.path, &d.profile).unwrap();
+        d.profile.settings.insert("frame_rate".into(), "60".into());
+        store.save(&d.path, &d.profile).unwrap();
+        assert!(!std::fs::read_to_string(&d.path).unwrap().contains("frame_rate"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn renaming_the_base_moves_its_children_and_deleting_it_keeps_their_values() {
+        let dir = temp("rename");
+        let store = ProfileStore::new(&dir);
+        let base = base_profile(&store);
+        store.derive(&base, "Child").unwrap();
+        let renamed = store.rename(&base, "Root").unwrap();
+        let child = store.list().into_iter().find(|s| s.profile.name == "Child").unwrap();
+        assert_eq!(child.profile.base.as_deref(), Some("Root"));
+        assert_eq!(child.profile.settings.get("frame_rate").map(String::as_str), Some("60"));
+        store.delete(&renamed).unwrap();
+        let child = store.list().into_iter().find(|s| s.profile.name == "Child").unwrap();
+        assert!(child.profile.base.is_none() && child.base.is_none());
+        assert_eq!(child.profile.settings.get("frame_rate").map(String::as_str), Some("60"), "its values stay");
+        let text = std::fs::read_to_string(&child.path).unwrap();
+        assert!(!text.contains("base ="), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_missing_base_or_a_cycle_loses_nothing() {
+        let dir = temp("cycle");
+        let store = ProfileStore::new(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.ini"), "[profile]\nname = A\nbase = B\n[settings]\nframe_rate = 30\n").unwrap();
+        std::fs::write(dir.join("b.ini"), "[profile]\nname = B\nbase = A\n[settings]\nupscaler = dlss\n").unwrap();
+        std::fs::write(dir.join("c.ini"), "[profile]\nname = C\nbase = Gone\n[settings]\nframe_rate = 45\n").unwrap();
+        let list = store.list();
+        assert_eq!(list.len(), 3);
+        let c = list.iter().find(|s| s.profile.name == "C").unwrap();
+        assert!(c.base.is_none() && c.profile.settings.get("frame_rate").map(String::as_str) == Some("45"));
+        store.save(&c.path, &c.profile).unwrap();
+        assert!(std::fs::read_to_string(&c.path).unwrap().contains("frame_rate = 45"), "saved as it stood: the base is not here to diff against");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rebasing_keeps_the_effective_values() {
+        let dir = temp("rebase");
+        let store = ProfileStore::new(&dir);
+        let base = base_profile(&store);
+        let mut other = Profile::new("Other");
+        other.settings.insert("frame_rate".into(), "30".into());
+        let other = store.create(other).unwrap();
+        let child = store.derive(&base, "Child").unwrap();
+        store.rebase(&child, Some(&other.profile.name)).unwrap();
+        let c = store.list().into_iter().find(|s| s.profile.name == "Child").unwrap();
+        assert_eq!(c.profile.base.as_deref(), Some("Other"));
+        assert_eq!(c.profile.settings.get("frame_rate").map(String::as_str), Some("60"), "the value it had stays, now an override");
+        assert_eq!(c.profile.overrides_vs(c.base.as_ref().unwrap()), 3);
+        store.rebase(&c, None).unwrap();
+        let c = store.list().into_iter().find(|s| s.profile.name == "Child").unwrap();
+        assert!(c.profile.base.is_none() && c.profile.settings.len() == 2 && c.profile.env.len() == 1);
+        assert!(!c.profile.flat_text().contains("base ="));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
