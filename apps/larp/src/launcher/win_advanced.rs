@@ -74,12 +74,47 @@ pub(super) fn rows(ui: &Ui) -> Vec<Row> {
             }
         }
     }
-    let f = ui.efilter.to_lowercase();
+    // Every word typed must be in the name, the text or the group.
+    let words: Vec<String> = ui.efilter.to_lowercase().split_whitespace().map(str::to_owned).collect();
     all.retain(|r| {
-        (!ui.eonly || r.value.is_some())
-            && (f.is_empty() || r.name.to_lowercase().contains(&f) || r.about.to_lowercase().contains(&f) || r.group.to_lowercase().contains(&f))
+        let hay = format!("{} {} {}", r.name, r.about, r.group).to_lowercase();
+        (!ui.eonly || r.value.is_some()) && (ui.egroup.is_empty() || r.group == ui.egroup) && words.iter().all(|w| hay.contains(w.as_str()))
     });
     all
+}
+
+/// The groups of the list, in its order, and the one the profile adds its own to.
+pub(super) fn group_names(ui: &Ui) -> Vec<String> {
+    let mut v: Vec<String> = Vec::new();
+    for e in ENV {
+        if !v.iter().any(|g| g == e.group) {
+            v.push(e.group.to_owned());
+        }
+    }
+    if ui.current().is_some_and(|s| s.profile.env.keys().any(|k| !ENV.iter().any(|e| e.name == k))) {
+        v.push("Added by you".to_owned());
+    }
+    v
+}
+
+pub(super) fn pick_group(hwnd: HWND) {
+    let Some((r, names, cur)) = with_ui(|ui| {
+        let r = ui.hits.iter().rev().find(|(_, x)| *x == Action::EnvGroup).map(|(r, _)| *r);
+        let names = group_names(ui);
+        let cur = if ui.egroup.is_empty() { 0 } else { names.iter().position(|n| *n == ui.egroup).map_or(0, |p| p + 1) };
+        (r, names, cur)
+    }) else {
+        return;
+    };
+    let Some(r) = r else { return };
+    let mut items = vec!["All groups".to_owned()];
+    items.extend(names.iter().cloned());
+    if let Some(n) = drop_down(hwnd, r, &items, Some(cur)) {
+        with_ui(|ui| {
+            ui.egroup = if n == 0 { String::new() } else { names[n - 1].clone() };
+            ui.escroll = 0;
+        });
+    }
 }
 
 pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
@@ -88,12 +123,30 @@ pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
     g.line(g.r(28, 66, 520, 36), g.f.title, "Environment variables", theme::ACCENT_FROM, 0);
     g.line(g.r(560, 70, W - 28 - 560, 28), g.f.small, &format!("{} shown of {} \u{b7} {} set in this profile", list.len(), total, set), theme::DIM, DT_RIGHT);
     // The tools: filter, only the set ones, add one of your own.
-    let filter = if ui.efilter.is_empty() { "Filter\u{2026}".to_owned() } else { format!("Filter: {}", ui.efilter) };
-    g.button(g.r(28, 108, 300, 36), &filter, Action::EnvFilter, false, true);
-    g.button(g.r(336, 108, 120, 36), "Clear", Action::EnvFilterClear, false, !ui.efilter.is_empty());
-    g.button(g.r(464, 108, 190, 36), if ui.eonly { "Only set: ON" } else { "Only set: OFF" }, Action::EnvOnlySet, ui.eonly, true);
-    g.button(g.r(662, 108, 190, 36), "Add variable\u{2026}", Action::EnvAdd, false, ui.current().is_some());
-    g.button(g.r(860, 108, W - 28 - 860, 36), "Clear all", Action::EnvClearAll, false, set > 0);
+    // The search box: type straight into it; the cross inside clears it.
+    let sr = g.r(28, 108, 420, 36);
+    let hot = g.hovered(Action::EnvFilter);
+    g.round(sr, 8, Some(theme::BACKGROUND), Some(if ui.efocus || hot { theme::ACCENT_FROM } else { theme::BORDER }));
+    g.hit(sr, Action::EnvFilter);
+    let inner = RECT { left: sr.left + g.s(14), right: sr.right - g.s(44), ..sr };
+    if ui.efilter.is_empty() && !ui.efocus {
+        g.line(inner, g.f.body, "Search variables\u{2026}  (words match name, text or group)", theme::DIM, DT_END_ELLIPSIS);
+    } else {
+        let shown = if ui.efocus { format!("{}|", ui.efilter) } else { ui.efilter.clone() };
+        g.line(inner, g.f.body, &shown, theme::MARK, DT_END_ELLIPSIS);
+    }
+    if !ui.efilter.is_empty() {
+        let x = g.r(28 + 420 - 34, 113, 26, 26);
+        let ca = Action::EnvFilterClear;
+        g.round(x, 13, Some(if g.hovered(ca) { theme::SELECTED_BAND } else { theme::TITLE_BAND }), None);
+        g.line(x, g.f.bold, "\u{d7}", theme::MARK, DT_CENTER);
+        g.hit(x, ca);
+    }
+    let group = if ui.egroup.is_empty() { "Group: all \u{25be}".to_owned() } else { format!("{} \u{25be}", ui.egroup) };
+    g.button(g.r(456, 108, 220, 36), &group, Action::EnvGroup, !ui.egroup.is_empty(), true);
+    g.button(g.r(684, 108, 150, 36), if ui.eonly { "Only set: ON" } else { "Only set: OFF" }, Action::EnvOnlySet, ui.eonly, true);
+    g.button(g.r(842, 108, 130, 36), "Add\u{2026}", Action::EnvAdd, false, ui.current().is_some());
+    g.button(g.r(980, 108, W - 28 - 980, 36), "Clear all", Action::EnvClearAll, false, set > 0);
     let (ry, rh, row_h) = (156, H - FOOT - 156 - 12, 60);
     let max = (list.len() as i32 * row_h - rh).max(0);
     ui.escroll = ui.escroll.clamp(0, max);
@@ -240,16 +293,6 @@ pub(super) fn add_row(hwnd: HWND) {
         None => {
             with_ui(|ui| ui.say("Not a variable: write LARP_NAME or LARP_NAME=value", false));
         }
-    }
-}
-
-pub(super) fn filter(hwnd: HWND) {
-    let now = with_ui(|ui| ui.efilter.clone()).unwrap_or_default();
-    if let Some(text) = ask(hwnd, "Filter", "Show the variables whose name, group or text has:", &now, false) {
-        with_ui(|ui| {
-            ui.efilter = text;
-            ui.escroll = 0;
-        });
     }
 }
 

@@ -178,6 +178,8 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             escroll: 0,
             efilter: String::new(),
             eonly: false,
+            efocus: false,
+            egroup: String::new(),
             keep: super::super::keep_open(),
             lib: Vec::new(),
             save_sel: None,
@@ -212,6 +214,8 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             start_read(main, None);
         }
         ShowWindow(main, SW_SHOW);
+        // Look for a new version at every start (quietly: only a newer one is said).
+        super::wsetup::check_update_at_start(main);
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
             TranslateMessage(&msg);

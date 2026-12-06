@@ -50,6 +50,9 @@ pub(super) struct Ui {
     pub(super) escroll: i32,
     pub(super) efilter: String,
     pub(super) eonly: bool,
+    /// The search box has the keyboard, and the group the list is narrowed to (empty: all).
+    pub(super) efocus: bool,
+    pub(super) egroup: String,
     /// Keep the launcher open while the game runs (launcher-keep-open.txt).
     pub(super) keep: bool,
     /// The SAVES page: the library of archives, the chosen row, and the saves folder shown.

@@ -113,8 +113,35 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                 invalidate(hwnd);
                 0
             }
+            WM_CHAR => {
+                let c = w as u32;
+                let used = with_ui(|ui| {
+                    if !(ui.efocus && ui.page == Page::Advanced) {
+                        return false;
+                    }
+                    match c {
+                        8 => {
+                            ui.efilter.pop();
+                        }
+                        27 | 13 => ui.efocus = false,
+                        _ if c >= 32 && c != 127 => {
+                            if let Some(ch) = char::from_u32(c) {
+                                ui.efilter.push(ch);
+                            }
+                        }
+                        _ => return false,
+                    }
+                    ui.escroll = 0;
+                    true
+                });
+                if used == Some(true) {
+                    invalidate(hwnd);
+                }
+                0
+            }
             WM_LBUTTONDOWN => {
                 let (x, y) = xy(l);
+                with_ui(|ui| ui.efocus = false);
                 if let Some(Some(a)) = with_ui(|ui| top_hit(ui, x, y).0) {
                     click(hwnd, a);
                 }

@@ -32,7 +32,10 @@ fn apply_choice(ui: &mut Ui, g: usize, i: usize, n: usize) {
 pub(super) fn click(hwnd: HWND, a: Action) {
     match a {
         Action::Tab(p) => {
-            with_ui(|ui| ui.page = p);
+            with_ui(|ui| {
+                ui.page = p;
+                ui.efocus = false;
+            });
         }
         // SAFETY (both): our own window.
         Action::Minimize => unsafe {
@@ -148,13 +151,17 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         }
         Action::EnvRow(i) => edit_row(hwnd, i),
         Action::EnvClear(i) => clear_row(i),
-        Action::EnvFilter => filter(hwnd),
+        Action::EnvFilter => {
+            with_ui(|ui| ui.efocus = true);
+        }
         Action::EnvFilterClear => {
             with_ui(|ui| {
                 ui.efilter.clear();
                 ui.escroll = 0;
+                ui.efocus = true;
             });
         }
+        Action::EnvGroup => pick_group(hwnd),
         Action::EnvOnlySet => {
             with_ui(|ui| {
                 ui.eonly = !ui.eonly;

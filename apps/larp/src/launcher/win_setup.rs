@@ -67,6 +67,14 @@ enum Update {
 static UPDATE: Mutex<Option<Update>> = Mutex::new(None);
 
 /// UPDATE: asks the releases for the newest version, on a thread of its own.
+static QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The check made when the launcher opens: nothing is said unless a newer version is out.
+pub(super) fn check_update_at_start(hwnd: HWND) {
+    QUIET.store(true, Ordering::SeqCst);
+    check_update(hwnd);
+}
+
 pub(super) fn check_update(hwnd: HWND) {
     if with_ui(|ui| ui.installing.is_some()) != Some(false) {
         return;
@@ -82,18 +90,23 @@ pub(super) fn check_update(hwnd: HWND) {
 /// The update thread has something: ask before downloading, say what happened after.
 fn update_arrived(hwnd: HWND) -> bool {
     let Some(msg) = UPDATE.lock().unwrap_or_else(|e| e.into_inner()).take() else { return false };
+    let quiet = matches!(msg, Update::Latest(_)) && QUIET.swap(false, Ordering::SeqCst);
     let current = env!("CARGO_PKG_VERSION");
     match msg {
         Update::Latest(Err(e)) => {
             with_ui(|ui| {
                 ui.installing = None;
-                ui.say(&format!("No update check: {e}"), false);
+                if !quiet {
+                    ui.say(&format!("No update check: {e}"), false);
+                }
             });
         }
         Update::Latest(Ok(r)) if !update::newer(current, &r.tag) => {
             with_ui(|ui| {
                 ui.installing = None;
-                ui.say(&format!("VIgilante v{current} is the newest ({})", r.tag), true);
+                if !quiet {
+                    ui.say(&format!("VIgilante v{current} is the newest ({})", r.tag), true);
+                }
             });
         }
         Update::Latest(Ok(r)) => {

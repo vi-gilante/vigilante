@@ -180,6 +180,7 @@ enum Action {
     EnvFilter,
     EnvFilterClear,
     EnvOnlySet,
+    EnvGroup,
     EnvAdd,
     EnvClearAll,
     /// The pre-warm box: start the game, or stop the compile and start it.

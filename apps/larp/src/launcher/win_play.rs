@@ -45,11 +45,19 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     }
 
     // About.
-    let about = format!("VIgilante v{} | a launcher for larp, the Xbox Series compatibility layer for Windows | GPL-3.0", env!("CARGO_PKG_VERSION"));
-    g.line(g.r(28, 598, W - 56 - 410, 24), g.f.small, &about, theme::DIM, 0);
+    let about = format!("VIgilante v{} \u{b7} GPL-3.0", env!("CARGO_PKG_VERSION"));
+    g.line(g.r(28, 586, 300, 24), g.f.small, &about, theme::DIM, 0);
+    let up = g.r(28, 610, 190, 24);
+    let busy = ui.installing.is_some();
+    let uh = g.hovered(Action::UpdateCheck) && !busy;
+    g.round(up, 12, Some(if uh { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if uh { theme::ACCENT_FROM } else { theme::BORDER }));
+    g.line(up, g.f.small, if busy { "Checking\u{2026}" } else { "Check for updates" }, theme::MARK, DT_CENTER);
+    if !busy {
+        g.hit(up, Action::UpdateCheck);
+    }
     // Skip the launcher next time.
     let check = |g: &mut G, y: i32, on: bool, a: Action, words: &str| {
-        let sk = g.r(W - 28 - 400, y, 400, 22);
+        let sk = g.r(W - 28 - 400, y, 400, 24);
         let box_ = RECT { right: sk.left + g.s(18), top: sk.top + g.s(2), bottom: sk.top + g.s(20), ..sk };
         g.round(box_, 4, Some(theme::BACKGROUND), Some(if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
         if on {
@@ -59,10 +67,10 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
         g.hit(sk, a);
     };
     let words = if ui.skip { "Skipped when the game starts \u{b7} larp.exe launcher opens it" } else { "Skip the launcher next time" };
-    check(g, 592, ui.skip, Action::SkipLauncher, words);
+    check(g, 584, ui.skip, Action::SkipLauncher, words);
     let keep = if ui.keep { "Stays open while the game runs \u{b7} live log here" } else { "Keep the launcher open while the game runs (live log)" };
-    check(g, 612, ui.keep, Action::KeepOpen, keep);
-    let (cy, ch, gap) = (470, 120, 12);
+    check(g, 610, ui.keep, Action::KeepOpen, keep);
+    let (cy, ch, gap) = (462, 112, 12);
     let cw = (W - 56 - gap * 4) / 5;
     let custom = ui.current().map_or(0, |s| s.profile.settings.len() + s.profile.menu.len() + s.profile.controls.len());
     let (console, mode) = ui.target_summary();
