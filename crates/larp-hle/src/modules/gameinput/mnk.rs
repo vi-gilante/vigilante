@@ -528,6 +528,7 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
             buttons |= RIGHT_SHOULDER;
         }
     }
+    super::mouse::set_aiming(left_trigger > 0.3);
     // One line when LB (the weapon wheel's key) goes down or up and when the title shows or hides its wheel.
     static LB_WAS: AtomicBool = AtomicBool::new(false);
     static WHEEL_WAS: AtomicBool = AtomicBool::new(false);
@@ -652,6 +653,10 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
     // Without bindings.ini: the window goes on to the layer's own mouse and keyboard.
     if !enabled() {
         return None;
+    }
+    // The F1 settings overlay is open: its pointer takes the mouse messages (the title gets none).
+    if crate::settings::is_open() && crate::settings::mouse_message(hwnd, message, wparam, lparam) {
+        return Some(if message == wm::WM_SETCURSOR { 1 } else { 0 });
     }
     crate::mouselook::window_message(hwnd, message, lparam);
     // The title's menus and map: the cursor shows and is theirs.

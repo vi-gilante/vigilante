@@ -660,6 +660,11 @@ pub fn look_sensitivity() -> f32 {
     active_sensitivity()
 }
 
+/// Whether the aim trigger is held (the experimental mouse and keyboard reports it: `mnk`).
+pub(crate) fn set_aiming(on: bool) {
+    AIMING.store(on, Ordering::Relaxed);
+}
+
 /// The sensitivity now: the aim one while the aim trigger is held, else the normal one.
 fn active_sensitivity() -> f32 {
     let bits = if AIMING.load(Ordering::Relaxed) { &AIM_SENS_BITS } else { &SENS_BITS };

@@ -168,7 +168,8 @@ unsafe extern "C" fn look_returned(_rax: u64, slot: *mut u64) {
     }
     let _ = std::panic::catch_unwind(|| {
         let base = BASE.load(Ordering::Relaxed);
-        let sens = f32::from_bits(SENS_BITS.load(Ordering::Relaxed));
+        // The native look's radians per count, times the F1 menu's sensitivity (the aim one while RMB is held).
+        let sens = f32::from_bits(SENS_BITS.load(Ordering::Relaxed)) * crate::modules::gameinput::mouse::look_sensitivity();
         // SAFETY: `block` is the live `LookInputBlock` the look just filled;
         // the engine clock lies in the image's data.
         unsafe {
