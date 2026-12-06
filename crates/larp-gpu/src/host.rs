@@ -1965,6 +1965,8 @@ fn create() -> windows::core::Result<Host> {
         }
         let device = device.ok_or_else(windows::core::Error::empty)?;
         crate::tdr::log();
+        // Before anything is made with it (`LARP_MEM_OWNERS`).
+        crate::memhook::install(&device);
         #[cfg(feature = "aftermath")]
         crate::aftermath::initialize(&device);
         enhanced_barriers(&device)?;
