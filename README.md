@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 1.1.2 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 1.1.3 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -14,6 +14,7 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
 - **Launcher** with profiles (Play / Settings / Profiles pages), VIgilante art and Darner colours. It opens
   first, also when the game is started from AmericasLauncher. Opt out with `LARP_LAUNCHER=0` or a
   `launcher-off.txt` file in the VIgilante folder (the launcher has a switch for it).
+- **Saves page (1.1.3):** load a game save from the `saves-library` folder (copied from AmericasLauncher) or any `.zip`; what is there is copied to `saves-backups` first, and a backup can be restored. **Live log (1.1.3):** tick "Keep the launcher open while the game runs" on PLAY and the banner shows the game's log. **Updates (1.1.3):** the launcher looks for a newer version at every start and on PLAY. **ADVANCED (1.1.3):** type to search, and narrow by group.
 - **Setup page (standalone launcher):** a fourth tab, SETUP.
   - *Folders:* choose the VIgilante home, the shader cache and the saves folder (Browse, or Default to reset). The choices are
     kept in `launcher-paths.ini` beside `larp.exe` and become `LARP_CACHE_DIR`, `LARP_DATA_DIR` and the folder larp
@@ -97,11 +98,11 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (1.1.2, NVIDIA)
+## Install (1.1.3, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `larp.exe`.
-2. Download `VIgilante-1.1.2-nvidia.zip` from the
-   [1.1.2 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.1.2) and replace
+2. Download `VIgilante-1.1.3-nvidia.zip` from the
+   [1.1.3 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.1.3) and replace
    `Larp\bin\larp.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
 3. Run `larp.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
@@ -216,6 +217,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v1.1.3** — launcher only: SAVES page (load a save archive with a backup first; `saves-library/` credits AmericasLauncher), keep the launcher open with a live log, update check at every start and on PLAY, ADVANCED search box and group filter, drop-downs on the monitor the launcher is on, themed message boxes and file pickers. No shader recompile.
 - **v1.1.2** — input batch (#146 pad/KB+M ownership + short taps, #134 opt-in keyboard driving, #136 key-cap prompts in auto, #144 output-size HUD compositing), FG pacing judder fix (#186); AMD/Linux branches add PR #183 wide-heap (2M) lighting/water/facial replacement shaders (``bin\shader-replace\heap-2097152``) — use the UPDATE zip so the new shaders land too.
 - **v1.1.1 Hotfix** — wave64 stall-guard retry fixes the 3 refused lighting pipelines (`CS_CalcRasterClassificationListCounts`) broken since v1.0.10 on 32-lane hosts (NVIDIA + Linux/Proton), faster pipeline prewarm (only previously-used variants), Wine/Proton fixes (worker stack, sparse, guard), Streamline FG backend (opt-in `LARP_FG_BACKEND=streamline`), DittoSR upscaler/frame generator, device-removal diagnostics (`LARP_D3D12_DRED=1`, `LARP_BYTE_VIEWS=0`, `LARP_SHADER_REPLACE=0`). **Note:** shader-translator changes mean one full shader recompile on first launch after updating — after that the cache is reused.
 - **9-Language UI Localisation (`--lang` / `LARP_LANGUAGE` / `F1` Language Menu)** — English, Deutsch, Français, Español, Polski, Português (Brasil), Türkçe, 简体中文, and 繁體中文 with automatic OS language detection and Unicode/CJK overlay rendering (PR #13, #53, #48).
