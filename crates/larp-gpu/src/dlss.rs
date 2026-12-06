@@ -1167,7 +1167,9 @@ fn make_feature(
     };
     memory("right before the DLSS feature is made");
     // SAFETY: an open host list, a map of the core's and its out pointer.
+    let began = std::time::Instant::now();
     let result = unsafe { (ngx.create)(list, NGX_FEATURE_SUPER_SAMPLING, params, &mut handle) };
+    let create_ms = began.elapsed().as_millis() as u64;
     memory("right after the DLSS feature is made");
     if !succeeded(result) || handle.is_null() {
         // SAFETY: a map from `allocate`.
@@ -1182,6 +1184,7 @@ fn make_feature(
         perf_quality = quality,
         preset = preset_name(ngx.preset),
         flags = format_args!("{flags:#x}"),
+        create_ms,
         "DLSS: feature made"
     );
     Some(Feature { handle: handle as usize, params: params as usize, render, output, auto_exposure })

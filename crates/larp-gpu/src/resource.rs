@@ -2333,10 +2333,14 @@ fn host_texture(
         .then(|| crate::texahead::Key::new(&desc1, state, clear_value.as_ref(), &casts));
     let from_ahead = ahead.as_ref().and_then(crate::texahead::take);
     let was_ahead = from_ahead.is_some();
+    let started = std::time::Instant::now();
     let mut made = match from_ahead {
         Some(t) => Ok(Some(t)),
         None => make(&casts),
     };
+    if ahead.is_some() && !was_ahead {
+        crate::texahead::missed_took(started.elapsed(), &desc1);
+    }
     if let (Some(key), Ok(Some(_))) = (&ahead, &made) {
         crate::texahead::asked(key, &desc1, state, clear_value, &casts, was_ahead, || {
             // SAFETY: the plain description of this very texture.

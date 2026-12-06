@@ -107,6 +107,8 @@ pub(crate) fn take(key: &Key) -> Option<ID3D12Resource> {
                     taken = n,
                     made = MADE.load(Relaxed),
                     missed = MISSED.load(Relaxed),
+                    missed_total_ms = MISS_US.load(Relaxed) / 1000,
+                    missed_longest_ms = MISS_MAX_US.load(Relaxed) / 1000,
                     "texture ahead: host copies taken from those made ahead"
                 );
             }
@@ -114,6 +116,29 @@ pub(crate) fn take(key: &Key) -> Option<ID3D12Resource> {
             Some(t)
         }
         None => None,
+    }
+}
+
+static MISS_US: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static MISS_MAX_US: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How long making a texture that was not ready ahead took (on the title's thread); the slow ones are named.
+pub(crate) fn missed_took(took: Duration, desc: &D3D12_RESOURCE_DESC1) {
+    use std::sync::atomic::Ordering::Relaxed;
+    let us = took.as_micros() as u64;
+    MISS_US.fetch_add(us, Relaxed);
+    MISS_MAX_US.fetch_max(us, Relaxed);
+    if us >= 20_000 {
+        tracing::info!(
+            ms = us / 1000,
+            width = desc.Width,
+            height = desc.Height,
+            depth_or_array = desc.DepthOrArraySize,
+            mips = desc.MipLevels,
+            format = desc.Format.0,
+            flags = desc.Flags.0,
+            "texture ahead: a texture not made ahead took long on the title's thread"
+        );
     }
 }
 
