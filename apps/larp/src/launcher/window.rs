@@ -66,6 +66,8 @@ mod files;
 mod msgbox;
 #[path = "win_prompt.rs"]
 mod prompt;
+#[path = "win_saves.rs"]
+mod wsaves;
 #[path = "win_settings.rs"]
 mod settings;
 #[path = "win_setup.rs"]
@@ -89,6 +91,7 @@ use prewarm::prewarm_proc;
 use profiles::*;
 use prompt::*;
 use settings::*;
+use wsaves::page_saves;
 use startup::*;
 use state::*;
 use wproc::*;
@@ -122,11 +125,18 @@ enum Page {
     Play,
     Settings,
     Profiles,
+    Saves,
     Setup,
     Advanced,
 }
-const PAGES: [(Page, &str); 5] =
-    [(Page::Play, "PLAY"), (Page::Settings, "SETTINGS"), (Page::Profiles, "PROFILES"), (Page::Setup, "SETUP"), (Page::Advanced, "ADVANCED")];
+const PAGES: [(Page, &str); 6] = [
+    (Page::Play, "PLAY"),
+    (Page::Settings, "SETTINGS"),
+    (Page::Profiles, "PROFILES"),
+    (Page::Saves, "SAVES"),
+    (Page::Setup, "SETUP"),
+    (Page::Advanced, "ADVANCED"),
+];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Action {
@@ -189,6 +199,17 @@ enum Action {
     FileAll,
     FileOk,
     FileCancel,
+    /// The SAVES page: a row of the library, load it, load a zip, fetch the list, restore, the two folders.
+    SaveRow(usize),
+    SaveLoad,
+    SaveZip,
+    SaveFetch,
+    SaveRestore,
+    SaveOpen,
+    SaveBackups,
+    /// The PLAY page: keep the launcher open while the game runs, and hide the log pane.
+    KeepOpen,
+    LogHide,
 }
 
 fn wide(s: &str) -> Vec<u16> {

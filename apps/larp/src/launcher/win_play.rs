@@ -28,29 +28,40 @@ fn draw_banner(g: &G, ui: &mut Ui, br: RECT) {
 pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     let (bx, by, bw, bh) = (28, 70, W - 56, 380);
     let br = g.r(bx, by, bw, bh);
-    draw_banner(g, ui, br);
-    g.round(br, 12, None, Some(theme::BORDER));
+    if ui.show_log {
+        super::wsaves::draw_log(g, ui, br);
+    } else {
+        draw_banner(g, ui, br);
+        g.round(br, 12, None, Some(theme::BORDER));
+    }
     let name = ui.current().map_or("no profile".to_owned(), |s| s.profile.name.clone());
     let chip = g.r(bx + 60, by + bh - 62, 360, 36);
     let hot = g.hovered(Action::ProfileChip);
-    g.round(chip, 18, Some(if hot { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if hot { theme::MARK } else { theme::ACCENT_FROM }));
-    g.line(RECT { left: chip.left + g.s(18), right: chip.right - g.s(40), ..chip }, g.f.body, &format!("Profile  {name}"), theme::MARK, 0);
-    g.line(RECT { right: chip.right - g.s(16), ..chip }, g.f.small, "\u{25be}", theme::MARK, DT_RIGHT);
-    g.hit(chip, Action::ProfileChip);
+    if !ui.show_log {
+        g.round(chip, 18, Some(if hot { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if hot { theme::MARK } else { theme::ACCENT_FROM }));
+        g.line(RECT { left: chip.left + g.s(18), right: chip.right - g.s(40), ..chip }, g.f.body, &format!("Profile  {name}"), theme::MARK, 0);
+        g.line(RECT { right: chip.right - g.s(16), ..chip }, g.f.small, "\u{25be}", theme::MARK, DT_RIGHT);
+        g.hit(chip, Action::ProfileChip);
+    }
 
     // About.
     let about = format!("VIgilante v{} | a launcher for larp, the Xbox Series compatibility layer for Windows | GPL-3.0", env!("CARGO_PKG_VERSION"));
     g.line(g.r(28, 598, W - 56 - 410, 24), g.f.small, &about, theme::DIM, 0);
     // Skip the launcher next time.
-    let sk = g.r(W - 28 - 400, 598, 400, 24);
-    let box_ = RECT { right: sk.left + g.s(18), top: sk.top + g.s(3), bottom: sk.top + g.s(21), ..sk };
-    g.round(box_, 4, Some(theme::BACKGROUND), Some(if g.hovered(Action::SkipLauncher) { theme::ACCENT_FROM } else { theme::BORDER }));
-    if ui.skip {
-        g.grad_round(RECT { left: box_.left + 3, top: box_.top + 3, right: box_.right - 3, bottom: box_.bottom - 3 }, 2, theme::ACCENT_FROM, super::chrome::PINK2);
-    }
+    let check = |g: &mut G, y: i32, on: bool, a: Action, words: &str| {
+        let sk = g.r(W - 28 - 400, y, 400, 22);
+        let box_ = RECT { right: sk.left + g.s(18), top: sk.top + g.s(2), bottom: sk.top + g.s(20), ..sk };
+        g.round(box_, 4, Some(theme::BACKGROUND), Some(if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
+        if on {
+            g.grad_round(RECT { left: box_.left + 3, top: box_.top + 3, right: box_.right - 3, bottom: box_.bottom - 3 }, 2, theme::ACCENT_FROM, super::chrome::PINK2);
+        }
+        g.line(RECT { left: box_.right + g.s(10), ..sk }, g.f.small, words, if on { theme::TEXT } else { theme::DIM }, 0);
+        g.hit(sk, a);
+    };
     let words = if ui.skip { "Skipped when the game starts \u{b7} larp.exe launcher opens it" } else { "Skip the launcher next time" };
-    g.line(RECT { left: box_.right + g.s(10), ..sk }, g.f.small, words, if ui.skip { theme::TEXT } else { theme::DIM }, 0);
-    g.hit(sk, Action::SkipLauncher);
+    check(g, 592, ui.skip, Action::SkipLauncher, words);
+    let keep = if ui.keep { "Stays open while the game runs \u{b7} live log here" } else { "Keep the launcher open while the game runs (live log)" };
+    check(g, 612, ui.keep, Action::KeepOpen, keep);
     let (cy, ch, gap) = (470, 120, 12);
     let cw = (W - 56 - gap * 4) / 5;
     let custom = ui.current().map_or(0, |s| s.profile.settings.len() + s.profile.menu.len() + s.profile.controls.len());

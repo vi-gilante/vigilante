@@ -50,6 +50,16 @@ pub(super) struct Ui {
     pub(super) escroll: i32,
     pub(super) efilter: String,
     pub(super) eonly: bool,
+    /// Keep the launcher open while the game runs (launcher-keep-open.txt).
+    pub(super) keep: bool,
+    /// The SAVES page: the library of archives, the chosen row, and the saves folder shown.
+    pub(super) lib: Vec<(String, std::path::PathBuf)>,
+    pub(super) save_sel: Option<usize>,
+    /// The game this launcher started and still watches, its log lines, and whether the pane shows.
+    pub(super) game: Option<std::process::Child>,
+    pub(super) log: Vec<String>,
+    pub(super) log_head: String,
+    pub(super) show_log: bool,
 }
 
 thread_local! {

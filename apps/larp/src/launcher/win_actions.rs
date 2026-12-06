@@ -44,6 +44,21 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::Launch => launch(hwnd),
         // Handled by the pre-warm box itself.
         Action::PrewarmLaunch | Action::PrewarmSkip | Action::PromptOk | Action::PromptCancel | Action::MsgButton(_) | Action::FileRow(_) | Action::FileUp | Action::FileDrive(_) | Action::FileAll | Action::FileOk | Action::FileCancel => {}
+        Action::SaveRow(_) | Action::SaveLoad | Action::SaveZip | Action::SaveFetch | Action::SaveRestore | Action::SaveOpen | Action::SaveBackups => super::wsaves::click(hwnd, a),
+        Action::KeepOpen => {
+            let want = with_ui(|ui| !ui.keep).unwrap_or(false);
+            match super::super::set_keep_open(want) {
+                Ok(()) => {
+                    with_ui(|ui| ui.keep = want);
+                }
+                Err(e) => {
+                    with_ui(|ui| ui.say(&format!("Not saved: {e}"), false));
+                }
+            }
+        }
+        Action::LogHide => {
+            with_ui(|ui| ui.show_log = false);
+        }
         Action::PrewarmCell => with_ui(|ui| {
             let Some(sel) = ui.sel else { return };
             let Some(def) = start("prewarm") else { return };
@@ -276,6 +291,10 @@ fn browse(hwnd: HWND) {
 }
 
 fn launch(hwnd: HWND) {
+    if super::wsaves::running() {
+        message(hwnd, "The game is running already.", "VIgilante", 0x40);
+        return;
+    }
     let Some((_profile, title)) = with_ui(|ui| (ui.current().map(|s| s.profile.clone()), ui.title.clone())).and_then(|(p, t)| p.map(|p| (p, t))) else {
         message(hwnd, "Choose or make a profile first.", "VIgilante", 0x30);
         return;
@@ -317,8 +336,13 @@ pub(super) fn launch_now(hwnd: HWND) {
                 let dir = ui.store.dir.clone();
                 let _ = (Last { title: title.clone(), profile: profile.name.clone() }).save(&dir);
             });
-            // SAFETY: our own window.
-            unsafe { DestroyWindow(hwnd) };
+            if with_ui(|ui| ui.keep).unwrap_or(false) {
+                // Stay open: watch the game and show its log on the PLAY page.
+                super::wsaves::watch(hwnd, child);
+            } else {
+                // SAFETY: our own window.
+                unsafe { DestroyWindow(hwnd) };
+            }
         }
         Err(e) => {
             message(hwnd, &format!("{e:#}"), "Not started", 0x10);
