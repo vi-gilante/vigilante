@@ -427,6 +427,18 @@ fn untranslated(container: &[u8], hash: &str, stage: &str) -> Option<Translated>
 
 /// The translation of `container`, or with `quad_masked` its quad mask variant
 /// (`larp_shader::emit::translate_quad_masked`).
+/// Time spent getting host shaders (the cache's read, or the translation on a miss), threads added
+/// up, in microseconds, and the longest one: on a run that translates they say how much of the wait
+/// is translation and how much the host's pipeline compiles (`blobs`' counts).
+static SHADER_US: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static SHADER_LONGEST_US: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Seconds spent getting host shaders since the start (threads added up) and the longest one.
+pub(crate) fn shader_times() -> (f64, f64) {
+    use std::sync::atomic::Ordering::Relaxed;
+    (SHADER_US.load(Relaxed) as f64 / 1e6, SHADER_LONGEST_US.load(Relaxed) as f64 / 1e6)
+}
+
 fn translate(container: &[u8], quad_masked: bool) -> Result<Translated, String> {
     use larp_shader::{Container, FourCC};
     // The translation depends on it (a view index past a capped heap).
@@ -436,11 +448,17 @@ fn translate(container: &[u8], quad_masked: bool) -> Result<Translated, String> 
         Some(part) => larp_shader::native_programs(part.data).map_err(|e| e.to_string())?,
         None => Vec::new(),
     };
+    let began = std::time::Instant::now();
     let host = if quad_masked {
         crate::shader_cache::host_shader_quad_masked(container)?
     } else {
         crate::shader_cache::host_shader(container)?
     };
+    // Timed here, not in `shader_cache`: that file is part of the cache's key, so a change to it
+    // would translate every shader again.
+    let us = began.elapsed().as_micros() as u64;
+    SHADER_US.fetch_add(us, std::sync::atomic::Ordering::Relaxed);
+    SHADER_LONGEST_US.fetch_max(us, std::sync::atomic::Ordering::Relaxed);
     Ok(native_half(host, programs))
 }
 

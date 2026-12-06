@@ -1029,7 +1029,14 @@ extern "system" fn present(
         );
         if frame >= 256 {
             let (hits, misses) = crate::shader_cache::counts();
-            tracing::debug!(hits, misses, "shaders: from the cache and translated so far");
+            let (translate_s, longest_s) = crate::pipeline::shader_times();
+            tracing::debug!(
+                hits,
+                misses,
+                shader_s = format_args!("{translate_s:.1}"),
+                longest_s = format_args!("{longest_s:.2}"),
+                "shaders: from the cache and translated so far, and the time spent getting them (cache reads and translations, threads added up) and the longest"
+            );
         }
     }
     crate::capture::frame_drew(frame, crate::draw::drawn());
