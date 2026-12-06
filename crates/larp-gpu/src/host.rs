@@ -9255,16 +9255,9 @@ impl Host {
             sweep();
             SWEPT.store(now_ms(), Ordering::Relaxed);
         } else if now_ms() > SWEPT.load(Ordering::Relaxed) + SWEEP_SETTLE_MS {
-            // With the present sent ahead nothing else brings a moment
-            // with nothing in the air: one is made for the sweep.
-            #[cfg(feature = "diagnostics")]
-            let waiting = std::time::Instant::now();
-            self.settle(&mut submitted, WHY_SYNC);
-            #[cfg(feature = "diagnostics")]
-            {
-                READ_SETTLES[6].fetch_add(1, Ordering::Relaxed);
-                READ_SETTLES[7].fetch_add(waiting.elapsed().as_micros() as u64, Ordering::Relaxed);
-            }
+            // Run sweep without draining the GPU pipeline: stage::sweep and
+            // shadow::let_go_idle guard in-flight resources via IDLE_FRAMES,
+            // refcounts, and deferred retirement (`retire_release`).
             sweep();
             SWEPT.store(now_ms(), Ordering::Relaxed);
         }
@@ -12726,6 +12719,9 @@ struct Meter {
     /// The draws counted and the time of the last spike line ([`Meter::frame`]).
     spike_draws: u64,
     spike_logged: Option<std::time::Instant>,
+    /// The run totals (submit, GPU wait, title copy, copy-back; µs) at the frame before, so a
+    /// long frame's line can say where its time went.
+    spike_totals: [u64; 4],
     /// The caption the window had, once read.
     caption: Option<Vec<u16>>,
     plots: Plots,
@@ -12745,6 +12741,7 @@ impl Meter {
             intervals: Vec::new(),
             spike_draws: crate::draw::drawn(),
             spike_logged: None,
+            spike_totals: [0; 4],
             caption: None,
             plots: Plots::new(),
         }
@@ -12793,14 +12790,32 @@ impl Meter {
             // pipeline compiles and the memory the PC had left.
             let spike = now - before;
             let drawn = crate::draw::drawn();
-            if spike >= std::time::Duration::from_millis(60)
+            let totals = [
+                SUBMISSION_US[0].load(Ordering::Relaxed),
+                SUBMISSION_US[1].load(Ordering::Relaxed),
+                PREPARING[0].load(Ordering::Relaxed),
+                COPY_BACK[0].load(Ordering::Relaxed),
+            ];
+            // This frame's share of each total (a counter the once-a-second line reset starts again).
+            let share = |i: usize| {
+                let (a, b) = (totals[i], self.spike_totals[i]);
+                (if a >= b { a - b } else { a }) as f64 / 1e3
+            };
+            let breakdown = [share(0), share(1), share(2), share(3)];
+            self.spike_totals = totals;
+            if spike >= std::time::Duration::from_millis(50)
                 && self.spike_logged.is_none_or(|l| l.elapsed() >= std::time::Duration::from_secs(1))
             {
                 self.spike_logged = Some(now);
                 tracing::info!(
                     target: "larp_gpu::host",
-                    "slow frame: {:.0} ms between presents; {} draws that frame, {} pipelines being made, {}",
+                    "slow frame: {:.0} ms between presents (preparing submissions {:.1} ms, waiting for the GPU {:.1}, \
+                     title memory copies {:.1}, copy-back {:.1}); {} draws that frame, {} pipelines being made, {}",
                     spike.as_secs_f64() * 1e3,
+                    breakdown[0],
+                    breakdown[1],
+                    breakdown[2],
+                    breakdown[3],
                     drawn.saturating_sub(self.spike_draws),
                     crate::pipeline::making(),
                     crate::compilemem::spike_context(),
