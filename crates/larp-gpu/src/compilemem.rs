@@ -327,6 +327,15 @@ pub(crate) fn spike_context() -> String {
     )
 }
 
+/// The live frame stream's sample ([`crate::livelog`]): compiles running, the PC's free memory
+/// (MB), the process's working set and private memory (MB).
+pub(crate) fn live_sample() -> (usize, u64, u64, u64) {
+    let running = gate().state.try_lock().map_or(0, |s| s.running.len());
+    let p = process_memory();
+    let free = crate::memguard::memory_status().map_or(0, |m| m.ullAvailPhys >> 20);
+    (running, free, p.working >> 20, p.private >> 20)
+}
+
 static LINES: AtomicU64 = AtomicU64::new(0);
 
 fn line(g: &Gate) {

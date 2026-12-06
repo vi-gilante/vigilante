@@ -79,6 +79,8 @@
     "look.start.fixed_by": "Fijado por {0}: no se usa la elección del menú.",
     "look.start.invert_y.about": "Mover el ratón hacia delante mira hacia abajo.",
     "look.start.invert_y.label": "Invertir el eje Y del ratón",
+    "look.start.live_frame_log.label": "Debug: live frame stream log",
+    "look.start.live_frame_log.about": "Writes one line per frame (time, draws, pipelines being made, compiles, GPU wait, memory) to frames-live.csv while the game runs, to watch live. Takes effect at the next start.",
     "look.start.mfg_unlocker.about": "Carga el desbloqueador de generación multifotograma de la carpeta mods, para tarjetas sin generación multifotograma de DLSS.",
     "look.start.mfg_unlocker.label": "MFG Unlocker",
     "look.start.perf_overlay.about": "Muestra el panel de rendimiento desde el inicio; F9 sigue mostrándolo u ocultándolo.",

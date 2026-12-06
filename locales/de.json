@@ -79,6 +79,8 @@
     "look.start.fixed_by": "Durch {0} festgelegt: die Wahl im Menü wird nicht verwendet.",
     "look.start.invert_y.about": "Maus nach vorn bewegen blickt nach unten.",
     "look.start.invert_y.label": "Maus-Y-Achse umkehren",
+    "look.start.live_frame_log.label": "Debug: live frame stream log",
+    "look.start.live_frame_log.about": "Writes one line per frame (time, draws, pipelines being made, compiles, GPU wait, memory) to frames-live.csv while the game runs, to watch live. Takes effect at the next start.",
     "look.start.mfg_unlocker.about": "Lädt den Multi-Frame-Generation-Unlocker aus dem Mods-Ordner, für Karten ohne DLSS-Multi-Frame-Generierung.",
     "look.start.mfg_unlocker.label": "MFG Unlocker",
     "look.start.perf_overlay.about": "Zeigt die Leistungsanzeige ab dem Start; F9 blendet sie weiterhin ein oder aus.",

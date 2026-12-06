@@ -12806,6 +12806,19 @@ impl Meter {
                     crate::compilemem::spike_context(),
                 );
             }
+            if crate::livelog::wanted() {
+                crate::livelog::record(&crate::livelog::Frame {
+                    interval_us: spike.as_micros().min(u128::from(u32::MAX)) as u32,
+                    draws: drawn.saturating_sub(self.spike_draws),
+                    making: crate::pipeline::making() as u64,
+                    totals: [
+                        SUBMISSION_US[0].load(Ordering::Relaxed),
+                        SUBMISSION_US[1].load(Ordering::Relaxed),
+                        PREPARING[0].load(Ordering::Relaxed),
+                        COPY_BACK[0].load(Ordering::Relaxed),
+                    ],
+                });
+            }
             self.spike_draws = drawn;
         } else {
             self.spike_draws = crate::draw::drawn();

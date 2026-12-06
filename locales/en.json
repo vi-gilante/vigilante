@@ -79,6 +79,8 @@
     "look.start.fixed_by": "Fixed by {0}: the menu’s choice is not used.",
     "look.start.invert_y.about": "Moving the mouse forward looks down.",
     "look.start.invert_y.label": "Invert mouse Y axis",
+    "look.start.live_frame_log.label": "Debug: live frame stream log",
+    "look.start.live_frame_log.about": "Writes one line per frame (time, draws, pipelines being made, compiles, GPU wait, memory) to frames-live.csv while the game runs, to watch live. Takes effect at the next start.",
     "look.start.mfg_unlocker.about": "Loads the multi-frame generation unlocker from the mods folder, for cards without DLSS multi-frame generation.",
     "look.start.mfg_unlocker.label": "MFG Unlocker",
     "look.start.perf_overlay.about": "Shows the performance panel from the start; F9 still shows or hides it.",

@@ -73,6 +73,13 @@ pub const STARTS: &[Start] = &[
     Start { key: "ds_triggers", label: "DualSense triggers", about: "Adaptive trigger effects on a DualSense pad.", store: Store::Menu, values: OFF_ON },
     Start { key: "mfg_unlocker", label: "Frame-generation unlocker", about: "Offer frame generation the title would otherwise hide.", store: Store::Menu, values: OFF_ON },
     Start { key: "perf_overlay", label: "Performance overlay", about: "Frame time and memory overlay.", store: Store::Menu, values: OFF_ON },
+    Start {
+        key: "live_frame_log",
+        label: "Debug: live frame stream log",
+        about: "Writes one line per frame (time, draws, pipelines being made, compiles, GPU wait, memory) to logs\\frames-live.csv while the game runs, to watch live: Get-Content -Wait. Slows nothing noticeable; off by default.",
+        store: Store::Menu,
+        values: OFF_ON,
+    },
     Start { key: "advisor", label: "Advisor", about: "Start-up check of the machine with advice.", store: Store::Menu, values: ON_OFF },
     Start {
         key: "stream_budget",

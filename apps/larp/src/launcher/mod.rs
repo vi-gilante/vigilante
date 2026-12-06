@@ -300,6 +300,9 @@ pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) 
             cmd.env("LARP_SHADER_REPLACE", d);
         }
         let logs = chosen.logs();
+        if std::env::var_os("LARP_LIVE_FRAME_FILE").is_none() {
+            cmd.env("LARP_LIVE_FRAME_FILE", logs.join("frames-live.csv"));
+        }
         if std::fs::create_dir_all(&logs).is_ok()
             && let (Ok(out), Ok(err)) = (std::fs::File::create(logs.join("play.log")), std::fs::File::create(logs.join("play.log.err")))
         {
