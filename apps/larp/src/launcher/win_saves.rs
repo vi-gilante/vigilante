@@ -136,24 +136,36 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             load(hwnd, zip, &name);
         }
         Action::SaveFetch => {
-            with_ui(|ui| ui.say("Fetching the save list\u{2026}", true));
-            // SAFETY: our own window; paint what was just said before the wait.
-            unsafe { UpdateWindow(hwnd) };
             let Some(dir) = with_ui(|ui| library_dir(ui)) else { return };
             let _ = std::fs::create_dir_all(&dir);
-            let result = saves::fetch_list().and_then(|list| {
-                let mut got = 0;
-                for (name, url) in &list {
-                    // A file name from the network stays a plain name inside the library folder.
-                    let Some(file) = std::path::Path::new(name).file_name() else { continue };
-                    let to = dir.join(file);
-                    if !to.is_file() {
-                        saves::download(url, &to)?;
-                        got += 1;
-                    }
-                }
-                Ok((list.len(), got))
-            });
+            // The list and the files come on a thread of its own, with a box over the launcher: the
+            // window does not look frozen while it is asked.
+            let busy = super::updatebox::Busy::new("Asking for the list of saves\u{2026}");
+            let finished = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let result: std::sync::Arc<std::sync::Mutex<Option<Result<(usize, usize), String>>>> = Default::default();
+            {
+                let (busy, finished, result, dir) = (busy.clone(), finished.clone(), result.clone(), dir.clone());
+                std::thread::spawn(move || {
+                    let done = saves::fetch_list().and_then(|list| {
+                        let mut got = 0;
+                        for (n, (name, url)) in list.iter().enumerate() {
+                            // A file name from the network stays a plain name inside the library folder.
+                            let Some(file) = std::path::Path::new(name).file_name() else { continue };
+                            let to = dir.join(file);
+                            if !to.is_file() {
+                                busy.set(&format!("Downloading {} of {}: {}", n + 1, list.len(), name), Some(n as f32 / list.len() as f32));
+                                saves::download(url, &to)?;
+                                got += 1;
+                            }
+                        }
+                        Ok((list.len(), got))
+                    });
+                    *result.lock().unwrap_or_else(|e| e.into_inner()) = Some(done.map_err(|e| format!("{e:#}")));
+                    finished.store(true, std::sync::atomic::Ordering::SeqCst);
+                });
+            }
+            super::updatebox::run_job(hwnd, "Fetching the saves", busy, &finished);
+            let result = result.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_else(|| Err("the fetch did not finish".to_owned()));
             match result {
                 Ok((all, got)) => {
                     with_ui(|ui| {
@@ -166,7 +178,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
                         ui.lib = saves::library(&dir);
                         ui.say("The list was not fetched", false);
                     });
-                    super::actions::message(hwnd, &format!("{e:#}"), "Saves", MB_ERROR);
+                    super::actions::message(hwnd, &e, "Saves", MB_ERROR);
                 }
             }
         }

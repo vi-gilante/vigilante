@@ -42,6 +42,12 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             // SAVES page is opened with an empty one, the same download as "Update the list" runs.
             static TRIED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
             if empty_library && !TRIED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                // The SAVES page is drawn first, then the box goes over it.
+                // SAFETY: our own window.
+                unsafe {
+                    InvalidateRect(hwnd, null(), 0);
+                    UpdateWindow(hwnd);
+                }
                 super::wsaves::click(hwnd, Action::SaveFetch);
             }
         }
