@@ -2993,6 +2993,12 @@ fn take_chunk(host: &Host, size: u64) -> Option<Chunk> {
         ALIVE[5].fetch_add(1, Ordering::Relaxed);
         return Some(chunk);
     }
+    scratch_ahead_start();
+    new_chunk(host, size)
+}
+
+/// A new scratch chunk of `size` bytes, counted alive.
+fn new_chunk(host: &Host, size: u64) -> Option<Chunk> {
     let (buffer, data, card) = scratch_buffer(host, size)?;
     name(&buffer, || "list scratch".into());
     // SAFETY: a live buffer.
@@ -3007,6 +3013,62 @@ fn take_chunk(host: &Host, size: u64) -> Option<Chunk> {
     })
 }
 
+/// `LARP_SCRATCH_AHEAD=<MiB>`: that many MiB of full-size scratch chunks are kept made ahead by a
+/// thread of its own, so a list that needs one does not make it (a card-mapped buffer took up to a
+/// second to make on the recording thread). Also the most kept while no list holds them, if above 128.
+fn scratch_ahead_mb() -> u64 {
+    static N: OnceLock<u64> = OnceLock::new();
+    *N.get_or_init(|| std::env::var("LARP_SCRATCH_AHEAD").ok().and_then(|v| v.parse().ok()).unwrap_or(0))
+}
+
+fn spare_most() -> u64 {
+    SPARE_MOST.max((scratch_ahead_mb() + 16) << 20)
+}
+
+fn scratch_ahead_start() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    if scratch_ahead_mb() == 0 {
+        return;
+    }
+    ONCE.call_once(|| {
+        let _ = std::thread::Builder::new().name("larp-scratch-ahead".into()).spawn(|| {
+            let target = scratch_ahead_mb() << 20;
+            let mut made = 0u64;
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                let Some(host) = host() else { continue };
+                loop {
+                    let have: u64 = {
+                        let spare = SPARE.lock().unwrap_or_else(|e| e.into_inner());
+                        spare.kept.iter().filter(|(_, s)| *s == SCRATCH_CHUNK).map(|(_, s)| *s).sum()
+                    };
+                    if have >= target {
+                        break;
+                    }
+                    let Some(chunk) = new_chunk(host, SCRATCH_CHUNK) else { break };
+                    let back = SPARE.lock().unwrap_or_else(|e| e.into_inner()).give(chunk, SCRATCH_CHUNK, spare_most());
+                    match back {
+                        None => {
+                            ALIVE[3].fetch_add(1, Ordering::Relaxed);
+                            ALIVE[4].fetch_add(SCRATCH_CHUNK, Ordering::Relaxed);
+                            made += 1;
+                            if made == 1 || made % 50 == 0 {
+                                tracing::info!(made, "scratch ahead: chunks made ahead for lists");
+                            }
+                        }
+                        Some(chunk) => {
+                            ALIVE[1].fetch_sub(1, Ordering::Relaxed);
+                            ALIVE[2].fetch_sub(SCRATCH_CHUNK, Ordering::Relaxed);
+                            drop(chunk);
+                            break;
+                        }
+                    }
+                }
+            }
+        });
+    });
+}
+
 /// A list is done with `chunks` (it was reset after its submissions ran,
 /// or dropped): kept for the next list, or freed past [`SPARE_MOST`] and
 /// without the pool.
@@ -3018,7 +3080,7 @@ fn give_chunks(chunks: Vec<(Chunk, u64)>) {
     {
         let mut spare = SPARE.lock().unwrap_or_else(|e| e.into_inner());
         for (chunk, size) in chunks {
-            match spare.give(chunk, size, SPARE_MOST) {
+            match spare.give(chunk, size, spare_most()) {
                 None => {
                     ALIVE[3].fetch_add(1, Ordering::Relaxed);
                     ALIVE[4].fetch_add(size, Ordering::Relaxed);

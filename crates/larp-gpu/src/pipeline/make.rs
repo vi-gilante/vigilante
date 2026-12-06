@@ -379,8 +379,19 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
 /// Pipelines kept before play for `LARP_PREMAKE_DRAWN=1` (most: `LARP_DRAWN_KEEP_MAX`, default 6000).
 static PREMADE: AtomicU64 = AtomicU64::new(0);
 
+/// `LARP_PREMAKE_EXTRA=<n>`: besides the drawn ones, the first `n` listed graphics pipelines are made and kept too.
+static EXTRA_TAKEN: AtomicU64 = AtomicU64::new(0);
+
 fn premake_wanted(key: &str) -> bool {
-    super::created::premake_drawn() && super::created::drawn_before().contains(key)
+    if !super::created::premake_drawn() {
+        return false;
+    }
+    if super::created::drawn_before().contains(key) {
+        return true;
+    }
+    static EXTRA: OnceLock<u64> = OnceLock::new();
+    let extra = *EXTRA.get_or_init(|| std::env::var("LARP_PREMAKE_EXTRA").ok().and_then(|v| v.parse().ok()).unwrap_or(0));
+    extra > 0 && EXTRA_TAKEN.fetch_add(1, Ordering::Relaxed) < extra
 }
 
 fn premake_keep(premake: bool) -> bool {

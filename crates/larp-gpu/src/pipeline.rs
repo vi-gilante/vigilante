@@ -958,6 +958,11 @@ static FUNCTIONS: Table<24> = {
 };
 
 mod blobs;
+
+/// The folder of the pipeline caches (blobs and lists), if there is one.
+pub(crate) fn cache_dir() -> Option<&'static std::path::PathBuf> {
+    blobs::dir()
+}
 pub(crate) use blobs::{WindowsIdentity, set_windows_identity};
 mod created;
 pub(crate) mod host;

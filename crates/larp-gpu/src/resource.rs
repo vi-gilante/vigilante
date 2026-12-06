@@ -2328,7 +2328,22 @@ fn host_texture(
         };
         made.map(|()| texture)
     };
-    let mut made = make(&casts);
+    // Made ahead by `crate::texahead` (`LARP_TEXTURE_AHEAD=1`) if the title asked for this description before.
+    let ahead = (in_pool.is_none() && crate::texahead::on())
+        .then(|| crate::texahead::Key::new(&desc1, state, clear_value.as_ref(), &casts));
+    let from_ahead = ahead.as_ref().and_then(crate::texahead::take);
+    let was_ahead = from_ahead.is_some();
+    let mut made = match from_ahead {
+        Some(t) => Ok(Some(t)),
+        None => make(&casts),
+    };
+    if let (Some(key), Ok(Some(_))) = (&ahead, &made) {
+        crate::texahead::asked(key, &desc1, state, clear_value, &casts, was_ahead, || {
+            // SAFETY: the plain description of this very texture.
+            let info = unsafe { device.GetResourceAllocationInfo(0, &[plain]) };
+            info.SizeInBytes
+        });
+    }
     if !casts.is_empty() && !matches!(made, Ok(Some(_))) {
         crate::formatviews::add(crate::formatviews::N::Failed, 1);
         static SAID: std::sync::Once = std::sync::Once::new();
