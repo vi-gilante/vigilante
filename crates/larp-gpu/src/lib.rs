@@ -81,6 +81,8 @@ pub mod hdr;
 pub(crate) mod hudless;
 mod host;
 #[cfg(windows)]
+mod drivercache;
+#[cfg(windows)]
 mod memhook;
 pub mod nvapi;
 mod indirect;

@@ -373,6 +373,36 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
     p.made.get()?.as_ref()
 }
 
+/// `LARP_QUAD_ASYNC=1`: [`ready_quad`] does not wait for a quad mask variant that is not made yet.
+fn quad_async() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_QUAD_ASYNC").is_ok_and(|v| v == "1"))
+}
+
+/// [`ready`] for a quad mask variant, without the wait where `LARP_QUAD_ASYNC=1`: a variant not
+/// made yet is noted for the next start's list (as `ready` does) and queued for the workers, and
+/// the draw goes on with the base pipeline, drawn whole as without the mask (`draw.rs`
+/// `State::quad_pipeline`). Off, it is `ready`: the draw waits for the variant.
+pub(crate) fn ready_quad(p: &Arc<Pending>) -> Option<&HostPipeline> {
+    if !quad_async() {
+        return ready(p);
+    }
+    let frame = crate::frame::current();
+    if p.asked.load(Ordering::Relaxed) == u64::MAX
+        && p.asked.compare_exchange(u64::MAX, frame, Ordering::Relaxed, Ordering::Relaxed).is_ok()
+        && let Some(base) = &p.base
+    {
+        super::created::note_quad(&base.key);
+    }
+    if p.made.get().is_none() {
+        if p.queue_state.load(Ordering::Relaxed) < REQUESTED {
+            start(p, REQUESTED);
+        }
+        return None;
+    }
+    p.made.get()?.as_ref()
+}
+
 fn parse_wait_budget(raw: Option<&str>) -> Option<Duration> {
     let ms = raw?.trim().parse::<u64>().ok()?;
     (ms > 0).then(|| Duration::from_millis(ms))
