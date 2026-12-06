@@ -1012,10 +1012,10 @@ fn progress() {
                     HOLD.store(false, Ordering::Relaxed);
                     tracing::info!(
                         made,
-                        loaded_with_blob = super::blobs::LOADED.load(Ordering::Relaxed),
-                        skipped_with_blob = super::blobs::PASSED_OVER.load(Ordering::Relaxed),
-                        created_without_blob = super::blobs::MADE.load(Ordering::Relaxed),
-                        "pipelines: every queued one is made, the title gets its input"
+                        loaded_from_cache = super::blobs::LOADED.load(Ordering::Relaxed),
+                        not_needed_this_run = super::blobs::PASSED_OVER.load(Ordering::Relaxed),
+                        compiled_now = super::blobs::MADE.load(Ordering::Relaxed),
+                        "pipelines: every queued one is ready (loaded from the cache, or compiled when it had none); the title gets its input"
                     );
                     if std::env::var_os("LARP_PRELOAD").is_some_and(|v| v != "0") {
                         preload_done(made);
