@@ -1,6 +1,7 @@
 //! The ADVANCED page: every `LARP_*` variable (`envvars.rs`), set per profile, so a debug
-//! configuration is one profile. A row opens a box for the value; the cross puts the variable
-//! back to unset. The profile's values are given to the game as they are when it starts, after
+//! configuration is one profile. A row with a fixed set of values opens a drop-down of them
+//! (with "unset" first and "Custom value" last); any other opens a box for the value. The
+//! cross puts the variable back to unset. The profile's values are given to the game as they are when it starts, after
 //! everything the launcher sets itself.
 
 use super::super::envvars::ENV;
@@ -14,6 +15,34 @@ pub(super) struct Row {
     pub(super) default: String,
     pub(super) about: String,
     pub(super) value: Option<String>,
+}
+
+/// The values a variable takes when the text names some ("0, 1", "auto, mnk, pad", "0 to
+/// disable", "low, high, <1..32>": the words in it, a leading 0 or 1 too); none when it names
+/// none ("float (e.g. 1.0)", "<folder>", "RRGGBB hex or off", "2..8").
+pub(super) fn choices(values: &str) -> Option<Vec<String>> {
+    let word = |v: &str| !v.is_empty() && !v.contains("..") && v.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'+' | b'-'));
+    let mut list: Vec<String> = Vec::new();
+    for tok in values.split(',').map(str::trim) {
+        let piece = tok.split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or("");
+        let keep = if word(tok) { Some(tok) } else if matches!(piece, "0" | "1") { Some(piece) } else { None };
+        if let Some(k) = keep
+            && !list.iter().any(|x| x == k)
+        {
+            list.push(k.to_owned());
+        }
+    }
+    (!list.is_empty()).then_some(list)
+}
+
+/// The list a row offers: its documented values, else for a variable the code only names a
+/// plain 1 / 0 (unless it holds a place or a name), else none: the value is typed.
+fn offered(row: &Row) -> Option<Vec<String>> {
+    if let Some(l) = choices(&row.values) {
+        return Some(l);
+    }
+    let typed = ["PATH", "DIR", "FILE", "NAME", "_INI", "ROOT", "FROM"];
+    (row.values.is_empty() && row.group != "Added by you" && !typed.iter().any(|t| row.name.contains(t))).then(|| vec!["1".to_owned(), "0".to_owned()])
 }
 
 /// The rows the filter lets through, the known variables first in the list's order.
@@ -90,16 +119,17 @@ pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
         g.line(g.r(44, y + 31, 770, 20), g.f.small, &hint, theme::DIM, DT_END_ELLIPSIS);
         let pill = g.r(W - 28 - 14 - 270, y + 10, 220, 34);
         g.round(pill, 8, Some(theme::BACKGROUND), Some(theme::BORDER));
+        g.line(RECT { right: pill.right - g.s(10), ..pill }, g.f.small, "\u{25be}", theme::DIM, DT_RIGHT);
         match &row.value {
             Some(v) => {
-                g.line(RECT { left: pill.left + g.s(12), right: pill.right - g.s(8), ..pill }, g.f.body, v, theme::VALUE, DT_END_ELLIPSIS);
+                g.line(RECT { left: pill.left + g.s(12), right: pill.right - g.s(28), ..pill }, g.f.body, v, theme::VALUE, DT_END_ELLIPSIS);
                 let x = g.r(W - 28 - 14 - 44, y + 10, 38, 34);
                 let ca = Action::EnvClear(i);
                 g.round(x, 8, Some(if g.hovered(ca) { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(theme::BORDER));
                 g.line(x, g.f.bold, "\u{d7}", theme::MARK, DT_CENTER);
                 g.hit(clipped(x), ca);
             }
-            None => g.line(RECT { left: pill.left + g.s(12), right: pill.right - g.s(8), ..pill }, g.f.body, "unset", theme::DIM, 0),
+            None => g.line(RECT { left: pill.left + g.s(12), right: pill.right - g.s(28), ..pill }, g.f.body, "unset", theme::DIM, 0),
         }
     }
     if list.is_empty() {
@@ -128,28 +158,62 @@ pub(super) fn parse_added(text: &str) -> Option<(String, String)> {
 }
 
 pub(super) fn edit_row(hwnd: HWND, i: usize) {
-    let Some(Some((name, hint, initial))) = with_ui(|ui| {
-        rows(ui).get(i).map(|r| {
-            let mut hint = String::new();
-            if !r.values.is_empty() {
-                hint = format!("values: {}", r.values);
-            }
-            if !r.default.is_empty() {
-                hint = format!("{hint} (default {})", r.default);
-            }
-            (r.name.clone(), hint, r.value.clone().unwrap_or_default())
-        })
+    let Some(Some((r, row))) = with_ui(|ui| {
+        let rect = ui.hits.iter().rev().find(|(_, x)| *x == Action::EnvRow(i)).map(|(r, _)| *r);
+        rows(ui).into_iter().nth(i).zip(rect).map(|(row, r)| (r, row))
     }) else {
         return;
     };
-    let label = if hint.trim().is_empty() { "Value (set it to 0 or 1 for a switch):".to_owned() } else { hint.trim().to_owned() };
-    let Some(value) = ask(hwnd, &name, &label, &initial, false) else { return };
-    with_ui(|ui| {
-        if let Some(sel) = ui.sel {
-            ui.profiles[sel].profile.env.insert(name, value);
-            ui.save_current();
+    let name = row.name.clone();
+    let set = |value: Option<String>| {
+        with_ui(|ui| {
+            if let Some(sel) = ui.sel {
+                match value {
+                    Some(v) => ui.profiles[sel].profile.env.insert(name.clone(), v),
+                    None => ui.profiles[sel].profile.env.remove(&name),
+                };
+                ui.save_current();
+            }
+        });
+    };
+    let typed = |hwnd: HWND| {
+        let mut hint = String::new();
+        if !row.values.is_empty() {
+            hint = format!("values: {}", row.values);
         }
-    });
+        if !row.default.is_empty() {
+            hint = format!("{hint} (default {})", row.default);
+        }
+        let label = if hint.trim().is_empty() { "Value (set it to 0 or 1 for a switch):".to_owned() } else { hint.trim().to_owned() };
+        ask(hwnd, &row.name, &label, row.value.as_deref().unwrap_or_default(), false)
+    };
+    let Some(list) = offered(&row) else {
+        // A free value: the box (cancel leaves it as it is).
+        if let Some(v) = typed(hwnd) {
+            set(Some(v));
+        }
+        return;
+    };
+    // unset, the values (the default marked), then a value of your own.
+    let default = row.default.split_whitespace().next().unwrap_or("");
+    let mut items = vec!["unset".to_owned()];
+    items.extend(list.iter().map(|v| if !default.is_empty() && v == default { format!("{v}  \u{b7} default") } else { v.clone() }));
+    items.push("Custom value\u{2026}".to_owned());
+    let custom = items.len() - 1;
+    let checked = match &row.value {
+        None => 0,
+        Some(v) => list.iter().position(|x| x == v).map_or(custom, |p| p + 1),
+    };
+    match drop_down(hwnd, r, &items, Some(checked)) {
+        Some(0) => set(None),
+        Some(n) if n == custom => {
+            if let Some(v) = typed(hwnd) {
+                set(Some(v));
+            }
+        }
+        Some(n) => set(Some(list[n - 1].clone())),
+        None => {}
+    }
 }
 
 pub(super) fn clear_row(i: usize) {
@@ -192,6 +256,23 @@ pub(super) fn filter(hwnd: HWND) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixed_value_lists_become_choices() {
+        assert_eq!(choices("0, 1"), Some(vec!["0".to_owned(), "1".to_owned()]));
+        assert_eq!(choices("auto, mnk, pad").map(|v| v.len()), Some(3));
+        assert_eq!(choices("0 to disable"), Some(vec!["0".to_owned()]));
+        assert_eq!(choices("low, medium, high, max, <1..32>").map(|v| v.len()), Some(4));
+        assert_eq!(choices("-2.0 .. +2.0"), None);
+        assert_eq!(choices("float (e.g. 1.0, 1.5)"), None);
+        assert_eq!(choices("<folder>"), None);
+        assert_eq!(choices("RRGGBB hex or off"), None);
+        assert_eq!(choices("2..8"), None);
+        // Most of the documented variables get a list.
+        let doc = ENV.iter().filter(|v| !v.values.is_empty()).count();
+        let n = ENV.iter().filter(|v| choices(v.values).is_some()).count();
+        assert!(n * 10 >= doc * 6, "{n} of {doc}");
+    }
 
     #[test]
     fn added_variables_are_checked() {

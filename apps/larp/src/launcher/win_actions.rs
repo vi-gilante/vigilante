@@ -13,19 +13,7 @@ fn popup(hwnd: HWND, below: RECT, items: &[String], checked: Option<usize>) -> O
     if items.is_empty() {
         return None;
     }
-    // SAFETY: a menu made and freed here; strings live through their calls.
-    unsafe {
-        let menu = CreatePopupMenu();
-        for (n, it) in items.iter().enumerate() {
-            let w = wide(it);
-            AppendMenuW(menu, MF_STRING | if checked == Some(n) { MF_CHECKED } else { 0 }, n + 1, w.as_ptr());
-        }
-        let mut p = POINT { x: below.left, y: below.bottom };
-        ClientToScreen(hwnd, &mut p);
-        let got = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_TOPALIGN, p.x, p.y, 0, hwnd, null());
-        DestroyMenu(menu);
-        (got > 0).then(|| got as usize - 1)
-    }
+    drop_down(hwnd, below, items, checked)
 }
 
 fn rect_of(ui: &Ui, a: Action) -> RECT {

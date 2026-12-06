@@ -3,7 +3,7 @@
 //! PLAY / SETTINGS / PROFILES, the GPU chip, minimise and close), the three
 //! pages, and a footer with the status and LAUNCH. The pages are painted
 //! afresh each time, which also lists the places that react to the mouse
-//! (`hits`); drop-downs are the system's popup menus.
+//! (`hits`); drop-downs are a small window of their own (`win_popup`).
 //!
 //! One thread owns it all. The state is in a thread-local `RefCell`; a
 //! handler takes what it needs out of it, lets go before it opens a menu or
@@ -51,6 +51,8 @@ mod wheap;
 use super::heap;
 #[path = "win_play.rs"]
 mod play;
+#[path = "win_popup.rs"]
+mod popup;
 #[path = "win_proc.rs"]
 mod wproc;
 #[path = "win_profiles.rs"]
@@ -73,6 +75,7 @@ use gfx::*;
 use wheap::*;
 use wsetup::{WM_SETUP, page_setup};
 use play::*;
+use popup::*;
 use profiles::*;
 use prompt::*;
 use settings::*;
