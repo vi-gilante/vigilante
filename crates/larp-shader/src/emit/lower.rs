@@ -2159,13 +2159,44 @@ pub(super) fn lane_reads(p: &Program, stage: HwStage, wave64: bool) -> [usize; 3
     n
 }
 
-/// Whether lowering uses the forms for an adapter limited to 32 lanes.
+/// Whether lowering uses the forms for an adapter limited to 32 lanes (or, on this thread, for
+/// an adapter that runs both and is asked for 32: [`with_forced_wave32`]).
 pub fn host_uses_wave32() -> bool {
     // (lane pairs: lowered for waves of 64, which the pairing then makes of the host's)
     if LANE_PAIRS.get() {
         return false;
     }
-    HOST_MAX_WAVE.load(std::sync::atomic::Ordering::Relaxed) == 32
+    FORCE_WAVE32.get() || HOST_MAX_WAVE.load(std::sync::atomic::Ordering::Relaxed) == 32
+}
+
+/// The narrowest wave the host GPU runs (0: not known); see [`set_host_min_wave`].
+static HOST_MIN_WAVE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// The host GPU's `WaveLaneCountMin`: a host that runs waves of 32 and of 64 (AMD) can be asked
+/// for 32 (`WaveSize(32)`) by a program its waves of 64 cannot translate.
+pub fn set_host_min_wave(lanes: u32) {
+    HOST_MIN_WAVE.store(lanes, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether the host runs waves of 32 as well as waves of 64 (AMD RDNA): a console wave64
+/// program its waves of 64 refuse may be translated once more as for a host of 32.
+pub fn host_can_wave32() -> bool {
+    HOST_MAX_WAVE.load(std::sync::atomic::Ordering::Relaxed) == 64
+        && HOST_MIN_WAVE.load(std::sync::atomic::Ordering::Relaxed) == 32
+}
+
+thread_local! {
+    /// See [`with_forced_wave32`].
+    static FORCE_WAVE32: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f` with lowering as for a host of 32-lane waves (every form of
+/// `host_uses_wave32`), on a host that also runs them.
+pub(super) fn with_forced_wave32<R>(f: impl FnOnce() -> R) -> R {
+    let before = FORCE_WAVE32.replace(true);
+    let r = f();
+    FORCE_WAVE32.set(before);
+    r
 }
 
 pub(super) fn reads_mask_as_data(st: &Structured, i: &Inst) -> bool {

@@ -1854,6 +1854,7 @@ fn create() -> windows::core::Result<Host> {
         {
             tracing::info!(min = o1.WaveLaneCountMin, max = o1.WaveLaneCountMax, "host device: wave lanes");
             larp_shader::emit::set_host_max_wave(o1.WaveLaneCountMax);
+            larp_shader::emit::set_host_min_wave(o1.WaveLaneCountMin);
         }
         let messages = debug
             .then(|| device.cast::<ID3D12InfoQueue>().ok())

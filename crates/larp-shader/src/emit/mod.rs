@@ -120,7 +120,7 @@ use crate::native::{HwStage, NativeProgram, RootType};
 use crate::{ShaderError, io, ir, resource, structure};
 
 pub use sampler::StaticSampler;
-pub use lower::{host_uses_wave32, set_host_max_wave};
+pub use lower::{host_can_wave32, host_uses_wave32, set_host_max_wave, set_host_min_wave};
 pub use rect::rect_list_gs;
 pub use shader::{
     BYTES_IN_HEAP, CONSTANTS_IN_HEAP, CONSTANTS_REACH, MEMORY_FAULTS, MEMORY_PAGES, ROOT_CBV_SPACE, SAMPLER_SPACE, SLOT_FAULTS, SLOT_MEMORY, SLOT_SHIFTS, SLOT_STRIDES,
@@ -515,14 +515,32 @@ pub fn emit(
 ) -> Result<HostShader, ShaderError> {
     let _zone = larp_tracy::zone!("shader: emit");
     ir::with_gone(by_hash::stripped_gone(c), || {
-        match emit_forms(c, native, p, st, io, res) {
+        let first = match emit_forms(c, native, p, st, io, res) {
             // A descriptor only measured: once more with eight-dword loads taken for 2D
             // images ([`lower::with_measured_descriptors`]).
             Err(ShaderError::Unsupported { what, .. }) if what == lower::ONLY_DATA => {
                 lower::with_measured_descriptors(|| emit_forms(c, native, p, st, io, res))
             }
             r => r,
+        };
+        // A console wave64 compute program whose cross-lane code sits where not every lane
+        // runs, on a host that runs waves of 64 and of 32 (AMD): the forms of a host of 32
+        // lanes (early-outs left out, the two host waves exchanging) are not tried for it, so
+        // it was refused and its draws dropped. Once more as for a host of 32, which
+        // requires `WaveSize(32)` of its pipeline.
+        if let Err(ShaderError::Unsupported { what, .. }) = &first
+            && lower::needs_every_lane(what)
+            && native.stage == HwStage::Cs
+            && native.wave64
+            && lower::host_can_wave32()
+            && !lower::host_uses_wave32()
+        {
+            let again = lower::with_forced_wave32(|| emit_forms(c, native, p, st, io, res));
+            if again.is_ok() {
+                return again;
+            }
         }
+        first
     })
 }
 
