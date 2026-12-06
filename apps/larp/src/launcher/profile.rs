@@ -640,7 +640,7 @@ mod tests {
     fn shipped_profiles_are_read_whole_and_replaced_once_per_version() {
         let all = shipped();
         assert_eq!(all.len(), 2);
-        assert!(all.iter().all(|p| p.name.starts_with("Default - ") && p.env.get("LARP_PREMAKE_DRAWN").map(String::as_str) == Some("1")));
+        assert!(all.iter().all(|p| p.name.starts_with("Default - ") && p.env.get("LARP_PREMAKE_DRAWN").map(String::as_str) == Some("1") && p.env.get("LARP_SKIP_INTRO").map(String::as_str) == Some("1")));
         let s = all.iter().find(|p| p.menu.get("console").map(String::as_str) == Some("series-s")).unwrap();
         assert_eq!(s.settings.get("resolution").map(String::as_str), Some("2560x1440"));
         assert_eq!(s.menu.get("card_budget").map(String::as_str), Some("12288"));

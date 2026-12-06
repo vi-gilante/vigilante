@@ -62,6 +62,9 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::LogHide => {
             with_ui(|ui| ui.show_log = false);
         }
+        Action::LogShow => {
+            with_ui(|ui| ui.show_log = true);
+        }
         Action::PrewarmCell => with_ui(|ui| {
             let Some(sel) = ui.sel else { return };
             let Some(def) = start("prewarm") else { return };

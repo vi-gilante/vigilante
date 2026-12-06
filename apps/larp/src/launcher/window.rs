@@ -211,6 +211,7 @@ enum Action {
     /// The PLAY page: keep the launcher open while the game runs, and hide the log pane.
     KeepOpen,
     LogHide,
+    LogShow,
 }
 
 fn wide(s: &str) -> Vec<u16> {

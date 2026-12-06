@@ -34,6 +34,10 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
         draw_banner(g, ui, br);
         g.round(br, 12, None, Some(theme::BORDER));
     }
+    // A log that was hidden comes back with a button on the banner, while there is one to show.
+    if !ui.show_log && (ui.game.is_some() || !ui.log.is_empty()) {
+        g.button(g.r(W - 28 - 20 - 120, 80, 120, 32), "Show log", Action::LogShow, false, true);
+    }
     let name = ui.current().map_or("no profile".to_owned(), |s| s.profile.name.clone());
     let chip = g.r(bx + 60, by + bh - 62, 360, 36);
     let hot = g.hovered(Action::ProfileChip);
