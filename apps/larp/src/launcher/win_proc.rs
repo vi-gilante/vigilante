@@ -107,7 +107,7 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                         }
                         Page::Profiles => ui.pscroll += by,
                         Page::Advanced => ui.escroll += by,
-                        Page::Play | Page::Setup => {}
+                        Page::Play | Page::Setup | Page::Saves => {}
                     }
                 });
                 invalidate(hwnd);
@@ -119,6 +119,12 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                     click(hwnd, a);
                 }
                 invalidate(hwnd);
+                0
+            }
+            WM_TIMER => {
+                if wsaves::tick() {
+                    invalidate(hwnd);
+                }
                 0
             }
             WM_HEAP => {

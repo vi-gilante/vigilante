@@ -25,6 +25,7 @@ pub(super) fn paint(ui: &mut Ui, target: HDC) {
                 Page::Play => page_play(&mut g, ui),
                 Page::Settings => page_settings(&mut g, ui),
                 Page::Profiles => page_profiles(&mut g, ui),
+                Page::Saves => page_saves(&mut g, ui),
                 Page::Setup => page_setup(&mut g, ui),
                 Page::Advanced => page_advanced(&mut g, ui),
             }
@@ -48,7 +49,7 @@ fn top_bar(g: &mut G, ui: &Ui) {
     g.line(g.r(26, 6, name_w + 4, TOP - 6), g.f.brand, "VIgilante", theme::MARK, 0);
     g.line(g.r(26 + name_w + 10, 14, 90, TOP - 14), g.f.small, &format!("v{}", env!("CARGO_PKG_VERSION")), theme::DIM, 0);
     for (n, (page, name)) in PAGES.iter().enumerate() {
-        let r = g.r(240 + n as i32 * 98, 3, 94, TOP - 3);
+        let r = g.r(232 + n as i32 * 86, 3, 84, TOP - 3);
         let on = ui.page == *page;
         let hot = g.hovered(Action::Tab(*page));
         g.line(r, g.f.tab, name, if on || hot { theme::MARK } else { theme::DIM }, DT_CENTER);
@@ -59,7 +60,7 @@ fn top_bar(g: &mut G, ui: &Ui) {
         g.hit(r, Action::Tab(*page));
     }
     // The GPU chip, then minimise and close.
-    let cw = (g.width(g.f.small, &ui.gpu) + 40).min(330);
+    let cw = (g.width(g.f.small, &ui.gpu) + 40).min(250);
     let chip = g.r(W - 100 - cw - 12, 13, cw, 30);
     g.round(chip, 15, Some(theme::BACKGROUND), Some(theme::BORDER));
     let dot = RECT { left: chip.left + g.s(12), top: chip.top + g.s(11), right: chip.left + g.s(20), bottom: chip.top + g.s(19) };

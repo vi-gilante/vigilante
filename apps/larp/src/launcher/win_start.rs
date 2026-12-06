@@ -178,7 +178,15 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             escroll: 0,
             efilter: String::new(),
             eonly: false,
+            keep: super::super::keep_open(),
+            lib: Vec::new(),
+            save_sel: None,
+            game: None,
+            log: Vec::new(),
+            log_head: String::new(),
+            show_log: false,
         };
+        ui.lib = super::super::saves::library(&ui.paths.home.join("saves-library"));
         if !heap::looks_nvidia(&ui.gpu) {
             ui.heap = Heap::NotNvidia;
         }

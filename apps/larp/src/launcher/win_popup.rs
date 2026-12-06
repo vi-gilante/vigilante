@@ -198,13 +198,20 @@ pub(super) fn drop_down(owner: HWND, below: RECT, items: &[String], checked: Opt
         let h = sc(PAD * 2 + ROW * vis as i32);
         let mut at = POINT { x: below.left, y: below.bottom + sc(4) };
         ClientToScreen(owner, &mut at);
-        let (sw, sh) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
-        if at.y + h > sh {
+        // The work area of the monitor the launcher is on (not the primary one's size).
+        let mut mi: MONITORINFO = std::mem::zeroed();
+        mi.cbSize = size_of::<MONITORINFO>() as u32;
+        let wa = if GetMonitorInfoW(MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST), &mut mi) != 0 {
+            mi.rcWork
+        } else {
+            RECT { left: 0, top: 0, right: GetSystemMetrics(SM_CXSCREEN), bottom: GetSystemMetrics(SM_CYSCREEN) }
+        };
+        if at.y + h > wa.bottom {
             let mut top = POINT { x: below.left, y: below.top - sc(4) };
             ClientToScreen(owner, &mut top);
-            at.y = (top.y - h).max(0);
+            at.y = (top.y - h).max(wa.top);
         }
-        at.x = at.x.min(sw - w).max(0);
+        at.x = at.x.min(wa.right - w).max(wa.left);
 
         POP.with(|p| *p.borrow_mut() = Some(Pop { items: items.to_vec(), checked, hover: checked, top: 0, vis, done: false, result: None }));
         with_pop(|p| {

@@ -14,6 +14,7 @@ pub mod setup;
 #[cfg(windows)]
 mod heap;
 pub mod profile;
+pub mod saves;
 mod theme;
 pub mod update;
 #[cfg(windows)]
@@ -224,6 +225,32 @@ pub fn set_skipped(on: bool) -> std::io::Result<()> {
     } else {
         Ok(())
     }
+}
+
+const KEEP_FILE: &str = "launcher-keep-open.txt";
+
+/// True when the launcher stays open while the game runs (to show its live log).
+pub fn keep_open() -> bool {
+    larp_root().is_some_and(|r| r.join(KEEP_FILE).is_file())
+}
+
+/// Writes or removes launcher-keep-open.txt.
+pub fn set_keep_open(on: bool) -> std::io::Result<()> {
+    let Some(f) = larp_root().map(|r| r.join(KEEP_FILE)) else { return Ok(()) };
+    if on {
+        std::fs::write(f, "The launcher stays open while the game runs and shows its log. Delete this file, or untick the box on the PLAY page, to close it at launch.\n")
+    } else if f.is_file() {
+        std::fs::remove_file(f)
+    } else {
+        Ok(())
+    }
+}
+
+/// The folder name of a title's data (`<id:08X>`), from the MicrosoftGame.config beside its executable.
+pub fn title_folder(title_exe: &Path) -> Option<String> {
+    let dir = title_exe.parent()?;
+    let manifest = std::fs::read_to_string(dir.join("MicrosoftGame.config")).ok()?;
+    Some(format!("{:08X}", larp_hle::runtime::Title::from_manifest(&manifest).id))
 }
 
 #[cfg(windows)]
