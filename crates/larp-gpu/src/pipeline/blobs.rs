@@ -550,8 +550,9 @@ pub(crate) fn passed_over() -> bool {
 /// thread is warming and `name` is already on disk or pending persistence,
 /// marks the pipeline passed over and returns `true`.
 pub(crate) fn skip_if_warming_on_disk(name: &str) -> bool {
-    if WARMING.get().0 && store().is_some_and(|store| store.on_disk(name)) {
-        WARMING.set((true, true));
+    let mode = WARMING.get().0;
+    if mode != WarmMode::Off && store().is_some_and(|store| store.on_disk(name)) {
+        WARMING.set((mode, true));
         PASSED_OVER.fetch_add(1, Relaxed);
         return true;
     }
