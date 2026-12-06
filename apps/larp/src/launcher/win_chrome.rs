@@ -66,7 +66,7 @@ fn top_bar(g: &mut G, ui: &Ui) {
     let dot = RECT { left: chip.left + g.s(12), top: chip.top + g.s(11), right: chip.left + g.s(20), bottom: chip.top + g.s(19) };
     g.round(dot, 4, Some(theme::NOW), None);
     // The font sits a little low in its line: lift the text so it is centred beside the dot.
-    let label = RECT { left: chip.left + g.s(28), top: chip.top - g.s(1), right: chip.right - g.s(10), bottom: chip.bottom - g.s(1) };
+    let label = RECT { left: chip.left + g.s(28), top: chip.top + g.s(1), right: chip.right - g.s(10), bottom: chip.bottom + g.s(1) };
     g.line(label, g.f.small, &ui.gpu, theme::TEXT, 0);
     for (n, (label, a)) in [("\u{2013}", Action::Minimize), ("\u{d7}", Action::Close)].iter().enumerate() {
         let r = g.r(W - 100 + n as i32 * 50, 3, 50, TOP - 3);
