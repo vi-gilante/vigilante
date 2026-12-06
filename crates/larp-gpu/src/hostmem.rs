@@ -368,6 +368,15 @@ fn title_wc_heap_use() -> Option<[u64; 3]> {
     Some([88, 48, 128].map(|at| unsafe { ((allocator + at) as *const u64).read_volatile() }))
 }
 
+/// `LARP_MEM_LINE=1` (or `LARP_MEM_OWNERS=1`, which wants it beside its own lines) writes the
+/// account's line at the normal log level, not only at the debug level: the card's target, its
+/// use against it and what each pool holds, every 30 s and when the use passes the budget.
+fn said_at_info() -> bool {
+    static ON: std::sync::LazyLock<bool> =
+        std::sync::LazyLock::new(|| ["LARP_MEM_LINE", "LARP_MEM_OWNERS"].iter().any(|v| std::env::var_os(v).is_some_and(|x| x == "1")));
+    *ON
+}
+
 /// How often the line is written.
 const EVERY: Duration = Duration::from_secs(30);
 
@@ -380,7 +389,9 @@ static OVER: AtomicBool = AtomicBool::new(false);
 /// Once a second (the frame line's): writes the account's line every
 /// [`EVERY`], and at once when the card's use first passes its budget.
 pub(crate) fn second() {
-    if !tracing::enabled!(tracing::Level::DEBUG) { return; }
+    if !tracing::enabled!(tracing::Level::DEBUG) && !said_at_info() {
+        return;
+    }
     let start = *START.get_or_init(Instant::now);
     let now = start.elapsed().as_millis() as u64;
     let groups = crate::host::host().and_then(|h| h.video_memory_groups());
@@ -430,7 +441,12 @@ fn line(groups: Option<[[u64; 4]; 2]>, passed: bool) {
             )
         },
     );
-    tracing::debug!(
+    macro_rules! say {
+        ($($t:tt)*) => {
+            if said_at_info() { tracing::info!($($t)*) } else { tracing::debug!($($t)*) }
+        };
+    }
+    say!(
         "the layer's memory on the host device, MB{}: on the card {}: {}; free in the layer's heaps there {} (of it in the \
          streamed textures' heaps {}); in the PC's memory {}: {}; free in the layer's heaps there {}; {}{}{}{}",
         if passed { ", as the card's use passes its budget" } else { "" },
