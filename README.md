@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 1.2.2 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 1.3.0 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -136,11 +136,11 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (1.2.2, NVIDIA)
+## Install (1.3.0, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `larp.exe`.
-2. Download `VIgilante-1.2.2-nvidia.zip` from the
-   [1.2.2 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.2.2) and replace
+2. Download `VIgilante-1.3.0-nvidia.zip` from the
+   [1.3.0 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v1.3.0) and replace
    `Larp\bin\larp.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
 3. Run `larp.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
@@ -255,6 +255,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v1.3.0** — mouse and keyboard: the GIMZZY 2.0.0 stack (`bindings.ini` pad, native 1:1 look, menu and map pointer) is now the default (`LARP_KBM_EXPERIMENTAL=0` brings the old one back); keyboard driving (W/S gas and brake, Shift/Ctrl lean, Space handbrake); the F1 menu takes the mouse; the F1 sensitivity and aim sensitivity scale the native look. The Series X Default profile uses DLSS quality. No shader recompile.
 - **v1.2.2** — launcher: a Show log button brings back a hidden live log; the Default profiles skip the intro (`LARP_SKIP_INTRO=1`) and no longer set `LARP_QUAD_ASYNC` (a suspected cause of blocky shadows in the first minute). Engine unchanged.
 - **v1.2.1** — launcher: two shipped Default profiles (Series S Medium, Series X High) with the smooth-play options, replaced at every update (a note on the Profiles page and on a change); the self-update restarts the launcher into the new version. Engine unchanged from 1.2.0.
 - **v1.2.0** — engine, all new behaviour opt-in and off by default: `LARP_PREMAKE_DRAWN` (+ `LARP_DRAWN_KEEP_MAX`, `LARP_PREMAKE_EXTRA`) makes and keeps the pipelines draws asked for in earlier runs while warming up; `LARP_TEXTURE_AHEAD` and `LARP_SCRATCH_AHEAD` keep texture copies and list scratch made ahead; `LARP_QUAD_ASYNC`, `LARP_DRIVER_CACHE_TRIM`, `LARP_MEMORY_ORPHANS` (from larp, #468) and `LARP_STALL_SAMPLE_MS` (stall stacks). No cache-key change: the pipeline cache is kept. Every variable is on the ADVANCED page.

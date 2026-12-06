@@ -665,7 +665,7 @@ mod tests {
         // ...and an update puts the shipped ones back, leaving the user's own copy.
         let copy = store.duplicate(&first).unwrap();
         assert!(!is_shipped(&copy.path));
-        assert_eq!(store.install_shipped("1.2.2"), 2);
+        assert_eq!(store.install_shipped("1.3.0"), 2);
         let again = store.list();
         assert_eq!(again.len(), 3);
         assert_ne!(again.iter().find(|s| s.path == first.path).unwrap().profile.settings.get("frame_rate").map(String::as_str), Some("30"));
