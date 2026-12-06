@@ -4,7 +4,7 @@ Build from Darner x CNF-larp
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
 
-> **Tested status:** VIgilante 2.0.4 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 2.0.5 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -136,11 +136,11 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (2.0.4, NVIDIA)
+## Install (2.0.5, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `vigilante.exe`.
-2. Download `VIgilante-2.0.4-nvidia.zip` from the
-   [2.0.4 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.0.4) and replace
+2. Download `VIgilante-2.0.5-nvidia.zip` from the
+   [2.0.5 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.0.5) and replace
    `VIgilante\bin\vigilante.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
 3. Run `vigilante.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
@@ -255,6 +255,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v2.0.5** — the round VI logo is the program's icon (Explorer, taskbar, Alt+Tab); a Graphics card option (default, NVIDIA, AMD, Intel; `VIGILANTE_GPU` also takes a part of a card name or `#2`) for machines that pick the integrated card, and the adapters found are logged.
 - **v2.0.4** — fixed: the SAVES page was empty on an install made by updates (a release holds only the program); the first time it is opened with an empty library, the save archives are downloaded from AmericasLauncher. The zip now holds `vigilante.exe` only (no `larp.exe` copy). Timing added to the log: texture misses and the DLSS feature at world entry.
 - **v2.0.3** — fixed: after Check for updates the launcher now restarts by itself (it failed with "The handle is invalid"). It takes effect from the update after this one, since the restart code is the old version's.
 - **v2.0.2** — from the upstreams: the long-session slowdown fix (origin: placed views no longer grow the view table by about 15,000 entries a second; `VIGILANTE_OWNERLESS_VIEWS`); two options, off by default: `VIGILANTE_COMPILE_ASYNC` (a draw whose pipeline is not made yet is skipped while the workers make it; experimental) and `VIGILANTE_ZEROED_HEAPS` (veccnf: the card's copies of title memory placed in zeroed heaps, not committed one by one). No shader recompile.
