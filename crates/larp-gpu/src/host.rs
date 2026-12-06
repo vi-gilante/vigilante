@@ -1848,7 +1848,7 @@ pub(crate) fn windows_pipeline_identity(adapter: &IDXGIAdapter3, pix: bool) -> O
     adapter_identity(&desc, &name.adapterDevicePath, driver, pix)
 }
 
-/// The card the user chose (`LARP_GPU`, the launcher's GPU option): `nvidia`, `amd` or `intel` (by vendor),
+/// The card the user chose (`VIGILANTE_GPU`, read as `LARP_GPU`, the launcher's GPU option): `nvidia`, `amd` or `intel` (by vendor),
 /// `#2` (the adapter at that place in the list, from 1), or a part of its name (`4070`). The adapters found are
 /// logged, so a run says what it could pick. Unset, or nothing matching (a warning says so), is `None`: the
 /// card Windows prefers is used, as before.
@@ -1881,11 +1881,11 @@ fn chosen_adapter(factory: &IDXGIFactory6) -> Option<IDXGIAdapter1> {
     let pick = pick.or_else(|| by_place.and_then(|n| n.checked_sub(1)).filter(|&i| i < found.len()));
     match pick {
         Some(i) => {
-            tracing::info!(adapter = %found[i].1, asked = %want, "host device: the adapter asked for (LARP_GPU)");
+            tracing::info!(adapter = %found[i].1, asked = %want, "host device: the adapter asked for (VIGILANTE_GPU)");
             Some(found.swap_remove(i).0)
         }
         None => {
-            tracing::warn!(asked = %want, "host device: no adapter matches LARP_GPU; the one Windows prefers is used");
+            tracing::warn!(asked = %want, "host device: no adapter matches VIGILANTE_GPU; the one Windows prefers is used");
             None
         }
     }

@@ -101,7 +101,7 @@ pub const STARTS: &[Start] = &[
     Start {
         key: "gpu",
         label: "Graphics card",
-        about: "Which card the game runs on. Default is the one Windows prefers, which on some machines is the integrated one. Same as LARP_GPU; the log lists the cards found (a part of a card name or #2 for the second one can be set on the ADVANCED page).",
+        about: "Which card the game runs on. Default is the one Windows prefers, which on some machines is the integrated one. Same as VIGILANTE_GPU; the log lists the cards found (a part of a card name or #2 for the second one can be set on the ADVANCED page).",
         store: Store::Menu,
         values: &[("", "default"), ("nvidia", "NVIDIA"), ("amd", "AMD"), ("intel", "Intel")],
     },
