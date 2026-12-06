@@ -32,10 +32,18 @@ fn apply_choice(ui: &mut Ui, g: usize, i: usize, n: usize) {
 pub(super) fn click(hwnd: HWND, a: Action) {
     match a {
         Action::Tab(p) => {
-            with_ui(|ui| {
+            let empty_library = with_ui(|ui| {
                 ui.page = p;
                 ui.efocus = false;
-            });
+                p == Page::Saves && ui.lib.is_empty()
+            })
+            .unwrap_or(false);
+            // A release holds only the program, so the save library may not be there: the first time the
+            // SAVES page is opened with an empty one, the same download as "Update the list" runs.
+            static TRIED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if empty_library && !TRIED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                super::wsaves::click(hwnd, Action::SaveFetch);
+            }
         }
         // SAFETY (both): our own window.
         Action::Minimize => unsafe {
