@@ -1,4 +1,4 @@
-//! The launcher: what `larp.exe` shows when it is started without a
+//! The launcher: what `vigilante.exe` shows when it is started without a
 //! command (or as `larp launcher`). A pre-game window that lists named
 //! profiles, edits one's start settings, and starts the title with it.
 //!
@@ -54,8 +54,8 @@ pub fn live_files(title_exe: &Path) -> Result<Live> {
 }
 
 /// `controls.ini` as `larp-hle` looks for it: `LARP_CONTROLS_INI`, one
-/// beside the VIgilante folder's root, one beside larp.exe, one in the current
-/// folder; else the place beside larp.exe where it would be made.
+/// beside the VIgilante folder's root, one beside vigilante.exe, one in the current
+/// folder; else the place beside vigilante.exe where it would be made.
 fn controls_path() -> PathBuf {
     let mut places = Vec::new();
     if let Ok(p) = std::env::var("LARP_CONTROLS_INI")
@@ -128,7 +128,7 @@ pub fn game_dir() -> Option<PathBuf> {
     (!line.is_empty()).then(|| PathBuf::from(line))
 }
 
-/// The folder `larp.exe` is in.
+/// The folder `vigilante.exe` is in.
 pub fn bin_dir() -> PathBuf {
     std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)).unwrap_or_default()
 }
@@ -351,7 +351,7 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
         if root.is_dir() {
             cmd.current_dir(root);
         }
-        // larp looks for shader-replace beside its executable (or two folders up). With larp.exe
+        // larp looks for shader-replace beside its executable (or two folders up). With vigilante.exe
         // out of the package's `bin`, point it at the one in the VIgilante home.
         if std::env::var_os("LARP_SHADER_REPLACE").is_none()
             && !bin.join("shader-replace").is_dir()
@@ -397,7 +397,7 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
     }
     // A launcher has no console, so its standard input is not a handle the child can take: give
     // the game none. If Windows still refuses ("the request is not supported", os error 50) with
-    // the VIgilante folder as its folder, start it once more from the folder of larp.exe's own.
+    // the VIgilante folder as its folder, start it once more from the folder of vigilante.exe's own.
     cmd.stdin(std::process::Stdio::null());
     match cmd.spawn() {
         Ok(child) => Ok(child),
@@ -408,7 +408,7 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
     }
 }
 
-/// The replacement shaders' folder when larp.exe is not in `bin`: `<home>\bin\shader-replace`,
+/// The replacement shaders' folder when vigilante.exe is not in `bin`: `<home>\bin\shader-replace`,
 /// `<home>\shader-replace`, or one beside the executable's folder.
 pub fn shader_replace_near(bin: &Path, home: &Path) -> Option<PathBuf> {
     [home.join("bin"), home.to_path_buf(), bin.parent()?.join("bin")].into_iter().map(|d| d.join("shader-replace")).find(|d| d.is_dir())

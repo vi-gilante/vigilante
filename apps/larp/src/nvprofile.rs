@@ -89,7 +89,7 @@ pub fn bytes_of(mb: u32) -> u32 {
 
 pub fn exe_names(own: Option<&str>, extra: &[String]) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
-    let candidates = ["vigilante.exe", "larp.exe"]
+    let candidates = ["vigilante.exe"]
         .into_iter()
         .chain(own)
         .chain(extra.iter().map(String::as_str));
@@ -392,4 +392,18 @@ pub fn remove() -> Result<()> {
         None => println!("there is no profile \"{PROFILE}\": nothing to remove"),
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::exe_names;
+
+    #[test]
+    fn the_driver_profile_names_vigilante_exe_and_the_running_name_only() {
+        // vigilante.exe always; no larp.exe unless that is what is running (an old shortcut) or it is asked for.
+        assert_eq!(exe_names(Some("vigilante.exe"), &[]), ["vigilante.exe"]);
+        assert_eq!(exe_names(None, &[]), ["vigilante.exe"]);
+        assert_eq!(exe_names(Some("larp.exe"), &[]), ["vigilante.exe", "larp.exe"]);
+        assert_eq!(exe_names(Some("C:\\x\\Vigilante.EXE"), &["game_scarlett_master".to_owned()]), ["vigilante.exe", "game_scarlett_master.exe"]);
+    }
 }

@@ -159,7 +159,7 @@ enum Command {
         /// Remove the "VIgilante (shader heap)" profile (requires Administrator).
         #[arg(long)]
         remove: bool,
-        /// Extra executable names to include alongside `larp.exe`.
+        /// Extra executable names to include alongside `vigilante.exe`.
         #[arg(long = "exe", value_name = "EXE")]
         exes: Vec<String>,
     },

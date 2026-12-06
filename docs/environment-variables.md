@@ -4,26 +4,26 @@
 
 ---
 
-## 1. CLI Subcommands (`larp.exe`)
+## 1. CLI Subcommands (`vigilante.exe`)
 
 | Command | Description |
 |---|---|
-| `larp.exe run "<game_exe>" --execute [--console series-x\|series-s] [--stream-budget <MB>]` | Runs the title (normally invoked via `series-s.cmd` / `series-x.cmd`). |
-| `larp.exe nv-profile` | Shows the current NVIDIA driver shader heap (`0x001ABC0F`) setting for `larp.exe` (no Admin needed). |
-| `larp.exe nv-profile --mb 2048` *(or `1024`)* | Creates/updates the `"VIgilante (shader heap)"` NVIDIA driver profile (run from **Administrator** PowerShell/CMD). |
-| `larp.exe nv-profile --remove` | Removes the `"VIgilante (shader heap)"` NVIDIA profile (requires Administrator). |
+| `vigilante.exe run "<game_exe>" --execute [--console series-x\|series-s] [--stream-budget <MB>]` | Runs the title (normally invoked via `series-s.cmd` / `series-x.cmd`). |
+| `vigilante.exe nv-profile` | Shows the current NVIDIA driver shader heap (`0x001ABC0F`) setting for `vigilante.exe` (no Admin needed). |
+| `vigilante.exe nv-profile --mb 2048` *(or `1024`)* | Creates/updates the `"VIgilante (shader heap)"` NVIDIA driver profile (run from **Administrator** PowerShell/CMD). |
+| `vigilante.exe nv-profile --remove` | Removes the `"VIgilante (shader heap)"` NVIDIA profile (requires Administrator). |
 | `vigilante.exe zip-logs` | Bundles `logs/*.log`, `options.ini`, `controls.ini`, `crashes.log`, and `settings.ini` into `logs\vigilante-logs-<timestamp>.zip` in your VIgilante home with your Windows username stripped out. |
-| `larp.exe config` | Displays active `VIGILANTE_GAME_DIR`, `VIGILANTE_CACHE_DIR`, and `VIGILANTE_DATA_DIR` paths. |
-| `larp.exe shaders export <out.hints> [--from <file.hints>...] [--no-local] [--build <label>]` | Exports recorded pipelines (`created-pipelines.bin` + `quad-pipelines.txt`) from your local cache (and/or merges existing `.hints` files) into a compressed, BLAKE3-checksummed `.hints` bundle containing **no copyrighted game shader code**. |
-| `larp.exe shaders info <file.hints>` | Verifies a `.hints` recording's checksum and prints its build label, pipeline count, quad-mask variant count, and unique shader hashes per stage. |
-| `larp.exe shaders import <file.hints> [<game_path>...] [--jobs <N>]` | Resolves shader hashes from a shared `.hints` file against your own game files (`VIGILANTE_GAME_DIR` or explicit paths) and populates `<cache_dir>\pipelines\`. |
-| `larp.exe shaders precompile [<file.hints>] [--game <path>...] [--jobs <N>] [--shaders-only]` | Translates recorded shaders into `<cache_dir>\shaders\` and compiles host D3D12 pipelines into `<cache_dir>\pipelines\blobs*\` offline (skipping already-cached blobs). Pass `<file.hints>` to import and precompile in one step, or `--shaders-only` to skip host D3D12 compilation. |
+| `vigilante.exe config` | Displays active `VIGILANTE_GAME_DIR`, `VIGILANTE_CACHE_DIR`, and `VIGILANTE_DATA_DIR` paths. |
+| `vigilante.exe shaders export <out.hints> [--from <file.hints>...] [--no-local] [--build <label>]` | Exports recorded pipelines (`created-pipelines.bin` + `quad-pipelines.txt`) from your local cache (and/or merges existing `.hints` files) into a compressed, BLAKE3-checksummed `.hints` bundle containing **no copyrighted game shader code**. |
+| `vigilante.exe shaders info <file.hints>` | Verifies a `.hints` recording's checksum and prints its build label, pipeline count, quad-mask variant count, and unique shader hashes per stage. |
+| `vigilante.exe shaders import <file.hints> [<game_path>...] [--jobs <N>]` | Resolves shader hashes from a shared `.hints` file against your own game files (`VIGILANTE_GAME_DIR` or explicit paths) and populates `<cache_dir>\pipelines\`. |
+| `vigilante.exe shaders precompile [<file.hints>] [--game <path>...] [--jobs <N>] [--shaders-only]` | Translates recorded shaders into `<cache_dir>\shaders\` and compiles host D3D12 pipelines into `<cache_dir>\pipelines\blobs*\` offline (skipping already-cached blobs). Pass `<file.hints>` to import and precompile in one step, or `--shaders-only` to skip host D3D12 compilation. |
 
 ---
 
 ## 2. Environment Variables (`VIGILANTE_*`)
 
-Set these in `Larp\bin\launch.ps1` (or in your shell before running `larp.exe run`):
+Set these in `Larp\bin\launch.ps1` (or in your shell before running `vigilante.exe run`):
 
 ### Input, Mouse & DualSense
 | Variable | Values | Default | Description |
@@ -34,7 +34,7 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `larp.exe ru
 | `VIGILANTE_WHEEL_SCROLL_INVERT` | `0`, `1` | `0` | Inverts scroll-wheel weapon/radio cycling direction. |
 | `VIGILANTE_RT` | `0` | on | `0` turns host ray tracing off for the run (the path a card below DXR tier 1.1 takes): no ray-tracing structures are built, the programs that need them are dropped, and their memory and the positions' pool are not used. Also the launcher's Ray tracing option (Engine & Memory). Untested on the title; try it before relying on it. |
 | `VIGILANTE_MEM_LINE` | `1` | off | Writes the layer's memory account at the normal log level (it is a debug line otherwise), every 30 s and when the card's use passes its budget: the card's target and use, what each pool holds, the streamed textures' heaps, and how many textures were placed past the target. Also on with `VIGILANTE_MEM_OWNERS=1`. |
-| `VIGILANTE_MEM_OWNERS` | `1` | off | Diagnostic: counts live D3D12 memory by heap type and by creation call stack, logged every 30 s (stacks are `larp.exe` offsets, resolved against `larp.pdb`). Slows resource creation a little; leave off for play. |
+| `VIGILANTE_MEM_OWNERS` | `1` | off | Diagnostic: counts live D3D12 memory by heap type and by creation call stack, logged every 30 s (stacks are `vigilante.exe` offsets, resolved against `larp.pdb`). Slows resource creation a little; leave off for play. |
 | `VIGILANTE_VEHICLE_AUTO_CENTER` | `0`, `1` | `1` | Set `0` to keep the vehicle camera where you left it (no auto-center; build 1.0.2.1). Also `vehicle_auto_center` in `controls.ini`. |
 | `VIGILANTE_KEYBOARD_DRIVING` | `0`, `1` | `0` | Set `1` for keyboard driving: at the wheel W / S are gas / brake, Shift / Ctrl lean, right / left mouse buttons are LB / RB (build 1.0.2.1). Also `keyboard_driving` in `controls.ini`. |
 | `VIGILANTE_PROMPTS` | `auto`, `playstation`, `keys`, `xbox` | `auto` | In-game button icon style, chosen once at start. `auto` = key caps with `VIGILANTE_CONTROLS=mnk` or when no controller is connected, PlayStation symbols if a DualSense/DS4 is connected, otherwise Xbox; `keys` = PC keyboard key caps. |
@@ -65,7 +65,7 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `larp.exe ru
 | `VIGILANTE_STREAMLINE_VERIFY` | `0` to skip | on | Authenticode signature check of `sl.interposer.dll` before it is loaded (`VIGILANTE_FG_BACKEND=streamline` only). |
 | `VIGILANTE_STREAMLINE_LOG` | `<folder>` | unset | Streamline's own verbose log in that folder (`VIGILANTE_FG_BACKEND=streamline` only). |
 | `VIGILANTE_SL_BUFFERS` | `2..8` | `4` | Back buffers of the swap chain while Streamline owns it (`VIGILANTE_FG_BACKEND=streamline` only). |
-| `VIGILANTE_DITTOSR_PATH` | `<folder>` | `dittosr\` beside `larp.exe` | Folder holding DittoSR's `amd_fidelityfx_dx12.dll` (and its `dittosr.ini`): the upscaler `dittosr` and the frame generator `ditto` in the `F1` menu. DittoSR's frame generation is given the frame without the interface and the interface is put back over its frames unmoved (off with `VIGILANTE_FG_HUDLESS=0`). |
+| `VIGILANTE_DITTOSR_PATH` | `<folder>` | `dittosr\` beside `vigilante.exe` | Folder holding DittoSR's `amd_fidelityfx_dx12.dll` (and its `dittosr.ini`): the upscaler `dittosr` and the frame generator `ditto` in the `F1` menu. DittoSR's frame generation is given the frame without the interface and the interface is put back over its frames unmoved (off with `VIGILANTE_FG_HUDLESS=0`). |
 | `VIGILANTE_MOUSE_CAMERA` | `direct`, `1`, `native` | unset (right stick) | Opt-in direct 1:1 mouse camera (no stick deadzone/smoothing) ported from Darner; `VIGILANTE_MOUSE_CAMERA_SENS` sets radians per mouse count (default `0.0015`). |
 | `VIGILANTE_MAP_MOUSE` | `0` to disable | on (mouse & keyboard) | Mouse on the world map: click = waypoint, drag = pan, wheel = zoom, right click = back. |
 | `VIGILANTE_FIRST_PERSON` | `0`, `1` | `0` | The title's own first-person view (also the `F1` `first_person` row and `F7` in game). Game build 1.0.2.1 only. |
@@ -74,7 +74,7 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `larp.exe ru
 | Variable | Values | Default | Description |
 |---|---|---|---|
 | `VIGILANTE_NO_MODS` | `0`, `1` | `0` | Skips loading `.dll`/`.asi` files from `mods\` when `1`. |
-| `VIGILANTE_HOST_NAME` | `<file name>` (e.g. `host.exe`) | unset | From the start of `run --execute` until the mods are loaded (a `winmm.dll` proxy beside `larp.exe`, MFG Unlocker, `mods\`; a library loaded early, such as NVIDIA's, can pull the proxy in on its own), the process' main module goes by this file name, in the same folder, for mods that only start in a host program they know (`GetModuleFileNameW(NULL)` in their `DllMain`). Put back right after, so larp's own path is unchanged. `winmm.dll` is delay-loaded, so a proxy beside `larp.exe` is loaded by full path at that point instead of at process start; the log and the run summary name the `winmm.dll` in use. |
+| `VIGILANTE_HOST_NAME` | `<file name>` (e.g. `host.exe`) | unset | From the start of `run --execute` until the mods are loaded (a `winmm.dll` proxy beside `vigilante.exe`, MFG Unlocker, `mods\`; a library loaded early, such as NVIDIA's, can pull the proxy in on its own), the process' main module goes by this file name, in the same folder, for mods that only start in a host program they know (`GetModuleFileNameW(NULL)` in their `DllMain`). Put back right after, so larp's own path is unchanged. `winmm.dll` is delay-loaded, so a proxy beside `vigilante.exe` is loaded by full path at that point instead of at process start; the log and the run summary name the `winmm.dll` in use. |
 | `VIGILANTE_AGILITY` | `0` | unset (Agility SDK 1.620 from `bin\D3D12\`) | `0` runs on Windows' own D3D12 runtime instead of the bundled Agility SDK; buffer views then fall back to by-element. Without a `bin\D3D12\D3D12Core.dll`, or with one of another version, larp also asks Windows for that runtime or version. For bisecting `0x887A0005`. |
 | `VIGILANTE_TRAINER` | `0`, `1` | `0` | Maps Z-ROX shared controller-hold page at `0x5A52_4F58_0000`. |
 | `VIGILANTE_AMD_GLASS_PREPASS` | `0`, `1` | `0` | Keeps breakable-glass shader `cad3ecfdcdcf2a7d` on AMD GPUs when `1` (skipped by default on AMD to prevent `amdxc64` crash). |
@@ -136,4 +136,4 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `larp.exe ru
 | `VIGILANTE_ZEROED_HEAPS_WASTE_MB` | `<MB>` | `512` | With `VIGILANTE_ZEROED_HEAPS=1`: the bytes left unused in heaps kept alive before buffers are committed again. |
 | `VIGILANTE_GPU` | `nvidia` / `amd` / `intel` / `<part of a name>` / `#<n>` | unset (the card Windows prefers) | Which graphics card the game runs on: by vendor, by a part of the adapter name (`4070`), or by its place in the list (`#2`, from 1). The log lists every adapter found ("host device: adapter found"). Nothing matching: a warning, and the usual card is used. The launcher's Graphics card option sets the vendor choices. |
 | `VIGILANTE_OWNERLESS_VIEWS` | `<n>` | `1048576` | The table entries kept for views that have no resource (origin a3e55315 and 97bf3946: placed views no longer take a new shape each for the stack bytes in their padding, which grew the table by about 15,000 entries a second and took 16.7 GB after 70 minutes). `0` keeps all, as before. |
-| `VIGILANTE_KBM_EXPERIMENTAL` | `0`, `1` | `1` | Mouse and keyboard from GIMZZY larp 2.0.0 (Darner's code): keys and mouse buttons as the pad's buttons, triggers and left stick from `bindings.ini` beside `larp.exe` (written with a default on first use, or give `VIGILANTE_MNK_BINDINGS` a path), native 1:1 mouse look, a real pointer on the title's menus and the map. Replaces the layer's own mouse and keyboard while on; 0 brings the layer's own back. |
+| `VIGILANTE_KBM_EXPERIMENTAL` | `0`, `1` | `1` | Mouse and keyboard from GIMZZY larp 2.0.0 (Darner's code): keys and mouse buttons as the pad's buttons, triggers and left stick from `bindings.ini` beside `vigilante.exe` (written with a default on first use, or give `VIGILANTE_MNK_BINDINGS` a path), native 1:1 mouse look, a real pointer on the title's menus and the map. Replaces the layer's own mouse and keyboard while on; 0 brings the layer's own back. |

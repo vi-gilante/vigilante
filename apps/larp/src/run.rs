@@ -608,7 +608,7 @@ pub fn menu_choices(exe: &Path, stream: Option<u64>, card: Option<u64>) -> (Opti
     #[cfg(windows)]
     {
         let own = std::env::current_exe().ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
-        let heap = own.as_deref().and_then(crate::nvprofile::query_heap_mb).or_else(|| crate::nvprofile::query_heap_mb("vigilante.exe")).or_else(|| crate::nvprofile::query_heap_mb("larp.exe"));
+        let heap = own.as_deref().and_then(crate::nvprofile::query_heap_mb).or_else(|| crate::nvprofile::query_heap_mb("vigilante.exe"));
         larp_hle::settings::shader_heap_is(heap);
     }
     let Ok(cfg) = larp_core::Config::load() else { return (stream, card) };

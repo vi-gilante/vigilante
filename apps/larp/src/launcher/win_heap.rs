@@ -21,7 +21,7 @@ unsafe extern "system" {
     fn ShellExecuteW(hwnd: *mut std::ffi::c_void, verb: *const u16, file: *const u16, params: *const u16, dir: *const u16, show: i32) -> isize;
 }
 
-/// What the driver holds for larp.exe and the title's executable.
+/// What the driver holds for this program and the title's executable.
 fn read_now() -> Heap {
     let own = std::env::current_exe().ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
     let names = crate::nvprofile::exe_names(own.as_deref(), &[TITLE_EXE.to_owned()]);
@@ -74,7 +74,7 @@ pub(super) fn arrived() {
     });
 }
 
-/// Starts `larp.exe nv-profile --mb N` as Administrator; Windows asks first.
+/// Starts `vigilante.exe nv-profile --mb N` as Administrator; Windows asks first.
 pub(super) fn set(hwnd: HWND) {
     let Some(mb) = with_ui(|ui| heap::CHOICES[ui.heap_choice.min(heap::CHOICES.len() - 1)]) else { return };
     let Ok(exe) = std::env::current_exe() else { return };

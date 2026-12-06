@@ -17,7 +17,7 @@ use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 
-/// The file beside `larp.exe` that holds the chosen folders.
+/// The file beside `vigilante.exe` that holds the chosen folders.
 pub const PATHS_FILE: &str = "launcher-paths.ini";
 
 /// The folders larp works in. `home` holds `logs`, `options.ini` and
@@ -47,7 +47,7 @@ pub const DIRS: [(Dir, &str, &str, &str); 3] = [
 ];
 
 impl Paths {
-    /// The folders for the `bin` folder `larp.exe` is in: the chosen ones from
+    /// The folders for the `bin` folder `vigilante.exe` is in: the chosen ones from
     /// `launcher-paths.ini`, else the environment, else the defaults beside the
     /// folder above `bin`.
     pub fn load(bin: &Path) -> Paths {
