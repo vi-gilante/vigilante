@@ -255,7 +255,17 @@ pub(super) fn launch_now(hwnd: HWND) {
     let orig = with_ui(|ui| ui.orig.clone()).flatten();
     let Some((profile, title)) = with_ui(|ui| (ui.current().map(|s| s.profile.clone()), ui.title.clone())).and_then(|(p, t)| p.map(|p| (p, t))) else { return };
     match super::super::launch(&profile, std::path::Path::new(&title), orig.as_deref()) {
-        Ok(()) => {
+        Ok(mut child) => {
+            // A game that stops within three seconds failed to start: say why instead of closing.
+            for _ in 0..30 {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                if let Ok(Some(status)) = child.try_wait() {
+                    let logs = super::super::paths().logs();
+                    let tail = super::super::run_error_tail(&logs);
+                    message(hwnd, &format!("The game stopped right away ({status}).\n\n{tail}\n\nFull output: {}", logs.join("play.log.err").display()), "Not running", 0x10);
+                    return;
+                }
+            }
             with_ui(|ui| {
                 let dir = ui.store.dir.clone();
                 let _ = (Last { title: title.clone(), profile: profile.name.clone() }).save(&dir);

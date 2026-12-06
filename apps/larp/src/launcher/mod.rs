@@ -253,7 +253,7 @@ pub fn title_in(dir: &Path) -> Option<PathBuf> {
 
 /// Writes the profile into the live files and starts `larp run <title>
 /// --execute` in a console of its own. Returns once it has started.
-pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) -> Result<()> {
+pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) -> Result<std::process::Child> {
     anyhow::ensure!(title_exe.is_file(), "the title is not there: {}", title_exe.display());
     let live = live_files(title_exe)?;
     apply(profile, &live)?;
@@ -291,6 +291,14 @@ pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) 
         if root.is_dir() {
             cmd.current_dir(root);
         }
+        // larp looks for shader-replace beside its executable (or two folders up). With larp.exe
+        // out of the package's `bin`, point it at the one in the Larp home.
+        if std::env::var_os("LARP_SHADER_REPLACE").is_none()
+            && !bin.join("shader-replace").is_dir()
+            && let Some(d) = shader_replace_near(&bin, root)
+        {
+            cmd.env("LARP_SHADER_REPLACE", d);
+        }
         let logs = chosen.logs();
         if std::fs::create_dir_all(&logs).is_ok()
             && let (Ok(out), Ok(err)) = (std::fs::File::create(logs.join("play.log")), std::fs::File::create(logs.join("play.log.err")))
@@ -304,8 +312,35 @@ pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) 
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    cmd.spawn().context("larp run not started")?;
-    Ok(())
+    cmd.spawn().context("larp run not started")
+}
+
+/// The replacement shaders' folder when larp.exe is not in `bin`: `<home>\bin\shader-replace`,
+/// `<home>\shader-replace`, or one beside the executable's folder.
+pub fn shader_replace_near(bin: &Path, home: &Path) -> Option<PathBuf> {
+    [home.join("bin"), home.to_path_buf(), bin.parent()?.join("bin")].into_iter().map(|d| d.join("shader-replace")).find(|d| d.is_dir())
+}
+
+/// The last lines of the run's error output (what a game that stopped at once said).
+pub fn run_error_tail(logs: &Path) -> String {
+    let text = std::fs::read_to_string(logs.join("play.log.err")).unwrap_or_default();
+    // Strip the colour codes of the log lines.
+    let mut clean = String::new();
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            for n in chars.by_ref() {
+                if n.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            clean.push(c);
+        }
+    }
+    let lines: Vec<&str> = clean.lines().filter(|l| !l.trim().is_empty()).collect();
+    let keep: Vec<&str> = lines.iter().rev().take(6).rev().copied().collect();
+    keep.join("\n")
 }
 
 /// Opens the launcher window; returns when it is closed.
@@ -326,6 +361,16 @@ mod gate_tests {
 
     fn v(a: &[&str]) -> Vec<String> {
         a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn shader_replace_is_found_in_the_homes_bin_when_larp_is_out_of_it() {
+        let home = std::env::temp_dir().join(format!("vig-sr-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        assert_eq!(shader_replace_near(&home, &home), None);
+        std::fs::create_dir_all(home.join("bin").join("shader-replace")).unwrap();
+        assert_eq!(shader_replace_near(&home, &home), Some(home.join("bin").join("shader-replace")));
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]
