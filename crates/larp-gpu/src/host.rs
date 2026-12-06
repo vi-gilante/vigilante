@@ -6,6 +6,8 @@
 //! in the timing run every submission is waited for, so CPU and GPU never
 //! overlap there.
 
+mod pace;
+
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 
@@ -12607,6 +12609,24 @@ struct Presenter {
     ahead: Vec<(HostList, u64)>,
     hwnd: HWND,
     meter: Meter,
+    /// Presents shown at an even pace ([`pace`], `LARP_PACE=1`).
+    pace: pace::Pace,
+}
+
+impl Presenter {
+    /// Calls the swap chain's Present for `held`, whose copy into the back buffer was sent in
+    /// the frame's place among the submissions (never with Streamline, which paces itself).
+    fn show(&mut self, held: pace::Held) {
+        let _zone = larp_tracy::zone!("swap chain Present");
+        let called = std::time::Instant::now();
+        // SAFETY: our swap chain; its back buffer holds the frame's copy.
+        let result = unsafe { self.swap_chain.Present(0, present_flags()) };
+        presented(result);
+        if held.flown != 0 {
+            present_ahead(held.flown, held.air, called.elapsed());
+        }
+        self.pace.shown(std::time::Instant::now());
+    }
 }
 
 /// The profiler's plots (`larp_tracy`), at each present: the frame's
@@ -13253,6 +13273,11 @@ impl Host {
             };
         }
         let p = presenter.as_mut()?;
+        // The present held back for an even pace ([`pace`]) is shown first: this frame goes
+        // into the back buffer after it (or into frame generation's, or new buffers).
+        if let Some(held) = p.pace.take(true) {
+            p.show(held);
+        }
         if (p.width, p.height, p.format) != (width, height, format) {
             // Presents sent ahead hold back buffers until they have run.
             settle_now(WHY_SYNC);
@@ -13400,19 +13425,25 @@ impl Host {
             if let Some((buffer, footprint)) = capture {
                 crate::capture::save_read_back(frame, &buffer, &footprint);
             }
-            {
-                let _zone = larp_tracy::zone!("swap chain Present");
-                let called = std::time::Instant::now();
-                if streamline {
+            // Ready early, and nothing else paces the presents or reads the frame at the call
+            // (no frame generation, no Streamline, no Reflex): held back for an even pace
+            // ([`pace`]), shown by its thread when due or by the next present first.
+            let held = pace::Held { flown, air };
+            let now = std::time::Instant::now();
+            let due = if streamline { None } else { p.pace.ready(now).filter(|_| pace::may_hold()) };
+            match due {
+                Some(due) if pace::wake_at(due) => p.pace.hold(held, due, now),
+                _ if streamline => {
+                    let _zone = larp_tracy::zone!("swap chain Present");
+                    let called = std::time::Instant::now();
                     crate::slfg::before_present(crate::reflex::presenting(), [width, height]);
-                }
-                presented(p.swap_chain.Present(0, present_flags()));
-                if streamline {
+                    presented(p.swap_chain.Present(0, present_flags()));
                     crate::slfg::after_present();
+                    if flown != 0 {
+                        present_ahead(flown, air, called.elapsed());
+                    }
                 }
-                if flown != 0 {
-                    present_ahead(flown, air, called.elapsed());
-                }
+                _ => p.show(held),
             }
             p.meter.frame(p.hwnd);
             #[cfg(feature = "diagnostics")]
@@ -13420,6 +13451,21 @@ impl Host {
             #[cfg(not(feature = "diagnostics"))]
             Some(false)
         }
+    }
+
+    /// The present held back for an even pace ([`pace`]) is shown if its time has come; when
+    /// it is due, if that is later. For the thread that shows them.
+    fn show_held(&self) -> Option<std::time::Instant> {
+        let mut presenter = self.presenter.lock().unwrap_or_else(|e| e.into_inner());
+        let p = presenter.as_mut()?;
+        let (_, due) = p.pace.held?;
+        if std::time::Instant::now() < due {
+            return Some(due);
+        }
+        if let Some(held) = p.pace.take(false) {
+            p.show(held);
+        }
+        None
     }
 
     fn presenter(
@@ -13537,6 +13583,7 @@ impl Host {
                 ahead: Vec::new(),
                 hwnd,
                 meter: Meter::new(),
+                pace: pace::Pace::default(),
             })
         }
     }

@@ -73,6 +73,7 @@ pub const STARTS: &[Start] = &[
     Start { key: "ds_triggers", label: "DualSense triggers", about: "Adaptive trigger effects on a DualSense pad.", store: Store::Menu, values: OFF_ON },
     Start { key: "mfg_unlocker", label: "Frame-generation unlocker", about: "Offer frame generation the title would otherwise hide.", store: Store::Menu, values: OFF_ON },
     Start { key: "perf_overlay", label: "Performance overlay", about: "Frame time and memory overlay.", store: Store::Menu, values: OFF_ON },
+    Start { key: "even_pace", label: "Even frame pacing", about: "Hold a present that is ready early so frames reach the screen at an even beat (not with frame generation or Reflex). Off by default; aimed at 1% lows.", store: Store::Menu, values: OFF_ON },
     Start {
         key: "live_frame_log",
         label: "Debug: live frame stream log",
