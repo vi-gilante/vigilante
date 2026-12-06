@@ -1,9 +1,12 @@
 //! The launcher's drop-down list, drawn in the launcher's own look (plum box, pink accent,
 //! cyan current value) in place of the system's popup menu. A small window opened under the
 //! control; it closes on a choice, Escape or a click elsewhere. Keys: Up, Down, Enter, Esc;
-//! the wheel scrolls a long list.
+//! the wheel scrolls a long list. It never takes the focus: it holds the mouse (capture), so a
+//! click inside chooses and one outside cancels, and the loop that runs it reads the keys and the
+//! wheel itself.
 
 use super::*;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
 
 /// Rows shown at most before the list scrolls.
 const MAX_ROWS: usize = 12;
@@ -32,6 +35,24 @@ impl Pop {
     fn finish(&mut self, result: Option<usize>) {
         self.result = result;
         self.done = true;
+    }
+
+    fn wheel(&mut self, delta: i32) {
+        let max = self.items.len().saturating_sub(self.vis);
+        self.top = (self.top as i32 - delta.signum() * 2).clamp(0, max as i32) as usize;
+    }
+
+    fn key(&mut self, key: u32) {
+        match key {
+            k if k == VK_ESCAPE as u32 => self.finish(None),
+            k if k == VK_RETURN as u32 => {
+                let h = self.hover;
+                self.finish(h);
+            }
+            0x26 => self.step(-1),
+            0x28 => self.step(1),
+            _ => {}
+        }
     }
 
     fn step(&mut self, by: isize) {
@@ -81,42 +102,29 @@ pub(super) unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, w: WPARAM,
             }
             WM_MOUSEWHEEL => {
                 let delta = (w >> 16) as u16 as i16 as i32;
-                with_pop(|p| {
-                    let max = p.items.len().saturating_sub(p.vis);
-                    p.top = (p.top as i32 - delta.signum() * 2).clamp(0, max as i32) as usize;
-                });
+                with_pop(|p| p.wheel(delta));
                 InvalidateRect(hwnd, null(), 0);
                 0
             }
-            WM_LBUTTONDOWN => {
-                let y = ((l >> 16) & 0xFFFF) as i16 as i32;
+            // The mouse is held, so a press anywhere comes here: inside it chooses, outside cancels.
+            WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
+                let (x, y) = (((l & 0xFFFF) as i16) as i32, (((l >> 16) & 0xFFFF) as i16) as i32);
+                let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+                GetClientRect(hwnd, &mut rc);
                 let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
+                let within = x >= rc.left && x < rc.right && y >= rc.top && y < rc.bottom;
                 with_pop(|p| {
-                    let at = row_at(y, k).map(|r| r + p.top).filter(|&i| i < p.items.len() && i < p.top + p.vis);
+                    let at = if within && msg == WM_LBUTTONDOWN { row_at(y, k).map(|r| r + p.top).filter(|&i| i < p.items.len() && i < p.top + p.vis) } else { None };
                     p.finish(at);
                 });
                 0
             }
-            WM_KEYDOWN => {
-                let key = w as u32;
-                with_pop(|p| match key {
-                    k if k == VK_ESCAPE as u32 => p.finish(None),
-                    k if k == VK_RETURN as u32 => {
-                        let h = p.hover;
-                        p.finish(h);
-                    }
-                    0x26 => p.step(-1),
-                    0x28 => p.step(1),
-                    _ => {}
-                });
-                InvalidateRect(hwnd, null(), 0);
-                0
-            }
-            WM_GETDLGCODE => 4 | 1, // DLGC_WANTALLKEYS
-            WM_ACTIVATE if loword(w) == 0 => {
+            // Capture taken away (another window, Alt-Tab): the list closes.
+            WM_CAPTURECHANGED => {
                 with_pop(|p| p.finish(None));
                 0
             }
+            WM_MOUSEACTIVATE => 3, // MA_NOACTIVATE
             _ => DefWindowProcW(hwnd, msg, w, l),
         }
     }
@@ -205,26 +213,44 @@ pub(super) fn drop_down(owner: HWND, below: RECT, items: &[String], checked: Opt
             }
         });
         let class = wide("LarpPopup");
-        let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, class.as_ptr(), null(), WS_POPUP, at.x, at.y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
+        let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, class.as_ptr(), null(), WS_POPUP, at.x, at.y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if win.is_null() {
             POP.with(|p| *p.borrow_mut() = None);
             return None;
         }
         SetWindowRgn(win, CreateRoundRectRgn(0, 0, w + 1, h + 1, sc(16), sc(16)), 1);
-        ShowWindow(win, SW_SHOW);
-        SetForegroundWindow(win);
-        SetFocus(win);
+        ShowWindow(win, SW_SHOWNOACTIVATE);
+        SetCapture(win);
         let mut msg: MSG = std::mem::zeroed();
         while !with_pop(|p| p.done).unwrap_or(true) {
             if GetMessageW(&mut msg, null_mut(), 0, 0) <= 0 {
                 PostQuitMessage(0);
                 break;
             }
+            // The keys and the wheel go to the focused window, not to this one: taken here.
+            match msg.message {
+                WM_KEYDOWN | WM_SYSKEYDOWN => {
+                    with_pop(|p| p.key(msg.wParam as u32));
+                    InvalidateRect(win, null(), 0);
+                    continue;
+                }
+                WM_KEYUP | WM_SYSKEYUP | WM_CHAR => continue,
+                WM_MOUSEWHEEL => {
+                    let delta = (msg.wParam >> 16) as u16 as i16 as i32;
+                    with_pop(|p| p.wheel(delta));
+                    InvalidateRect(win, null(), 0);
+                    continue;
+                }
+                _ => {}
+            }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        ReleaseCapture();
         DestroyWindow(win);
-        SetForegroundWindow(owner);
+        // The window under it is drawn again: the list leaves nothing behind.
+        InvalidateRect(owner, null(), 0);
+        UpdateWindow(owner);
         POP.with(|p| p.borrow_mut().take()).and_then(|p| p.result)
     }
 }
