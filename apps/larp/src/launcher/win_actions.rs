@@ -45,7 +45,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         },
         Action::Launch => launch(hwnd),
         // Handled by the pre-warm box itself.
-        Action::PrewarmLaunch | Action::PrewarmSkip => {}
+        Action::PrewarmLaunch | Action::PrewarmSkip | Action::PromptOk | Action::PromptCancel => {}
         Action::Browse => browse(hwnd),
         Action::Group(g) => {
             with_ui(|ui| {

@@ -1,6 +1,28 @@
-//! A small modal box asking for text, one line or several.
+//! A small modal box asking for text, one line or several, in the launcher's own look: a
+//! smooth-cornered face with the title, the question, a dark field and two buttons. The text
+//! itself is typed into a plain edit window laid over the field (a layered window cannot hold
+//! child controls), so it keeps the system's editing: selection, copy and paste, the caret.
 
 use super::*;
+
+struct Pr {
+    title: String,
+    label: String,
+    hits: Vec<(RECT, Action)>,
+    hover: Option<Action>,
+    /// The field, in window units: left, top, width, height.
+    field: (i32, i32, i32, i32),
+}
+
+thread_local! {
+    static PR: RefCell<Option<Pr>> = const { RefCell::new(None) };
+    static FIELD_BRUSH: Cell<HBRUSH> = const { Cell::new(std::ptr::null_mut()) };
+    static EDIT: Cell<HWND> = const { Cell::new(std::ptr::null_mut()) };
+}
+
+fn with_pr<R>(f: impl FnOnce(&mut Pr) -> R) -> Option<R> {
+    PR.with(|p| p.try_borrow_mut().ok().and_then(|mut g| g.as_mut().map(f)))
+}
 
 fn get_text(h: HWND) -> String {
     // SAFETY: the buffer is as long as the length asked for, plus the end.
@@ -12,30 +34,80 @@ fn get_text(h: HWND) -> String {
     }
 }
 
+const BOX_W: i32 = 480;
+
+fn paint(hwnd: HWND) {
+    let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    // SAFETY: our window.
+    unsafe { GetClientRect(hwnd, &mut rc) };
+    let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
+    super::aa::present(hwnd, rc.right, rc.bottom, (10.0 * k).round() as i32, |mem| {
+        let _ = with_ui(|ui| {
+            let Some((title, label, hover, field)) = with_pr(|p| (p.title.clone(), p.label.clone(), p.hover, p.field)) else { return };
+            let mut hits = Vec::new();
+            {
+                let mut g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover };
+                g.fill(rc, theme::BACKGROUND);
+                g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 10, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
+                g.line(g.r(26, 14, BOX_W - 52, 36), g.f.title, &title, theme::ACCENT_FROM, 0);
+                g.text(g.r(26, 56, BOX_W - 52, 44), &label, g.f.body, theme::TEXT, DT_WORDBREAK);
+                g.round(g.r(field.0, field.1, field.2, field.3), 8, Some(theme::TITLE_BAND), Some(theme::ACCENT_FROM));
+                let (bw, bh) = (120, 34);
+                let by = field.1 + field.3 + 24;
+                g.button(g.r(BOX_W - 26 - bw * 2 - 12, by, bw, bh), "Cancel", Action::PromptCancel, false, true);
+                g.button(g.r(BOX_W - 26 - bw, by, bw, bh), "OK", Action::PromptOk, true, true);
+            }
+            let _ = with_pr(|p| p.hits = hits);
+        });
+    });
+}
+
 pub(super) unsafe extern "system" fn prompt_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     // SAFETY: Win32 calls with this window's own handles.
     unsafe {
         match msg {
-            WM_COMMAND => {
-                match loword(w) {
-                    1 => {
-                        let edit = GetDlgItem(hwnd, 10);
-                        PROMPT.with(|p| *p.borrow_mut() = Some(get_text(edit)));
-                        PROMPT_DONE.with(|d| d.set(true));
-                    }
-                    2 => PROMPT_DONE.with(|d| d.set(true)),
+            WM_ERASEBKGND => 1,
+            WM_PAINT => {
+                let mut ps: PAINTSTRUCT = std::mem::zeroed();
+                BeginPaint(hwnd, &mut ps);
+                EndPaint(hwnd, &ps);
+                paint(hwnd);
+                0
+            }
+            // The edit window's colours: the field's dark plum and the light text.
+            0x0133 => {
+                SetTextColor(w as HDC, rgb(theme::MARK));
+                SetBkColor(w as HDC, rgb(theme::TITLE_BAND));
+                if FIELD_BRUSH.with(Cell::get).is_null() {
+                    FIELD_BRUSH.with(|b| b.set(CreateSolidBrush(rgb(theme::TITLE_BAND))));
+                }
+                FIELD_BRUSH.with(Cell::get) as LRESULT
+            }
+            WM_MOUSEMOVE => {
+                let (x, y) = (((l & 0xFFFF) as i16) as i32, (((l >> 16) & 0xFFFF) as i16) as i32);
+                let changed = with_pr(|p| {
+                    let at = p.hits.iter().find(|(r, _)| x >= r.left && x < r.right && y >= r.top && y < r.bottom).map(|(_, a)| *a);
+                    let c = at != p.hover;
+                    p.hover = at;
+                    c
+                });
+                if changed == Some(true) {
+                    paint(hwnd);
+                }
+                0
+            }
+            WM_LBUTTONDOWN => {
+                let (x, y) = (((l & 0xFFFF) as i16) as i32, (((l >> 16) & 0xFFFF) as i16) as i32);
+                let at = with_pr(|p| p.hits.iter().find(|(r, _)| x >= r.left && x < r.right && y >= r.top && y < r.bottom).map(|(_, a)| *a)).flatten();
+                match at {
+                    Some(Action::PromptOk) => answer(true),
+                    Some(Action::PromptCancel) => answer(false),
                     _ => {}
                 }
                 0
             }
-            0x0132..=0x0138 => {
-                SetTextColor(w as HDC, rgb(theme::MARK));
-                SetBkColor(w as HDC, rgb(theme::BACKGROUND));
-                SetBkMode(w as HDC, 1);
-                with_ui(|ui| ui.brush_bg).unwrap_or(null_mut()) as LRESULT
-            }
             WM_CLOSE => {
-                PROMPT_DONE.with(|d| d.set(true));
+                answer(false);
                 0
             }
             _ => DefWindowProcW(hwnd, msg, w, l),
@@ -43,14 +115,14 @@ pub(super) unsafe extern "system" fn prompt_proc(hwnd: HWND, msg: u32, w: WPARAM
     }
 }
 
-unsafe fn child(class: &str, text: &str, style: u32, ex: u32, r: (i32, i32, i32, i32), parent: HWND, id: usize, font: *mut std::ffi::c_void) -> HWND {
-    let (c, t) = (wide(class), wide(text));
-    // SAFETY: zero-ended strings that live through the call; `parent` is ours.
-    unsafe {
-        let h = CreateWindowExW(ex, c.as_ptr(), t.as_ptr(), style | WS_CHILD | WS_VISIBLE, r.0, r.1, r.2, r.3, parent, id as *mut _, GetModuleHandleW(null()), null());
-        SendMessageW(h, WM_SETFONT, font as usize, 1);
-        h
+/// The box is answered: OK keeps the field's text, Cancel nothing.
+fn answer(ok: bool) {
+    let edit = EDIT.with(Cell::get);
+    if ok && !edit.is_null() {
+        let text = get_text(edit);
+        PROMPT.with(|p| *p.borrow_mut() = Some(text));
     }
+    PROMPT_DONE.with(|d| d.set(true));
 }
 
 /// Asks for text (several lines if `multi`). `None` if cancelled; an empty
@@ -58,46 +130,59 @@ unsafe fn child(class: &str, text: &str, style: u32, ex: u32, r: (i32, i32, i32,
 pub(super) fn ask(owner: HWND, title: &str, label: &str, initial: &str, multi: bool) -> Option<String> {
     let scale = with_ui(|ui| ui.scale).unwrap_or(1.0);
     let px = |v: i32| (v as f32 * scale).round() as i32;
-    let (cw, ch) = (px(460), px(if multi { 340 } else { 130 }));
+    let field = (26, 108, BOX_W - 52, if multi { 170 } else { 38 });
+    let box_h = field.1 + field.3 + 24 + 34 + 26;
     PROMPT.with(|p| *p.borrow_mut() = None);
     PROMPT_DONE.with(|d| d.set(false));
+    PR.with(|p| *p.borrow_mut() = Some(Pr { title: title.to_owned(), label: label.to_owned(), hits: Vec::new(), hover: None, field }));
     // SAFETY: Win32 calls on this thread; strings and structs live through their calls.
     unsafe {
         let (class, t) = (wide("LarpPrompt"), wide(title));
-        let style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
-        let mut frame = RECT { left: 0, top: 0, right: cw, bottom: ch };
-        AdjustWindowRect(&mut frame, style, 0);
         let mut at = RECT { left: 0, top: 0, right: 0, bottom: 0 };
         GetWindowRect(owner, &mut at);
-        let (x, y, w, h) = (at.left + px(200), at.top + px(180), frame.right - frame.left, frame.bottom - frame.top);
-        let dlg = CreateWindowExW(WS_EX_DLGMODALFRAME, class.as_ptr(), t.as_ptr(), style, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
+        let (w, h) = (px(BOX_W), px(box_h));
+        let x = (at.left + (at.right - at.left - w) / 2).max(0);
+        let y = (at.top + (at.bottom - at.top - h) / 2).max(0);
+        let dlg = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, class.as_ptr(), t.as_ptr(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if dlg.is_null() {
+            PR.with(|p| p.borrow_mut().take());
             return None;
         }
-        let font = GetStockObject(DEFAULT_GUI_FONT);
-        child("STATIC", label, 0, 0, (px(14), px(12), cw - px(28), px(22)), dlg, 0, font);
-        let edit_h = if multi { ch - px(100) } else { px(26) };
-        let es = if multi { ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL } else { ES_AUTOHSCROLL };
-        let edit = child("EDIT", initial, es | WS_TABSTOP, WS_EX_CLIENTEDGE, (px(14), px(40), cw - px(28), edit_h), dlg, 10, font);
+        // The edit window, over the field, in the launcher's body font.
+        let style = WS_POPUP | WS_VISIBLE | WS_TABSTOP | if multi { (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32 | WS_VSCROLL } else { ES_AUTOHSCROLL as u32 };
+        let (ex, ey, ew, eh) = (x + px(field.0 + 12), y + px(field.1 + if multi { 10 } else { 8 }), px(field.2 - 24), px(field.3 - if multi { 20 } else { 16 }));
+        let (ec, et) = (wide("EDIT"), wide(initial));
+        let edit = CreateWindowExW(0, ec.as_ptr(), et.as_ptr(), style, ex, ey, ew, eh, dlg, null_mut(), GetModuleHandleW(null()), null());
+        EDIT.with(|e| e.set(edit));
+        if let Some(font) = with_ui(|ui| ui.fonts.body) {
+            SendMessageW(edit, WM_SETFONT, font as usize, 1);
+        }
         SetWindowTheme(edit, wide("DarkMode_CFD").as_ptr(), null());
-        child("BUTTON", "OK", BS_DEFPUSHBUTTON | WS_TABSTOP, 0, (cw - px(196), ch - px(46), px(86), px(30)), dlg, 1, font);
-        child("BUTTON", "Cancel", BS_PUSHBUTTON | WS_TABSTOP, 0, (cw - px(100), ch - px(46), px(86), px(30)), dlg, 2, font);
         EnableWindow(owner, 0);
         ShowWindow(dlg, SW_SHOW);
+        paint(dlg);
+        SetForegroundWindow(edit);
         SetFocus(edit);
+        // Select it all, so typing replaces it.
+        SendMessageW(edit, 0x00B1, 0, -1);
         let mut msg: MSG = std::mem::zeroed();
         while !PROMPT_DONE.with(Cell::get) && GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
             let (esc, ret) = (msg.wParam == VK_ESCAPE as usize, msg.wParam == VK_RETURN as usize);
             if msg.message == WM_KEYDOWN && (esc || (!multi && ret)) {
-                SendMessageW(dlg, WM_COMMAND, if ret { 1 } else { 2 }, 0);
+                answer(ret);
                 continue;
             }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
         EnableWindow(owner, 1);
+        DestroyWindow(edit);
         DestroyWindow(dlg);
+        EDIT.with(|e| e.set(null_mut()));
+        PR.with(|p| p.borrow_mut().take());
         SetForegroundWindow(owner);
+        InvalidateRect(owner, null(), 0);
+        UpdateWindow(owner);
     }
     let got = PROMPT.with(|p| p.borrow_mut().take())?;
     if multi { Some(got) } else { Some(got.trim().to_owned()).filter(|s| !s.is_empty()) }

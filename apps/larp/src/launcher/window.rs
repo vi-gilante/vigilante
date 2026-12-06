@@ -169,6 +169,9 @@ enum Action {
     EnvClearAll,
     /// The pre-warm box: start the game, or stop the compile and start it.
     PrewarmLaunch,
+    /// The text box's two buttons.
+    PromptOk,
+    PromptCancel,
     PrewarmSkip,
 }
 
