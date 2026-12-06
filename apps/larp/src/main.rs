@@ -18,6 +18,7 @@ mod nvprofile;
 mod pieces;
 mod run;
 mod shader;
+mod shaders_cmd;
 mod subrender;
 mod translate;
 mod launcher;
@@ -137,6 +138,11 @@ enum Command {
         #[arg(last = true)]
         title_args: Vec<String>,
     },
+    /// Export, inspect, import, and precompile shareable shader/pipeline recordings.
+    Shaders {
+        #[command(subcommand)]
+        action: shaders_cmd::ShadersAction,
+    },
     /// Show the paths the environment gives (`LARP_GAME_DIR`,
     /// `LARP_CACHE_DIR`, `LARP_DATA_DIR`) and check them.
     Config,
@@ -247,6 +253,7 @@ fn main() -> Result<()> {
                 &title_args,
             )
         }
+        Command::Shaders { action } => shaders_cmd::run(action),
         Command::Config => show_config(),
         Command::ZipLogs => ziplogs::run(),
         #[cfg(windows)]
