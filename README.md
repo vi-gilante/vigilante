@@ -54,6 +54,7 @@ VIgilante is the launcher, menu and fixes on top of larp (below: the larp README
 - **Launcher fixes:** the title bar shows the real version (it said v0.1.0); the game is started with no standard input
   and, if Windows refuses with "the request is not supported" (os error 50), once more from larp.exe's own folder, and
   the message then says both attempts.
+- **Shader cache kept across releases:** the translated-shader cache key no longer follows the release version (it is larp-gpu's own pinned version, 0.1.0). A release that does not change the translator or its settings keeps every translated shader, so there is no recompile at the first start. 1.0.4 changed the version and so made one; 1.0.5 goes back to the key of 1.0.3 and earlier, whose entries are still on disk.
 - **Even frame pacing (option, off by default):** `LARP_PACE=1` or the launcher's "Even frame pacing". A present ready early is held back (at most 0.6 of a frame, on a thread of its own, the copy already sent) until the mean frame time has passed, so frames reach the screen at an even beat; not with frame generation, Streamline or Reflex. Aimed at 1% lows; not yet measured on this build. Ported from Darner's pacer by way of Vect/veccnf (GPL-3.0).
 - **Fewer periodic hitches (larp PR #464):** the 5-second resource sweep no longer drains the GPU, freed shadow memory
   goes through the background reaper, and the ray-tracing structure copies use barriers on their own resources.

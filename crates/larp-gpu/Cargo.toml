@@ -1,7 +1,13 @@
 [package]
 name = "larp-gpu"
 description = "D3D12.X command streams and GPU memory, translated onto host D3D12."
-version.workspace = true
+# The SHADER CACHE VERSION, not the build version. shader_cache.rs hashes this crate version into the
+# key of every translated shader, so changing it makes every shader be translated again (10+ minutes
+# at the next start). It is pinned at 0.1.0, the value the releases up to 1.0.3 had, so the
+# translated shaders already on disk are kept through every release. Bump it only when a change makes
+# cached translations wrong in a way the hashed translator sources do not show. The app version
+# (workspace.package.version, shown in the launcher) moves on its own.
+version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
