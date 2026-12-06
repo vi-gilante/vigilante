@@ -69,7 +69,7 @@ fn curl() -> &'static str {
 
 /// The newest release.
 pub fn latest() -> Result<Release> {
-    let out = quiet(Command::new(curl()).args(["--silent", "--show-error", "--fail", "--location", "--connect-timeout", "15", "--max-time", "30", API])).output().context("curl.exe is not available")?;
+    let out = quiet(Command::new(curl()).args(["--silent", "--show-error", "--fail", "--location", "--connect-timeout", "15", "--max-time", "30", "--retry", "2", "--retry-delay", "2", "--retry-all-errors", API])).output().context("curl.exe is not available")?;
     if !out.status.success() {
         bail!("could not reach the releases: {}", String::from_utf8_lossy(&out.stderr).trim());
     }
@@ -154,6 +154,14 @@ mod tests {
         assert_eq!(r, Release { tag: "v1.0.11".into(), url: "https://h/x/a&b/V.zip".to_owned(), size: 6473456 });
         assert!(parse_release(r#"{"tag_name":"v1","assets":[]}"#).is_err());
         assert!(parse_release("{}").is_err());
+    }
+
+    /// Asks the real releases (network): `cargo test -p larp --bin larp live_latest -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn live_latest() {
+        let r = latest().unwrap();
+        println!("{r:?}");
     }
 
     #[test]
