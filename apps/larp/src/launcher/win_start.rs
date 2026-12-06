@@ -144,6 +144,7 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             big: make_font(theme::TITLE_FACE, 150, 400, scale),
         };
         let store = ProfileStore::new(super::super::profile_dir());
+        store.migrate_env_names();
         store.install_shipped(env!("CARGO_PKG_VERSION"));
         let last = Last::load(&store.dir);
         let groups = layout::groups();

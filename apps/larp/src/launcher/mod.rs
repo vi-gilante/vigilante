@@ -363,7 +363,7 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
     }
     // The profile's own environment (the ADVANCED page) goes last, so it has the final word.
     for (k, v) in &profile.env {
-        if k.starts_with("LARP_") && !v.trim().is_empty() {
+        if larp_core::envnames::is_ours(k) && !v.trim().is_empty() {
             cmd.env(k, v.trim());
         }
     }

@@ -203,9 +203,10 @@ pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
     }
 }
 
-/// A valid variable name: `LARP_` and upper-case letters, digits, underscores.
+/// A valid variable name: `VIGILANTE_` (or the older `LARP_`) and upper-case letters, digits, underscores.
 pub(super) fn valid_name(name: &str) -> bool {
-    name.len() > 5 && name.starts_with("LARP_") && name.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+    let prefix = if name.starts_with(larp_core::envnames::NEW) { larp_core::envnames::NEW } else { larp_core::envnames::LEGACY };
+    name.len() > prefix.len() && name.starts_with(prefix) && name.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
 }
 
 /// "NAME=value" or "NAME" (then 1), as the Add box takes it.
@@ -213,7 +214,7 @@ pub(super) fn parse_added(text: &str) -> Option<(String, String)> {
     let (name, value) = text.split_once('=').map_or((text, "1"), |(n, v)| (n, v));
     let name = name.trim().to_ascii_uppercase();
     let value = value.trim();
-    (valid_name(&name) && !value.is_empty()).then(|| (name, value.to_owned()))
+    (valid_name(&name) && !value.is_empty()).then(|| (larp_core::envnames::new_name(&name), value.to_owned()))
 }
 
 pub(super) fn edit_row(hwnd: HWND, i: usize) {
@@ -286,7 +287,7 @@ pub(super) fn clear_row(i: usize) {
 }
 
 pub(super) fn add_row(hwnd: HWND) {
-    let Some(text) = ask(hwnd, "Add variable", "NAME or NAME=value (LARP_ and capitals; no value means 1):", "LARP_", false) else { return };
+    let Some(text) = ask(hwnd, "Add variable", "NAME or NAME=value (VIGILANTE_ and capitals; no value means 1):", "VIGILANTE_", false) else { return };
     match parse_added(&text) {
         Some((name, value)) => {
             with_ui(|ui| {
@@ -297,7 +298,7 @@ pub(super) fn add_row(hwnd: HWND) {
             });
         }
         None => {
-            with_ui(|ui| ui.say("Not a variable: write LARP_NAME or LARP_NAME=value", false));
+            with_ui(|ui| ui.say("Not a variable: write VIGILANTE_NAME or VIGILANTE_NAME=value", false));
         }
     }
 }
@@ -325,10 +326,12 @@ mod tests {
 
     #[test]
     fn added_variables_are_checked() {
-        assert_eq!(parse_added("larp_foo=2"), Some(("LARP_FOO".to_owned(), "2".to_owned())));
-        assert_eq!(parse_added(" LARP_BAR "), Some(("LARP_BAR".to_owned(), "1".to_owned())));
+        assert_eq!(parse_added("larp_foo=2"), Some(("VIGILANTE_FOO".to_owned(), "2".to_owned())));
+        assert_eq!(parse_added(" LARP_BAR "), Some(("VIGILANTE_BAR".to_owned(), "1".to_owned())));
         assert_eq!(parse_added("PATH=x"), None);
         assert_eq!(parse_added("LARP_=1"), None);
+        assert_eq!(parse_added("VIGILANTE_=1"), None);
+        assert_eq!(parse_added("vigilante_x=3"), Some(("VIGILANTE_X".to_owned(), "3".to_owned())));
         assert_eq!(parse_added("LARP_A B=1"), None);
         assert_eq!(parse_added("LARP_A="), None);
     }

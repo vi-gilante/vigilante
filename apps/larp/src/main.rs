@@ -178,6 +178,8 @@ enum Console {
 }
 
 fn main() -> Result<()> {
+    // VIGILANTE_X is LARP_X: before anything reads the environment, one thread.
+    larp_core::envnames::alias_to_legacy();
     agility::choose();
     larp_core::logging::init();
     larp_tracy::thread_name("larp-main");

@@ -219,7 +219,11 @@ impl Profile {
                     p.controls.insert(k.to_owned(), v.to_owned());
                 }
                 "env" if !v.is_empty() => {
-                    p.env.insert(k.to_owned(), v.to_owned());
+                    // LARP_X is VIGILANTE_X from 2.0.0 on; the new spelling wins when both are there.
+                    let new = larp_core::envnames::new_name(k);
+                    if new == k || !p.env.contains_key(&new) {
+                        p.env.insert(new, v.to_owned());
+                    }
                 }
                 _ => {}
             }
@@ -253,6 +257,20 @@ impl Profile {
         }
         p
     }
+}
+
+/// Whether a profile's text has a `LARP_X` key in its `[env]` section.
+fn has_legacy_env_keys(text: &str) -> bool {
+    let mut env = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(h) = t.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
+            env = h.trim().eq_ignore_ascii_case("env");
+        } else if env && t.split('=').next().is_some_and(|k| k.trim().starts_with(larp_core::envnames::LEGACY)) {
+            return true;
+        }
+    }
+    false
 }
 
 fn one_line(s: &str) -> String {
@@ -465,6 +483,45 @@ impl ProfileStore {
         })
     }
 
+    /// Profiles saved before 2.0.0 name their variables `LARP_X`: rewrites each such file with `VIGILANTE_X`,
+    /// after copying the whole folder once to `<folder>-backup-before-vigilante-names` (never over an
+    /// older copy). Returns how many files changed.
+    pub fn migrate_env_names(&self) -> usize {
+        let old: Vec<PathBuf> = std::fs::read_dir(&self.dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("ini")))
+            .filter(|p| std::fs::read_to_string(p).is_ok_and(|t| has_legacy_env_keys(&t)))
+            .collect();
+        if old.is_empty() {
+            return 0;
+        }
+        let name = self.dir.file_name().map_or("profiles".into(), |n| n.to_string_lossy().into_owned());
+        let backup = self.dir.with_file_name(format!("{name}-backup-before-vigilante-names"));
+        if !backup.exists() && std::fs::create_dir_all(&backup).is_ok() {
+            for entry in std::fs::read_dir(&self.dir).into_iter().flatten().flatten() {
+                if entry.path().is_file() {
+                    let _ = std::fs::copy(entry.path(), backup.join(entry.file_name()));
+                }
+            }
+        }
+        if !backup.is_dir() {
+            return 0;
+        }
+        let mut changed = 0;
+        for path in old {
+            let Ok(text) = std::fs::read_to_string(&path) else { continue };
+            let fallback = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            let profile = Profile::from_text(&text, &fallback);
+            if self.save(&path, &profile).is_ok() {
+                changed += 1;
+            }
+        }
+        changed
+    }
+
     /// Writes the shipped profiles when this version has not (a first start, an update, or a file
     /// missing): over what is there. Returns how many were written.
     pub fn install_shipped(&self, version: &str) -> usize {
@@ -629,8 +686,8 @@ mod tests {
     #[test]
     fn environment_variables_are_kept_in_the_profile() {
         let mut p = Profile::new("debug");
-        p.env.insert("LARP_PROFILE_LOG".into(), "full".into());
-        p.env.insert("LARP_DEBUG_LIVE_STREAM_LOG_FRAME".into(), "1".into());
+        p.env.insert("VIGILANTE_PROFILE_LOG".into(), "full".into());
+        p.env.insert("VIGILANTE_DEBUG_LIVE_STREAM_LOG_FRAME".into(), "1".into());
         let back = Profile::from_text(&p.to_text(), "x");
         assert_eq!(back.env, p.env);
         assert_eq!(back, p);
@@ -640,7 +697,7 @@ mod tests {
     fn shipped_profiles_are_read_whole_and_replaced_once_per_version() {
         let all = shipped();
         assert_eq!(all.len(), 2);
-        assert!(all.iter().all(|p| p.name.starts_with("Default - ") && p.env.get("LARP_PREMAKE_DRAWN").map(String::as_str) == Some("1") && p.env.get("LARP_SKIP_INTRO").map(String::as_str) == Some("1")));
+        assert!(all.iter().all(|p| p.name.starts_with("Default - ") && p.env.get("VIGILANTE_PREMAKE_DRAWN").map(String::as_str) == Some("1") && p.env.get("VIGILANTE_SKIP_INTRO").map(String::as_str) == Some("1")));
         let s = all.iter().find(|p| p.menu.get("console").map(String::as_str) == Some("series-s")).unwrap();
         assert_eq!(s.settings.get("resolution").map(String::as_str), Some("2560x1440"));
         assert_eq!(s.menu.get("card_budget").map(String::as_str), Some("12288"));
@@ -671,6 +728,37 @@ mod tests {
         assert_ne!(again.iter().find(|s| s.path == first.path).unwrap().profile.settings.get("frame_rate").map(String::as_str), Some("30"));
         assert_eq!(again.iter().find(|s| s.path == copy.path).unwrap().profile.settings.get("frame_rate").map(String::as_str), Some("30"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_variable_names_are_read_as_the_new_ones_and_the_new_one_wins() {
+        let p = Profile::from_text("[profile]\nname = A\n[env]\nLARP_SKIP_INTRO = 1\nLARP_X = 1\nVIGILANTE_X = 2\nRUST_LOG = info\n", "A");
+        assert_eq!(p.env.get("VIGILANTE_SKIP_INTRO").map(String::as_str), Some("1"));
+        assert_eq!(p.env.get("VIGILANTE_X").map(String::as_str), Some("2"));
+        assert_eq!(p.env.get("RUST_LOG").map(String::as_str), Some("info"));
+        assert!(!p.env.keys().any(|k| k.starts_with("LARP_")));
+        // The other order gives the same.
+        let q = Profile::from_text("[env]\nVIGILANTE_X = 2\nLARP_X = 1\n", "B");
+        assert_eq!(q.env.get("VIGILANTE_X").map(String::as_str), Some("2"));
+    }
+
+    #[test]
+    fn profiles_with_old_names_are_backed_up_once_then_rewritten() {
+        let dir = temp("migrate");
+        let store = ProfileStore::new(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = "[profile]\nname = Mine\n[env]\nLARP_SKIP_INTRO = 1\n";
+        std::fs::write(dir.join("Mine.ini"), old).unwrap();
+        std::fs::write(dir.join("Fine.ini"), "[profile]\nname = Fine\n[env]\nVIGILANTE_A = 1\n").unwrap();
+        assert_eq!(store.migrate_env_names(), 1);
+        let now = std::fs::read_to_string(dir.join("Mine.ini")).unwrap();
+        assert!(now.contains("VIGILANTE_SKIP_INTRO") && !now.contains("LARP_SKIP_INTRO"), "{now}");
+        let backup = dir.with_file_name(format!("{}-backup-before-vigilante-names", dir.file_name().unwrap().to_string_lossy()));
+        assert_eq!(std::fs::read_to_string(backup.join("Mine.ini")).unwrap(), old);
+        // Nothing left to convert: no second pass, the backup stays the first.
+        assert_eq!(store.migrate_env_names(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&backup);
     }
 
     #[test]
@@ -788,12 +876,12 @@ mod tests {
     fn exported_profiles_import_under_a_free_name_with_their_variables() {
         let store = ProfileStore::new(temp("import"));
         let mut p = Profile::new("Fast");
-        p.env.insert("LARP_PERF_OVERLAY".into(), "1".into());
+        p.env.insert("VIGILANTE_PERF_OVERLAY".into(), "1".into());
         let a = store.create(p.clone()).unwrap();
         let text = std::fs::read_to_string(&a.path).unwrap();
         let b = store.import_text(&text, "x").unwrap();
         assert_eq!(b.profile.name, "Fast 2");
-        assert_eq!(b.profile.env.get("LARP_PERF_OVERLAY").map(String::as_str), Some("1"));
+        assert_eq!(b.profile.env.get("VIGILANTE_PERF_OVERLAY").map(String::as_str), Some("1"));
         assert!(store.import_text("hello world", "x").is_err());
         assert_eq!(store.import_text("[settings]
 foo = 1
