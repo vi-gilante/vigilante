@@ -1,8 +1,8 @@
 # VIgilante
 
-Build from Darner x CNF-larp
+A fork of larp that also takes in anything found in other forks and upstreams that can help.
 
-VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from).
+VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from). The upstreams it follows are listed at the end.
 
 > **Tested status:** VIgilante 2.0.14 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
@@ -316,4 +316,20 @@ cargo build --release -p larp
 - **[XCL](https://github.com/ivall/xcl)** by ivall and contributors (`GPL-2.0-only`) as behavioral reference.
 
 Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE).
+
+---
+
+## Upstreams
+
+VIgilante is a fork of larp. Darner is a fork of larp too, and is one upstream among the others. Changes are taken from each of them where they help, tested here, and often made an option that is off by default. The repositories followed:
+
+| Upstream | Repository | What is taken from it |
+| --- | --- | --- |
+| **larp** (the base) | [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp) | The code this fork is built on; its fixes and performance work are merged in regularly. |
+| **Darner** | [tyr0nsur/Darner](https://github.com/tyr0nsur/Darner) | DualSense, button prompts, `nv-profile`, HDR10, exposure, AMD fixes, options and ports. |
+| **Darner** (mirror used here) | [TrustNo1/Darner](https://git.gtahub.st/TrustNo1/Darner) | The same project, followed through this mirror too. |
+| **GIMZZY larp** | [aldnatael/CNF-GIMZZY-AldnataelFIX](https://git.gtahub.st/aldnatael/CNF-GIMZZY-AldnataelFIX) | The mouse and keyboard stack (`bindings.ini`, native look, menu and map pointer). |
+| **veccnf** | [Vect/veccnf](https://git.gtahub.st/Vect/veccnf) | Options and performance changes, compared and ported one at a time. |
+
+Also used as references, credited above: [VIctory](https://github.com/Marvisak/VIctory), [AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher) and [XCL](https://github.com/ivall/xcl).
 
