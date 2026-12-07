@@ -4,7 +4,7 @@ A fork of larp that also takes in anything found in other forks and upstreams th
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from). The upstreams it follows are listed at the end.
 
-> **Tested status:** VIgilante 2.0.15 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
+> **Tested status:** VIgilante 2.1.0 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
 > DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
 > unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
 > Treat AMD and Intel as experimental and send logs (see below).
@@ -136,11 +136,11 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (2.0.15, NVIDIA)
+## Install (2.1.0, NVIDIA)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `vigilante.exe`.
-2. Download `VIgilante-2.0.15-nvidia.zip` from the
-   [2.0.15 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.0.15) and replace
+2. Download `VIgilante-2.1.0-nvidia.zip` from the
+   [2.1.0 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.1.0) and replace
    `VIgilante\bin\vigilante.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
 3. Run `vigilante.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
@@ -255,6 +255,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v2.1.0** — Performance and stability. The Default profiles turn on four options: `VIGILANTE_PATCH_ZERO=1` (Intel processors: the game's memory-clearing loop runs as native code instead of being emulated at every use; does nothing on AMD processors), `VIGILANTE_HEAP_ONE=1` (one graphics memory heap of a kind is made at a time), `VIGILANTE_COMPILE_ASYNC=1` with `VIGILANTE_PIPE_URGENT=3` (a draw whose pipeline is not ready is skipped for a moment instead of freezing the picture). Measured on an RTX 4070 with an i9-13900K, in play on different routes: frames over 55 ms went from 3.3% to 0.6-1.5% with the native loop, about 1 fps more on average, and one freeze at world entry (about 1.5 s) instead of two. If something is missing or wrong in the picture, set `VIGILANTE_COMPILE_ASYNC=0`; after a new crash, set `VIGILANTE_PATCH_ZERO=0`. All four stay off unless a profile turns them on; your own profiles keep what they set. New logging options for reports, all off: `VIGILANTE_FREEZE_LOG`, `VIGILANTE_SLOW_FRAMES`, `VIGILANTE_PIPE_TIMES`, `VIGILANTE_HEAP_TIMES`. The version is part of the shader cache key, so the first start recompiles shaders once.
 - **v2.0.15** — Fixes colour banding (flat colour steps in the sky, water and skin) with the Default profiles: they no longer turn on `VIGILANTE_QUAD_ASYNC`, `VIGILANTE_SCRATCH_AHEAD`, `VIGILANTE_SCREEN_EARLY` and `VIGILANTE_TEXTURE_AHEAD`. One of the four causes it; which one is not known yet. Pipeline pre-making stays on. A profile of your own keeps the values it sets: set the four to `0` there. The version is part of the shader cache key, so the first start recompiles shaders once.
 - **v2.0.14** — Run logs go into a `logs` folder in your VIgilante folder and are named `vigilante-profile-<time>.log`; at the launcher's start, your existing `larp-*.log` files are moved there (renamed, never deleted or overwritten) and the status line says how many. The `larp.exe` copy beside `vigilante.exe` is no longer kept or updated (an old one on disk is left alone and ignored). Visible texts say VIgilante, not larp. New opt-in `VIGILANTE_BACKGROUND_ECORES=1`: on a CPU with efficiency cores (Intel hybrid), the Direct3D background workers and the pipeline threads are moved to them so they stop competing with the title's threads; it does nothing on other CPUs. Advanced: the texture-ahead memory (MB), seconds and maximum rows are pick-lists. The version is part of the shader cache key, so the first start recompiles shaders once.
 - **v2.0.13** — Launcher: the window is 20% bigger (1344 x 864) and uses the room on the Play, Settings and Profiles pages. New Default profile `Default - Series X - 1440p - Benchmark` (40 fps, DLSS Quality, LICM 2, PACE 1, overlay off): the profile that rendered cleanly in the colour tests. The run log gains, once a second, where the title's time goes outside "preparing" (submission-lock wait, frame-cap sleep, time in Present) and a line of CPU time by thread (`VIGILANTE_THREAD_TIMES=0` turns it off). New opt-in texture-ahead options, all off: `VIGILANTE_TEXTURE_AHEAD_CARD`, `_BIG`, `_DEEP`, `_LET_GO_S`. Known and not understood: with the `Default - Series X - 1440p - High` profile some builds showed posterised colours that the Benchmark profile did not; the cause is not found yet. The version number is part of the shader cache key, so the first start recompiles shaders once.

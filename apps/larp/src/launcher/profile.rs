@@ -911,6 +911,19 @@ mod tests {
         }
     }
 
+    /// What the 2.1.0 play tests ran with; the logging options of those tests stay out.
+    #[test]
+    fn every_shipped_profile_has_the_tested_smoothness_options_and_no_logging() {
+        for p in shipped() {
+            for (name, value) in [("VIGILANTE_COMPILE_ASYNC", "1"), ("VIGILANTE_HEAP_ONE", "1"), ("VIGILANTE_PATCH_ZERO", "1"), ("VIGILANTE_PIPE_URGENT", "3")] {
+                assert_eq!(p.env.get(name).map(String::as_str), Some(value), "{}: {name}", p.name);
+            }
+            for name in ["VIGILANTE_FREEZE_LOG", "VIGILANTE_HEAP_TIMES", "VIGILANTE_PIPE_TIMES", "VIGILANTE_SLOW_FRAMES"] {
+                assert!(!p.env.contains_key(name), "{}: {name}", p.name);
+            }
+        }
+    }
+
     #[test]
     fn shipped_profiles_are_read_whole_and_replaced_once_per_version() {
         let all = shipped();
