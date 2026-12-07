@@ -55,8 +55,16 @@ fn parts(v: &str) -> Vec<u64> {
     v.trim().trim_start_matches(['v', 'V']).split(['.', '-']).map_while(|p| p.parse().ok()).collect()
 }
 
+/// The AMD test build: it never updates itself and does not fetch the released replacement
+/// shaders, both being made for NVIDIA and without what this build tries.
+pub const AMD_TEST: bool = true;
+
 /// Is release `tag` newer than `current` (numeric, part by part: 1.0.10 > 1.0.9)?
 pub fn newer(current: &str, tag: &str) -> bool {
+    // (the test build's version names it: nothing published is "newer" for it)
+    if current.contains("-amd") {
+        return false;
+    }
     let (a, b) = (parts(current), parts(tag));
     !b.is_empty() && b > a
 }
@@ -119,6 +127,10 @@ pub fn install(r: &Release, exe: &Path, progress: &Progress) -> Result<()> {
 }
 
 fn install_with(r: &Release, exe: &Path, progress: &Progress, fetch: &dyn Fn(&str, &Path) -> Result<()>, keys: &[&str]) -> Result<()> {
+    // (the tests of the updater itself run on)
+    if AMD_TEST && !cfg!(test) {
+        return Err(Refused("This is the AMD test build: it does not update itself.".to_owned()).into());
+    }
     use std::sync::atomic::Ordering::Relaxed;
     let Some(signature_url) = &r.signature else {
         return Err(Refused(format!("{} has no signature, so it was not installed.", r.tag)).into());

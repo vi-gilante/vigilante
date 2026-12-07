@@ -294,7 +294,12 @@ pub(crate) fn probe_view_limit() {
             made.is_ok()
         };
         let missing_wide_variants = crate::shader_replace::missing_wide_variants();
-        let views = if missing_wide_variants == 0 && fits(UNCAPPED_VIEWS) {
+        // AMD gets the heap NVIDIA gets: larp-amd runs its cards so (45cc4f6, tried on an
+        // RX 7800 XT), and it is the size everything here was tried with.
+        // `VIGILANTE_VIEW_HEAP=wide` takes the larger heap where the card allows it.
+        let narrow = larp_shader::emit::host_is_amd()
+            && !std::env::var("LARP_VIEW_HEAP").is_ok_and(|v| v.trim().eq_ignore_ascii_case("wide"));
+        let views = if !narrow && missing_wide_variants == 0 && fits(UNCAPPED_VIEWS) {
             UNCAPPED_VIEWS
         } else {
             PORTABLE_VIEWS
@@ -1583,7 +1588,7 @@ impl HostHeap {
             crate::nullviews::clear();
             crate::nullviews::path(crate::nullviews::PATH_LIST);
         }
-        let kept = make(view, self.cpu(index));
+        let kept = if !self.sampler && sampler_in_views(view) { None } else { make(view, self.cpu(index)) };
         if kept.is_none() {
             null_for(view, self.cpu(index));
         }
@@ -2086,7 +2091,7 @@ impl HostHeap {
             } else if let Some(title) = super::structure_address(&view) {
                 // A structure view: the host top level at its address
                 // (`crate::rt`, programs that pick it from the heap).
-                crate::rt::show(handle, title, self.cpu(index)).map(|k| (Some(k), 0))
+                crate::rt::show(handle, title, self.cpu(index)).map(|k| (Some(k), larp_shader::emit::SHIFT_STRUCTURE))
             } else if let Some(found) = judged {
                 // A placed texture of the registry (every such record was
                 // judged above): the texture `crate::texevents::hold` found
@@ -2109,7 +2114,7 @@ impl HostHeap {
                 }
                 event.map(|(kept, _)| (kept, 0))
             } else {
-                make(&view, self.cpu(index))
+                if !self.sampler && sampler_in_views(&view) { None } else { make(&view, self.cpu(index)) }
             };
             let mut skip_keep_none = false;
             if kept.is_none() && !self.sampler {
@@ -3356,6 +3361,22 @@ fn twin_uav(
 fn constant_bytes(size: u32) -> u32 {
     const LARGEST: u32 = 64 << 10;
     size.min(LARGEST).next_multiple_of(256)
+}
+
+/// AMD: a sampler's record found in a heap of views (stray, in reused frame memory) gets a null
+/// view there, since `CreateSampler` into a CBV/SRV/UAV heap corrupts the AMD driver's
+/// descriptor pointers (MrEikka/jaxe v2026.12.06.14 via larp-amd 2d92bfd, GPL-3.0). False on
+/// any other card.
+fn sampler_in_views(view: &View) -> bool {
+    if !matches!(view, View::Sampler(_) | View::ConsoleSampler(_)) || !larp_shader::emit::host_is_amd() {
+        return false;
+    }
+    static SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seen = SEEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    if seen <= 16 || seen.is_power_of_two() {
+        tracing::warn!(seen, "a sampler's record in a heap of views: a null view there instead");
+    }
+    true
 }
 
 /// Makes the host descriptor for `view` at `at`: the host resource it

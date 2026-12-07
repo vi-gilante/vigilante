@@ -20,6 +20,7 @@ pub mod framewaits;
 #[cfg(feature = "aftermath")]
 mod aftermath;
 mod allocators;
+mod amdgen;
 mod askwhy;
 mod texahead;
 mod texheap;
@@ -146,6 +147,7 @@ mod writers;
 
 pub use host::{alt_enter, on_every_report, on_failure, on_frame_thread, on_report, set_borderless};
 pub use output_mode::set_present_size;
+pub use host::preferred_card_is_amd;
 pub use hostmem::title_wc_heap;
 pub use titleviews::title_memory_view;
 /// For the runtime's changes of mapping (`larp-hle` xmem): `f`, a call

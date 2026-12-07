@@ -97,6 +97,7 @@
 //!   It binds nothing.
 
 mod alike;
+mod amd;
 mod bitcode;
 /// Typed buffer accesses run on the host GPU (normalized codes, d16 data).
 #[cfg(test)]
@@ -123,10 +124,13 @@ use crate::native::{HwStage, NativeProgram, RootType};
 use crate::{ShaderError, io, ir, resource, structure};
 
 pub use sampler::StaticSampler;
+pub use amd::{
+    bvh_fences, cache_key as amd_cache_key, heap_first_lane, heap_nonuniform_programs, host_is_amd, set_host_amd, set_host_rdna2,
+};
 pub use lower::{host_can_wave32, host_uses_wave32, set_host_max_wave, set_host_min_wave};
 pub use rect::rect_list_gs;
 pub use shader::{
-    BYTES_IN_HEAP, CONSTANTS_IN_HEAP, CONSTANTS_REACH, MEMORY_FAULTS, MEMORY_PAGES, ROOT_CBV_SPACE, SAMPLER_SPACE, SLOT_FAULTS, SLOT_MEMORY, SLOT_SHIFTS, SLOT_STRIDES,
+    BYTES_IN_HEAP, CONSTANTS_IN_HEAP, CONSTANTS_REACH, MEMORY_FAULTS, MEMORY_PAGES, ROOT_CBV_SPACE, SAMPLER_SPACE, SLOT_FAULTS, SLOT_MEMORY, SHIFT_STRUCTURE, SLOT_SHIFTS, SLOT_STRIDES,
     SLOT_STRIDES_COUNT, SLOT_TABLES, USER_DATA_SPACE, USER_GROUP_BASE, USER_MEMORY_BASE, USER_QUAD_MASK,
     USER_VIEW_ADDRESS, USER_VIEW_BIAS, VIEW_INTEGER, VIEW_SIGNED, VIEW_STRIDE_BITS, heap_view_slot, set_view_heap_limit, set_view_title_limit, view_heap_limit, view_title_limit,
 };
@@ -461,6 +465,9 @@ fn translate_built(c: &Container, native: &NativeProgram, p: &ir::Program) -> Re
         // Whole-quad mode is a pixel program's: no other stage has a kill that goes on.
         return structure::without_live_quads(|| translate_structured(c, native, p));
     }
+    if amd::leaves_at_kills(by_hash::hash(c)) && !structure::live_quad_sources(p).is_empty() {
+        return structure::without_live_quads(|| translate_structured(c, native, p));
+    }
     match translate_structured(c, native, p) {
         Err(e) if !structure::live_quad_sources(p).is_empty() => {
             FELL_BACK.with(|f| f.set(Some(e)));
@@ -561,7 +568,7 @@ pub fn emit(
         // it was refused and its draws dropped. Once more as for a host of 32, which
         // requires `WaveSize(32)` of its pipeline.
         if let Err(ShaderError::Unsupported { what, .. }) = &first
-            && lower::needs_every_lane(what)
+            && (lower::needs_every_lane(what) || amd::host_is_amd())
             && native.stage == HwStage::Cs
             && native.wave64
             && lower::host_can_wave32()
@@ -608,6 +615,24 @@ fn emit_forms(
         }
     }
     let original = emit_program(c, native, p, st, io, res);
+    // On AMD a console wave64 compute program refused where not every lane runs is tried in
+    // the host's waves of 64 without its early-outs, then without its skips (larp-amd 750aabb).
+    if amd::host_is_amd()
+        && !host_uses_wave32()
+        && native.stage == HwStage::Cs
+        && native.wave64
+        && matches!(&original, Err(ShaderError::Unsupported { what, .. }) if lower::needs_every_lane(what))
+    {
+        for form in [ir::without_early_outs(p), ir::without_skips(p, false), ir::without_skips(p, true)] {
+            let Some(p) = form else { continue };
+            let Ok(st) = structure::structure(&p) else { continue };
+            let Ok(io) = io::raise(&p, native) else { continue };
+            let Ok(res) = resource::track(&p, &native.layout, native.stage, Some(&st)) else { continue };
+            if let Ok((shader, _)) = emit_program(c, native, &p, &st, &io, &res) {
+                return Ok(shader);
+            }
+        }
+    }
     // A console wave64 compute program on a host of 32-lane waves that
     // still needs 64 lanes, or whose cross-lane code sits where not every
     // lane runs: once more with its early-outs left out

@@ -1927,6 +1927,11 @@ pub(crate) fn worker_count() -> usize {
     };
     if env_val.is_none() {
         workers = workers_for_ram(workers, crate::host::total_physical_ram());
+        // AMD's compiler (amdxc64) crashes under parallel load: at most 8 there
+        // (gamingwithhomie/larp #208 via larp-amd 76d0bb8). `VIGILANTE_PRELOAD_THREADS` wins.
+        if larp_shader::emit::host_is_amd() {
+            workers = workers.min(8);
+        }
     }
     tracing::info!(workers, "host pipeline workers: started");
     workers
@@ -2080,9 +2085,48 @@ fn amd_glass_left_out(shaders: &[Arc<Shader>]) -> bool {
     is_amd && shaders.iter().any(|s| s.hash.eq_ignore_ascii_case(AMD_GLASS_PREPASS))
 }
 
+/// Mesh program at whose `DispatchMesh` RX 9000 cards lost the device (larp-amd #65, a8ec6b5).
+const AMD_MESH_RX9000: &str = "06a8af4c912176a2";
+
+/// `VIGILANTE_AMD_LEAVE_OUT`: unset or `default`, [`AMD_MESH_RX9000`] on an RX 9000 card
+/// (`device` 0x75xx); `on`, on any AMD card; `off`, never. Nothing on another vendor's card.
+fn amd_mesh_rule(value: Option<&str>, vendor: u32, device: u32) -> bool {
+    vendor == 0x1002
+        && match value.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+            Some("off" | "0" | "none") => false,
+            Some("on" | "1") => true,
+            _ => device & 0xff00 == 0x7500,
+        }
+}
+
+fn amd_mesh_left_out(hash: &str) -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    hash.eq_ignore_ascii_case(AMD_MESH_RX9000)
+        && *ON.get_or_init(|| {
+            crate::host::host().and_then(|h| h.adapter_ids()).is_some_and(|(vendor, device)| {
+                amd_mesh_rule(std::env::var("LARP_AMD_LEAVE_OUT").ok().as_deref(), vendor, device)
+            })
+        })
+}
+
+#[cfg(test)]
+mod amd_mesh_tests {
+    #[test]
+    fn left_out_on_rx9000_only_unless_asked() {
+        use super::amd_mesh_rule as rule;
+        assert!(rule(None, 0x1002, 0x7550));
+        assert!(!rule(None, 0x1002, 0x747e));
+        assert!(!rule(None, 0x10de, 0x7550) && !rule(Some("on"), 0x10de, 0x2786));
+        assert!(rule(Some("on"), 0x1002, 0x747e) && !rule(Some("off"), 0x1002, 0x7550));
+    }
+}
+
 pub(crate) fn left_out(shaders: &[Arc<Shader>]) -> Option<&'static str> {
     if !leave_out().is_empty() && shaders.iter().any(|s| leave_out().contains(&s.hash)) {
         return Some("named in LARP_LEAVE_OUT");
+    }
+    if shaders.iter().any(|s| amd_mesh_left_out(&s.hash)) {
+        return Some("AMD RX 9000: the driver loses the device at this mesh program (VIGILANTE_AMD_LEAVE_OUT=off draws it)");
     }
     if amd_glass_left_out(shaders) {
         return Some("AMD amdxc64 breakable-glass prepass crash workaround (LARP_AMD_GLASS_PREPASS=1 keeps it)");

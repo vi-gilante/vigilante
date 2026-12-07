@@ -425,6 +425,9 @@ fn download(url: &str, to: &Path) -> Result<()> {
 
 /// Puts a component's files in its folder; `say` is told what is happening.
 pub fn install(c: &Component, bin: &Path, say: &dyn Fn(&str)) -> Result<()> {
+    if super::update::AMD_TEST && c.id == "shaders" {
+        anyhow::bail!("The AMD test build brings its own shader-replace folder: copy that one from the test package beside vigilante.exe.");
+    }
     let dir = c.dir(bin);
     if let Source::Folder { url } = c.source {
         std::fs::create_dir_all(bin).with_context(|| format!("{} not made", bin.display()))?;

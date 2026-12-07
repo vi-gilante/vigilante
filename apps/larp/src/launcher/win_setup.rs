@@ -77,6 +77,13 @@ pub(super) fn check_update_at_start(hwnd: HWND) {
 }
 
 pub(super) fn check_update(hwnd: HWND) {
+    if update::AMD_TEST {
+        // (at the start nothing is said)
+        if !QUIET.swap(false, Ordering::SeqCst) {
+            with_ui(|ui| ui.say("AMD test build: updates are off", true));
+        }
+        return;
+    }
     if with_ui(|ui| ui.installing.is_some()) != Some(false) {
         return;
     }
