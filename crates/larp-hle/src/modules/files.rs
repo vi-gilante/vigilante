@@ -253,6 +253,19 @@ type File = *mut c_void;
 
 // kernel32 and its file API sets.
 
+/// The title opens `path`: named in the lines of `LARP_PIPE_TIMES`.
+fn note_opened(path: *const u16) {
+    if path.is_null() || !larp_gpu::pipeline::timing() {
+        return;
+    }
+    // SAFETY: a NUL-terminated path.
+    let name = unsafe {
+        let len = (0..).take_while(|&i| *path.add(i) != 0).count();
+        String::from_utf16_lossy(std::slice::from_raw_parts(path, len))
+    };
+    larp_gpu::pipeline::note_file(&name);
+}
+
 pub extern "system" fn CreateFileW(
     path: *const u16,
     access: u32,
@@ -262,6 +275,7 @@ pub extern "system" fn CreateFileW(
     flags: u32,
     template: Handle,
 ) -> Handle {
+    note_opened(path);
     let p = wide(path);
     host!("kernel32.dll", "CreateFileW": extern "system" fn(*const u16, u32, u32, *const c_void, u32, u32, Handle) -> Handle)(
         p.ptr(),
@@ -285,6 +299,7 @@ pub extern "system" fn CreateFileA(
 ) -> Handle {
     match narrow(path) {
         Some(p) => {
+            note_opened(p.as_ptr());
             host!("kernel32.dll", "CreateFileW": extern "system" fn(*const u16, u32, u32, *const c_void, u32, u32, Handle) -> Handle)(
                 p.as_ptr(),
                 access,
@@ -317,6 +332,7 @@ pub extern "system" fn CreateFile2(
     disposition: u32,
     params: *const c_void,
 ) -> Handle {
+    note_opened(path);
     let p = wide(path);
     host!("kernel32.dll", "CreateFile2": extern "system" fn(*const u16, u32, u32, u32, *const c_void) -> Handle)(
         p.ptr(),

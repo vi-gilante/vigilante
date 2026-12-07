@@ -358,8 +358,10 @@ fn timed<'a>(
         let _active = Active(translating);
         init()
     });
-    let ns = u64::try_from(began.elapsed().as_nanos()).unwrap_or(u64::MAX);
+    let took = began.elapsed();
+    let ns = u64::try_from(took.as_nanos()).unwrap_or(u64::MAX);
     TRANSLATION_NS[usize::from(!made_here)].fetch_add(ns, std::sync::atomic::Ordering::Relaxed);
+    times::part(|p| if made_here { p.translate += took } else { p.translate_wait += took });
     t.as_ref()
 }
 
@@ -645,6 +647,16 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
     }
     let p = pipeline(this);
     make::ready_quad(p.quad.get_or_init(|| make::shared(make::Pending::quad_of(&p.host))))
+}
+
+/// The title opened or read the file at `path`: named in the lines of `LARP_PIPE_TIMES`.
+pub fn note_file(path: &str) {
+    times::note_file(path);
+}
+
+/// Whether `LARP_PIPE_TIMES` is on (so a caller need not build a name when it is not).
+pub fn timing() -> bool {
+    times::on()
 }
 
 /// Host pipelines queued and not made yet.
@@ -971,6 +983,7 @@ pub(crate) use blobs::{WindowsIdentity, set_windows_identity};
 mod created;
 pub(crate) mod host;
 mod make;
+mod times;
 mod precompile;
 
 pub use precompile::{PrecompileOptions, PrecompileReport, precompile};

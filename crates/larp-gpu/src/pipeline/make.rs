@@ -31,7 +31,7 @@
 
 use std::cmp::{Ordering as CmpOrdering, Reverse};
 use std::collections::{BinaryHeap, HashMap, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -66,6 +66,10 @@ pub(crate) struct Pending {
     /// The quad mask variant of this one's pipeline ([`Pending::quad_of`]),
     /// made with its graphics state.
     base: Option<Arc<Pending>>,
+    /// What `super::times` keeps of it (`LARP_PIPE_TIMES`).
+    trace: super::times::Trace,
+    /// The worker making it now (its thread id, 0: none), for [`boost`].
+    maker: AtomicU32,
 }
 
 // SAFETY: D3D12 objects are free-threaded; the graphics state (whose input
@@ -90,6 +94,8 @@ impl Pending {
             dropped_once: AtomicBool::new(false),
             async_from: AtomicU64::new(u64::MAX),
             base: None,
+            trace: Default::default(),
+            maker: AtomicU32::new(0),
         }
     }
 
@@ -110,6 +116,8 @@ impl Pending {
             dropped_once: AtomicBool::new(false),
             async_from: AtomicU64::new(u64::MAX),
             base: Some(base.clone()),
+            trace: Default::default(),
+            maker: AtomicU32::new(0),
         }
     }
 
@@ -158,6 +166,7 @@ impl Pending {
         // since makes it now; one asking later finds it released.
         let premake = !self.computes() && premake_wanted(&self.key);
         let warming = !self.computes() && self.asked.load(Ordering::Relaxed) == u64::MAX && !premake;
+        let making = super::times::begin();
         let (mut made, passed) = super::blobs::unless_on_disk(warming, host);
         if passed {
             let released = {
@@ -165,6 +174,7 @@ impl Pending {
                 let asked = self.asked.load(Ordering::Relaxed) != u64::MAX;
                 if !asked {
                     self.warmed.store(true, Ordering::Relaxed);
+                    self.trace.passed_over.store(true, Ordering::Relaxed);
                     self.queue_state.store(NOT_QUEUED, Ordering::Relaxed);
                 }
                 !asked
@@ -177,6 +187,8 @@ impl Pending {
             }
             made = host();
         }
+        // Before any waiter is woken: it reads what the making was.
+        super::times::made(making, &self.times_name(), self.asked.load(Ordering::Relaxed) != u64::MAX, !holding_input());
         let compute = made.is_some() && self.computes();
         let keep = made.is_none() || compute || premake_keep(premake && made.is_some()) || {
             let _queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
@@ -193,6 +205,7 @@ impl Pending {
             let _ = self.made.set(made);
         } else {
             RELEASED.fetch_add(1, Ordering::Relaxed);
+            self.trace.released.store(true, Ordering::Relaxed);
             drop(made);
         }
         {
@@ -209,6 +222,16 @@ impl Pending {
                 shaders = %self.named(),
                 "pipeline: made after draws or dispatches with it were dropped while it was being made"
             );
+        }
+    }
+
+    fn times_name(&self) -> super::times::Named<'_> {
+        super::times::Named {
+            key: &self.key,
+            quad: self.base.is_some(),
+            compute: self.computes(),
+            shaders: &self.shaders,
+            trace: &self.trace,
         }
     }
 
@@ -356,11 +379,15 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
         super::created::note_quad(&base.key);
     }
     if p.made.get().is_none() {
+        // Every wait of a title thread for a pipeline is between `ask` and `waited`.
+        let asked = super::times::ask(&p.trace, p.queue_state.load(Ordering::Relaxed) == MAKING);
         start(p, REQUESTED);
         if skips_while_made(p, frame) {
             note_skip();
+            super::times::skipped(&asked, "draw skipped (compile async)", !holding_input());
             return None;
         }
+        super::times::waiting(&asked, &p.trace);
         if !p.lasting()
             && !p.dropped_once.load(Ordering::Relaxed)
             && let Some(budget) = pipeline_wait_budget()
@@ -380,6 +407,7 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
                 wait_lasting(p, frame);
             }
         }
+        super::times::waited(asked, &p.times_name(), frame, p.made.get().is_some(), !holding_input(), making_now(), waiting());
     }
     p.made.get()?.as_ref()
 }
@@ -485,9 +513,11 @@ pub(crate) fn ready_quad(p: &Arc<Pending>) -> Option<&HostPipeline> {
         super::created::note_quad(&base.key);
     }
     if p.made.get().is_none() {
+        let asked = super::times::ask(&p.trace, p.queue_state.load(Ordering::Relaxed) == MAKING);
         if p.queue_state.load(Ordering::Relaxed) < REQUESTED {
             start(p, REQUESTED);
         }
+        super::times::skipped(&asked, "base pipeline drawn (quad async)", !holding_input());
         return None;
     }
     p.made.get()?.as_ref()
@@ -638,6 +668,7 @@ fn wait_for(p: &Arc<Pending>, frame: u64) {
         make_here(p);
     } else {
         let _noted = crate::stall::doing(crate::stall::Doing::PipelineWait, frame);
+        boost(p);
         let (lock, done) = &DONE;
         let mut held = lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut said = Duration::from_secs(60);
@@ -944,6 +975,7 @@ static KEPT_MS: AtomicU64 = AtomicU64::new(0);
 
 /// Waits until `p` is made or `left` has passed.
 fn until_made(p: &Pending, left: Duration) {
+    boost(p);
     let started = Instant::now();
     let (lock, done) = &DONE;
     let mut held = lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -984,6 +1016,12 @@ fn shared_batch(items: Vec<Pending>) -> Vec<Arc<Pending>> {
         .into_iter()
         .map(|p| map.entry(p.key.clone()).or_insert_with(|| Arc::new(p)).clone())
         .collect()
+}
+
+fn from_list(items: &[Arc<Pending>]) {
+    for p in items {
+        p.trace.from_list.store(true, Ordering::Relaxed);
+    }
 }
 
 /// Hands `p` to the workers unless it is queued or made, or one of its
@@ -1149,6 +1187,7 @@ fn listed() {
                 .map(|(_, shaders)| Pending::new(shaders.clone(), None))
                 .collect();
             let compute_shared = shared_batch(compute_pending);
+            from_list(&compute_shared);
             *queued += compute_shared.len() as u64;
             queue_batch(&compute_shared);
         };
@@ -1180,6 +1219,7 @@ fn listed() {
                     flat.extend(part);
                 }
                 let shared_items = shared_batch(flat);
+                from_list(&shared_items);
                 queued += shared_items.len() as u64;
                 let mut quad_items = Vec::new();
                 for p in &shared_items {
@@ -1195,6 +1235,7 @@ fn listed() {
                 enqueue_compute(&mut queued);
                 if !quad_items.is_empty() {
                     let shared_quads = shared_batch(quad_items);
+                    from_list(&shared_quads);
                     variants += shared_quads.len() as u64;
                     queue_batch(&shared_quads);
                 }
@@ -1691,6 +1732,110 @@ impl Queue {
 
 static QUEUE: Mutex<Queue> = Mutex::new(Queue::new());
 static AVAILABLE: Condvar = Condvar::new();
+/// Wakes the urgent workers ([`urgent`]): they take only what a draw asks for, so a wake of
+/// [`AVAILABLE`] cannot be spent on one of them while queued work waits.
+static URGENT: Condvar = Condvar::new();
+
+fn parse_urgent(raw: Option<&str>) -> usize {
+    raw.and_then(|v| v.trim().parse::<usize>().ok()).map_or(0, |n| n.min(4))
+}
+
+/// `LARP_PIPE_URGENT=<2|3>` (off; VIGILANTE_PIPE_URGENT): that many more workers, above normal
+/// priority, that make only pipelines a draw or dispatch asks for now, so one never waits behind
+/// the start's or the title's queued creations. A worker making one a draw wants is raised above
+/// normal too, and a worker that panics leaves that one pipeline out and goes on. 0: off.
+fn urgent() -> usize {
+    static N: OnceLock<usize> = OnceLock::new();
+    *N.get_or_init(|| parse_urgent(std::env::var("LARP_PIPE_URGENT").ok().as_deref()))
+}
+
+/// Sets a worker's priority: above normal for one a draw wants, else below the title's threads.
+fn set_priority(thread: windows::Win32::Foundation::HANDLE, wanted: bool) {
+    use windows::Win32::System::Threading::{SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL, THREAD_PRIORITY_BELOW_NORMAL};
+    let priority = if wanted { THREAD_PRIORITY_ABOVE_NORMAL } else { THREAD_PRIORITY_BELOW_NORMAL };
+    // SAFETY: a handle of a live thread of ours (or the current thread's).
+    unsafe {
+        let _ = SetThreadPriority(thread, priority);
+    }
+}
+
+/// A title thread is about to wait for `p`: the worker making it is raised (`LARP_PIPE_URGENT`).
+/// Under the queue's lock, where the worker gives the pipeline up and lowers itself again.
+fn boost(p: &Pending) {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{OpenThread, THREAD_SET_INFORMATION};
+    if urgent() == 0 {
+        return;
+    }
+    let _queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+    let thread = p.maker.load(Ordering::Relaxed);
+    if thread == 0 {
+        return;
+    }
+    // SAFETY: opening one of our own threads by id, closed below.
+    unsafe {
+        if let Ok(handle) = OpenThread(THREAD_SET_INFORMATION, false, thread) {
+            set_priority(handle, true);
+            let _ = CloseHandle(handle);
+        }
+    }
+}
+
+/// [`Pending::make`] on a worker. With the urgent workers on, a panic leaves this pipeline out
+/// (as one the host refuses) instead of ending the worker and leaving its waiters waiting.
+fn make_on_worker(p: &Pending, guarded: bool, make: impl FnOnce(&Pending)) {
+    if !guarded {
+        return make(p);
+    }
+    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| make(p))).is_err() {
+        tracing::warn!(pipeline = %p.key, "pipelines: a worker failed while making one, it is left out and the worker goes on");
+        let _ = p.made.set(None);
+        let (lock, done) = &DONE;
+        let _held = lock.lock().unwrap_or_else(|e| e.into_inner());
+        done.notify_all();
+    }
+}
+
+/// The next pipeline a draw or dispatch asks for, for an urgent worker.
+fn next_urgent() -> Arc<Pending> {
+    let mut queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+    loop {
+        if let Some(p) = queue.pop_requested() {
+            p.maker.store(crate::host::thread_id(), Ordering::Relaxed);
+            return p;
+        }
+        queue = URGENT.wait(queue).unwrap_or_else(|e| e.into_inner());
+    }
+}
+
+/// Starts the urgent workers ([`urgent`]).
+fn start_urgent(count: usize) {
+    let mut started = 0;
+    for i in 0..count {
+        let mut builder = std::thread::Builder::new().name(format!("larp-pipelines-urgent-{i}"));
+        if let Some(stack) = worker_stack() {
+            builder = builder.stack_size(stack);
+        }
+        let spawned = builder.spawn(|| {
+            super::times::this_thread_is(super::times::Maker::Urgent);
+            // SAFETY: a plain call for our own thread.
+            set_priority(unsafe { windows::Win32::System::Threading::GetCurrentThread() }, true);
+            loop {
+                let p = next_urgent();
+                BUSY.fetch_add(1, Ordering::Relaxed);
+                make_on_worker(&p, true, Pending::make);
+                p.maker.store(0, Ordering::Relaxed);
+                BUSY.fetch_sub(1, Ordering::Relaxed);
+                finished();
+            }
+        });
+        match spawned {
+            Ok(_) => started += 1,
+            Err(e) => tracing::warn!(error = %e, "pipelines: an urgent worker not started"),
+        }
+    }
+    tracing::info!(workers = started, "pipelines: urgent workers started, for what draws ask for (LARP_PIPE_URGENT)");
+}
 
 /// Queues `p`, or puts it ahead of the queued for a draw that asks. Queue
 /// changes and worker claims happen under the same lock.
@@ -1712,6 +1857,9 @@ fn start(p: &Arc<Pending>, priority: u8) {
             PEAK.fetch_max(WAITING.fetch_add(1, Ordering::Relaxed) + 1, Ordering::Relaxed);
         }
         AVAILABLE.notify_one();
+        if priority == REQUESTED && urgent() > 0 {
+            URGENT.notify_one();
+        }
     }
 }
 
@@ -1729,6 +1877,7 @@ fn next() -> (Arc<Pending>, bool, bool) {
                     HEAVY_COMPUTE_BUSY.fetch_add(1, Ordering::Relaxed);
                 }
             }
+            p.maker.store(crate::host::thread_id(), Ordering::Relaxed);
             return (p, is_compute, is_heavy);
         }
         queue = AVAILABLE.wait(queue).unwrap_or_else(|e| e.into_inner());
@@ -1818,12 +1967,24 @@ fn workers() -> bool {
                         use windows::Win32::System::Threading::*;
                         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
                     }
+                    super::times::this_thread_is(super::times::Maker::Worker);
+                    let urgent_on = urgent() > 0;
+                    // SAFETY: a plain call for our own thread.
+                    let me = unsafe { windows::Win32::System::Threading::GetCurrentThread() };
                     loop {
                         let asked = Instant::now();
                         let (p, is_compute, is_heavy) = next();
                         let began = Instant::now();
                         BUSY.fetch_add(1, Ordering::Relaxed);
-                        p.make();
+                        if urgent_on && p.asked.load(Ordering::Relaxed) != u64::MAX {
+                            set_priority(me, true);
+                        }
+                        make_on_worker(&p, urgent_on, Pending::make);
+                        if urgent_on {
+                            let _queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+                            p.maker.store(0, Ordering::Relaxed);
+                            set_priority(me, false);
+                        }
                         if is_compute {
                             if is_heavy {
                                 HEAVY_COMPUTE_BUSY.fetch_sub(1, Ordering::Relaxed);
@@ -1843,6 +2004,9 @@ fn workers() -> bool {
                 WORKERS.fetch_add(1, Ordering::Relaxed);
                 running = true;
             }
+        }
+        if running && urgent() > 0 {
+            start_urgent(urgent());
         }
         running
     })
@@ -2028,6 +2192,52 @@ mod tests {
         assert!(Arc::ptr_eq(&q.pop().unwrap(), &p_busy_2));
         busy_shader.translating.store(false, Ordering::Relaxed);
         assert!(q.pop().is_none());
+    }
+
+    #[test]
+    fn urgent_is_off_unless_a_count_is_given() {
+        assert_eq!(parse_urgent(None), 0);
+        assert_eq!(parse_urgent(Some("0")), 0);
+        assert_eq!(parse_urgent(Some("yes")), 0);
+        assert_eq!(parse_urgent(Some(" 3 ")), 3);
+        assert_eq!(parse_urgent(Some("2")), 2);
+        assert_eq!(parse_urgent(Some("99")), 4);
+    }
+
+    #[test]
+    fn an_urgent_worker_takes_only_what_a_draw_asks_for() {
+        let mut q = Queue::new();
+        let warm1 = synthetic_pending("vertex", b"urgent-warm-1");
+        let warm2 = synthetic_pending("vertex", b"urgent-warm-2");
+        let listed = synthetic_pending("vertex", b"urgent-listed-then-asked");
+        let new = synthetic_pending("compute", b"urgent-new-ask");
+        q.push(&warm1, QUEUED);
+        q.push(&listed, QUEUED);
+        q.push(&warm2, QUEUED);
+        assert!(q.pop_requested().is_none(), "queued work is not urgent");
+        // A draw asks: one already queued, then one never queued.
+        assert_eq!(q.push(&listed, REQUESTED), Some(false));
+        assert_eq!(q.push(&new, REQUESTED), Some(true));
+        assert!(Arc::ptr_eq(&q.pop_requested().unwrap(), &listed));
+        assert!(Arc::ptr_eq(&q.pop_requested().unwrap(), &new));
+        assert!(q.pop_requested().is_none());
+        // Taken ones are passed over where they stood, and asked again changes nothing.
+        assert_eq!(q.push(&listed, REQUESTED), None);
+        assert!(Arc::ptr_eq(&q.pop_with_caps(0, 0, 2, 1).unwrap(), &warm1));
+        assert!(Arc::ptr_eq(&q.pop_with_caps(0, 0, 2, 1).unwrap(), &warm2));
+        assert!(q.pop_with_caps(0, 0, 2, 1).is_none());
+    }
+
+    #[test]
+    fn a_panic_on_a_guarded_worker_leaves_only_that_pipeline_out() {
+        let bad = synthetic_pending("vertex", b"urgent-panics");
+        let good = synthetic_pending("vertex", b"urgent-after-the-panic");
+        make_on_worker(&bad, true, |_| panic!("a making that fails"));
+        assert!(matches!(bad.made.get(), Some(None)), "its waiters get an answer");
+        make_on_worker(&good, true, |p| {
+            let _ = p.made.set(None);
+        });
+        assert!(good.made.get().is_some());
     }
 
     #[test]

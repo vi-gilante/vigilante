@@ -707,13 +707,23 @@ fn pipeline_in<T>(
     }
     let kind = KINDS.iter().position(|&k| k == kind).unwrap_or(KINDS.len() - 1);
     let began = Instant::now();
-    let (found, replace) = match store.map_or(Found::Absent, |store| read(store, name)) {
+    let entry = store.map_or(Found::Absent, |store| read(store, name));
+    super::times::part(|p| {
+        p.blob_read += began.elapsed();
+        p.damaged |= matches!(entry, Found::Damaged);
+    });
+    let (found, replace) = match entry {
         Found::Blob(blob) => {
             let created = Instant::now();
             let made = {
                 let _call = call("load", name);
                 create(Some(&blob))
             };
+            super::times::part(|p| {
+                p.blob_create += created.elapsed();
+                p.loaded |= made.is_ok();
+                p.refused |= made.is_err();
+            });
             match made {
                 Ok(pso) => {
                     COUNTS.with_blob[kind].add(created.elapsed());
@@ -761,11 +771,19 @@ fn pipeline_in<T>(
         // The driver compiles here, inside our process, and a compile that finds no memory ends
         // it: it starts only where the PC's commit has room for it (`crate::compilemem`). Made
         // from a blob above is cheap and is not asked.
-        let Some(_permit) = crate::compilemem::begin(name) else {
+        let permit = crate::compilemem::begin(name);
+        super::times::part(|p| p.permit_wait += created.elapsed());
+        let Some(_permit) = permit else {
             return Err(crate::memguard::refusal());
         };
         let _call = call("make", name);
-        create(None)?
+        let compiling = Instant::now();
+        let pso = create(None);
+        super::times::part(|p| {
+            p.new_create += compiling.elapsed();
+            p.compiled |= pso.is_ok();
+        });
+        pso?
     };
     COUNTS.without[kind].add(created.elapsed());
     MADE.fetch_add(1, Relaxed);
@@ -782,6 +800,7 @@ fn pipeline_in<T>(
     let blob = cached_blob(&pso);
     drop(getting);
     COUNTS.get_blob.add(asked.elapsed());
+    super::times::part(|p| p.get_blob += asked.elapsed());
     match blob {
         Ok(blob) if !blob.is_empty() => keep(store, name, blob, replace),
         Ok(_) => {

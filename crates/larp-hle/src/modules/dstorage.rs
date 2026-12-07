@@ -157,7 +157,8 @@ extern "system" fn open_file(_: Factory, path: *const u16, iid: *const Guid, out
     // SAFETY: a handle we just opened and nobody else owns.
     let file = unsafe { std::fs::File::from_raw_handle(handle) };
     let id = store::FileId::of(&name, &file);
-    let file = Instance::create(Object::new("dstorage file", &FILE_VTABLE), File { file, id });
+    larp_gpu::pipeline::note_file(&name);
+    let file = Instance::create(Object::new("dstorage file", &FILE_VTABLE), File { file, id, name });
     put(out, file)
 }
 
@@ -283,6 +284,8 @@ static FACTORY_VTABLE: Methods<16> = Methods([
 
 struct File {
     file: std::fs::File,
+    /// The path it was opened by.
+    name: String,
     /// What the decoded-result store knows it by (`None`: its size and
     /// time could not be read; nothing of it is stored).
     id: Option<store::FileId>,
@@ -812,6 +815,10 @@ extern "system" fn enqueue_request(this: QueueRef, request: *const Request) {
     let Some(&request) = (unsafe { request.as_ref() }) else {
         return;
     };
+    if request.options & MEMORY_SOURCE == 0 && !request.source.is_null() && larp_gpu::pipeline::timing() {
+        // SAFETY: a file object we created; the title keeps it open.
+        larp_gpu::pipeline::note_file(&unsafe { &*request.source.cast::<Instance<File>>() }.state.name);
+    }
     let into = request
         .address_destination()
         .map(|(at, len)| larp_gpu::mips::destination(at, len));
