@@ -1134,6 +1134,33 @@ mod tests {
         assert!(own.contains(&(C::RightShoulder, vec![b'G'])));
     }
 
+    /// A player's report on 2.1.0: `J` worked, the prompt still showed the
+    /// right stick pushed left (icon 23).
+    #[test]
+    fn the_right_stick_icons_are_labelled_with_the_look_keys() {
+        use larp_game::prompts::icon_labels;
+        // Their file, with the look lines they added, and one without them.
+        let added = format!("{BEFORE}LookUp = I\nLookDown = K\nLookLeft = J\nLookRight = L");
+        for text in [added.as_str(), BEFORE, include_str!("bindings.default.ini")] {
+            let keys = bound_keys_of(&bound(text));
+            let all = Some(vec!["I", "J", "K", "L"]);
+            for (icon, labels) in [
+                (21, Some(vec!["I"])),
+                (22, Some(vec!["K"])),
+                (23, Some(vec!["J"])),
+                (24, Some(vec!["L"])),
+                (25, Some(vec!["C"])),
+                (26, all.clone()),
+                (27, Some(vec!["I", "K"])),
+                (28, Some(vec!["J", "L"])),
+                (29, all.clone()),
+                (59, all.clone()),
+            ] {
+                assert_eq!(icon_labels(&keys, icon), labels, "icon {icon}");
+            }
+        }
+    }
+
     #[test]
     fn the_f1_menu_writes_the_file_and_keeps_the_rest_of_it() {
         let path = std::env::temp_dir().join(format!("vigilante-bind-{}.ini", std::process::id()));

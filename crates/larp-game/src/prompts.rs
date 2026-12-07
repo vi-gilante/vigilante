@@ -274,6 +274,12 @@ fn labels_for(
         .collect()
 }
 
+/// The labels the icon `number` of the icon movie gets with the bound keys
+/// `keys`; `None`: it keeps its gamepad picture.
+pub fn icon_labels(keys: &[(PadControl, Vec<u8>)], number: u32) -> Option<Vec<&'static str>> {
+    labels_for(Some(keys), controls(number)?)
+}
+
 /// The key cap: a rounded square, clockwise.
 fn cap() -> Contour {
     let (low, high) = (CAP_MARGIN_TWIPS, CELL_TWIPS - CAP_MARGIN_TWIPS);
