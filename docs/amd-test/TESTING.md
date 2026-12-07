@@ -34,6 +34,13 @@ for steps 1 to 4.
 
 On a card with 8 to 10 GB, use step 1's profile for everything and change only the upscaler.
 
+## Freezes (the picture stops for a moment)
+
+If the game runs but freezes, run **AMD Test 4 - Stalls 1080p** with frame generation off. Play
+10 minutes, quit, then run it a second time for 10 minutes (what the first run drew is made at
+the next start). Send the logs of both. Keep `vigilante.pdb` beside `vigilante.exe`: the freeze
+lines need it for names. Say if objects appear late, or hair or sky look wrong.
+
 ## What to look for
 
 - Does it start, and does it get past the shader and pipeline loading?
