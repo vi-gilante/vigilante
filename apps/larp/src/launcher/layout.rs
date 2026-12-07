@@ -65,7 +65,7 @@ impl Item {
         match self {
             Item::Setting(i) => SETTINGS[i].about,
             Item::Start(i) => STARTS[i].about,
-            Item::Bindings => "Extra lines of controls.ini (key = value), for example a rebound key. One per line.",
+            Item::Bindings => "Extra lines of controls.ini (key = value), one per line. Keys set here are for the older mouse and keyboard (VIGILANTE_KBM_EXPERIMENTAL=0); the default one reads bindings.ini, changed in the game with F1 > Keys.",
         }
     }
 

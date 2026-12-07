@@ -55,7 +55,11 @@ fn set_bind(s: &mut State, b: usize, vk: u8) {
         return;
     }
     println!("settings       menu: {} -> {key} ({file})", names[0]);
-    s.menu.note = look::also_used_by(b).first().map(|other| format!("{label}: {key}. Also used by: {other}"));
+    // The key works at once; the pictures on screen were drawn when the game started.
+    s.menu.note = Some(match look::also_used_by(b).first() {
+        Some(other) => format!("{label}: {key}. Also used by: {other}"),
+        None => format!("{label}: {key}. Restart to update the key pictures."),
+    });
 }
 
 /// Row `b` back to its default in the file in use.

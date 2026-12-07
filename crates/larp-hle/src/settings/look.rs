@@ -243,7 +243,7 @@ const LAYOUT: &[(&str, &[(&str, &[&str])])] = &[
                 "look.section.menus",
                 &[
                     "@confirm", "@cancel", "@view", "@menu", "@map", "@pause", "@dpad_up", "@dpad_down", "@dpad_left",
-                    "@dpad_right", "!reset_keys",
+                    "@dpad_right", "!reset_keys", "*restart",
                 ],
             ),
         ],

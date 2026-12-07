@@ -6,10 +6,11 @@
 //! centre and hidden while the game window has the focus); each wheel notch
 //! is a short press of `WheelUp` or `WheelDown`.
 //!
-//! A control the file leaves as VIgilante wrote it (or does not name) takes
-//! the keys `controls.ini` has for it, and the look keys, `E` and `C` are
-//! added where nothing else uses them ([`resolve`]). The F1 menu's Keys tab
-//! writes this file ([`rebind`]) and it is read again at once.
+//! This file is the one place the keys are read from. A file from before
+//! 2.1.1 is brought up to date once, at the first start ([`migrate_file`]):
+//! the keys `controls.ini` had and the look keys, `E` and `C` are written
+//! into it ([`resolve`]) and it is marked [`VERSION`]. The F1 menu's Keys tab
+//! writes it too ([`rebind`]) and it is read again at once.
 //!
 //! Keys are read from the keyboard state the poll already has, so the F10
 //! menu, which takes the keys while open, takes these too; the mouse's look
@@ -352,6 +353,15 @@ struct Line {
 /// What F1 writes after a line it set.
 const MARK: &str = "set in F1";
 
+/// The comment line of a file that holds all its keys itself.
+const VERSION: &str = "vigilante-bindings: 2";
+
+fn migrated(file: &str) -> bool {
+    file.trim_start_matches('\u{FEFF}')
+        .lines()
+        .any(|l| l.trim().strip_prefix('#').is_some_and(|c| c.trim() == VERSION))
+}
+
 fn same_keys(a: &[u8], b: &[u8]) -> bool {
     a.iter().all(|k| b.contains(k)) && b.iter().all(|k| a.contains(k))
 }
@@ -478,7 +488,11 @@ fn parse(file: &str, controls: &HashMap<String, String>) -> Result<Bindings, Str
             }
         }
     }
-    let mut keys = resolve(&lines, controls);
+    let mut keys = if migrated(file) {
+        lines.map(|l| l.map(|l| l.keys).unwrap_or_default())
+    } else {
+        resolve(&lines, controls)
+    };
     for (t, (_, bit)) in BUTTONS.iter().enumerate() {
         b.buttons.extend(keys[t].iter().map(|&k| (k, *bit)));
     }
@@ -552,14 +566,31 @@ pub(crate) fn keys_of(name: &str) -> Vec<u8> {
     config().map(|b| b.of(name)).unwrap_or_default()
 }
 
-/// `text` with the line of `name` set to `keys`, every other line and comment kept.
-fn set_line(text: &str, name: &str, keys: &[u8]) -> String {
+/// A key as the file is written: the names 2.1.0 reads, else the key's code,
+/// so that going back to 2.1.0 does not turn mouse and keyboard off.
+fn file_name(vk: u8) -> String {
+    match vk {
+        b'0'..=b'9' | b'A'..=b'Z' | 1 | 2 | 4 | 5 | 6 | WHEEL_UP | WHEEL_DOWN => super::mouse::vk_name(vk),
+        8 | 9 | 13 | 0x10 | 0x11 | 0x12 | 27 | 32 | 37..=40 => super::mouse::vk_name(vk),
+        _ => format!("0x{vk:02X}"),
+    }
+}
+
+/// `text` with the line of `name` set to `keys`, every other line and comment
+/// kept; `mark`: as the F1 menu's.
+fn set_line(text: &str, name: &str, keys: &[u8], mark: bool) -> String {
     let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let bom = if text.starts_with('\u{FEFF}') { "\u{FEFF}" } else { "" };
-    let value = if keys.is_empty() {
-        "None".to_owned()
-    } else {
-        keys.iter().map(|&k| super::mouse::vk_name(k)).collect::<Vec<_>>().join(", ")
+    let value = keys.iter().map(|&k| file_name(k)).collect::<Vec<_>>().join(", ");
+    let line_for = |said: &str| {
+        // A control without a key is a comment: an empty value does not read in 2.1.0.
+        let start = if keys.is_empty() { format!("# {name}: no key") } else { format!("{name} = {value}") };
+        let note: Vec<&str> = [if mark { MARK } else { "" }, said].into_iter().filter(|s| !s.is_empty()).collect();
+        match (note.is_empty(), keys.is_empty()) {
+            (true, _) => start,
+            (false, true) => format!("{start}; {}", note.join("; ")),
+            (false, false) => format!("{start}  # {}", note.join("; ")),
+        }
     };
     let mut written = false;
     let mut out = Vec::new();
@@ -579,13 +610,55 @@ fn set_line(text: &str, name: &str, keys: &[u8]) -> String {
             continue;
         }
         written = true;
-        let more = if said.is_empty() { String::new() } else { format!("; {said}") };
-        out.push(format!("{name} = {value}  # {MARK}{more}"));
+        out.push(line_for(said));
     }
-    if !written {
-        out.push(format!("{name} = {value}  # {MARK}"));
+    if !written && !keys.is_empty() {
+        out.push(line_for(""));
     }
     format!("{bom}{}{eol}", out.join(eol))
+}
+
+/// A file from before 2.1.1 with the keys in use written into it and marked
+/// [`VERSION`].
+fn migrate(text: &str, controls: &HashMap<String, String>) -> Result<String, String> {
+    let written = parse(&format!("{text}\n# {VERSION}"), controls)?;
+    let used = parse(text, controls)?;
+    let mut out = text.to_owned();
+    for t in 0..TARGETS {
+        let name = target_name(t);
+        let keys = used.of(name);
+        if keys != written.of(name) {
+            out = set_line(&out, name, &keys, false);
+        }
+    }
+    let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let bom = if out.starts_with('\u{FEFF}') { "\u{FEFF}" } else { "" };
+    Ok(format!("{bom}# {VERSION}{eol}{}", out.trim_start_matches('\u{FEFF}')))
+}
+
+/// Replaces the file at `path`, whole or not at all: a half-written file would
+/// turn mouse and keyboard off.
+fn replace(path: &Path, text: &str) -> Result<(), String> {
+    let part = path.with_extension("ini.part");
+    std::fs::write(&part, text).and_then(|()| std::fs::rename(&part, path)).map_err(|e| e.to_string())
+}
+
+/// [`migrate`] on the file at `path`, once, the old file kept beside it as
+/// `<name>.before-2.1.1`. True when it was rewritten.
+fn migrate_file(path: &Path, controls: &HashMap<String, String>) -> Result<bool, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    if migrated(&text) {
+        return Ok(false);
+    }
+    let new = migrate(&text, controls)?;
+    let mut backup = path.as_os_str().to_owned();
+    backup.push(".before-2.1.1");
+    let backup = PathBuf::from(backup);
+    if !backup.exists() {
+        std::fs::write(&backup, &text).map_err(|e| e.to_string())?;
+    }
+    replace(path, &new)?;
+    Ok(true)
 }
 
 /// The keys of a control once `vk` is bound to it: `vk` takes the first key's
@@ -610,10 +683,7 @@ fn write_bind(path: &Path, controls: &HashMap<String, String>, name: &str, vk: O
         Some(vk) => with_key(name, now, vk),
         None => shipped(name).to_vec(),
     };
-    let new = set_line(&text, name, &keys);
-    // Whole or not at all: a half-written file would turn mouse and keyboard off.
-    let part = path.with_extension("ini.part");
-    std::fs::write(&part, new).and_then(|()| std::fs::rename(&part, path)).map_err(|e| e.to_string())
+    replace(path, &set_line(&text, name, &keys, true))
 }
 
 /// [`write_bind`] on the file in use, which is read again at once.
@@ -657,6 +727,17 @@ static CONFIG: Mutex<Option<Option<&'static Bindings>>> = Mutex::new(None);
 fn config() -> Option<&'static Bindings> {
     *CONFIG.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(|| {
         let path = file()?;
+        // A file that cannot be written is read as it would have been brought up to date.
+        if super::kbm_experimental() {
+            match migrate_file(&path, &super::mouse::controls_entries()) {
+                Ok(true) => tracing::info!(
+                    file = %path.display(),
+                    "mouse and keyboard: bindings.ini brought up to date (the old one is kept as .before-2.1.1)"
+                ),
+                Ok(false) => {}
+                Err(e) => tracing::warn!("mouse and keyboard: bindings.ini not brought up to date: {e}"),
+            }
+        }
         match read(&path) {
             Ok(b) => {
                 tracing::info!(
@@ -1100,8 +1181,8 @@ mod tests {
         assert_eq!(b.of("LookLeft"), b"");
         assert_eq!(b.of("RS"), [5]);
         assert_eq!(b.of("DpadRight"), [0x27]);
-        // Also over the keys a fresh file writes out.
-        let own = include_str!("bindings.default.ini").replace("RB = Q", "RB = E");
+        // Also over the keys written out before the file is marked as holding all its keys.
+        let own = include_str!("bindings.default.ini").replace(VERSION, "").replace("RB = Q", "RB = E");
         assert_eq!(bound(&own).of("DpadRight"), [0x27]);
         assert_eq!(bound("LookUp =").of("LookUp"), b"");
     }
@@ -1159,6 +1240,33 @@ mod tests {
                 assert_eq!(icon_labels(&keys, icon), labels, "icon {icon}");
             }
         }
+    }
+
+    #[test]
+    fn the_first_start_writes_every_key_into_the_file_and_then_only_the_file_counts() {
+        let path = std::env::temp_dir().join(format!("vigilante-migrate-{}.ini", std::process::id()));
+        let backup = PathBuf::from(format!("{}.before-2.1.1", path.display()));
+        let _ = std::fs::remove_file(&backup);
+        let old = "# mine\r\nX = Space\r\nRS = Mouse3\r\nRB = Q\r\nLB = J\r\nDpadRight = Right\r\nLookLeft = J\r\nLookUp = I\r\n";
+        // `LB = J` is the player's own, so the written-out `LookLeft = J` gives way.
+        std::fs::write(&path, old).unwrap();
+        let theirs = controls(&[("jump", "G"), ("crouch", "CapsLock")]);
+        assert_eq!(migrate_file(&path, &theirs), Ok(true));
+        assert_eq!(std::fs::read_to_string(&backup).unwrap(), old);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("# vigilante-bindings: 2\r\n# mine\r\n"), "{text}");
+        for line in ["X = G", "RS = C, Mouse3", "DpadRight = E, Right", "LS = 0x14", "LookDown = K", "# LookLeft: no key"] {
+            assert!(text.contains(&format!("\r\n{line}\r\n")), "{line} in {text}");
+        }
+        // Only the file now: `controls.ini` changes nothing, and it is not written again.
+        let now = parse(&text, &controls(&[("jump", "H"), ("cover", "T")])).unwrap();
+        assert_eq!(now.of("X"), b"G");
+        assert_eq!(now.of("RB"), b"Q");
+        assert_eq!(now.of("LookLeft"), b"");
+        assert_eq!(now.of("LS"), [0x14]);
+        assert_eq!(migrate_file(&path, &theirs), Ok(false));
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&backup);
     }
 
     #[test]
