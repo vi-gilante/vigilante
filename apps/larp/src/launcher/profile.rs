@@ -899,6 +899,18 @@ mod tests {
         assert_eq!(back, p);
     }
 
+    /// One of these four bands the picture's colours (flat steps in sky, water, skin), found by play
+    /// tests for 2.0.15; which one is not known, so no Default profile turns any of them on.
+    #[test]
+    fn no_shipped_profile_turns_on_an_extra_that_bands_colours() {
+        for p in shipped() {
+            for name in ["VIGILANTE_QUAD_ASYNC", "VIGILANTE_SCRATCH_AHEAD", "VIGILANTE_SCREEN_EARLY", "VIGILANTE_TEXTURE_AHEAD"] {
+                let value = p.env.get(name).map(String::as_str);
+                assert!(matches!(value, None | Some("0")), "{}: {name} = {value:?}", p.name);
+            }
+        }
+    }
+
     #[test]
     fn shipped_profiles_are_read_whole_and_replaced_once_per_version() {
         let all = shipped();
