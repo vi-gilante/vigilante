@@ -13934,6 +13934,8 @@ pub(crate) fn shown_dpi() -> Option<(u32, u32)> {
 /// why only there.
 pub(crate) fn presented(result: windows::core::HRESULT) {
     crate::overlay::perf::presented();
+    #[cfg(windows)]
+    crate::cpusample::freeze::presented();
     if result.0 == 0 {
         return;
     }

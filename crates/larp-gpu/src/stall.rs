@@ -278,7 +278,8 @@ pub(crate) fn start() {
                 {
                     sampled = true;
                     tracing::warn!(ms, "stall sample: no frame begun yet; every thread's stack follows");
-                    dump();
+                    // (Between the CPU sampler's looks: two that stop threads must not overlap.)
+                    crate::cpusample::alone(*dump);
                 }
                 let s = since.elapsed().as_secs();
                 if (said == 0 && s >= after_s()) || (said == 1 && s >= 3 * after_s()) {
@@ -329,7 +330,7 @@ fn stacks(why: &str) {
         return;
     }
     tracing::warn!("stall: {why}; every thread's stack follows (said once)");
-    dump();
+    crate::cpusample::alone(*dump);
 }
 
 /// The name a thread was given (`SetThreadDescription`), if any.

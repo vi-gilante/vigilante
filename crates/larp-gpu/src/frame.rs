@@ -177,6 +177,8 @@ pub(crate) extern "system" fn wait(
         crate::host::tick();
         crate::stall::start();
         crate::threadcpu::start();
+        #[cfg(windows)]
+        crate::cpusample::start();
         crate::ecores::start();
         crate::reflex::submit_begin();
         if !token.is_null() {
