@@ -505,6 +505,10 @@ pub(crate) unsafe fn emulate(ctx: &mut CONTEXT) -> i32 {
     // SAFETY: `room` bytes from `Rip` stay inside its page, which the
     // processor fetched the instruction from.
     unsafe { std::ptr::copy_nonoverlapping(rip as *const u8, bytes.as_mut_ptr(), room) };
+    // A loop made native meanwhile (`crate::zero_patch`): run it again.
+    if crate::zero_patch::patched(rip) {
+        return -1;
+    }
     let mut decoded = classify(bytes.get(..room).unwrap_or(&[]), rip);
     if decoded.short && room < WINDOW && next_page_readable(rip) {
         // SAFETY: the rest of the window lies in the page after `Rip`'s,
@@ -558,10 +562,15 @@ unsafe fn apply(ctx: &mut CONTEXT, op: Op, next: u64) -> bool {
             // (lines are aligned, regions are whole pages).
             unsafe { std::ptr::write_bytes(line as *mut u8, 0, LINE as usize) };
         }
-        Op::ZeroLoop { limit } => {
-            let Some(limit) = gpr(ctx, limit).map(|r| *r) else {
+        Op::ZeroLoop { limit: number } => {
+            let Some(limit) = gpr(ctx, number).map(|r| *r) else {
                 return false;
             };
+            // Made native, the loop runs from where `Rip` stands.
+            // SAFETY: the loop `classify` found at `Rip`; a fault stands at its first instruction.
+            if crate::zero_patch::on() && unsafe { crate::zero_patch::patch(ctx.Rip, next, number) } {
+                return true;
+            }
             // SAFETY: forwarded from the caller.
             return unsafe { zero(ctx, limit, next) };
         }
