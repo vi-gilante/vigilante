@@ -1834,7 +1834,7 @@ fn start_urgent(count: usize) {
             Err(e) => tracing::warn!(error = %e, "pipelines: an urgent worker not started"),
         }
     }
-    tracing::info!(workers = started, "pipelines: urgent workers started, for what draws ask for (LARP_PIPE_URGENT)");
+    tracing::info!(workers = started, "pipelines: urgent workers started, for what draws ask for (VIGILANTE_PIPE_URGENT)");
 }
 
 /// Queues `p`, or puts it ahead of the queued for a draw that asks. Queue

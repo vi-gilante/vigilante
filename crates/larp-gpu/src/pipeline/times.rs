@@ -41,7 +41,7 @@ pub(crate) fn on() -> bool {
         if on {
             tracing::info!(
                 threshold_ms = threshold().as_millis() as u64,
-                "pipeline times: on (LARP_PIPE_TIMES), lines for the pipelines made during play"
+                "pipeline times: on (VIGILANTE_PIPE_TIMES), lines for the pipelines made during play"
             );
             let spawned = std::thread::Builder::new().name("larp-pipeline-times".into()).spawn(ticker);
             if let Err(e) = spawned {
