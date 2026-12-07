@@ -116,7 +116,7 @@ fn class(name: &str, proc_: WNDPROC, brush: HBRUSH, inst: *mut std::ffi::c_void)
             cbClsExtra: 0,
             cbWndExtra: 0,
             hInstance: inst,
-            // Icon resource 1 (`assets/vigilante.rc`): the window's icon in the taskbar and Alt+Tab.
+            // Icon resource 1 (`build.rs`): the window's icon in the taskbar and Alt+Tab.
             hIcon: LoadIconW(inst, 1usize as *const u16),
             hCursor: LoadCursorW(null_mut(), IDC_ARROW),
             hbrBackground: brush,

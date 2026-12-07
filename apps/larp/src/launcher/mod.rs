@@ -18,6 +18,8 @@ pub mod http;
 pub mod saves;
 mod theme;
 pub mod update;
+mod signature;
+mod unzip;
 #[cfg(windows)]
 mod window;
 

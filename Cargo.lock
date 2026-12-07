@@ -224,6 +224,7 @@ dependencies = [
  "tracing",
  "walkdir",
  "windows-sys",
+ "zlib-rs",
 ]
 
 [[package]]

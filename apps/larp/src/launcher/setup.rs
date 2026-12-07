@@ -403,31 +403,6 @@ fn install_folder(c: &Component, url: &str, dir: &Path, say: &dyn Fn(&str)) -> R
     Ok(())
 }
 
-/// The text of the PowerShell that takes `files` out of a zip. A path in the
-/// zip is used only if it has `need` in it and none of `avoid`; the first such
-/// match of each name is written to `dest\name.part`.
-const UNZIP: &str = r#"param([string]$Zip, [string]$Dest, [string]$Need, [string]$Avoid, [string]$Files)
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$z = [System.IO.Compression.ZipFile]::OpenRead($Zip)
-try {
-  foreach ($name in $Files -split '\|') {
-    $hit = $null
-    foreach ($e in $z.Entries) {
-      $p = $e.FullName.Replace([string][char]92, "/").ToLowerInvariant()
-      if ($e.Name -ne $name) { continue }
-      if ($Need -and -not $p.Contains($Need.ToLowerInvariant())) { continue }
-      $bad = $false
-      foreach ($a in $Avoid -split '\|') { if ($a -and $p.Contains($a)) { $bad = $true } }
-      if ($bad) { continue }
-      $hit = $e; break
-    }
-    if (-not $hit) { throw "$name is not in the download" }
-    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($hit, (Join-Path $Dest ($name + '.part')), $true)
-  }
-} finally { $z.Dispose() }
-"#;
-
 fn quiet(cmd: &mut Command) -> &mut Command {
     #[cfg(windows)]
     {
@@ -475,18 +450,13 @@ pub fn install(c: &Component, bin: &Path, say: &dyn Fn(&str)) -> Result<()> {
             say(&format!("{}: downloading about {} MB", c.name, c.mb));
             download(url, &tmp)?;
             say(&format!("{}: unpacking", c.name));
-            let script = std::env::temp_dir().join("vigilante-unzip.ps1");
-            std::fs::write(&script, UNZIP)?;
-            let out = quiet(Command::new("powershell").args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]).arg(&script).arg("-Zip").arg(&tmp).arg("-Dest").arg(&dir).arg("-Need").arg(need).arg("-Avoid").arg(avoid.join("|")).arg("-Files").arg(files.join("|")))
-                .output()
-                .context("PowerShell not started")?;
+            let out = super::unzip::extract(&tmp, &dir, need, avoid, files);
             let _ = std::fs::remove_file(&tmp);
-            let _ = std::fs::remove_file(&script);
-            if !out.status.success() {
+            if let Err(e) = out {
                 for f in files {
                     let _ = std::fs::remove_file(dir.join(format!("{f}.part")));
                 }
-                bail!("unpacking failed: {}", String::from_utf8_lossy(&out.stderr).trim());
+                bail!("unpacking failed: {e:#}");
             }
             for f in files {
                 std::fs::rename(dir.join(format!("{f}.part")), dir.join(f)).with_context(|| format!("{f} not put in place"))?;

@@ -1,8 +1,9 @@
 //! Updating the launcher (vigilante.exe) from the project's releases. Asked for with a button, and
 //! the download is only made after a yes. Nothing runs by itself.
 //!
-//! The newest release is read from the Gitea API; its zip is downloaded with `http.rs` (WinHTTP, built in)
-//! and `vigilante.exe` is taken out with `tar.exe`. The
+//! The newest release is read from the Gitea API; its zip is downloaded with `http.rs` (WinHTTP, built in),
+//! checked against the signature published beside it (`signature.rs`), and `vigilante.exe` is taken out
+//! with `tar.exe`. Without a good signature nothing is unpacked or replaced. The
 //! running exe cannot be overwritten but can be renamed: it becomes `<name>.old` (removed at the next start) and the
 //! new one takes its place. When it is done the launcher starts the new one with the same arguments
 //! and ends ([`relaunch`]).
@@ -31,7 +32,24 @@ pub struct Release {
     pub tag: String,
     pub url: String,
     pub size: u64,
+    /// The zip's signature file (`<zip>.sig`), when the release has one.
+    pub signature: Option<String>,
 }
+
+/// An update refused because it is not signed as it should be: the launcher says so in a box.
+#[derive(Debug)]
+pub struct Refused(pub String);
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+/// Where a release can be had by hand, said when an update is refused.
+pub const RELEASES_PAGE: &str = "git.gtahub.st/johnders/VIgilante/releases";
 
 fn parts(v: &str) -> Vec<u64> {
     v.trim().trim_start_matches(['v', 'V']).split(['.', '-']).map_while(|p| p.parse().ok()).collect()
@@ -60,7 +78,17 @@ pub fn parse_release(json: &str) -> Result<Release> {
         if url.to_ascii_lowercase().ends_with(".zip") {
             // `size` comes before the url in each asset.
             let size = json[assets..end].rfind("\"size\":").and_then(|i| json[assets + i + 7..].split([',', '}']).next()?.trim().parse().ok()).unwrap_or(0);
-            return Ok(Release { tag, url, size });
+            let wanted = format!("{url}.sig");
+            let mut at = assets;
+            let mut signature = None;
+            while let Some((other, next)) = string_after(json, "browser_download_url", at) {
+                if other == wanted {
+                    signature = Some(other);
+                    break;
+                }
+                at = next;
+            }
+            return Ok(Release { tag, url, size, signature });
         }
         from = end;
     }
@@ -86,17 +114,33 @@ pub fn latest() -> Result<Release> {
 /// as `<exe>.old`.
 pub fn install(r: &Release, exe: &Path, progress: &Progress) -> Result<()> {
     use std::sync::atomic::Ordering::Relaxed;
+    let fetch = |url: &str, to: &Path| super::http::download(url, to, 60, &mut |n| progress.done.store(n, Relaxed));
+    install_with(r, exe, progress, &fetch, super::signature::PUBLIC_KEYS)
+}
+
+fn install_with(r: &Release, exe: &Path, progress: &Progress, fetch: &dyn Fn(&str, &Path) -> Result<()>, keys: &[&str]) -> Result<()> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let Some(signature_url) = &r.signature else {
+        return Err(Refused(format!("{} has no signature, so it was not installed.", r.tag)).into());
+    };
     progress.total.store(r.size, Relaxed);
     progress.stage.store(STAGE_DOWNLOAD, Relaxed);
     let work = std::env::temp_dir().join(format!("vigilante-update-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work)?;
     let result = (|| {
+        let signature = work.join("release.sig");
+        fetch(signature_url, &signature).context("the signature could not be downloaded")?;
+        let signature = std::fs::read_to_string(&signature).unwrap_or_default();
         let zip = work.join("release.zip");
-        super::http::download(&r.url, &zip, 60, &mut |n| progress.done.store(n, Relaxed)).context("download failed")?;
+        fetch(&r.url, &zip).context("download failed")?;
         progress.stage.store(STAGE_UNPACK, Relaxed);
         if r.size > 0 && std::fs::metadata(&zip).map_or(0, |m| m.len()) != r.size {
             bail!("the download is not the size the release says ({} bytes)", r.size);
+        }
+        // Before anything reads what is in it.
+        if let Err(e) = super::signature::verify(&zip, &r.tag, &signature, keys) {
+            return Err(Refused(format!("{} was not installed: {e:#}.", r.tag)).into());
         }
         // The program in a release is vigilante.exe.
         let out = quiet(Command::new("tar").arg("-xf").arg(&zip).arg("-C").arg(&work).arg(NEW_EXE)).output().context("tar.exe is not available (Windows 10 and later ship it)")?;
@@ -121,14 +165,21 @@ pub fn install(r: &Release, exe: &Path, progress: &Progress) -> Result<()> {
 /// new one cannot be moved in.
 fn swap(fresh: &Path, exe: &Path) -> Result<()> {
     let old = old_path(exe);
-    let _ = std::fs::remove_file(&old);
-    if exe.exists() {
-        std::fs::rename(exe, &old).with_context(|| format!("{} could not be set aside (is another copy running?)", exe.display()))?;
-    }
-    // A rename does not work across drives: copy beside, then rename.
+    // A rename does not work across drives: the new one is copied beside first, while the old one is
+    // still in its place, so that only two renames are left to do.
     let beside = exe.with_extension("exe.new");
-    let put = std::fs::copy(fresh, &beside).and_then(|_| std::fs::rename(&beside, exe));
-    if let Err(e) = put {
+    if let Err(e) = std::fs::copy(fresh, &beside) {
+        let _ = std::fs::remove_file(&beside);
+        bail!("the new file could not be written: {e}");
+    }
+    let _ = std::fs::remove_file(&old);
+    if exe.exists()
+        && let Err(e) = std::fs::rename(exe, &old)
+    {
+        let _ = std::fs::remove_file(&beside);
+        bail!("{} could not be set aside (is another copy running?): {e}", exe.display());
+    }
+    if let Err(e) = std::fs::rename(&beside, exe) {
         let _ = std::fs::remove_file(&beside);
         let _ = std::fs::rename(&old, exe);
         bail!("the new file could not be put in place: {e}");
@@ -186,7 +237,7 @@ mod tests {
     fn the_release_text_gives_tag_zip_and_size() {
         let j = r#"{"id":1,"tag_name":"v1.0.11","assets":[{"id":5,"name":"notes.txt","size":10,"browser_download_url":"https://h/x/notes.txt"},{"id":6,"name":"V.zip","size":6473456,"browser_download_url":"https://h/x/a&b/V.zip"}]}"#;
         let r = parse_release(j).unwrap();
-        assert_eq!(r, Release { tag: "v1.0.11".into(), url: "https://h/x/a&b/V.zip".to_owned(), size: 6473456 });
+        assert_eq!(r, Release { tag: "v1.0.11".into(), url: "https://h/x/a&b/V.zip".to_owned(), size: 6473456, signature: None });
         assert!(parse_release(r#"{"tag_name":"v1","assets":[]}"#).is_err());
         assert!(parse_release("{}").is_err());
     }
@@ -197,6 +248,109 @@ mod tests {
     fn live_latest() {
         let r = latest().unwrap();
         println!("{r:?}");
+    }
+
+    /// `parse_release` as 2.0.0 to 2.1.0 have it (the same text in each), to show what they make of a
+    /// release that has a signature file: tag, the zip and its size.
+    fn parse_release_2_1_0(json: &str) -> (String, String, u64) {
+        let (tag, _) = string_after(json, "tag_name", 0).unwrap();
+        let assets = json.find("\"assets\"").unwrap();
+        let mut from = assets;
+        while let Some((url, end)) = string_after(json, "browser_download_url", from) {
+            if url.to_ascii_lowercase().ends_with(".zip") {
+                let size = json[assets..end].rfind("\"size\":").and_then(|i| json[assets + i + 7..].split([',', '}']).next()?.trim().parse().ok()).unwrap_or(0);
+                return (tag, url, size);
+            }
+            from = end;
+        }
+        panic!("no zip");
+    }
+
+    #[test]
+    fn a_signature_file_in_the_release_changes_nothing_for_older_launchers() {
+        let zip = r#"{"id":6,"name":"V-2.1.1.zip","size":8346471,"download_count":0,"browser_download_url":"https://h/d/V-2.1.1.zip"}"#;
+        let sig = r#"{"id":7,"name":"V-2.1.1.zip.sig","size":129,"download_count":0,"browser_download_url":"https://h/d/V-2.1.1.zip.sig"}"#;
+        for assets in [format!("{zip},{sig}"), format!("{sig},{zip}")] {
+            let json = format!(r#"{{"id":1,"tag_name":"v2.1.1","assets":[{assets}]}}"#);
+            assert_eq!(parse_release_2_1_0(&json), ("v2.1.1".into(), "https://h/d/V-2.1.1.zip".into(), 8346471));
+            let r = parse_release(&json).unwrap();
+            assert_eq!((r.size, r.signature.as_deref()), (8346471, Some("https://h/d/V-2.1.1.zip.sig")));
+        }
+    }
+
+    /// The whole of an update, with the downloads served from memory. Returns what is at the program's
+    /// path afterwards, the error, and how many downloads were made.
+    fn update_with(case: &str, release_zip: &[u8], served_zip: &[u8], signature: Option<String>, keys: &[&str]) -> (Vec<u8>, Option<anyhow::Error>, usize) {
+        let d = std::env::temp_dir().join(format!("vig-update-{case}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let exe = d.join("vigilante.exe");
+        std::fs::write(&exe, "the installed program").unwrap();
+        let r = Release {
+            tag: "v9.0.0".into(),
+            url: "zip".into(),
+            size: release_zip.len() as u64,
+            signature: signature.as_ref().map(|_| "sig".to_owned()),
+        };
+        let asked = std::cell::Cell::new(0);
+        let fetch = |url: &str, to: &Path| {
+            asked.set(asked.get() + 1);
+            let bytes = if url == "sig" { signature.as_deref().unwrap_or("").as_bytes() } else { served_zip };
+            Ok(std::fs::write(to, bytes)?)
+        };
+        let result = install_with(&r, &exe, &Progress::default(), &fetch, keys);
+        let now = std::fs::read(&exe).unwrap();
+        assert!(!exe.with_extension("exe.new").exists());
+        let _ = std::fs::remove_dir_all(&d);
+        (now, result.err(), asked.get())
+    }
+
+    /// One test for the cases: they share the update's work folder.
+    #[test]
+    fn only_a_signed_release_replaces_the_program() {
+        let program = vec![7u8; 1_100_000];
+        let zip_path = std::env::temp_dir().join(format!("vig-update-fixture-{}.zip", std::process::id()));
+        crate::ziplogs::write_zip(&zip_path, &[("vigilante.exe".to_owned(), program.clone())]).unwrap();
+        let zip = std::fs::read(&zip_path).unwrap();
+        let _ = std::fs::remove_file(&zip_path);
+        let key = super::super::signature::test_key::Pair::new();
+        let other = super::super::signature::test_key::Pair::new();
+        let keys = [key.public.as_str()];
+        let good = key.sign("v9.0.0", &zip);
+
+        let (now, error, _) = update_with("good", &zip, &zip, Some(good.clone()), &keys);
+        assert!(error.is_none(), "{error:?}");
+        assert_eq!(now, program);
+
+        let mut changed = zip.clone();
+        changed[100] ^= 1;
+        let refused = [
+            ("none", &zip, None),
+            ("changed-file", &changed, Some(good.clone())),
+            ("older-version", &zip, Some(key.sign("v8.0.0", &zip))),
+            ("another-key", &zip, Some(other.sign("v9.0.0", &zip))),
+            ("garbage", &zip, Some("not a signature".to_owned())),
+        ];
+        for (case, served, signature) in refused {
+            let unsigned = signature.is_none();
+            let (now, error, asked) = update_with(case, &zip, served, signature, &keys);
+            assert_eq!(now, b"the installed program", "{case}");
+            assert!(error.expect(case).downcast_ref::<Refused>().is_some(), "{case}");
+            assert_eq!(asked, if unsigned { 0 } else { 2 }, "{case}");
+        }
+    }
+
+    #[test]
+    fn a_new_file_that_cannot_be_read_leaves_the_program_alone() {
+        let d = std::env::temp_dir().join(format!("larp-swap-fail-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let exe = d.join("vigilante.exe");
+        std::fs::write(&exe, "old").unwrap();
+        assert!(swap(&d.join("not-there"), &exe).is_err());
+        assert_eq!(std::fs::read_to_string(&exe).unwrap(), "old");
+        assert!(!exe.with_extension("exe.new").exists());
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

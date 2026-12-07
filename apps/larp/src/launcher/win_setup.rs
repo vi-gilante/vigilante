@@ -62,7 +62,8 @@ pub(super) fn start_install(hwnd: HWND, ids: Vec<&'static str>) {
 /// What the update thread has to say: the newest release, or the end of the install.
 enum Update {
     Latest(Result<update::Release, String>),
-    Installed(Result<(), String>),
+    /// `Err`: what went wrong, and whether it was refused for its signature.
+    Installed(Result<(), (String, bool)>),
 }
 static UPDATE: Mutex<Option<Update>> = Mutex::new(None);
 
@@ -125,7 +126,7 @@ Download it (about {mb} MB) and replace vigilante.exe? The launcher then restart
             let finished = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
             let (p, f, tag) = (progress.clone(), finished.clone(), r.tag.clone());
             std::thread::spawn(move || {
-                let res = std::env::current_exe().map_err(anyhow::Error::from).and_then(|exe| update::install(&r, &exe, &p)).map_err(|e| format!("{e:#}"));
+                let res = std::env::current_exe().map_err(anyhow::Error::from).and_then(|exe| update::install(&r, &exe, &p)).map_err(|e| (format!("{e:#}"), e.downcast_ref::<update::Refused>().is_some()));
                 *UPDATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Update::Installed(res));
                 f.store(true, Ordering::SeqCst);
             });
@@ -142,8 +143,12 @@ Download it (about {mb} MB) and replace vigilante.exe? The launcher then restart
                         ask_yes_no(hwnd, &format!("Updated, but the new version did not start by itself ({e:#}). Close the launcher and open it again."), "Update", 0x40);
                     }
                 },
-                Err(e) => {
+                Err((e, refused)) => {
                     with_ui(|ui| ui.say(&format!("Not updated: {e}"), false));
+                    if refused {
+                        // MB_ICONWARNING, one button.
+                        ask_yes_no(hwnd, &format!("{e}\n\nYour VIgilante was not changed. If this keeps happening, do not run a copy from elsewhere: get the release from {} and check its SHA-256 against the release notes.", update::RELEASES_PAGE), "Update refused", 0x30);
+                    }
                 }
             }
         }

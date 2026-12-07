@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity type="win32" name="VIgilante" version="1.0.0.0" processorArchitecture="amd64"/>
+  <description>VIgilante launcher and compatibility layer</description>
+  <!-- Only what Windows already does for a program without a manifest: no elevation, and no
+       compatibility, DPI or control library choices, so nothing about how it runs changes. -->
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security>
+      <requestedPrivileges>
+        <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+</assembly>

@@ -33,7 +33,7 @@ fn crc32(data: &[u8]) -> u32 {
 }
 
 /// Writes a standard uncompressed (Store) ZIP file containing `(name, bytes)` entries.
-fn write_zip(dest: &Path, entries: &[(String, Vec<u8>)]) -> Result<()> {
+pub(crate) fn write_zip(dest: &Path, entries: &[(String, Vec<u8>)]) -> Result<()> {
     let mut f = File::create(dest).with_context(|| format!("creating {}", dest.display()))?;
     let mut central = Vec::new();
     let mut offset = 0u32;

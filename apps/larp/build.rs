@@ -39,17 +39,53 @@ fn main() {
         // its first use, after `agility::choose` set it in `main`.
         println!("cargo:rustc-link-arg-bins=/DELAYLOAD:d3d12.dll");
         println!("cargo:rustc-link-arg-bins=delayimp.lib");
-        icon();
+        // The program names its symbol file without the folder it was built in (the .pdb beside
+        // it is still found).
+        println!("cargo:rustc-link-arg-bins=/PDBALTPATH:%_PDB%");
+        resources();
     }
     replacements();
 }
 
-/// Puts `assets/vigilante.ico` into the program as icon resource 1: the file's icon in Explorer, the
-/// taskbar and the title bar. `rc.exe` of the newest Windows Kit makes the resource; if there is none the
-/// program is built without an icon (a warning says so).
-fn icon() {
+/// The resource script: `assets/vigilante.ico` as icon resource 1 (the file's icon in Explorer, the
+/// taskbar and the title bar), the version information Windows shows under Properties > Details, and
+/// `assets/vigilante.manifest`.
+fn resource_script() -> String {
+    let version = env!("CARGO_PKG_VERSION");
+    let mut numbers = version.split(['.', '-']).map(|p| p.parse::<u16>().unwrap_or(0));
+    let numbers = [(); 4].map(|()| numbers.next().unwrap_or(0).to_string()).join(",");
+    let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let file = |name: &str| assets.join(name).display().to_string().replace('\\', "/");
+    let strings: String = [
+        ("CompanyName", "VIgilante project"),
+        ("FileDescription", "VIgilante launcher and compatibility layer"),
+        ("FileVersion", version),
+        ("InternalName", "vigilante"),
+        ("LegalCopyright", "GPL-3.0-or-later"),
+        ("OriginalFilename", "vigilante.exe"),
+        ("ProductName", "VIgilante"),
+        ("ProductVersion", version),
+    ]
+    .iter()
+    .map(|(key, value)| format!("      VALUE \"{key}\", \"{value}\"\n"))
+    .collect();
+    format!(
+        "1 ICON \"{icon}\"\n\
+         1 VERSIONINFO\nFILEVERSION {numbers}\nPRODUCTVERSION {numbers}\nFILEOS 0x40004L\nFILETYPE 0x1L\n\
+         BEGIN\n  BLOCK \"StringFileInfo\"\n  BEGIN\n    BLOCK \"040904b0\"\n    BEGIN\n{strings}    END\n  END\n  \
+         BLOCK \"VarFileInfo\"\n  BEGIN\n    VALUE \"Translation\", 0x409, 1200\n  END\nEND\n\
+         1 24 \"{manifest}\"\n",
+        icon = file("vigilante.ico"),
+        manifest = file("vigilante.manifest"),
+    )
+}
+
+/// Compiles [`resource_script`] into the program with `rc.exe` of the newest Windows Kit; if there is
+/// none the program is built without icon, version information and manifest (a warning says so, and
+/// `tools/release.mjs` refuses such a build).
+fn resources() {
     println!("cargo:rerun-if-changed=assets/vigilante.ico");
-    println!("cargo:rerun-if-changed=assets/vigilante.rc");
+    println!("cargo:rerun-if-changed=assets/vigilante.manifest");
     let kits = Path::new(r"C:\Program Files (x86)\Windows Kits\10\bin");
     let mut found: Vec<PathBuf> = std::fs::read_dir(kits)
         .into_iter()
@@ -60,14 +96,16 @@ fn icon() {
         .collect();
     found.sort();
     let Some(rc) = found.pop() else {
-        println!("cargo:warning=rc.exe was not found: the program is built without its icon");
+        println!("cargo:warning=rc.exe was not found: the program is built without its resources");
         return;
     };
-    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR")).join("vigilante.res");
-    let status = Command::new(rc).arg("/nologo").arg("/fo").arg(&out).arg("assets/vigilante.rc").status();
+    let dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"));
+    let (script, out) = (dir.join("vigilante.rc"), dir.join("vigilante.res"));
+    std::fs::write(&script, resource_script()).expect("the resource script");
+    let status = Command::new(rc).arg("/nologo").arg("/fo").arg(&out).arg(&script).status();
     match status {
         Ok(s) if s.success() => println!("cargo:rustc-link-arg-bins={}", out.display()),
-        _ => println!("cargo:warning=rc.exe failed: the program is built without its icon"),
+        _ => println!("cargo:warning=rc.exe failed: the program is built without its resources"),
     }
 }
 
