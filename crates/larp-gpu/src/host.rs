@@ -13936,6 +13936,8 @@ pub(crate) fn presented(result: windows::core::HRESULT) {
     crate::overlay::perf::presented();
     #[cfg(windows)]
     crate::cpusample::freeze::presented();
+    #[cfg(windows)]
+    crate::cpusample::slow::presented();
     if result.0 == 0 {
         return;
     }

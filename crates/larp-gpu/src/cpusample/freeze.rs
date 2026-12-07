@@ -153,7 +153,17 @@ fn capture(sampler: &mut Sampler, symbols: &mut symbols::Symbols, presents: u64,
         let kind = modules.all.get(usize::from(stack.module)).map(|m| m.kind);
         let in_title = stack.title != NOWHERE || kind == Some(Kind::Title);
         let in_ours = kind == Some(Kind::Ours) || stack.callers[0] != 0;
-        let place = chain(&modules.all, &stack, 4, &mut |m, rva| symbols.name(modules.all.get(m)?, rva));
+        let mut place = chain(&modules.all, &stack, 4, &mut |m, rva| symbols.name(modules.all.get(m)?, rva));
+        // A wait for a lock of ours: which line took it.
+        if stack.site != 0
+            && place.contains("lock_contended")
+            && let Some(own) = modules.all.iter().find(|m| m.kind == Kind::Ours)
+        {
+            let lines = symbols.lines(own, stack.site);
+            if !lines.is_empty() {
+                place.push_str(&format!(" {{lock taken at {lines}}}"));
+            }
+        }
         rows.push(Row {
             group: own,
             submitter: id == submitter,
@@ -271,6 +281,33 @@ mod tests {
         assert!(out[0].contains("ms without a present (frame"), "{out:?}");
         assert!(!out[0].contains("still going"), "{out:?}");
         assert!(out.len() > 1, "no thread was seen: {out:?}");
+    }
+
+    /// A thread held at a lock is said with the line that took it.
+    #[test]
+    fn a_wait_for_a_lock_names_its_line() {
+        static HELD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let held = HELD.lock().unwrap();
+        let waiter = std::thread::Builder::new()
+            .name("waits-for-a-lock".into())
+            .spawn(|| drop(HELD.lock().unwrap()))
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        let mut sampler = Sampler::new(WAIT_HZ, 0);
+        let mut symbols = symbols::Symbols::new();
+        let presents = PRESENTS.load(Relaxed);
+        let present = std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(300));
+            LAST_US.store(crate::host::now_us(), Relaxed);
+            PRESENTS.fetch_add(1, Relaxed);
+        });
+        let out = capture(&mut sampler, &mut symbols, presents, crate::host::now_us());
+        present.join().unwrap();
+        drop(held);
+        waiter.join().unwrap();
+        let line = out.iter().find(|l| l.contains("[waits-for-a-lock]")).unwrap_or_else(|| panic!("{out:#?}"));
+        println!("{line}");
+        assert!(line.contains("lock taken at") && line.contains("freeze.rs:"), "{line}");
     }
 
     #[test]

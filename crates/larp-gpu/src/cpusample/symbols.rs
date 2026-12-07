@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use windows_sys::Win32::Foundation::HANDLE;
-use windows_sys::Win32::System::Diagnostics::Debug::SYMBOL_INFO;
+use windows_sys::Win32::System::Diagnostics::Debug::{IMAGEHLP_LINE64, SYMBOL_INFO};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 
 use super::modules::{Kind, Module, Modules};
@@ -17,6 +17,52 @@ type FromAddr = unsafe extern "system" fn(HANDLE, u64, *mut u64, *mut SYMBOL_INF
 
 const UNDNAME: u32 = 0x2;
 const DEFERRED_LOADS: u32 = 0x4;
+const LOAD_LINES: u32 = 0x10;
+
+type InlineCount = unsafe extern "system" fn(HANDLE, u64) -> u32;
+type InlineQuery = unsafe extern "system" fn(HANDLE, u64, u32, u64, u64, *mut u32, *mut u32) -> i32;
+type InlineName = unsafe extern "system" fn(HANDLE, u64, u32, *mut u64, *mut SYMBOL_INFO) -> i32;
+type InlineLine = unsafe extern "system" fn(HANDLE, u64, u32, u64, *mut u32, *mut IMAGEHLP_LINE64) -> i32;
+type OuterLine = unsafe extern "system" fn(HANDLE, u64, *mut u32, *mut IMAGEHLP_LINE64) -> i32;
+
+#[derive(Clone, Copy)]
+struct Lines {
+    count: InlineCount,
+    query: InlineQuery,
+    name: InlineName,
+    line: InlineLine,
+    outer: OuterLine,
+}
+
+/// `dbghelp`'s functions for source lines, once its library is loaded ([`open`]).
+fn lines_api() -> Option<Lines> {
+    // SAFETY: as in `open`.
+    unsafe {
+        let library = LoadLibraryExW(wide("dbghelp.dll").as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if library.is_null() {
+            return None;
+        }
+        let get = |name: &std::ffi::CStr| GetProcAddress(library, name.as_ptr().cast());
+        Some(Lines {
+            count: std::mem::transmute::<_, InlineCount>(get(c"SymAddrIncludeInlineTrace")?),
+            query: std::mem::transmute::<_, InlineQuery>(get(c"SymQueryInlineTrace")?),
+            name: std::mem::transmute::<_, InlineName>(get(c"SymFromInlineContext")?),
+            line: std::mem::transmute::<_, InlineLine>(get(c"SymGetLineFromInlineContext")?),
+            outer: std::mem::transmute::<_, OuterLine>(get(c"SymGetLineFromAddr64")?),
+        })
+    }
+}
+
+/// `file.rs:12`.
+///
+/// # Safety
+///
+/// `line` was filled by `dbghelp`, whose file name is a C string of its own.
+unsafe fn at(line: &IMAGEHLP_LINE64) -> String {
+    // SAFETY: the caller's.
+    let file = unsafe { std::ffi::CStr::from_ptr(line.FileName.cast()) }.to_string_lossy().into_owned();
+    format!("{}:{}", file.rsplit(['\\', '/']).next().unwrap_or(&file), line.LineNumber)
+}
 /// Bytes of a name, at most.
 const NAME: usize = 1024;
 
@@ -52,7 +98,7 @@ fn open() -> Option<(LoadModule, FromAddr)> {
         let initialize: Initialize = std::mem::transmute(GetProcAddress(library, c"SymInitializeW".as_ptr().cast())?);
         let load: LoadModule = std::mem::transmute(GetProcAddress(library, c"SymLoadModuleExW".as_ptr().cast())?);
         let from: FromAddr = std::mem::transmute(GetProcAddress(library, c"SymFromAddr".as_ptr().cast())?);
-        set(UNDNAME | DEFERRED_LOADS);
+        set(UNDNAME | DEFERRED_LOADS | LOAD_LINES);
         // (Fails when the session is already open, in the tests: it is used all the same.)
         initialize(SESSION, wide(&folder).as_ptr(), 0);
         Some((load, from))
@@ -100,6 +146,51 @@ impl Symbols {
         // A library of Windows' has its exports alone: inside any other function the nearest export
         // before it would be given, which is another's name.
         self.at(&module.path, module.base, module.size, rva, module.kind == Kind::Named)
+    }
+
+    /// The source lines of the instruction at `rva` of this executable: the functions inlined
+    /// there, innermost first, then the function they are in. Empty where the `.pdb` has none.
+    pub(super) fn lines(&mut self, module: &Module, rva: u32) -> String {
+        // (Loads the module's symbols.)
+        let outer = self.name(module, rva);
+        let Some(api) = lines_api() else { return String::new() };
+        let address = module.base + u64::from(rva);
+        let mut out = Vec::new();
+        // SAFETY: a session of ours; plain data of the sizes the calls ask.
+        unsafe {
+            let inlined = (api.count)(SESSION, address);
+            let (mut context, mut frame) = (0u32, 0u32);
+            if inlined > 0 && (api.query)(SESSION, address, 0, address, address, &mut context, &mut frame) != 0 {
+                for i in 0..inlined.min(8) {
+                    let mut s: Info = std::mem::zeroed();
+                    s.info.SizeOfStruct = size_of::<SYMBOL_INFO>() as u32;
+                    s.info.MaxNameLen = NAME as u32;
+                    let mut past = 0u64;
+                    let info = (&raw mut s).cast::<SYMBOL_INFO>();
+                    let mut line: IMAGEHLP_LINE64 = std::mem::zeroed();
+                    line.SizeOfStruct = size_of::<IMAGEHLP_LINE64>() as u32;
+                    let mut column = 0u32;
+                    if (api.name)(SESSION, address, context + i, &mut past, info) != 0
+                        && (api.line)(SESSION, address, context + i, module.base, &mut column, &mut line) != 0
+                    {
+                        let len = ((*info).NameLen as usize).min(NAME);
+                        let text = std::slice::from_raw_parts((&raw const (*info).Name).cast::<u8>(), len);
+                        out.push(format!("{} {}", tidy(&String::from_utf8_lossy(text)), at(&line)));
+                    }
+                }
+            }
+            let mut line: IMAGEHLP_LINE64 = std::mem::zeroed();
+            line.SizeOfStruct = size_of::<IMAGEHLP_LINE64>() as u32;
+            let mut column = 0u32;
+            if (api.outer)(SESSION, address, &mut column, &mut line) != 0 {
+                out.push(format!("{} {}", outer.unwrap_or_default(), at(&line)));
+            }
+        }
+        // The standard library's own lock code says nothing of which lock.
+        if out.iter().any(|l| !l.starts_with("std::") && !l.starts_with("core::")) {
+            out.retain(|l| !l.starts_with("std::") && !l.starts_with("core::"));
+        }
+        out.join(", in ")
     }
 
     /// Whether this executable's functions get their names, said once at the start.

@@ -41,6 +41,8 @@ pub(super) struct Stack {
     pub title: u16,
     pub title_rva: u32,
     pub end: End,
+    /// The call, in this executable, made by the second function of ours above (0: none).
+    pub site: u32,
 }
 
 #[derive(Clone, Debug, Default)]

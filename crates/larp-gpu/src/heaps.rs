@@ -124,6 +124,46 @@ fn pools() -> std::sync::MutexGuard<'static, [Pool; 4]> {
     POOLS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// (`LARP_HEAP_ONE=1`, off by default; VIGILANTE_HEAP_ONE) One heap of each kind is made at a time:
+/// the others short of room wait, then look in the new one. Off, each makes its own, which in a
+/// burst (entering the world) is many 128 MiB heaps asked of the driver at once.
+fn one_at_a_time() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var("LARP_HEAP_ONE").is_ok_and(|v| v.trim() == "1");
+        if on {
+            tracing::info!("heaps: one of each kind is made at a time (VIGILANTE_HEAP_ONE)");
+        }
+        on
+    })
+}
+
+/// (`LARP_HEAP_TIMES=1`, off by default; VIGILANTE_HEAP_TIMES) A line for each heap made.
+fn timed() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_HEAP_TIMES").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// Heaps being made now, of every kind.
+static BEING_MADE: AtomicU32 = AtomicU32::new(0);
+/// The turn to make a heap of each kind ([`one_at_a_time`]).
+static TURNS: [Mutex<()>; 4] = [const { Mutex::new(()) }; 4];
+
+/// What `look` finds, or else what `make` gives. With a `turn`, one maker at a time, and a look
+/// again once it is this one's turn: what the maker before made may have room.
+fn find_or_make<T>(turn: Option<&Mutex<()>>, look: impl Fn() -> Option<T>, make: impl FnOnce() -> Option<T>) -> Option<T> {
+    if let Some(found) = look() {
+        return Some(found);
+    }
+    let _turn = turn.map(|t| t.lock().unwrap_or_else(|e| e.into_inner()));
+    if _turn.is_some()
+        && let Some(found) = look()
+    {
+        return Some(found);
+    }
+    make()
+}
+
 /// A piece of `len` bytes of a heap of `kind`: the heap, its number and the
 /// offset. Taken from the fullest heap with a free piece that long (module
 /// comment, "Heaps go back"), first fit within it; a heap is made when none
@@ -135,36 +175,43 @@ fn pools() -> std::sync::MutexGuard<'static, [Pool; 4]> {
 /// heap is then installed under the lock, in a free number looked for again
 /// (one may have been released meanwhile), with its first piece cut from it.
 /// A heap is in `POOLS` only once installed, so nothing cuts from it or
-/// releases it before. Two takes short of room at once make a heap each; one
-/// that empties goes by the rule for empty heaps, as any other.
+/// releases it before. Two takes short of room at once make a heap each
+/// (unless [`one_at_a_time`]); one that empties goes by the rule for empty
+/// heaps, as any other.
 #[track_caller]
 fn take(device: &ID3D12Device, kind: Kind, len: u64) -> Option<(ID3D12Heap, usize, u64)> {
-    {
-        let mut pools = pools();
-        let pool = &mut pools[kind as usize];
-        let fullest = pool
-            .heaps
-            .iter()
-            .enumerate()
-            .filter_map(|(i, h)| {
-                let h = h.as_ref()?;
-                let (&at, &n) = h.free.iter().find(|&(_, &n)| n >= len)?;
-                Some((h.free_bytes, i, at, n))
-            })
-            .min_by_key(|&(free, ..)| free);
-        if let Some((_, i, at, n)) = fullest
-            && let Some(h) = pool.heaps[i].as_mut()
-        {
-            h.free.remove(&at);
-            if n > len {
-                h.free.insert(at + len, n - len);
-            }
-            h.free_bytes -= len;
-            return Some((h.heap.clone(), i, at));
-        }
-        if pool.refused {
-            return None;
-        }
+    let turn = one_at_a_time().then(|| &TURNS[kind as usize]);
+    find_or_make(turn, || cut(kind, len), || make(device, kind, len))
+}
+
+/// A piece of a heap there is.
+fn cut(kind: Kind, len: u64) -> Option<(ID3D12Heap, usize, u64)> {
+    let mut pools = pools();
+    let pool = &mut pools[kind as usize];
+    let (_, i, at, n) = pool
+        .heaps
+        .iter()
+        .enumerate()
+        .filter_map(|(i, h)| {
+            let h = h.as_ref()?;
+            let (&at, &n) = h.free.iter().find(|&(_, &n)| n >= len)?;
+            Some((h.free_bytes, i, at, n))
+        })
+        .min_by_key(|&(free, ..)| free)?;
+    let h = pool.heaps[i].as_mut()?;
+    h.free.remove(&at);
+    if n > len {
+        h.free.insert(at + len, n - len);
+    }
+    h.free_bytes -= len;
+    Some((h.heap.clone(), i, at))
+}
+
+/// A new heap, its first piece cut from it.
+#[track_caller]
+fn make(device: &ID3D12Device, kind: Kind, len: u64) -> Option<(ID3D12Heap, usize, u64)> {
+    if pools()[kind as usize].refused {
+        return None;
     }
     let desc = D3D12_HEAP_DESC {
         SizeInBytes: HEAP,
@@ -183,8 +230,19 @@ fn take(device: &ID3D12Device, kind: Kind, len: u64) -> Option<(ID3D12Heap, usiz
         Flags: D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS,
     };
     let mut heap: Option<ID3D12Heap> = None;
+    let others = BEING_MADE.fetch_add(1, Ordering::Relaxed);
+    let began = std::time::Instant::now();
     // SAFETY: plain creation.
     let made = unsafe { device.CreateHeap(&desc, &mut heap) };
+    BEING_MADE.fetch_sub(1, Ordering::Relaxed);
+    if timed() {
+        tracing::info!(
+            "heaps: one made: kind={} ms={:.1} others_being_made={others} frame={}",
+            ["card", "upload", "readback", "shared"][kind as usize],
+            began.elapsed().as_secs_f64() * 1e3,
+            crate::frame::current()
+        );
+    }
     let Some(heap) = made.ok().and(heap) else {
         let mut pools = pools();
         let pool = &mut pools[kind as usize];
@@ -458,4 +516,37 @@ pub(crate) fn counts() -> [u64; 5] {
         heaps,
         COUNT[3].load(Ordering::Relaxed),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+
+    /// Eight takes short of room at once, each wanting one of the eight pieces a heap holds.
+    fn heaps_made(turn: Option<&Mutex<()>>) -> usize {
+        let (room, made) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let all = std::sync::Barrier::new(8);
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    all.wait();
+                    let look = || room.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1)).ok();
+                    find_or_make(turn, look, || {
+                        std::thread::sleep(std::time::Duration::from_millis(50));
+                        made.fetch_add(1, Ordering::SeqCst);
+                        room.fetch_add(7, Ordering::SeqCst);
+                        Some(0)
+                    })
+                });
+            }
+        });
+        made.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn with_a_turn_one_heap_serves_those_who_waited() {
+        assert_eq!(heaps_made(Some(&Mutex::new(()))), 1);
+        assert!(heaps_made(None) > 1);
+    }
 }

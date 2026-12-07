@@ -41,6 +41,7 @@
 
 pub(crate) mod freeze;
 mod modules;
+pub(crate) mod slow;
 mod symbols;
 mod tally;
 #[cfg(test)]
@@ -352,6 +353,10 @@ fn stack_of(shot: &Shot, modules: &mut Modules) -> Stack {
             && let Some(c) = out.callers.get_mut(callers)
         {
             *c = start;
+            // The second of ours: whoever called into the innermost, to the instruction.
+            if callers == 1 {
+                out.site = rva;
+            }
             callers += 1;
             out.end = End::Enough;
         }
