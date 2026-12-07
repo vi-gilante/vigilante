@@ -37,6 +37,17 @@ pub fn kbm_experimental() -> bool {
     *ON.get_or_init(|| std::env::var("LARP_KBM_EXPERIMENTAL").map_or(true, |v| v.trim() != "0"))
 }
 
+/// The keys the on-screen prompts show: those of the mouse and keyboard in use
+/// (`bindings.ini`, or `controls.ini` with the layer's own).
+pub fn prompt_keys() -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
+    if kbm_experimental()
+        && let Some(keys) = mnk::bound_keys()
+    {
+        return keys;
+    }
+    mouse::bound_keys()
+}
+
 /// The mouse pointer was freed (`F2` in GIMZZY): not in this layer.
 pub(crate) fn cursor_free() -> bool {
     false

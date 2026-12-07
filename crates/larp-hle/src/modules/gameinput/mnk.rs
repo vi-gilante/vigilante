@@ -6,11 +6,17 @@
 //! centre and hidden while the game window has the focus); each wheel notch
 //! is a short press of `WheelUp` or `WheelDown`.
 //!
+//! A control the file leaves as VIgilante wrote it (or does not name) takes
+//! the keys `controls.ini` has for it, and the look keys, `E` and `C` are
+//! added where nothing else uses them ([`resolve`]). The F1 menu's Keys tab
+//! writes this file ([`rebind`]) and it is read again at once.
+//!
 //! Keys are read from the keyboard state the poll already has, so the F10
 //! menu, which takes the keys while open, takes these too; the mouse's look
 //! rests while it is open.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
@@ -163,7 +169,7 @@ fn wheel() -> MutexGuard<'static, Wheel> {
 /// and keyboard is on, the window has the focus and F10 is closed.
 pub(crate) fn wheel_scroll(hwnd: HWND, delta: i32) {
     if enabled() && !MENU_OPEN.load(Relaxed) && !super::cursor_free() && unsafe { wm::GetForegroundWindow() } == hwnd {
-        wheel().scroll(delta);
+        wheel().scroll(if super::mouse::wheel_inverted() { -delta } else { delta });
     }
 }
 
@@ -208,6 +214,188 @@ struct Bindings {
     aim: AimSettings,
 }
 
+/// Every control a line of the file can name: the buttons, then [`AXES`], then `Sprint`.
+const TARGETS: usize = BUTTONS.len() + AXES.len() + 1;
+const SPRINT: usize = TARGETS - 1;
+
+fn target(name: &str) -> Option<usize> {
+    let name = name.trim();
+    BUTTONS
+        .iter()
+        .map(|(n, _)| *n)
+        .chain(AXES)
+        .chain(["Sprint"])
+        .position(|n| n.eq_ignore_ascii_case(name))
+}
+
+fn target_name(at: usize) -> &'static str {
+    BUTTONS.iter().map(|(n, _)| *n).chain(AXES).chain(["Sprint"]).nth(at).unwrap_or("")
+}
+
+/// The keys a fresh file has for a control.
+fn shipped(name: &str) -> &'static [u8] {
+    match name {
+        "MoveUp" => b"W",
+        "MoveDown" => b"S",
+        "MoveLeft" => b"A",
+        "MoveRight" => b"D",
+        "LookUp" => b"I",
+        "LookDown" => b"K",
+        "LookLeft" => b"J",
+        "LookRight" => b"L",
+        "RT" => &[1],
+        "LT" => &[2],
+        "A" => &[0x10, 0x0D],
+        "B" => &[b'R', 0x08],
+        "X" => &[0x20],
+        "Y" => b"F",
+        "LB" => &[0x09],
+        "RB" => b"Q",
+        "LS" => &[0x11],
+        "RS" => &[b'C', 0x04],
+        "Menu" => &[0x1B],
+        "View" => b"V",
+        "DpadUp" => &[0x26],
+        "DpadDown" => &[0x28],
+        "DpadLeft" => &[0x25],
+        "DpadRight" => &[b'E', 0x27],
+        _ => &[],
+    }
+}
+
+/// What files written before 2.1.1 have where [`shipped`] has more.
+fn shipped_before(name: &str) -> &'static [u8] {
+    match name {
+        "RS" => &[0x04],
+        "DpadRight" => &[0x27],
+        _ => shipped(name),
+    }
+}
+
+/// The keys added to a control the player has not chosen, where nothing else uses them.
+const EXTRAS: [(&str, u8); 6] =
+    [("LookUp", b'I'), ("LookDown", b'K'), ("LookLeft", b'J'), ("LookRight", b'L'), ("DpadRight", b'E'), ("RS", b'C')];
+
+/// The `controls.ini` names of a control, each group with the key it has there without a line.
+fn controls_names(name: &str) -> &'static [(&'static [&'static str], &'static [u8])] {
+    match name {
+        "MoveUp" => &[(&["moveup", "move_up"], b"W")],
+        "MoveDown" => &[(&["movedown", "move_down"], b"S")],
+        "MoveLeft" => &[(&["moveleft", "move_left"], b"A")],
+        "MoveRight" => &[(&["moveright", "move_right"], b"D")],
+        "LookUp" => &[(&["lookup", "look_up"], b"I")],
+        "LookDown" => &[(&["lookdown", "look_down"], b"K")],
+        "LookLeft" => &[(&["lookleft", "look_left"], b"J")],
+        "LookRight" => &[(&["lookright", "look_right"], b"L")],
+        "RT" => &[(&["rt", "shoot_key"], b"X")],
+        "LT" => &[(&["lt", "aim_key"], b"Z")],
+        "A" => &[(&["a", "sprint"], &[0x10]), (&["confirm"], &[0x0D])],
+        "B" => &[(&["b", "reload"], b"R"), (&["cancel"], &[0x08])],
+        "X" => &[(&["x", "jump", "melee"], &[0x20])],
+        "Y" => &[(&["y", "enter_vehicle"], b"F")],
+        "LB" => &[(&["lb", "weapon_wheel"], &[0x09])],
+        "RB" => &[(&["rb", "cover"], b"Q")],
+        "LS" => &[(&["ls", "crouch"], &[0x11])],
+        "RS" => &[(&["rs", "look_behind"], b"C")],
+        "Menu" => &[(&["menu", "start"], &[0x1B]), (&["pause"], &[]), (&["map"], &[])],
+        "View" => &[(&["view", "back", "select"], b"V")],
+        "DpadUp" => &[(&["dpadup", "dpad_up"], &[0x26])],
+        "DpadDown" => &[(&["dpaddown", "dpad_down"], &[0x28])],
+        "DpadLeft" => &[(&["dpadleft", "dpad_left"], &[0x25])],
+        "DpadRight" => &[(&["interact"], b"E"), (&["dpadright", "dpad_right"], &[0x27])],
+        _ => &[],
+    }
+}
+
+/// The keys `controls.ini` gives a control; `None` when it names none of them.
+fn from_controls(name: &str, controls: &HashMap<String, String>) -> Option<Vec<u8>> {
+    let mut any = false;
+    let mut keys = Vec::new();
+    for (names, default) in controls_names(name) {
+        let set = names.iter().find_map(|n| {
+            let found: Vec<u8> = controls.get(*n)?.split(',').filter_map(key).collect();
+            (!found.is_empty()).then_some(found)
+        });
+        any |= set.is_some();
+        for k in set.unwrap_or_else(|| default.to_vec()) {
+            if !keys.contains(&k) {
+                keys.push(k);
+            }
+        }
+    }
+    if !any {
+        return None;
+    }
+    // The mouse button that does the same there stays.
+    let mouse_too = match name {
+        "RT" => Some(1),
+        "LT" => Some(2),
+        "RS" => Some(4),
+        _ => None,
+    };
+    if let Some(button) = mouse_too
+        && !keys.iter().any(|k| is_mouse_button(*k))
+    {
+        keys.push(button);
+    }
+    Some(keys)
+}
+
+/// One control as the file has it.
+#[derive(Default)]
+struct Line {
+    keys: Vec<u8>,
+    /// Written by the F1 menu, or with `None`: kept as it is.
+    marked: bool,
+}
+
+/// What F1 writes after a line it set.
+const MARK: &str = "set in F1";
+
+fn same_keys(a: &[u8], b: &[u8]) -> bool {
+    a.iter().all(|k| b.contains(k)) && b.iter().all(|k| a.contains(k))
+}
+
+/// Each control's keys. A line of the player's own (not one VIgilante wrote)
+/// stands. Otherwise `controls.ini`'s keys for the control are taken, and the
+/// [`EXTRAS`] are added unless the player uses the key for something else.
+fn resolve(lines: &[Option<Line>], controls: &HashMap<String, String>) -> [Vec<u8>; TARGETS] {
+    let own: [bool; TARGETS] = std::array::from_fn(|t| {
+        let name = target_name(t);
+        lines[t].as_ref().is_some_and(|l| {
+            l.marked || !(same_keys(&l.keys, shipped(name)) || same_keys(&l.keys, shipped_before(name)))
+        })
+    });
+    let mut keys: [Vec<u8>; TARGETS] =
+        std::array::from_fn(|t| lines[t].as_ref().map(|l| l.keys.clone()).unwrap_or_default());
+    // Chosen by the player, in either file.
+    let mut chosen = own;
+    let own_keys: Vec<(usize, u8)> =
+        (0..TARGETS).filter(|&t| own[t]).flat_map(|t| keys[t].iter().map(move |&k| (t, k))).collect();
+    for t in (0..TARGETS).filter(|&t| !own[t]) {
+        let Some(mut carried) = from_controls(target_name(t), controls) else { continue };
+        carried.retain(|k| !own_keys.iter().any(|(o, used)| *o != t && used == k));
+        if !carried.is_empty() {
+            keys[t] = carried;
+            chosen[t] = true;
+        }
+    }
+    for (name, extra) in EXTRAS {
+        let Some(t) = target(name) else { continue };
+        if chosen[t] {
+            continue;
+        }
+        let used = (0..TARGETS).any(|o| o != t && chosen[o] && keys[o].contains(&extra));
+        let used_at_all = (0..TARGETS).any(|o| o != t && keys[o].contains(&extra));
+        if used {
+            keys[t].retain(|k| *k != extra);
+        } else if !used_at_all && !keys[t].contains(&extra) {
+            keys[t].insert(0, extra);
+        }
+    }
+    keys
+}
+
 fn key(name: &str) -> Option<u8> {
     let name = name.trim().to_ascii_uppercase();
     if name.len() == 1 && name.as_bytes()[0].is_ascii_alphanumeric() {
@@ -236,14 +424,17 @@ fn key(name: &str) -> Option<u8> {
         "UP" => 38,
         "RIGHT" => 39,
         "DOWN" => 40,
-        _ => return None,
+        // The names the F1 menu writes (`LShift`, `CapsLock`, `F5`, ...).
+        _ => return super::mouse::parse_vk(&name),
     })
 }
 
-fn parse(file: &str) -> Result<Bindings, String> {
+fn parse(file: &str, controls: &HashMap<String, String>) -> Result<Bindings, String> {
+    let mut lines: [Option<Line>; TARGETS] = Default::default();
     let mut b = Bindings { buttons: Vec::new(), axes: Default::default(), sensitivity: 0.045, sprint: Vec::new(), sprint_mode: SprintMode::default(), aim: AimSettings::default() };
-    for (i, line) in file.lines().enumerate() {
-        let line = line.split('#').next().unwrap_or("").trim();
+    for (i, line) in file.trim_start_matches('\u{FEFF}').lines().enumerate() {
+        let (line, comment) = line.split_once('#').unwrap_or((line, ""));
+        let line = line.trim();
         if line.is_empty() {
             continue;
         }
@@ -277,23 +468,168 @@ fn parse(file: &str) -> Result<Bindings, String> {
             b.aim.invert_y = flag(input).ok_or_else(err)?;
             continue;
         }
-        let keys = input.split(',').map(|k| key(k).ok_or_else(err)).collect::<Result<Vec<_>, _>>()?;
-        if out.eq_ignore_ascii_case("Sprint") {
-            b.sprint.extend(keys);
-        } else if let Some((_, bit)) = BUTTONS.iter().find(|(name, _)| name.eq_ignore_ascii_case(out)) {
-            b.buttons.extend(keys.into_iter().map(|k| (k, *bit)));
-        } else {
-            let index = AXES.iter().position(|s| s.eq_ignore_ascii_case(out)).ok_or_else(err)?;
-            b.axes[index].extend(keys);
+        let line = lines[target(out).ok_or_else(err)?].get_or_insert_default();
+        line.marked |= comment.contains(MARK);
+        for word in input.split(',').map(str::trim) {
+            if word.is_empty() || word.eq_ignore_ascii_case("None") {
+                line.marked = true;
+            } else {
+                line.keys.push(key(word).ok_or_else(err)?);
+            }
         }
     }
+    let mut keys = resolve(&lines, controls);
+    for (t, (_, bit)) in BUTTONS.iter().enumerate() {
+        b.buttons.extend(keys[t].iter().map(|&k| (k, *bit)));
+    }
+    for (i, axis) in b.axes.iter_mut().enumerate() {
+        *axis = std::mem::take(&mut keys[BUTTONS.len() + i]);
+    }
+    b.sprint = std::mem::take(&mut keys[SPRINT]);
     Ok(b)
+}
+
+impl Bindings {
+    /// The keys of the control `name`, as the file names it.
+    fn of(&self, name: &str) -> Vec<u8> {
+        let Some(t) = target(name) else { return Vec::new() };
+        if t < BUTTONS.len() {
+            self.buttons.iter().filter(|(_, bit)| *bit == BUTTONS[t].1).map(|(k, _)| *k).collect()
+        } else if t < SPRINT {
+            self.axes[t - BUTTONS.len()].clone()
+        } else {
+            self.sprint.clone()
+        }
+    }
+}
+
+/// The keys of each gamepad control, first choice first, for the key-cap prompts.
+fn bound_keys_of(b: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
+    use larp_core::pad::PadControl as C;
+    [
+        (C::A, "A"),
+        (C::B, "B"),
+        (C::X, "X"),
+        (C::Y, "Y"),
+        (C::LeftShoulder, "LB"),
+        (C::RightShoulder, "RB"),
+        (C::LeftStick, "LS"),
+        (C::RightStick, "RS"),
+        (C::Menu, "Menu"),
+        (C::View, "View"),
+        (C::Up, "DpadUp"),
+        (C::Down, "DpadDown"),
+        (C::Left, "DpadLeft"),
+        (C::Right, "DpadRight"),
+        (C::LeftTrigger, "LT"),
+        (C::RightTrigger, "RT"),
+        (C::LeftStickUp, "MoveUp"),
+        (C::LeftStickDown, "MoveDown"),
+        (C::LeftStickLeft, "MoveLeft"),
+        (C::LeftStickRight, "MoveRight"),
+        (C::RightStickUp, "LookUp"),
+        (C::RightStickDown, "LookDown"),
+        (C::RightStickLeft, "LookLeft"),
+        (C::RightStickRight, "LookRight"),
+    ]
+    .into_iter()
+    .map(|(control, name)| (control, b.of(name)))
+    .collect()
+}
+
+/// [`bound_keys_of`] the file in use; `None` while this mouse and keyboard is off.
+pub(super) fn bound_keys() -> Option<Vec<(larp_core::pad::PadControl, Vec<u8>)>> {
+    config().map(bound_keys_of)
+}
+
+/// Whether this mouse and keyboard is the one in use: what the F1 menu reads and writes.
+pub(crate) fn active() -> bool {
+    super::kbm_experimental() && enabled()
+}
+
+/// The keys of the control `name` as they are read now.
+pub(crate) fn keys_of(name: &str) -> Vec<u8> {
+    config().map(|b| b.of(name)).unwrap_or_default()
+}
+
+/// `text` with the line of `name` set to `keys`, every other line and comment kept.
+fn set_line(text: &str, name: &str, keys: &[u8]) -> String {
+    let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let bom = if text.starts_with('\u{FEFF}') { "\u{FEFF}" } else { "" };
+    let value = if keys.is_empty() {
+        "None".to_owned()
+    } else {
+        keys.iter().map(|&k| super::mouse::vk_name(k)).collect::<Vec<_>>().join(", ")
+    };
+    let mut written = false;
+    let mut out = Vec::new();
+    for line in text.trim_start_matches('\u{FEFF}').lines() {
+        let (code, comment) = line.split_once('#').map_or((line, None), |(c, m)| (c, Some(m)));
+        if !code.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case(name)) {
+            out.push(line.to_owned());
+            continue;
+        }
+        // The player's own words on the line stay; the mark is not written twice.
+        let said = comment.map(|c| c.replace(MARK, "")).unwrap_or_default();
+        let said = said.trim_matches([' ', ';']);
+        if written {
+            if !said.is_empty() {
+                out.push(format!("# {said}"));
+            }
+            continue;
+        }
+        written = true;
+        let more = if said.is_empty() { String::new() } else { format!("; {said}") };
+        out.push(format!("{name} = {value}  # {MARK}{more}"));
+    }
+    if !written {
+        out.push(format!("{name} = {value}  # {MARK}"));
+    }
+    format!("{bom}{}{eol}", out.join(eol))
+}
+
+/// The keys of a control once `vk` is bound to it: `vk` takes the first key's
+/// place and the others stay. A trigger keeps its mouse button beside a
+/// keyboard key.
+fn with_key(name: &str, mut keys: Vec<u8>, vk: u8) -> Vec<u8> {
+    keys.retain(|k| *k != vk);
+    let trigger = matches!(name, "LT" | "RT") && !is_mouse_button(vk);
+    match keys.iter().position(|&k| !(trigger && is_mouse_button(k))) {
+        Some(at) => keys[at] = vk,
+        None => keys.push(vk),
+    }
+    keys
+}
+
+/// Writes the control `name` into the file at `path`: bound to `vk`, or with
+/// `None` back to the keys a fresh file has.
+fn write_bind(path: &Path, controls: &HashMap<String, String>, name: &str, vk: Option<u8>) -> Result<(), String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let now = parse(&text, controls)?.of(name);
+    let keys = match vk {
+        Some(vk) => with_key(name, now, vk),
+        None => shipped(name).to_vec(),
+    };
+    let new = set_line(&text, name, &keys);
+    // Whole or not at all: a half-written file would turn mouse and keyboard off.
+    let part = path.with_extension("ini.part");
+    std::fs::write(&part, new).and_then(|()| std::fs::rename(&part, path)).map_err(|e| e.to_string())
+}
+
+/// [`write_bind`] on the file in use, which is read again at once.
+pub(crate) fn rebind(name: &str, vk: Option<u8>) -> Result<(), String> {
+    let path = file().ok_or("no bindings.ini")?;
+    write_bind(&path, &super::mouse::controls_entries(), name, vk)?;
+    let fresh: &'static Bindings = Box::leak(Box::new(read(&path)?));
+    *CONFIG.lock().unwrap_or_else(|e| e.into_inner()) = Some(Some(fresh));
+    Ok(())
 }
 
 /// With `LARP_KBM_EXPERIMENTAL=1` and no `LARP_MNK_BINDINGS`: `bindings.ini` beside larp.exe, written from
 /// the default (`bindings.default.ini`) when it is not there.
 fn default_file() -> Option<std::ffi::OsString> {
-    if !super::kbm_experimental() {
+    // Tests do not write beside their own executable.
+    if cfg!(test) || !super::kbm_experimental() {
         return None;
     }
     let path = std::env::current_exe().ok()?.parent()?.join("bindings.ini");
@@ -303,30 +639,41 @@ fn default_file() -> Option<std::ffi::OsString> {
     Some(path.into_os_string())
 }
 
-/// The bindings, read once (`LARP_MNK_BINDINGS`); `None`: off.
+/// The file in use (`LARP_MNK_BINDINGS`, else the one beside the executable).
+fn file() -> Option<PathBuf> {
+    std::env::var_os("LARP_MNK_BINDINGS").or_else(default_file).map(PathBuf::from)
+}
+
+fn read(path: &Path) -> Result<Bindings, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    parse(&text, &super::mouse::controls_entries())
+}
+
+/// The bindings in use: unset until first read, then `None` while off. Each
+/// rebinding from the menu leaves one `Bindings` behind (a few hundred bytes).
+static CONFIG: Mutex<Option<Option<&'static Bindings>>> = Mutex::new(None);
+
+/// The bindings; `None`: off.
 fn config() -> Option<&'static Bindings> {
-    static CONFIG: OnceLock<Option<Bindings>> = OnceLock::new();
-    CONFIG
-        .get_or_init(|| {
-            let file = std::env::var_os("LARP_MNK_BINDINGS").or_else(default_file)?;
-            match std::fs::read_to_string(&file).map_err(|e| e.to_string()).and_then(|s| parse(&s)) {
-                Ok(b) => {
-                    tracing::info!(
-                        file = %std::path::Path::new(&file).display(),
-                        buttons = b.buttons.len(),
-                        sensitivity = b.sensitivity,
-                        sprint = ?b.sprint_mode,
-                        "mouse and keyboard: on, as bindings.ini binds them"
-                    );
-                    Some(b)
-                }
-                Err(e) => {
-                    tracing::warn!("mouse and keyboard: off, bindings.ini does not read: {e}");
-                    None
-                }
+    *CONFIG.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(|| {
+        let path = file()?;
+        match read(&path) {
+            Ok(b) => {
+                tracing::info!(
+                    file = %path.display(),
+                    buttons = b.buttons.len(),
+                    sensitivity = b.sensitivity,
+                    sprint = ?b.sprint_mode,
+                    "mouse and keyboard: on, as bindings.ini binds them"
+                );
+                Some(Box::leak(Box::new(b)))
             }
-        })
-        .as_ref()
+            Err(e) => {
+                tracing::warn!("mouse and keyboard: off, bindings.ini does not read: {e}");
+                None
+            }
+        }
+    })
 }
 
 pub(crate) fn enabled() -> bool {
@@ -468,7 +815,16 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
         let displacement = recenter(hwnd, m.centered);
         let delta = if m.centered { displacement.unwrap_or_default() } else { [0, 0] };
         m.centered = displacement.is_some();
-        m.update_look(delta, now, elapsed, b.sensitivity);
+        // Where the stick is the look (no 1:1 hook) F1's sensitivity and invert
+        // apply to it; with the hook the stick is only the weapon wheel's.
+        let (sensitivity, delta) = if crate::mouselook::installed() {
+            (b.sensitivity, delta)
+        } else {
+            let invert = super::mouse::look_invert_y_choice().unwrap_or(b.aim.invert_y);
+            let delta = [delta[0], if invert { -delta[1] } else { delta[1] }];
+            (b.sensitivity * super::mouse::look_sensitivity(), delta)
+        };
+        m.update_look(delta, now, elapsed, sensitivity);
         m.last = Some(now);
     }
     // The mouse buttons held now, a bit per virtual key.
@@ -514,7 +870,8 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
         .iter()
         .filter(|(vk, _)| !(driving && lean_key(*vk)) && held(*vk))
         .fold(ui_pad.buttons, |v, (_, bit)| v | bit)
-        | if driving { 0 } else { sprint_buttons };
+        | if driving { 0 } else { sprint_buttons }
+        | super::mouse::pulsed();
     let (mut left_trigger, mut right_trigger) = (axes[0].max(ui_pad.left_trigger), axes[1].max(ui_pad.right_trigger));
     let mut left_y = axes[5] - axes[4];
     if driving {
@@ -696,7 +1053,7 @@ mod tests {
 
     #[test]
     fn the_default_bindings_file_reads_and_binds_wasd_and_the_mouse() {
-        let b = parse(include_str!("bindings.default.ini")).unwrap();
+        let b = parse(include_str!("bindings.default.ini"), &HashMap::new()).unwrap();
         // MoveUp = W (index 5), RT = Mouse1.
         assert_eq!(b.axes[5], vec![b'W']);
         assert!(b.buttons.iter().any(|(k, bit)| *k == b'F' && *bit == Y));
@@ -706,7 +1063,99 @@ mod tests {
 
     #[test]
     fn a_line_that_does_not_read_is_an_error() {
-        assert!(parse("Nonsense = W").is_err());
-        assert!(parse("A = Notakey").is_err());
+        assert!(parse("Nonsense = W", &HashMap::new()).is_err());
+        assert!(parse("A = Notakey", &HashMap::new()).is_err());
+    }
+
+    /// The file every install before 2.1.1 has.
+    const BEFORE: &str = "# mine\nSensitivity = 0.135\nMoveUp = W\nRS = Mouse3\nRB = Q\nDpadRight = Right\n";
+
+    fn controls(lines: &[(&str, &str)]) -> HashMap<String, String> {
+        lines.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
+    }
+
+    fn bound(text: &str) -> Bindings {
+        parse(text, &HashMap::new()).unwrap()
+    }
+
+    #[test]
+    fn a_fresh_file_and_an_old_one_have_the_look_keys_e_and_c() {
+        for text in [include_str!("bindings.default.ini"), BEFORE, ""] {
+            let b = bound(text);
+            assert_eq!(b.of("LookUp"), b"I");
+            assert_eq!(b.of("LookDown"), b"K");
+            assert_eq!(b.of("LookLeft"), b"J");
+            assert_eq!(b.of("LookRight"), b"L");
+            assert_eq!(b.of("DpadRight").first(), Some(&b'E'));
+            assert_eq!(b.of("RS").first(), Some(&b'C'));
+        }
+        assert_eq!(bound(BEFORE).of("DpadRight"), [b'E', 0x27]);
+        assert_eq!(bound(BEFORE).of("RS"), [b'C', 4]);
+    }
+
+    #[test]
+    fn a_key_the_player_set_or_uses_elsewhere_wins() {
+        let b = bound("LookUp = O\nRS = Mouse4\nDpadRight = Right, None\nRB = I\nLB = J");
+        assert_eq!(b.of("LookUp"), b"O");
+        assert_eq!(b.of("LookLeft"), b"");
+        assert_eq!(b.of("RS"), [5]);
+        assert_eq!(b.of("DpadRight"), [0x27]);
+        // Also over the keys a fresh file writes out.
+        let own = include_str!("bindings.default.ini").replace("RB = Q", "RB = E");
+        assert_eq!(bound(&own).of("DpadRight"), [0x27]);
+        assert_eq!(bound("LookUp =").of("LookUp"), b"");
+    }
+
+    #[test]
+    fn controls_ini_keys_are_carried_where_the_file_has_no_choice() {
+        let c = controls(&[("jump", "G"), ("cover", "H"), ("aim_key", "CapsLock"), ("interact", "T")]);
+        let b = parse("X = Space\nRB = Z\nLT = Mouse2\nDpadRight = Right", &c).unwrap();
+        assert_eq!(b.of("X"), b"G");
+        assert_eq!(b.of("RB"), b"Z", "the file's own key stands");
+        assert_eq!(b.of("LT"), [0x14, 2]);
+        assert_eq!(b.of("DpadRight"), [b'T', 0x27]);
+        let marked = parse("X = Space # set in F1", &c).unwrap();
+        assert_eq!(marked.of("X"), [0x20]);
+    }
+
+    #[test]
+    fn the_prompts_name_the_keys_this_file_reads() {
+        use larp_core::pad::PadControl as C;
+        let keys = bound_keys_of(&bound(BEFORE));
+        let first = |c: C| keys.iter().find(|(k, _)| *k == c).and_then(|(_, v)| v.first().copied());
+        assert_eq!(first(C::RightStickUp), Some(b'I'));
+        assert_eq!(first(C::RightStickDown), Some(b'K'));
+        assert_eq!(first(C::RightStickLeft), Some(b'J'));
+        assert_eq!(first(C::RightStickRight), Some(b'L'));
+        assert_eq!(first(C::Right), Some(b'E'));
+        assert_eq!(first(C::RightStick), Some(b'C'));
+        assert_eq!(first(C::RightShoulder), Some(b'Q'));
+        let own = bound_keys_of(&bound("RB = G"));
+        assert!(own.contains(&(C::RightShoulder, vec![b'G'])));
+    }
+
+    #[test]
+    fn the_f1_menu_writes_the_file_and_keeps_the_rest_of_it() {
+        let path = std::env::temp_dir().join(format!("vigilante-bind-{}.ini", std::process::id()));
+        std::fs::write(&path, "# mine\r\nSensitivity = 0.2\r\nRB = Q # cover\r\nLT = Mouse2\r\nA = Shift, Enter\r\n").unwrap();
+        let none = HashMap::new();
+        write_bind(&path, &none, "RB", Some(b'G')).unwrap();
+        write_bind(&path, &none, "LT", Some(0x14)).unwrap();
+        write_bind(&path, &none, "A", Some(0xA0)).unwrap();
+        write_bind(&path, &none, "LookUp", Some(b'O')).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("# mine\r\nSensitivity = 0.2\r\nRB = G  # set in F1; cover\r\n"), "{text}");
+        assert!(text.contains("\r\nLookUp = O  # set in F1\r\n"), "{text}");
+        let b = bound(&text);
+        assert_eq!(b.of("RB"), b"G");
+        assert_eq!(b.of("LT"), [2, 0x14], "the mouse button stays");
+        assert_eq!(b.of("A"), [0xA0, 0x0D], "the second key stays");
+        assert_eq!(b.of("LookUp"), b"O");
+        write_bind(&path, &none, "RB", None).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        // Back to the default, and `controls.ini` does not take it over again.
+        assert_eq!(parse(&text, &controls(&[("cover", "H")])).unwrap().of("RB"), b"Q");
+        assert_eq!(text.matches("set in F1").count(), 4, "{text}");
+        let _ = std::fs::remove_file(&path);
     }
 }

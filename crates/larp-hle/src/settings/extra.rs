@@ -11,6 +11,7 @@ use std::sync::{Mutex, OnceLock};
 
 use super::State;
 use super::menu;
+use crate::modules::gameinput::mnk;
 
 /// Where a start option is kept.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -170,7 +171,12 @@ pub(super) fn current(s: &State, i: usize) -> usize {
     let o = &STARTS[i];
     let kept = match o.store {
         Store::Menu => menu::value(s, o.key),
-        Store::Controls => controls_value(o.key),
+        // Without a line there, `bindings.ini`'s `InvertY` is what runs.
+        Store::Controls => controls_value(o.key).or_else(|| {
+            (o.key == "invert_y" && mnk::active())
+                .then(|| mnk::aim_settings().is_some_and(|a| a.invert_y))
+                .map(|on| u8::from(on).to_string())
+        }),
     };
     // The sensitivities run from 0.1 to 10; unset, they stand at 1.
     let default = if o.key.ends_with("sensitivity") { o.values.iter().position(|(v, _)| *v == "1").unwrap_or(0) } else { 0 };

@@ -181,7 +181,10 @@ unsafe extern "C" fn look_returned(_rax: u64, slot: *mut u64) {
             // RAGE axes: mouse right turns clockwise (heading down), mouse
             // up (dy < 0) raises the pitch.
             let dh = -(dx as f32) * sens * sx;
-            let dp = if INVERT_Y.load(Ordering::Relaxed) { dy as f32 } else { -(dy as f32) } * sens * sy;
+            // The F1 menu's invert (`controls.ini`) when it says, else `bindings.ini`'s.
+            let invert = crate::modules::gameinput::mouse::look_invert_y_choice()
+                .unwrap_or_else(|| INVERT_Y.load(Ordering::Relaxed));
+            let dp = if invert { dy as f32 } else { -(dy as f32) } * sens * sy;
             let heading = (block as *mut u8).cast::<f32>();
             let pitch = (block as *mut u8).add(0x04).cast::<f32>();
             let (h, p) = (heading.read_unaligned(), pitch.read_unaligned());

@@ -59,6 +59,8 @@ static AIM_SENS_BITS: AtomicU32 = AtomicU32::new(0);
 /// Whether the aim trigger was held at the last pad state.
 static AIMING: AtomicBool = AtomicBool::new(false);
 static INVERT_Y: AtomicBool = AtomicBool::new(false);
+/// Whether `controls.ini` or the environment says anything about `invert_y`.
+static INVERT_Y_SET: AtomicBool = AtomicBool::new(false);
 static WHEEL_INVERT: AtomicBool = AtomicBool::new(false);
 static VEHICLE_AUTO_CENTER: AtomicBool = AtomicBool::new(true);
 /// `keyboard_driving` / `LARP_KEYBOARD_DRIVING` (off by default; `crate::vehicle`).
@@ -161,7 +163,7 @@ struct Bindings {
     only: bool,
 }
 
-fn parse_vk(name: &str) -> Option<u8> {
+pub(super) fn parse_vk(name: &str) -> Option<u8> {
     let s = name.trim().to_ascii_uppercase();
     if s.len() == 1 {
         let b = s.as_bytes()[0];
@@ -352,7 +354,7 @@ pub(crate) fn pulse(bits: u32) {
     *PULSE.lock().unwrap_or_else(|e| e.into_inner()) = Some((bits, from, from + std::time::Duration::from_millis(120)));
 }
 
-fn pulsed() -> u32 {
+pub(super) fn pulsed() -> u32 {
     let mut p = PULSE.lock().unwrap_or_else(|e| e.into_inner());
     match *p {
         Some((bits, from, until)) if Instant::now() >= from && Instant::now() < until => bits,
@@ -369,6 +371,48 @@ fn pulsed() -> u32 {
 pub(crate) fn recenter_view() {
     discard_motion();
     pulse(RIGHT_STICK);
+}
+
+/// The lines of the first `controls.ini` there is, and the places looked at.
+fn find_controls_ini() -> (HashMap<String, String>, Vec<String>) {
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(explicit) = std::env::var("LARP_CONTROLS_INI") {
+        let trimmed = explicit.trim();
+        if !trimmed.is_empty() {
+            candidates.push(std::path::PathBuf::from(trimmed));
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(root) = exe.parent().and_then(|p| p.parent()) {
+            candidates.push(root.join("controls.ini"));
+            candidates.push(root.join("data").join("7952987A").join("controls.ini"));
+        }
+        if let Some(bin) = exe.parent() {
+            candidates.push(bin.join("controls.ini"));
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("controls.ini"));
+    }
+    let mut tried: Vec<String> = Vec::new();
+    for path in &candidates {
+        tried.push(path.display().to_string());
+        if let Ok(text) = std::fs::read_to_string(path) {
+            let custom = parse_ini_text(&text);
+            tracing::info!(
+                path = %path.display(),
+                entries = custom.len(),
+                "loaded custom controls.ini"
+            );
+            return (custom, tried);
+        }
+    }
+    (HashMap::new(), tried)
+}
+
+/// What `controls.ini` has now (the keys `bindings.ini` may take over).
+pub(super) fn controls_entries() -> HashMap<String, String> {
+    find_controls_ini().0
 }
 
 fn build_config() -> Bindings {
@@ -397,39 +441,7 @@ fn build_config() -> Bindings {
             .map_or(true, |v| v.trim() != "0");
         let mut keyboard_driving = std::env::var("LARP_KEYBOARD_DRIVING").map_or(true, |v| v.trim() != "0");
 
-        let mut custom: HashMap<String, String> = HashMap::new();
-        let mut candidates: Vec<std::path::PathBuf> = Vec::new();
-        if let Ok(explicit) = std::env::var("LARP_CONTROLS_INI") {
-            let trimmed = explicit.trim();
-            if !trimmed.is_empty() {
-                candidates.push(std::path::PathBuf::from(trimmed));
-            }
-        }
-        if let Ok(exe) = std::env::current_exe() {
-            if let Some(root) = exe.parent().and_then(|p| p.parent()) {
-                candidates.push(root.join("controls.ini"));
-                candidates.push(root.join("data").join("7952987A").join("controls.ini"));
-            }
-            if let Some(bin) = exe.parent() {
-                candidates.push(bin.join("controls.ini"));
-            }
-        }
-        if let Ok(cwd) = std::env::current_dir() {
-            candidates.push(cwd.join("controls.ini"));
-        }
-        let mut tried: Vec<String> = Vec::new();
-        for path in &candidates {
-            tried.push(path.display().to_string());
-            if let Ok(text) = std::fs::read_to_string(path) {
-                custom = parse_ini_text(&text);
-                tracing::info!(
-                    path = %path.display(),
-                    entries = custom.len(),
-                    "loaded custom controls.ini"
-                );
-                break;
-            }
-        }
+        let (custom, tried) = find_controls_ini();
         if custom.is_empty() {
             tracing::warn!(
                 searched = %tried.join("; "),
@@ -469,6 +481,7 @@ fn build_config() -> Bindings {
         AIM_SENS_BITS.store(aim_sens.min(10.0).to_bits(), Ordering::Relaxed);
         SENS_BITS.store(sens.min(10.0).to_bits(), Ordering::Relaxed);
         INVERT_Y.store(invert_y, Ordering::Relaxed);
+        INVERT_Y_SET.store(env_invert || custom.contains_key("invert_y"), Ordering::Relaxed);
         WHEEL_INVERT.store(wheel_inv, Ordering::Relaxed);
         VEHICLE_AUTO_CENTER.store(auto_center, Ordering::Relaxed);
         KEYBOARD_DRIVING.store(keyboard_driving, Ordering::Relaxed);
@@ -562,8 +575,8 @@ fn build_config() -> Bindings {
 
 /// The keys mouse & keyboard binds to each gamepad control (`controls.ini`,
 /// or the defaults), first choice first: what the key-cap prompts show
-/// (`larp_game::prompts::use_bound_keys`). The right stick's directions are
-/// the mouse and are left out, so their prompts keep the stick's picture.
+/// (`larp_game::prompts::use_bound_keys`) while this mouse and keyboard is
+/// the one in use. A look way with no key keeps the stick's picture.
 pub fn bound_keys() -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
     bound_keys_of(load_config())
 }
@@ -631,7 +644,7 @@ fn bound_keys_of(cfg: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
             (C::RightStickRight, &cfg.look_right),
         ]
         .into_iter()
-        .filter(|(_, keys)| cfg.only && !keys.is_empty())
+        .filter(|(_, keys)| !keys.is_empty())
         .map(|(control, keys)| (control, keys.clone())),
     )
     .collect()
@@ -691,6 +704,19 @@ pub fn keyboard_driving_wanted() -> bool {
 pub fn look_invert_y() -> bool {
     let _ = load_config();
     INVERT_Y.load(Ordering::Relaxed)
+}
+
+/// [`look_invert_y`] when `controls.ini` (the F1 menu) or the environment says;
+/// `None`: `bindings.ini`'s `InvertY` decides.
+pub(crate) fn look_invert_y_choice() -> Option<bool> {
+    let on = look_invert_y();
+    INVERT_Y_SET.load(Ordering::Relaxed).then_some(on)
+}
+
+/// Whether the wheel is inverted (`wheel_invert`).
+pub(crate) fn wheel_inverted() -> bool {
+    let _ = load_config();
+    WHEEL_INVERT.load(Ordering::Relaxed)
 }
 
 #[cfg(windows)]
@@ -1314,8 +1340,8 @@ mod tests {
         assert_eq!(keys_of(&bound, C::RightTrigger), vec![0x01, b'X']);
         assert_eq!(keys_of(&bound, C::LeftTrigger), vec![0x02, b'Z']);
         assert_eq!(keys_of(&bound, C::LeftStickUp), vec![b'W']);
-        // The mouse is the right stick: no keys, so its prompts stay a stick.
-        assert!(keys_of(&bound, C::RightStickUp).is_empty());
+        // The look keys this mouse and keyboard reads (2.1.1).
+        assert_eq!(keys_of(&bound, C::RightStickUp), vec![b'I']);
     }
 
     #[test]
@@ -1380,9 +1406,6 @@ mod tests {
         // A look way the file names is a key in the prompts; one it does not stays the mouse's.
         assert_eq!(keys_of(&bound, C::RightStickUp), vec![b'I']);
         assert!(bound.iter().all(|(c, _)| *c != C::RightStickDown));
-        // The default mode leaves the look keys to the mouse's picture.
-        let bound = bound_keys_of(&default_bindings());
-        assert!(bound.iter().all(|(c, _)| *c != C::RightStickUp));
     }
 
     #[test]

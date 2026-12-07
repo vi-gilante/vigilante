@@ -4,8 +4,9 @@
 //! tabs, rows, the arrows, switches, sliders (dragged), the list of values at the right and
 //! the buttons at the foot. The wheel moves the row picked. A right click is back.
 //!
-//! The keys of the "Keys" tab are written to `controls.ini` and read again at once; while a
-//! row waits for its key, the next key, mouse button or wheel notch is the binding.
+//! The keys of the "Keys" tab are written to the file of the mouse and keyboard in use
+//! (`bindings.ini`, or `controls.ini` with `LARP_KBM_EXPERIMENTAL=0`) and read again at once;
+//! while a row waits for its key, the next key, mouse button or wheel notch is the binding.
 
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging as wm;
@@ -13,7 +14,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging as wm;
 use super::look::{self, Hit};
 use super::menu::{self, BACK, CONFIRM, DOWN, NEXT_PAGE, RESET, RESET_ALL, UP};
 use super::{State, extra, state};
-use crate::modules::gameinput::mouse;
+use crate::modules::gameinput::{mnk, mouse};
 
 /// Whether a row waits for its key.
 pub fn listening() -> bool {
@@ -33,35 +34,45 @@ pub fn bind_key(vk: u8) -> bool {
     true
 }
 
-/// `BINDS[b]` bound to `vk` in `controls.ini`; the other names the layer reads first for it
-/// are taken out so that this one is read.
+/// Row `b` bound to `vk` in the file in use. In `controls.ini` the other names the layer
+/// reads first for it are taken out so that this one is read.
 fn set_bind(s: &mut State, b: usize, vk: u8) {
-    let (names, _, label) = look::BINDS[b];
-    for alias in &names[1..] {
-        let _ = extra::unset_controls_value(alias);
-    }
+    let (names, _, label) = look::binds()[b];
     let key = mouse::vk_name(vk);
-    match extra::set_controls_value(names[0], &key) {
-        Ok(()) => println!("settings       menu: {} -> {key}", names[0]),
-        Err(e) => {
-            println!("settings       menu: controls.ini not written ({e})");
-            s.menu.note = Some(format!("controls.ini not written ({e})"));
-            return;
+    let (file, written) = if mnk::active() {
+        ("bindings.ini", mnk::rebind(names[1], Some(vk)))
+    } else {
+        for alias in &names[1..] {
+            let _ = extra::unset_controls_value(alias);
         }
+        let written = extra::set_controls_value(names[0], &key).map_err(|e| e.to_string());
+        mouse::reload_config();
+        ("controls.ini", written)
+    };
+    if let Err(e) = written {
+        println!("settings       menu: {file} not written ({e})");
+        s.menu.note = Some(format!("{file} not written ({e})"));
+        return;
     }
-    mouse::reload_config();
-    s.menu.note = (0..look::BINDS.len())
-        .find(|&o| o != b && look::bind_text(o).eq_ignore_ascii_case(&key))
-        .map(|o| format!("{label}: {key}. Also used by: {}", look::BINDS[o].2));
+    println!("settings       menu: {} -> {key} ({file})", names[0]);
+    s.menu.note = look::also_used_by(b).first().map(|other| format!("{label}: {key}. Also used by: {other}"));
 }
 
-/// `BINDS[b]` back to its default key.
-pub(super) fn reset_bind(s: &mut State, b: usize) {
-    for name in look::BINDS[b].0 {
-        let _ = extra::unset_controls_value(name);
+/// Row `b` back to its default in the file in use.
+fn default_bind(b: usize) -> Result<(), String> {
+    let names = look::binds()[b].0;
+    if mnk::active() {
+        return mnk::rebind(names[1], None);
+    }
+    for name in names {
+        extra::unset_controls_value(name).map_err(|e| e.to_string())?;
     }
     mouse::reload_config();
-    s.menu.note = None;
+    Ok(())
+}
+
+pub(super) fn reset_bind(s: &mut State, b: usize) {
+    s.menu.note = default_bind(b).err().map(|e| format!("Key not reset ({e})"));
 }
 
 /// The button `ACTIONS[a]` pressed.
@@ -80,13 +91,11 @@ pub(super) fn run_action(s: &mut State, a: usize) {
             s.menu.note = Some("Mouse settings reset.".to_owned());
         }
         "reset_keys" => {
-            for b in 0..look::BINDS.len() {
-                for name in look::BINDS[b].0 {
-                    let _ = extra::unset_controls_value(name);
-                }
-            }
-            mouse::reload_config();
-            s.menu.note = Some("Keys reset to their defaults.".to_owned());
+            let failed = (0..look::binds().len()).filter_map(|b| default_bind(b).err()).last();
+            s.menu.note = Some(match failed {
+                Some(e) => format!("Keys not reset ({e})"),
+                None => "Keys reset to their defaults.".to_owned(),
+            });
         }
         _ => {}
     }
@@ -162,7 +171,8 @@ pub fn mouse_message(hwnd: HWND, message: u32, wparam: usize, lparam: isize) -> 
             wm::WM_RBUTTONDOWN => Some(0x02),
             wm::WM_MBUTTONDOWN => Some(0x04),
             wm::WM_XBUTTONDOWN => Some(if (wparam >> 16) as u16 == 1 { 0x05 } else { 0x06 }),
-            wm::WM_MOUSEWHEEL => Some(if ((wparam >> 16) as u16 as i16) > 0 { mouse::WHEEL_UP } else { mouse::WHEEL_DOWN }),
+            // As it will be read: the other way round with the wheel inverted.
+            wm::WM_MOUSEWHEEL => Some(if (((wparam >> 16) as u16 as i16) > 0) != mouse::wheel_inverted() { mouse::WHEEL_UP } else { mouse::WHEEL_DOWN }),
             _ => None,
         };
         if let Some(vk) = vk {

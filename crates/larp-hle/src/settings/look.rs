@@ -18,6 +18,8 @@ use std::sync::{Arc, OnceLock};
 
 use larp_game::settings::{Page, When};
 
+use crate::modules::gameinput::{mnk, mouse};
+
 use super::State;
 use super::menu::{self, BACK, CONFIRM, DOWN, LEFT, NEXT_PAGE, PREV_PAGE, RESET, RESET_ALL, RIGHT, UP};
 
@@ -55,7 +57,7 @@ pub(super) enum Item {
     Start(usize),
     /// Starts the game again (two presses).
     Restart,
-    /// A key of `controls.ini`: an index into [`BINDS`].
+    /// A key of the file in use: an index into [`binds`].
     Bind(usize),
     /// A button that does something: an index into [`ACTIONS`].
     Action(usize),
@@ -96,6 +98,41 @@ pub(super) const BINDS: &[(&[&str], &str, &str)] = &[
     (&["dpad_right", "dpadright"], "Right", "D-pad right"),
 ];
 
+/// The same rows for `bindings.ini`, which binds the pad's controls: the row's name in
+/// `LAYOUT`, the control as the file names it, the default and the label. A row of `LAYOUT`
+/// not here (confirm, cancel, map, pause, D-pad right) is part of another's control.
+pub(super) const PAD_BINDS: &[(&[&str], &str, &str)] = &[
+    (&["move_up", "MoveUp"], "W", "Move forward"),
+    (&["move_down", "MoveDown"], "S", "Move back"),
+    (&["move_left", "MoveLeft"], "A", "Move left"),
+    (&["move_right", "MoveRight"], "D", "Move right"),
+    (&["sprint", "A"], "Shift, Enter", "Sprint and confirm (A)"),
+    (&["jump", "X"], "Space", "Jump (X)"),
+    (&["reload", "B"], "R, Backspace", "Reload and cancel (B)"),
+    (&["enter_vehicle", "Y"], "F", "Enter vehicle (Y)"),
+    (&["interact", "DpadRight"], "E, Right", "Interact (D-pad right)"),
+    (&["weapon_wheel", "LB"], "Tab", "Weapon wheel (LB)"),
+    (&["cover", "RB"], "Q", "Cover (RB)"),
+    (&["crouch", "LS"], "Ctrl", "Crouch (L3)"),
+    (&["look_behind", "RS"], "C, Mouse3", "Look behind (R3)"),
+    (&["aim_key", "LT"], "Mouse2", "Aim (LT)"),
+    (&["shoot_key", "RT"], "Mouse1", "Shoot (RT)"),
+    (&["look_up", "LookUp"], "I", "Look up"),
+    (&["look_down", "LookDown"], "K", "Look down"),
+    (&["look_left", "LookLeft"], "J", "Look left"),
+    (&["look_right", "LookRight"], "L", "Look right"),
+    (&["view", "View"], "V", "View"),
+    (&["menu", "Menu"], "Esc", "Menu"),
+    (&["dpad_up", "DpadUp"], "Up", "D-pad up"),
+    (&["dpad_down", "DpadDown"], "Down", "D-pad down"),
+    (&["dpad_left", "DpadLeft"], "Left", "D-pad left"),
+];
+
+/// The rows of the mouse and keyboard in use.
+pub(super) fn binds() -> &'static [(&'static [&'static str], &'static str, &'static str)] {
+    if mnk::active() { PAD_BINDS } else { BINDS }
+}
+
 /// The buttons: the name, the row's name, its word, and what it says.
 pub(super) const ACTIONS: &[(&str, &str, &str, &str)] = &[
     (
@@ -114,7 +151,7 @@ pub(super) const ACTIONS: &[(&str, &str, &str, &str)] = &[
         "reset_keys",
         "Reset all keys to default",
         "RESET",
-        "Every key on the Keys tab goes back to the layer's own. Lines of other settings in controls.ini stay.",
+        "Every key on the Keys tab goes back to its default. Other lines of the file stay.",
     ),
 ];
 
@@ -129,13 +166,34 @@ const SLIDERS: &[&str] = &[
     "motion_blur_limit",
 ];
 
-/// The keys bound to `BINDS[b]` as the file has them, else its default.
+/// The keys bound to `binds()[b]` as the file in use has them, else its default.
 pub(super) fn bind_text(b: usize) -> String {
-    BINDS[b]
-        .0
+    let (names, default, _) = binds()[b];
+    if mnk::active() {
+        let keys: Vec<String> = mnk::keys_of(names[1]).into_iter().map(mouse::vk_name).collect();
+        return if keys.is_empty() { "-".to_owned() } else { keys.join(", ") };
+    }
+    names
         .iter()
         .find_map(|name| super::extra::controls_value(name))
-        .unwrap_or_else(|| BINDS[b].1.to_owned())
+        .unwrap_or_else(|| default.to_owned())
+}
+
+/// The other rows with a key that row `b` has too.
+pub(super) fn also_used_by(b: usize) -> Vec<&'static str> {
+    let mine = bind_text(b);
+    binds()
+        .iter()
+        .enumerate()
+        .filter(|&(o, _)| o != b && share_a_key(&mine, &bind_text(o)))
+        .map(|(_, other)| other.2)
+        .collect()
+}
+
+fn share_a_key(a: &str, b: &str) -> bool {
+    a.split(',')
+        .map(str::trim)
+        .any(|k| k != "-" && b.split(',').any(|o| o.trim().eq_ignore_ascii_case(k)))
 }
 
 struct Section {
@@ -253,7 +311,7 @@ fn tabs(s: &State) -> Vec<Tab> {
                         .iter()
                         .filter_map(|&k| {
                             if let Some(name) = k.strip_prefix('@') {
-                                return BINDS.iter().position(|b| b.0[0] == name).map(Item::Bind);
+                                return binds().iter().position(|b| b.0[0] == name).map(Item::Bind);
                             }
                             if let Some(name) = k.strip_prefix('!') {
                                 return ACTIONS.iter().position(|a| a.0 == name).map(Item::Action);
@@ -857,13 +915,14 @@ fn view(s: &State) -> View {
     let (help_title, help_text, options, mut notes) = match list.get(at) {
         Some(&Item::Bind(b)) => {
             let mut notes = vec!["Click or press Enter, then press the new key or click a mouse button. Esc cancels. Space puts the default back.".to_owned()];
-            let mine = bind_text(b);
-            for (o, other) in BINDS.iter().enumerate() {
-                if o != b && bind_text(o).eq_ignore_ascii_case(&mine) {
-                    notes.push(format!("{}Also used by: {}", "	", other.2));
-                }
+            if mnk::active() {
+                notes.push("The new key takes the first one's place; the others stay. The key pictures on screen change at the next start.".to_owned());
             }
-            (BINDS[b].2.to_owned(), format!("Now: {mine}. Several keys can share a control: write them in controls.ini separated by commas."), Vec::new(), notes)
+            for other in also_used_by(b) {
+                notes.push(format!("\tAlso used by: {other}"));
+            }
+            let file = if mnk::active() { "bindings.ini" } else { "controls.ini" };
+            (binds()[b].2.to_owned(), format!("Now: {}. Several keys can share a control: write them in {file} separated by commas.", bind_text(b)), Vec::new(), notes)
         }
         Some(&Item::Action(a)) => (ACTIONS[a].1.to_owned(), ACTIONS[a].3.to_owned(), Vec::new(), Vec::new()),
         Some(Item::Style) => (
@@ -905,13 +964,14 @@ fn view(s: &State) -> View {
             let at = super::extra::current(s, i);
             let mut notes = if o.key == "display_mode" {
                 Vec::new()
-            } else if o.store == super::extra::Store::Controls {
+            } else if o.store == super::extra::Store::Controls && !matches!(o.key, "keyboard_driving" | "vehicle_auto_center") {
                 vec!["Takes effect at once.".to_owned()]
             } else {
                 vec![t("look.console.next").to_owned()]
             };
             if super::extra::fixed(i) {
-                notes.push(larp_core::i18n::format("look.start.fixed_by", &[&o.first.unwrap_or("")]));
+                let first = o.first.unwrap_or("").replace("LARP_", "VIGILANTE_");
+                notes.push(larp_core::i18n::format("look.start.fixed_by", &[&first]));
             }
             (
                 t(&format!("look.start.{}.label", o.key)).to_owned(),
