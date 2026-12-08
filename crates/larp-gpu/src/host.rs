@@ -1863,6 +1863,59 @@ pub(crate) fn windows_pipeline_identity(adapter: &IDXGIAdapter3, pix: bool) -> O
     adapter_identity(&desc, &name.adapterDevicePath, driver, pix)
 }
 
+/// Tells the translator what card this is, before the first shader is translated, and says in
+/// the log what an AMD card gets. Another card changes nothing.
+fn announce_card(device: &ID3D12Device, adapter: Option<&IDXGIAdapter3>) {
+    // SAFETY: a description of this adapter.
+    let Some(desc) = adapter.and_then(|a| unsafe { a.GetDesc1() }.ok()) else { return };
+    let amd = desc.VendorId == 0x1002;
+    larp_shader::emit::set_host_amd(amd);
+    if !amd {
+        return;
+    }
+    let generation = crate::amdgen::generation(desc.DeviceId);
+    // `D3D12_FEATURE_D3D12_OPTIONS22` (65): its second field, byte offset views.
+    let mut options = [0i32; 4];
+    // SAFETY: writes at most the given size; a runtime that does not know the feature fails.
+    let byte_offset_views = unsafe {
+        device.CheckFeatureSupport(D3D12_FEATURE(65), options.as_mut_ptr().cast(), size_of_val(&options) as u32)
+    }
+    .is_ok()
+        && options[1] != 0;
+    let rdna2 = crate::amdgen::rdna2_workarounds(generation, byte_offset_views);
+    larp_shader::emit::set_host_rdna2(rdna2);
+    // SAFETY: DXGI reports the driver package version for this interface.
+    let driver = adapter
+        .and_then(|a| unsafe { a.CheckInterfaceSupport(&IDXGIDevice::IID) }.ok())
+        .map_or_else(|| "unknown".to_owned(), crate::amdgen::driver_version);
+    tracing::info!(
+        card = %format_args!("{:04x}:{:04x}", desc.VendorId, desc.DeviceId),
+        generation = generation.map_or("not in the table", crate::amdgen::AmdGen::name),
+        driver = %driver,
+        byte_offset_views,
+        rdna2,
+        bvh_fences = larp_shader::emit::bvh_fences(),
+        heap_first_lane = larp_shader::emit::heap_first_lane(),
+        heap_nonuniform = ?larp_shader::emit::heap_nonuniform_programs().iter().map(|h| format!("{h:016x}")).collect::<Vec<_>>(),
+        "AMD card: AMD workarounds on (AMD support is experimental)"
+    );
+    if crate::amdgen::driver_too_old(generation, byte_offset_views) {
+        tracing::warn!(driver = %driver, "the AMD driver is older than those larp-amd was tested with: update AMD Software: Adrenalin Edition");
+    }
+}
+
+/// Whether the card the run would use is AMD's, asked before the host device is made: the one
+/// `VIGILANTE_GPU` names, else the one Windows prefers.
+pub fn preferred_card_is_amd() -> bool {
+    // SAFETY: a factory and plain enumeration.
+    unsafe {
+        let Ok(factory) = CreateDXGIFactory2::<IDXGIFactory6>(DXGI_CREATE_FACTORY_FLAGS(0)) else { return false };
+        let adapter = chosen_adapter(&factory)
+            .or_else(|| factory.EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE).ok());
+        adapter.and_then(|a| a.GetDesc1().ok()).is_some_and(|d| d.VendorId == 0x1002)
+    }
+}
+
 /// The card the user chose (`VIGILANTE_GPU`, read as `LARP_GPU`, the launcher's GPU option): `nvidia`, `amd` or `intel` (by vendor),
 /// `#2` (the adapter at that place in the list, from 1), or a part of its name (`4070`). The adapters found are
 /// logged, so a run says what it could pick. Unset, or nothing matching (a warning says so), is `None`: the
@@ -2051,7 +2104,17 @@ fn create() -> windows::core::Result<Host> {
             .is_ok()
         {
             tracing::info!(min = o1.WaveLaneCountMin, max = o1.WaveLaneCountMax, "host device: wave lanes");
-            larp_shader::emit::set_host_max_wave(o1.WaveLaneCountMax);
+            // `VIGILANTE_HOST_MAX_WAVE` (32 or 64, a width the card runs) asks for the forms of
+            // that width: an AMD card runs both. Unset, the card's widest, as before.
+            let lanes = std::env::var("LARP_HOST_MAX_WAVE")
+                .ok()
+                .and_then(|v| v.trim().parse::<u32>().ok())
+                .filter(|&n| n >= o1.WaveLaneCountMin && n <= o1.WaveLaneCountMax && n.is_power_of_two())
+                .unwrap_or(o1.WaveLaneCountMax);
+            if lanes != o1.WaveLaneCountMax {
+                tracing::info!(lanes, "host device: shaders translated for waves of this many lanes (VIGILANTE_HOST_MAX_WAVE)");
+            }
+            larp_shader::emit::set_host_max_wave(lanes);
             larp_shader::emit::set_host_min_wave(o1.WaveLaneCountMin);
         }
         let messages = debug
@@ -2086,6 +2149,7 @@ fn create() -> windows::core::Result<Host> {
         if native {
             set_windows_identity(adapter.as_ref().and_then(|adapter| windows_pipeline_identity(adapter, pix)));
         }
+        announce_card(&device, adapter.as_ref());
         tracing::info!("host device: D3D12 device made");
         Ok(Host {
             device,
@@ -9785,6 +9849,15 @@ impl Host {
         crate::sparse::send(self);
         crate::submitzones::to(crate::submitzones::Place::CardBefore);
         let card = self.card_before(runs, flown);
+        // AMD: where the card's compare list begins, to send it in an ExecuteCommandLists call of
+        // its own. A buffer an earlier list of the same call promoted to COPY_DEST is in an
+        // invalid state where the compare reads it as a root SRV (debug layer id 538), which
+        // lost the device on RDNA 2 (MrEikka/jaxe v2026.12.06.14 via larp-amd 2d92bfd, GPL-3.0).
+        let check_at = card
+            .as_ref()
+            .and_then(|c| c.check.as_ref())
+            .map(|_| lists.len())
+            .filter(|&at| at > 0 && larp_shader::emit::host_is_amd());
         if let Some(check) = card.as_ref().and_then(|c| c.check.clone()) {
             lists.push(Some(check));
         }
@@ -9814,6 +9887,12 @@ impl Host {
                 });
                 // A group that would end with the submission's last list
                 // is the submission itself.
+                if let Some(at) = check_at
+                    && !ends.contains(&at)
+                {
+                    ends.push(at);
+                    ends.sort_unstable();
+                }
                 ends.retain(|&end| end < lists.len());
                 // Behind every copy the copy queue was sent so far, whichever
                 // thread queued it: the lists may read what any of them
@@ -9884,7 +9963,10 @@ impl Host {
             vec![&lists[..]]
         };
         #[cfg(not(feature = "diagnostics"))]
-        let groups = [&lists[..]];
+        let groups: Vec<&[Option<ID3D12CommandList>]> = match check_at {
+            Some(at) => vec![&lists[..at], &lists[at..]],
+            None => vec![&lists[..]],
+        };
         crate::submitzones::to(crate::submitzones::Place::Sync);
         submitting(2, runs.len());
         crate::vmcalls::set(crate::vmcalls::Phase::Card);
@@ -14026,6 +14108,12 @@ impl Host {
             self.log_video_memory("right after that change");
         }
         Some([own.Budget, own.CurrentUsage, shared.Budget, shared.CurrentUsage])
+    }
+
+    /// The adapter's PCI vendor and device ids.
+    pub(crate) fn adapter_ids(&self) -> Option<(u32, u32)> {
+        // SAFETY: a description of this adapter.
+        self.adapter.as_ref().and_then(|a| unsafe { a.GetDesc1() }.ok()).map(|d| (d.VendorId, d.DeviceId))
     }
 
     /// Whether the host GPU adapter is an AMD GPU (`VendorId == 0x1002`).

@@ -4,10 +4,9 @@ A fork of larp that also takes in anything found in other forks and upstreams th
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from). The upstreams it follows are listed at the end.
 
-> **Tested status:** VIgilante 2.1.2 is **tested and working on NVIDIA only** (Windows, DX12 GPU with
-> DLSS). **AMD is not verified.** An RDNA2 report (RX 6700 XT) crashed with a device removal that is still
-> unexplained; a retry for wave64 shaders was added for AMD but is untested in play. Intel is untested.
-> Treat AMD and Intel as experimental and send logs (see below).
+> **Tested status:** VIgilante 2.2.0 is **tested on NVIDIA** (Windows, DX12 GPU with DLSS). **AMD is
+> experimental**: one RX 6750 XT test ran for about 5 minutes without a crash, at about 18 fps with freezes,
+> and the picture has not been confirmed. Intel is untested. Send logs (see below).
 
 ## Goals
 
@@ -136,13 +135,13 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (2.1.2, NVIDIA)
+## Install (2.2.0)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `vigilante.exe`.
-2. Download `VIgilante-2.1.2-nvidia.zip` from the
-   [2.1.2 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.1.2) and replace
+2. Download `VIgilante-2.2.0.zip` from the
+   [2.2.0 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.2.0) and replace
    `VIgilante\bin\vigilante.exe` with the one inside. Keep it in `bin` beside `shader-replace`.
-3. Run `vigilante.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
+3. NVIDIA only: run `vigilante.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
    driver now.
 
@@ -255,6 +254,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v2.2.0** — One build for NVIDIA and AMD. AMD support is experimental: card-specific workarounds ported from iceboerg00/larp-amd (GPL-3.0-or-later, with the work of the projects it names), switched on only for AMD cards, and AMD's own replacement shaders. FSR now loads (it never did, on any card). The components question has Yes, No and Cancel again, and FSR is asked for only off NVIDIA.
 - **v2.1.2** — Launcher only. The PLAY screen warns when NVIDIA's shader heap is at its 512 MB default (it can end the game with a device removal, and a driver update can reset it), with a button that sets it after Windows asks for administrator permission. The log fills the window and scrolls.
 - **v2.1.1** — Keyboard and mouse. `I` `K` `J` `L` are look up, down, left and right, `E` is also D-pad right and `C` also right stick click, in new and existing `bindings.ini` files; a key you set, or already use for something else, wins. F1 > Keys now reads and writes `bindings.ini` (it wrote `controls.ini`, which the default mouse and keyboard did not read for keys), and `bindings.ini` is now the only place the keys are read from: at the first start it is brought up to date once (keys you had set in `controls.ini` are copied in where it had its defaults; the old file is kept as `bindings.ini.before-2.1.1`). A changed key works at once; the key pictures on screen follow the same file only from the next start (F1 > Keys has a Restart row). Also in 2.1.1: the launcher installs an update only if it is signed with the project's key, the program has version information and no folder names from the build PC, and packages are unpacked without a PowerShell script. F1's Invert Y, Invert wheel and Re-center view now work with it. With `VIGILANTE_KBM_EXPERIMENTAL=0` the menu and the pictures use `controls.ini` as before.
 - **v2.1.0** — Performance and stability. The Default profiles turn on four options: `VIGILANTE_PATCH_ZERO=1` (Intel processors: the game's memory-clearing loop runs as native code instead of being emulated at every use; does nothing on AMD processors), `VIGILANTE_HEAP_ONE=1` (one graphics memory heap of a kind is made at a time), `VIGILANTE_COMPILE_ASYNC=1` with `VIGILANTE_PIPE_URGENT=3` (a draw whose pipeline is not ready is skipped for a moment instead of freezing the picture). Measured on an RTX 4070 with an i9-13900K, in play on different routes: frames over 55 ms went from 3.3% to 0.6-1.5% with the native loop, about 1 fps more on average, and one freeze at world entry (about 1.5 s) instead of two. If something is missing or wrong in the picture, set `VIGILANTE_COMPILE_ASYNC=0`; after a new crash, set `VIGILANTE_PATCH_ZERO=0`. All four stay off unless a profile turns them on; your own profiles keep what they set. New logging options for reports, all off: `VIGILANTE_FREEZE_LOG`, `VIGILANTE_SLOW_FRAMES`, `VIGILANTE_PIPE_TIMES`, `VIGILANTE_HEAP_TIMES`. The version is part of the shader cache key, so the first start recompiles shaders once.

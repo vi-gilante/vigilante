@@ -182,6 +182,8 @@ pub fn run(
         }
         larp_hle::modules::gameinput::install_dualsense_triggers();
     }
+    // AMD only: address space below 4 GiB held back before the host device is made.
+    larp_hle::modules::xmem::reserve_low4g_cushion();
     // Which processors title threads run on, before anything starts one.
     larp_hle::modules::placement::start();
     // The settings file before the hooks that read it.

@@ -58,6 +58,50 @@ const MEM_WRITE_WATCH: u32 = 0x20_0000;
 /// windows-sys' memory module).
 const MEM_COALESCE_PLACEHOLDERS: u32 = 0x1;
 
+/// AMD: address space below 4 GiB held back before the host device is made, so that the driver
+/// (`amdxc64.dll`) cannot take what the title's 32-bit descriptor heap needs (start abort on an
+/// RX 9070 XT; gamingwithhomie/larp v1.1.8-amd via larp-amd 29f5236).
+static LOW4G_CUSHION: Mutex<Option<usize>> = Mutex::new(None);
+
+/// Reserves the cushion (no memory committed) when the card is AMD's; nothing otherwise.
+pub fn reserve_low4g_cushion() {
+    if !larp_gpu::preferred_card_is_amd() {
+        return;
+    }
+    let mut slot = LOW4G_CUSHION.lock().unwrap_or_else(|e| e.into_inner());
+    if slot.is_some() {
+        return;
+    }
+    let mut requirements = MEM_ADDRESS_REQUIREMENTS {
+        LowestStartingAddress: std::ptr::null_mut(),
+        HighestEndingAddress: u32::MAX as usize as *mut c_void,
+        Alignment: 0,
+    };
+    let mut parameter = MEM_EXTENDED_PARAMETER::default();
+    parameter.Anonymous1._bitfield = MemExtendedParameterAddressRequirements as u64;
+    parameter.Anonymous2.Pointer = (&raw mut requirements).cast();
+    for mb in [512usize, 384, 256] {
+        // SAFETY: reserves address space only; the parameter outlives the call.
+        let at = unsafe {
+            VirtualAlloc2(GetCurrentProcess(), std::ptr::null(), mb * MIB, MEM_RESERVE, PAGE_NOACCESS, &mut parameter, 1)
+        };
+        if !at.is_null() {
+            *slot = Some(at as usize);
+            tracing::info!(size_mb = mb, "xmem: AMD card, address space below 4 GiB held back for the title");
+            return;
+        }
+    }
+}
+
+/// Gives the cushion back; whether there was one.
+fn release_low4g_cushion() -> bool {
+    let Some(at) = LOW4G_CUSHION.lock().unwrap_or_else(|e| e.into_inner()).take() else { return false };
+    // SAFETY: the reservation made above, released whole.
+    unsafe { VirtualFree(at as *mut c_void, 0, MEM_RELEASE) };
+    tracing::info!("xmem: the held back address space given to a 32-bit allocation");
+    true
+}
+
 /// The addresses XMem `flags` allow, first and last: the low 4 GiB for
 /// 32-bit memory; else from 4 GiB (kept for 32-bit requests, which the
 /// title's big pools would otherwise crowd out) up to 46 down to 40 bits
@@ -136,7 +180,7 @@ pub extern "system" fn XMemVirtualAlloc(
     }
     // SAFETY: the title's own arguments, cleaned of console bits; the
     // parameter points at `requirements`, which outlives the call.
-    let at = unsafe {
+    let mut at = unsafe {
         VirtualAlloc2(
             GetCurrentProcess(),
             base,
@@ -151,6 +195,11 @@ pub extern "system" fn XMemVirtualAlloc(
             constrained.into(),
         )
     };
+    // (a 32-bit allocation that does not fit takes the held back space)
+    if at.is_null() && constrained && highest <= u32::MAX as usize && release_low4g_cushion() {
+        // SAFETY: the same arguments once more.
+        at = unsafe { VirtualAlloc2(GetCurrentProcess(), base, size, kind, protect, &mut parameter, 1) };
+    }
     if base.is_null() {
         tracing::debug!(
             size,

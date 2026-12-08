@@ -379,6 +379,9 @@ fn library_path(library: Library) -> Result<String, String> {
     }
 }
 
+/// The effect libraries of AMD's runtime, beside its loader.
+const EFFECTS: [&str; 2] = ["amd_fidelityfx_upscaler_dx12.dll", "amd_fidelityfx_framegeneration_dx12.dll"];
+
 fn load(library: Library) -> Result<String, String> {
     use windows_sys::Win32::System::LibraryLoader::{LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW};
     crate::host::host().ok_or("no host D3D12 device")?;
@@ -387,8 +390,23 @@ fn load(library: Library) -> Result<String, String> {
         return Err(format!("no {path}"));
     }
     let w = wide(&path);
-    // SAFETY: a terminated path. The altered search finds the effect
-    // libraries the loader loads from its own folder.
+    // AMD's loader loads its effect libraries by name alone, which does not
+    // look in the loader's folder: loaded here by path, the name finds them.
+    if matches!(library, Library::Amd) {
+        for effect in EFFECTS {
+            let beside = std::path::Path::new(&path).with_file_name(effect);
+            if beside.is_file() {
+                let w = wide(&beside.display().to_string());
+                // SAFETY: a terminated path.
+                let loaded = unsafe { LoadLibraryExW(w.as_ptr(), std::ptr::null_mut(), LOAD_WITH_ALTERED_SEARCH_PATH) };
+                if loaded.is_null() {
+                    tracing::warn!("FidelityFX: {} could not be loaded", beside.display());
+                }
+            }
+        }
+    }
+    // SAFETY: a terminated path. The altered search finds what the library
+    // imports in its own folder.
     let module = unsafe { LoadLibraryExW(w.as_ptr(), std::ptr::null_mut(), LOAD_WITH_ALTERED_SEARCH_PATH) };
     if module.is_null() {
         return Err(format!("{path} could not be loaded"));
@@ -425,5 +443,19 @@ fn load(library: Library) -> Result<String, String> {
         // (DittoSR lists no frame generation versions: its own context is
         // made where its ini has `frame_gen=1`.)
         Library::Ditto => Ok(format!("DittoSR {path}; upscaler versions {upscaler}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// With a card and AMD's runtime: `LARP_FSR_PATH=<folder> cargo test -p larp-gpu -- --ignored fsr_offers`.
+    #[test]
+    #[ignore = "needs a card and AMD's FidelityFX DLLs in LARP_FSR_PATH"]
+    fn fsr_offers_an_upscaler_from_a_folder_of_its_own() {
+        let line = prepare(Library::Amd).expect("the runtime loads");
+        println!("{line}");
+        assert!(!line.contains("upscaler versions none"), "{line}");
     }
 }

@@ -147,3 +147,15 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `vigilante.e
 | `VIGILANTE_GPU` | `nvidia` / `amd` / `intel` / `<part of a name>` / `#<n>` | unset (the card Windows prefers) | Which graphics card the game runs on: by vendor, by a part of the adapter name (`4070`), or by its place in the list (`#2`, from 1). The log lists every adapter found ("host device: adapter found"). Nothing matching: a warning, and the usual card is used. The launcher's Graphics card option sets the vendor choices. |
 | `VIGILANTE_OWNERLESS_VIEWS` | `<n>` | `1048576` | The table entries kept for views that have no resource (origin a3e55315 and 97bf3946: placed views no longer take a new shape each for the stack bytes in their padding, which grew the table by about 15,000 entries a second and took 16.7 GB after 70 minutes). `0` keeps all, as before. |
 | `VIGILANTE_KBM_EXPERIMENTAL` | `0`, `1` | `1` | Mouse and keyboard from GIMZZY larp 2.0.0 (Darner's code): keys and mouse buttons as the pad's buttons, triggers and left stick from `bindings.ini` beside `vigilante.exe` (written with a default on first use, or give `VIGILANTE_MNK_BINDINGS` a path), native 1:1 mouse look, a real pointer on the title's menus and the map. Replaces the layer's own mouse and keyboard while on; 0 brings the layer's own back. |
+
+## AMD test build
+
+| Variable | Values | Default | What it does |
+|---|---|---|---|
+| `VIGILANTE_AMD_LEAVE_OUT` | default, on, off | default | AMD: leaves out mesh program 06a8af4c912176a2, at which RX 9000 cards lost the device. default: RX 9000 only; on: any AMD card; off: draw it. Nothing on other cards. |
+| `VIGILANTE_BVH_FENCES` | 0, 1 | 1 on AMD, else 0 | A memory fence before the atomics of the ray-tracing structure builder. |
+| `VIGILANTE_HEAP_FIRST_LANE` | 0, 1 | 1 on AMD, else 0 | In pixel shaders, a heap index not marked non-uniform is read from the first lane (AMD page faults). |
+| `VIGILANTE_HEAP_NONUNIFORM` | default, on, off, <hashes> | default | Programs whose heap indices are all marked non-uniform. default: one compute program on RX 6000. |
+| `VIGILANTE_HOST_MAX_WAVE` | 32, 64 | the card's widest | The wave width shaders are translated for. 32 on an AMD card uses the forms tried on NVIDIA. |
+| `VIGILANTE_NO_LIVE_QUADS` | 0, 1, <hashes> | five programs on AMD, else none | Pixel programs whose killed lanes leave at the kill instead of going on with their quad. |
+| `VIGILANTE_VIEW_HEAP` | wide | unset | AMD gets a view heap of 1,000,000 as NVIDIA does; wide takes 2,097,152. |

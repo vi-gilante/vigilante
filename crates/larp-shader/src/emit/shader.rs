@@ -54,6 +54,12 @@ pub const VIEW_SIGNED: u32 = 1 << 30;
 /// dword for it ([`USER_VIEW_BIAS`]).
 pub const SLOT_SHIFTS: u8 = 253;
 
+/// The [`SLOT_SHIFTS`] dword of a host view heap slot that shows a host ray-tracing structure,
+/// and of no other slot: a replacement that picks a structure by a slot it read from memory
+/// traces only such a slot (`shaders/replace/trace_shadow_rays.hlsli` `shows_structure`). No raw
+/// read goes through it, so no offset takes it.
+pub const SHIFT_STRUCTURE: u32 = 0x80;
+
 /// `t<SLOT_TABLES>` in [`ROOT_CBV_SPACE`] is a raw buffer of host view
 /// slots the host binds for the stage: a view table's user-data dword is
 /// the byte offset of the table's list there times 8, and the descriptor at
@@ -662,6 +668,21 @@ impl Shader {
         nonuniform: bool,
         props: (u32, u32),
     ) -> V {
+        // AMD (see `super::amd`): programs named there have every index marked non-uniform; in
+        // a pixel program an unmarked index is read as one value for the wave first.
+        let nonuniform = nonuniform || (!matches!(index, V::Const(_)) && super::amd::heap_nonuniform_here());
+        let index = if super::amd::heap_first_lane()
+            && self.pixel
+            && !nonuniform
+            && !matches!(index, V::Const(_))
+            && !super::lower::in_lane_pairs()
+        {
+            self.flags |= flags::WAVE_OPS;
+            let i32t = self.t.i32;
+            self.op(block, "waveReadLaneFirst.i32", Attr::NoUnwind, i32t, 118, &[index])
+        } else {
+            index
+        };
         // a view index past the host heap (`set_view_heap_limit`) reads its null slot instead
         let limit = VIEW_LIMIT.load(std::sync::atomic::Ordering::Relaxed);
         // (as `dx.op.binary` UMin: a compare and select emitted here made the bitcode invalid)

@@ -47,7 +47,7 @@ fn top_bar(g: &mut G, ui: &Ui) {
     g.grad(g.r(0, 0, W, 3), theme::ACCENT_FROM, theme::ACCENT_TO, false);
     let name_w = g.width(g.f.brand, "VIgilante");
     g.line(g.r(26, 6, name_w + 4, TOP - 6), g.f.brand, "VIgilante", theme::MARK, 0);
-    g.line(g.r(26 + name_w + 10, 14, 90, TOP - 14), g.f.small, &format!("v{}", env!("CARGO_PKG_VERSION")), theme::DIM, 0);
+    g.line(g.r(26 + name_w + 10, 14, 150, TOP - 14), g.f.small, &format!("v{}", env!("CARGO_PKG_VERSION")), theme::DIM, 0);
     for (n, (page, name)) in PAGES.iter().enumerate() {
         let r = g.r(232 + n as i32 * 86, 3, 84, TOP - 3);
         let on = ui.page == *page;

@@ -12,6 +12,7 @@
 //! comes into the binary. Every source is the vendor's own public
 //! repository or package feed, over https.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -238,6 +239,25 @@ pub enum Wanted {
 /// The package of the replacement shaders: the `shader-replace` zip on the release page tagged `shader-replace`.
 pub const SHADER_REPLACE_URL: &str = "https://git.gtahub.st/johnders/VIgilante/releases/download/shader-replace/shader-replace.zip";
 
+/// The replacement shaders built for AMD cards, which every other card does without: the same layout, with
+/// [`AMD_MARK`] beside the shaders. On the release page tagged `shader-replace-amd`.
+pub const SHADER_REPLACE_AMD_URL: &str = "https://git.gtahub.st/johnders/VIgilante/releases/download/shader-replace-amd/shader-replace-amd.zip";
+
+/// The file that says a shader folder is the AMD one.
+const AMD_MARK: &str = "amd.txt";
+
+static AMD_CARD: AtomicBool = AtomicBool::new(false);
+
+/// Told once the launcher knows the card.
+pub fn set_card(gpu: &str) {
+    AMD_CARD.store(is_amd(gpu), Ordering::Relaxed);
+}
+
+fn is_amd(gpu: &str) -> bool {
+    let gpu = gpu.to_ascii_lowercase();
+    !is_nvidia(&gpu) && ["amd", "radeon"].iter().any(|n| gpu.contains(n))
+}
+
 /// Where a component's files come from.
 #[derive(Clone, Copy, Debug)]
 pub enum Source {
@@ -343,11 +363,17 @@ impl Component {
 
     /// The files of it that are not in its folder.
     pub fn absent(&self, bin: &Path) -> Vec<&'static str> {
+        self.absent_on(bin, AMD_CARD.load(Ordering::Relaxed))
+    }
+
+    fn absent_on(&self, bin: &Path, amd: bool) -> Vec<&'static str> {
         let dir = self.dir(bin);
         if matches!(self.source, Source::Folder { .. }) {
             // larp also finds one in the home folder's bin (what the launcher points it at).
             let near = super::shader_replace_near(bin, bin.parent().unwrap_or(bin));
-            return if folder_complete(&dir) || near.is_some_and(|d| folder_complete(&d)) { Vec::new() } else { self.files.to_vec() };
+            // On an AMD card a folder without the AMD mark is the other cards' one: still missing.
+            let fits = |d: &Path| folder_complete(d) && (!amd || d.join(AMD_MARK).is_file());
+            return if fits(&dir) || near.is_some_and(|d| fits(&d)) { Vec::new() } else { self.files.to_vec() };
         }
         self.files.iter().copied().filter(|f| std::fs::metadata(dir.join(f)).map_or(true, |m| m.len() == 0)).collect()
     }
@@ -436,6 +462,7 @@ pub fn install(c: &Component, bin: &Path, say: &dyn Fn(&str)) -> Result<()> {
     let dir = c.dir(bin);
     if let Source::Folder { url } = c.source {
         std::fs::create_dir_all(bin).with_context(|| format!("{} not made", bin.display()))?;
+        let url = if AMD_CARD.load(Ordering::Relaxed) { SHADER_REPLACE_AMD_URL } else { url };
         install_folder(c, url, &dir, say)?;
         let left = c.absent(bin);
         if !left.is_empty() {
@@ -482,6 +509,24 @@ pub fn install(c: &Component, bin: &Path, say: &dyn Fn(&str)) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_amd_card_needs_the_amd_shader_folder() {
+        assert!(is_amd("AMD Radeon RX 6750 XT"));
+        assert!(!is_amd("NVIDIA GeForce RTX 4070"));
+        assert!(!is_amd("Intel(R) Arc(TM) A770"));
+        let bin = std::env::temp_dir().join(format!("vig-amd-shaders-{}", std::process::id())).join("bin");
+        let dir = bin.join("shader-replace");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.compute.dxil"), b"x").unwrap();
+        std::fs::write(dir.join("manifest.txt"), b"a.compute.dxil\n").unwrap();
+        let shaders = COMPONENTS.iter().find(|c| c.id == "shaders").unwrap();
+        assert!(shaders.absent_on(&bin, false).is_empty());
+        assert!(!shaders.absent_on(&bin, true).is_empty());
+        std::fs::write(dir.join(AMD_MARK), b"AMD\n").unwrap();
+        assert!(shaders.absent_on(&bin, true).is_empty());
+        let _ = std::fs::remove_dir_all(bin.parent().unwrap());
+    }
 
     fn none(_: &str) -> Option<String> {
         None

@@ -4,9 +4,9 @@
 //   node tools/release.mjs check <exe>                     only the checks on a built program
 import { execFileSync } from 'node:child_process';
 import { createHash, createPrivateKey, sign } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, hostname, userInfo } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -92,7 +92,7 @@ function release(outRoot) {
   const built = join(targetDir, 'release', 'vigilante.exe');
   must(built);
 
-  const out = join(outRoot, `${version}-nvidia`);
+  const out = join(outRoot, version);
   if (existsSync(out)) {
     // An earlier build of this version is kept.
     const kept = `${out}.before-${new Date().toISOString().replace(/[:.]/g, '-')}`;
@@ -104,7 +104,7 @@ function release(outRoot) {
   copyFileSync(built, exe);
   copyFileSync(join(targetDir, 'release', 'vigilante.pdb'), join(out, 'vigilante.pdb'));
 
-  const zipName = `VIgilante-${version}-nvidia.zip`;
+  const zipName = `VIgilante-${version}.zip`;
   const zip = join(out, zipName);
   const tar = join(process.env.SystemRoot, 'System32', 'tar.exe');
   execFileSync(tar, ['-a', '-cf', zipName, 'vigilante.exe'], { cwd: out });
@@ -121,6 +121,15 @@ function release(outRoot) {
     env: { ...process.env, VIGILANTE_VERIFY_ZIP: zip, VIGILANTE_VERIFY_TAG: tag },
     stdio: 'inherit',
   });
+
+  // The replacement shaders for AMD cards, published on their own pre-release tagged shader-replace-amd.
+  const amd = join(out, 'shader-replace-amd');
+  cpSync(join(repo, 'target', 'shader-replace'), amd, { recursive: true, filter: (p) => !p.endsWith('.part') });
+  writeFileSync(join(amd, 'amd.txt'), `Replacement shaders for AMD cards, built with VIgilante ${version}.\n`);
+  const walk = (dir) => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [join(dir, n)]));
+  const files = walk(amd).map((p) => relative(amd, p).replace(/\\/g, '/')).filter((p) => p !== 'manifest.txt').sort();
+  writeFileSync(join(amd, 'manifest.txt'), `${files.join('\n')}\n`);
+  execFileSync(tar, ['-a', '-cf', join('..', 'shader-replace-amd.zip'), ...readdirSync(amd)], { cwd: amd });
 
   const sums = `${sha256(zip)}  ${zipName}\n${sha256(exe)}  vigilante.exe\n`;
   writeFileSync(join(out, 'SHA256SUMS.txt'), sums);
