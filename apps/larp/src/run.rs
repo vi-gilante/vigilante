@@ -59,7 +59,6 @@ pub fn run(
     // whole run (two blocks of 114.7 MB each for the title, in
     // physical memory: one run's memory map).
     drop(prepared);
-    drop(original);
     larp_hle::runtime::set_main_image(image.base());
     larp_hle::runtime::set_image_path(image.base(), exe);
     larp_hle::modules::kernel::set_title_args(exe, title_args);
@@ -189,13 +188,31 @@ pub fn run(
     // The settings file before the hooks that read it.
     larp_hle::settings::load(larp_hle::runtime::title().settings_file());
     if let Some(res) = larp_hle::settings::requested_resolution() {
-        crate::hooks::ui_pool_for_resolution(
-            &hash,
-            image.base(),
-            matches!(console, Console::SeriesS),
-            res,
-        );
+        let series_s = matches!(console, Console::SeriesS);
+        if larp_game::settings::is_native_ultrawide(res) {
+            let legacy = if larp_hle::modules::d3d12x::virtual_hud() {
+                anyhow::ensure!(!series_s, "experimental virtual HUD requires Series X");
+                let size = larp_hle::modules::d3d12x::selected_virtual_size(res)
+                    .context("HUD dimensions exceed supported texture limits")?;
+                crate::hud_virtual::install(image.base(), &hash, &original, res)?;
+                size
+            } else {
+                (3840, 2160)
+            };
+            // SAFETY: the mapped image is live and no title thread has started.
+            unsafe { crate::hooks::ultrawide_output(&hash, image.base(), series_s, res, legacy)? };
+            let _ = larp_core::NATIVE_OUTPUT.set(res);
+            println!("resolution     native SDR display mode {}x{}", res.0, res.1);
+            if !series_s && larp_game::settings::wide_scene_may_not_fit(res, larp_hle::settings::requested_render_part()) {
+                let advice = "this output at this render size is more than the title's render-target memory is made for: it is expected to stop at start, use DLSS or FSR at quality or lower";
+                tracing::warn!(width = res.0, height = res.1, "ultrawide: {advice}");
+                println!("resolution     {advice}");
+            }
+        } else {
+            crate::hooks::ui_pool_for_resolution(&hash, image.base(), series_s, res);
+        }
     }
+    drop(original);
     larp_loader::report_crashes();
     larp_loader::log_crashes_to(temp.with_file_name("crashes.log"));
     larp_hle::modules::kernel::report_host_aborts();
@@ -221,6 +238,13 @@ pub fn run(
     crate::hooks::descriptor_tables(&hash, image.base());
     crate::hooks::wcheap_final(&hash, image.base());
     dlss(&hash, &image)?;
+    if larp_hle::modules::d3d12x::virtual_hud()
+        && let Some(mode) = larp_game::hooks::hooks(&hash).and_then(|hooks| hooks.upscaler_mode)
+        && let Some(&output) = larp_core::NATIVE_OUTPUT.get()
+        && crate::hooks::frame_reset_for_hud(image.base(), &mode)
+    {
+        crate::hud_virtual::configure_live(image.base(), image.base() + mode.reset_request, output);
+    }
     crate::hooks::view_pool_free(&hash, image.base());
     crate::hooks::stream_band_choice(&hash, image.base());
     crate::hooks::settings(&hash, image.base());
@@ -679,5 +703,37 @@ fn quiet_title_watchdog(base: usize, hash: &blake3::Hash) {
     });
     if let Err(error) = started {
         eprintln!("LARP_TITLE_WATCHDOG=0: the title's watchdog could not be told to quit: {error}");
+    }
+}
+
+#[cfg(test)]
+mod native_ultrawide_tests {
+    use larp_game::settings::{SETTINGS, When, is_native_ultrawide, size_of};
+
+    #[test]
+    fn native_ultrawide_modes_are_explicit_startup_choices() {
+        let setting = SETTINGS
+            .iter()
+            .find(|s| s.env == Some("LARP_RESOLUTION"))
+            .expect("resolution setting exists");
+        assert!(matches!(setting.when, When::Start(_)));
+        for (label, expected) in [
+            ("2560x1080", (2560, 1080)),
+            ("3440x1440", (3440, 1440)),
+            ("3840x1080", (3840, 1080)),
+            ("3840x1200", (3840, 1200)),
+            ("3840x1600", (3840, 1600)),
+            ("5120x1440", (5120, 1440)),
+        ] {
+            let choice = setting.choices.iter().find(|c| c.text == label);
+            assert_eq!(choice.map(|c| size_of(c.value)), Some(expected), "{label}");
+            assert!(is_native_ultrawide(expected), "{label}");
+        }
+        for standard in [(1280, 720), (1664, 936), (1920, 1080), (2560, 1440), (3840, 2160)] {
+            assert!(!is_native_ultrawide(standard), "{standard:?}");
+        }
+        for held in ["5120x2160", "7680x2160", "2560x800"] {
+            assert!(setting.choices.iter().all(|c| c.text != held), "{held} should not be listed");
+        }
     }
 }

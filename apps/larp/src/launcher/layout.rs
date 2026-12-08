@@ -22,7 +22,7 @@ pub struct Group {
     pub items: Vec<Item>,
 }
 
-const DISPLAY: &[&str] = &["console", "display_mode", "stretch", "resolution", "frame_rate", "sync_interval", "gamma", "exposure", "scaling_mode", "language", "first_person"];
+const DISPLAY: &[&str] = &["console", "display_mode", "stretch", "resolution", "hud_placement", "hud_scale", "frame_rate", "sync_interval", "gamma", "exposure", "scaling_mode", "language", "first_person"];
 const UPSCALING: &[&str] = &[
     "upscaler",
     "upscaler_mode",
@@ -73,7 +73,7 @@ impl Item {
     /// The choices as shown. A `settings.ini` option starts with its default.
     pub fn options(self) -> Vec<String> {
         match self {
-            Item::Setting(i) => std::iter::once("default".to_owned()).chain(SETTINGS[i].choices.iter().map(|c| c.text.to_owned())).collect(),
+            Item::Setting(i) => std::iter::once("default".to_owned()).chain(SETTINGS[i].choices.iter().map(|c| larp_game::settings::choice_label(SETTINGS[i].target, c.text))).collect(),
             Item::Start(i) => STARTS[i].values.iter().map(|v| v.1.to_owned()).collect(),
             Item::Bindings => Vec::new(),
         }

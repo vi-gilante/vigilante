@@ -41,6 +41,8 @@ pub enum Target {
     Sharpening,
     /// Live exposure brightness offset in EV (`larp_gpu::planes`): -2.0 to +2.0.
     Exposure,
+    HudPlacement,
+    HudScale,
     /// The pictures frame generation makes to each of the title's frames
     /// (`larp_gpu::dlssfg`): 0 none, 1 to 3.
     FrameGeneration,
@@ -78,6 +80,8 @@ impl Target {
             Target::UpscalerScale => Some("performance"),
             Target::Sharpening => Some("off"),
             Target::Exposure => Some("0.0 EV"),
+            Target::HudPlacement => Some("centered"),
+            Target::HudScale => Some("100%"),
             Target::Reflex => Some("on"),
             Target::FrameGeneration => Some("off"),
             Target::FrameGenerator => Some("DLSS where the card has it, else FSR"),
@@ -98,6 +102,8 @@ impl Target {
             | Target::Reflex
             | Target::Upscaler
             | Target::Sharpening
+            | Target::HudPlacement
+            | Target::HudScale
             | Target::Exposure
             | Target::FrameGeneration
             | Target::FrameGenerator
@@ -121,6 +127,30 @@ pub const fn size(width: u32, height: u32) -> f64 {
 pub fn size_of(v: f64) -> (u32, u32) {
     let n = v as u64;
     ((n >> 16) as u32, (n & 0xFFFF) as u32)
+}
+
+/// True for resolutions wider than 16:9 (`width * 9 > height * 16` in `u64`),
+/// which activate the native ultrawide swap-chain and UI layout path.
+pub const fn is_native_ultrawide(res: (u32, u32)) -> bool {
+    let (w, h) = res;
+    w > 0 && h > 0 && (w as u64) * 9 > (h as u64) * 16
+}
+
+/// A choice as a list shows it: an output wider than 16:9 is marked experimental. The stored value stays `text`.
+pub fn choice_label(target: Target, text: &str) -> String {
+    let wide = matches!(target, Target::OutputSize { .. })
+        && text.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))).is_some_and(is_native_ultrawide);
+    if wide { format!("{text} (experimental)") } else { text.to_owned() }
+}
+
+/// Whether an output wider than 16:9 asks for a scene with more pixels than the console's 2560x1440, which the
+/// title's own render-target memory is not made for (Darner measured 3440x1440 and 5120x1440 without an upscaler
+/// stopping at the title's out-of-memory break). `scale` is the render size as a part of each side of the output:
+/// 1 without an upscaler (the native ultrawide path renders the whole output) or at its native mode.
+pub fn wide_scene_may_not_fit(output: (u32, u32), scale: f64) -> bool {
+    let pixels = f64::from(output.0) * f64::from(output.1) * scale * scale;
+    // Rounding of the render size to multiples of 16 stays inside one percent.
+    is_native_ultrawide(output) && pixels > 2560.0 * 1440.0 * 1.01
 }
 
 /// When a changed value reaches the game.
@@ -238,7 +268,7 @@ pub const SETTINGS: &[Setting] = &[
         key: "resolution",
         page: Page::Picture,
         label: "Resolution",
-        about: "Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it).",
+        about: "Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it). Sizes wider than 16:9 are experimental: the interface stays in a 16:9 band in the middle, and above 3.7 million rendered pixels the game is expected to run out of memory at start, so use DLSS or FSR at quality or lower with 3440x1440 and bigger.",
         // video.resolutionFullscreen: frame_settings_fill_device_cfg copies
         // it into the device config and takes the mode of that size from
         // the title's own fixed list (these five sizes; one not in it
@@ -249,7 +279,13 @@ pub const SETTINGS: &[Setting] = &[
         target: Target::OutputSize { width_at: 0x654, height_at: 0x658 },
         choices: &[
             c("3840x2160", size(3840, 2160)),
+            c("5120x1440", size(5120, 1440)),
+            c("3840x1600", size(3840, 1600)),
+            c("3440x1440", size(3440, 1440)),
+            c("3840x1200", size(3840, 1200)),
+            c("3840x1080", size(3840, 1080)),
             c("2560x1440", size(2560, 1440)),
+            c("2560x1080", size(2560, 1080)),
             c("1920x1080", size(1920, 1080)),
             c("1664x936", size(1664, 936)),
             c("1280x720", size(1280, 720)),
@@ -318,6 +354,26 @@ pub const SETTINGS: &[Setting] = &[
         ],
         when: When::Now,
         env: Some("LARP_SHARPENING"),
+    },
+    Setting {
+        key: "hud_placement",
+        page: Page::Picture,
+        label: "HUD placement",
+        about: "Experimental radar placement on native ultrawide output.",
+        target: Target::HudPlacement,
+        choices: &[c("centered", 0.0), c("screen edges", 1.0)],
+        when: When::Now,
+        env: Some("LARP_HUD_PLACEMENT"),
+    },
+    Setting {
+        key: "hud_scale",
+        page: Page::Picture,
+        label: "HUD scale",
+        about: "Experimental radar size, anchored at the bottom left.",
+        target: Target::HudScale,
+        choices: &[c("50%", 0.5), c("75%", 0.75), c("100%", 1.0), c("125%", 1.25), c("150%", 1.5)],
+        when: When::Now,
+        env: Some("LARP_HUD_SCALE"),
     },
     Setting {
         key: "exposure",
@@ -592,3 +648,71 @@ pub const SETTINGS: &[Setting] = &[
     untested("timecycle_quality", "Time-of-day quality", "Quality of the time-of-day effects.", 0x61c, Kind::I32, QUALITY, When::Now),
     untested("manual_mip_bias", "Texture level bias", "Texture level bias added by hand (below 0 sharper, above 0 blurrier).", 0x620, Kind::F32, &[c("-2", -2.0), c("-1", -1.0), c("-0.5", -0.5), c("0", 0.0), c("0.5", 0.5), c("1", 1.0)], When::Now),
 ];
+
+#[cfg(test)]
+mod ultrawide_tests {
+    use super::{SETTINGS, Target, choice_label, is_native_ultrawide, size_of, wide_scene_may_not_fit};
+
+    #[test]
+    fn only_wider_outputs_are_shown_as_experimental() {
+        let out = Target::OutputSize { width_at: 0, height_at: 0 };
+        assert_eq!(choice_label(out, "3440x1440"), "3440x1440 (experimental)");
+        assert_eq!(choice_label(out, "2560x1440"), "2560x1440");
+        assert_eq!(choice_label(Target::Upscaler, "dlss"), "dlss");
+    }
+
+    #[test]
+    fn a_wide_scene_over_the_consoles_pixels_is_warned_about() {
+        for output in [(3440, 1440), (3840, 1600), (5120, 1440), (3840, 1080)] {
+            assert!(wide_scene_may_not_fit(output, 1.0), "{output:?} native");
+            assert!(!wide_scene_may_not_fit(output, 0.667), "{output:?} quality");
+        }
+        assert!(!wide_scene_may_not_fit((2560, 1080), 1.0));
+        assert!(!wide_scene_may_not_fit((3840, 2160), 1.0), "16:9 is the console's own affair");
+        assert!(wide_scene_may_not_fit((5120, 1440), 0.77));
+    }
+
+    #[test]
+    fn native_ultrawide_detects_aspect_wider_than_16_9() {
+        for standard in [
+            (0, 1080),
+            (3840, 0),
+            (1280, 720),
+            (1664, 936),
+            (1920, 1080),
+            (1920, 1200),
+            (2560, 1440),
+            (3840, 2160),
+            (u32::MAX, u32::MAX),
+        ] {
+            assert!(!is_native_ultrawide(standard), "{standard:?} should not be native ultrawide");
+        }
+        for uw in [
+            (2560, 1080),
+            (3440, 1440),
+            (3840, 1080),
+            (3840, 1200),
+            (3840, 1600),
+            (5120, 1440),
+        ] {
+            assert!(is_native_ultrawide(uw), "{uw:?} should be native ultrawide");
+        }
+    }
+
+    #[test]
+    fn shipped_resolution_presets_stay_at_or_below_4k_pixels() {
+        let setting = SETTINGS
+            .iter()
+            .find(|s| matches!(s.target, Target::OutputSize { .. }))
+            .expect("resolution setting exists");
+        for choice in setting.choices {
+            let (w, h) = size_of(choice.value);
+            assert_eq!(format!("{w}x{h}"), choice.text);
+            assert!(
+                u64::from(w) * u64::from(h) <= 3840 * 2160,
+                "{} exceeds the 4K pixel budget",
+                choice.text
+            );
+        }
+    }
+}
