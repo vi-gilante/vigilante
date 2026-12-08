@@ -680,7 +680,7 @@ fn skip_nvidia_shadow_oom(hash: &str, stage: &str) -> bool {
     let Some(version) = crate::host::host().and_then(|h| h.nvidia_driver_version()) else {
         return false;
     };
-    if (61600..62100).contains(&version) {
+    if crate::adapters::NVIDIA_COMPILER_OOM.contains(&version) {
         tracing::warn!(
             hash,
             driver = format_args!("{}.{:02}", version / 100, version % 100),

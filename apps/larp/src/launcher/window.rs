@@ -201,6 +201,8 @@ enum Action {
     HeapFix,
     /// The Visual C++ warning's button.
     RuntimeFix,
+    /// The driver warning's button: NVIDIA's page in the browser.
+    DriverPage,
     SkipLauncher,
     PathBrowse(super::setup::Dir),
     PathDefault(super::setup::Dir),

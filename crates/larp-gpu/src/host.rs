@@ -1905,57 +1905,47 @@ fn announce_card(device: &ID3D12Device, adapter: Option<&IDXGIAdapter3>) {
 }
 
 /// Whether the card the run would use is AMD's, asked before the host device is made: the one
-/// `VIGILANTE_GPU` names, else the one Windows prefers.
+/// `VIGILANTE_GPU` names, else the one used by default.
 pub fn preferred_card_is_amd() -> bool {
     // SAFETY: a factory and plain enumeration.
     unsafe {
         let Ok(factory) = CreateDXGIFactory2::<IDXGIFactory6>(DXGI_CREATE_FACTORY_FLAGS(0)) else { return false };
-        let adapter = chosen_adapter(&factory)
-            .or_else(|| factory.EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE).ok());
-        adapter.and_then(|a| a.GetDesc1().ok()).is_some_and(|d| d.VendorId == 0x1002)
+        host_adapter(&factory).and_then(|a| a.GetDesc1().ok()).is_some_and(|d| d.VendorId == 0x1002)
     }
 }
 
-/// The card the user chose (`VIGILANTE_GPU`, read as `LARP_GPU`, the launcher's GPU option): `nvidia`, `amd` or `intel` (by vendor),
-/// `#2` (the adapter at that place in the list, from 1), or a part of its name (`4070`). The adapters found are
-/// logged, so a run says what it could pick. Unset, or nothing matching (a warning says so), is `None`: the
-/// card Windows prefers is used, as before.
-fn chosen_adapter(factory: &IDXGIFactory6) -> Option<IDXGIAdapter1> {
-    let want = std::env::var("LARP_GPU").ok().map(|v| v.trim().to_ascii_lowercase()).filter(|v| !v.is_empty() && v != "auto");
-    let mut found: Vec<(IDXGIAdapter1, String, u32)> = Vec::new();
-    for n in 0.. {
-        // SAFETY: the factory's own list, ended by its error.
-        let Ok(adapter) = (unsafe { factory.EnumAdapters1(n) }) else { break };
-        // SAFETY: a description of this adapter.
-        let Ok(desc) = (unsafe { adapter.GetDesc1() }) else { continue };
-        if desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0 {
-            continue;
-        }
-        let len = desc.Description.iter().position(|&c| c == 0).unwrap_or(desc.Description.len());
-        found.push((adapter, String::from_utf16_lossy(&desc.Description[..len]), desc.VendorId));
+/// The adapter the run's device is made on. The one the user chose (`VIGILANTE_GPU`, read as
+/// `LARP_GPU`, the launcher's GPU option; see `adapters::select`), else the one Windows prefers,
+/// passing over a virtual one when there is a hardware one (`adapters::automatic`). Every adapter
+/// is logged with what it is, so a run says what it could pick.
+fn host_adapter(factory: &IDXGIFactory6) -> Option<IDXGIAdapter1> {
+    let want = std::env::var("LARP_GPU").ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty() && !v.eq_ignore_ascii_case("auto"));
+    let (mut handles, about): (Vec<_>, Vec<_>) = crate::adapters::handles(factory).into_iter().unzip();
+    for (n, a) in about.iter().enumerate() {
+        tracing::info!(
+            place = n + 1,
+            adapter = %a.name,
+            vendor = format_args!("{:#06x}", a.vendor),
+            kind = %a.kind.suffix().trim_matches([' ', '(', ')']),
+            reason = a.kind.reason(),
+            pci = ?a.pci,
+            driver = %a.driver.map_or_else(|| "unknown".to_owned(), |v| crate::amdgen::driver_version(v as i64)),
+            "host device: adapter found"
+        );
     }
-    for (n, (_, name, vendor)) in found.iter().enumerate() {
-        tracing::info!(place = n + 1, adapter = %name, vendor = format_args!("{vendor:#06x}"), "host device: adapter found");
+    if let Some(want) = &want {
+        match crate::adapters::select(want, &about) {
+            Some(i) => {
+                tracing::info!(adapter = %about[i].name, place = i + 1, asked = %want, "host device: the adapter asked for (VIGILANTE_GPU)");
+                return Some(handles.swap_remove(i));
+            }
+            None => tracing::warn!(asked = %want, "host device: no adapter matches VIGILANTE_GPU; the default is used"),
+        }
     }
-    let want = want?;
-    let by_place = want.strip_prefix('#').and_then(|n| n.parse::<usize>().ok());
-    let pick = found.iter().position(|(_, name, vendor)| match (by_place, want.as_str()) {
-        (Some(_), _) => false,
-        (None, "nvidia") => *vendor == 0x10DE,
-        (None, "amd") => *vendor == 0x1002,
-        (None, "intel") => *vendor == 0x8086,
-        (None, text) => name.to_ascii_lowercase().contains(text),
-    });
-    let pick = pick.or_else(|| by_place.and_then(|n| n.checked_sub(1)).filter(|&i| i < found.len()));
-    match pick {
-        Some(i) => {
-            tracing::info!(adapter = %found[i].1, asked = %want, "host device: the adapter asked for (VIGILANTE_GPU)");
-            Some(found.swap_remove(i).0)
-        }
-        None => {
-            tracing::warn!(asked = %want, "host device: no adapter matches VIGILANTE_GPU; the one Windows prefers is used");
-            None
-        }
+    match crate::adapters::automatic(&about) {
+        Some(i) => Some(handles.swap_remove(i)),
+        // SAFETY: the factory's own list.
+        None => unsafe { factory.EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE) }.ok(),
     }
 }
 
@@ -2058,11 +2048,7 @@ fn create() -> windows::core::Result<Host> {
         let pix = native
             && (crate::pix::capturing() || GetModuleHandleW(w!("WinPixGpuCapturer.dll")).is_ok());
         let preferred = match CreateDXGIFactory1::<IDXGIFactory6>() {
-            Ok(factory) => chosen_adapter(&factory).or_else(|| {
-                factory
-                    .EnumAdapterByGpuPreference::<IDXGIAdapter1>(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE)
-                    .ok()
-            }),
+            Ok(factory) => host_adapter(&factory),
             Err(_) => None,
         };
         let mut device: Option<ID3D12Device> = None;
@@ -14148,9 +14134,7 @@ impl Host {
             }
             // SAFETY: queries the UMD version for IDXGIDevice on this adapter.
             let umd = unsafe { adapter.CheckInterfaceSupport(&IDXGIDevice::IID) }.ok()? as u64;
-            let c = ((umd >> 16) & 0xffff) as u32;
-            let d = (umd & 0xffff) as u32;
-            Some((c % 10) * 10_000 + d)
+            crate::adapters::nvidia_driver(umd)
         })
     }
 

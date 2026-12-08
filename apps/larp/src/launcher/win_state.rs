@@ -46,8 +46,8 @@ pub(super) struct Ui {
     /// The Visual C++ runtime files the game would load, and why an install did not work.
     pub(super) runtime: Vec<super::super::vcredist::Found>,
     pub(super) runtime_note: Option<String>,
-    /// Display adapters with their memory in MiB, where the driver says it.
-    pub(super) adapters: Vec<(String, Option<u64>)>,
+    /// The graphics adapters as the run lists them; `gpus` holds their saved names.
+    pub(super) adapters: Vec<larp_gpu::adapters::Adapter>,
     /// The run command's arguments when the launcher opened in its place.
     pub(super) orig: Option<Vec<String>>,
     /// launcher-off.txt exists: the launcher is skipped when the game starts.
@@ -99,6 +99,21 @@ pub(super) fn with_ui<R>(f: impl FnOnce(&mut Ui) -> R) -> Option<R> {
 impl Ui {
     pub(super) fn current(&self) -> Option<&Stored> {
         self.sel.and_then(|i| self.profiles.get(i))
+    }
+
+    /// The card the game will run on: the profile's `VIGILANTE_GPU`, else the title bar's
+    /// choice, else the launcher's environment, else the default one.
+    pub(super) fn card(&self) -> Option<&larp_gpu::adapters::Adapter> {
+        use larp_gpu::adapters::{automatic, select};
+        let profile = self.current().and_then(|s| ["VIGILANTE_GPU", "LARP_GPU"].iter().find_map(|k| s.profile.env.get(*k)).map(|v| v.trim().to_owned())).filter(|v| !v.is_empty());
+        let want = profile.or_else(|| Some(self.gpu_pick.clone()).filter(|v| !v.is_empty())).or_else(|| std::env::var("VIGILANTE_GPU").ok());
+        want.and_then(|w| select(&w, &self.adapters)).or_else(|| automatic(&self.adapters)).and_then(|i| self.adapters.get(i))
+    }
+
+    /// An adapter's name as the list and the title bar write it.
+    pub(super) fn label(&self, i: usize) -> String {
+        let key = larp_gpu::adapters::keys(&self.adapters).get(i).cloned().unwrap_or_default();
+        format!("{key}{}", self.adapters.get(i).map_or("", |a| a.kind.suffix()))
     }
 
     pub(super) fn say(&mut self, text: &str, ok: bool) {

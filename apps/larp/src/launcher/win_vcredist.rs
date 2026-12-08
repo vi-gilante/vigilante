@@ -141,23 +141,15 @@ pub(super) fn offer(hwnd: HWND) {
         ui.runtime_note = (!ok).then(|| text.clone());
         ui.say(&text, ok);
     });
-    message(hwnd, &text, "Visual C++ runtime", if ok { 0x40 } else { 0x30 });
+    // A newer one being there already is news, not a failure.
+    message(hwnd, &text, "Visual C++ runtime", if ok || vcredist::newer_installed(&outcome) { 0x40 } else { 0x30 });
 }
 
-/// The warning across the top of the PLAY page, `y` down from the window's top.
-pub(super) fn warning(g: &mut G, ui: &Ui, w_: &vcredist::Warning, y: i32) {
-    let (x, w) = (28, W - 56);
-    g.round(g.r(x, y, w, WARN_H), 12, Some(theme::SELECTED_BAND), Some(theme::LATER));
-    g.round(g.r(x + 14, y + 14, 6, WARN_H - 28), 3, Some(theme::LATER), None);
-    let bw = if w_.install { 280 } else { 0 };
-    let tw = w - bw - 70;
-    g.line(g.r(x + 34, y + 11, tw, 24), g.f.bold, w_.title, theme::LATER, 0);
-    let (text, colour) = match &ui.runtime_note {
+/// The runtime's warning on the PLAY page.
+pub(super) fn warning(g: &mut G, ui: &Ui, w: &vcredist::Warning, y: i32) {
+    let detail = match &ui.runtime_note {
         Some(t) => (t.as_str(), theme::FIXED),
-        None => (w_.detail.as_str(), theme::TEXT),
+        None => (w.detail.as_str(), theme::TEXT),
     };
-    g.line(g.r(x + 34, y + 39, tw, 22), g.f.small, text, colour, DT_END_ELLIPSIS);
-    if w_.install {
-        g.button(g.r(x + w - bw - 18, y + (WARN_H - 40) / 2, bw, 40), "Download and install\u{2026}", Action::RuntimeFix, true, true);
-    }
+    strip(g, y, w.title, detail, w.install.then_some(("Download and install\u{2026}", Action::RuntimeFix, true)));
 }

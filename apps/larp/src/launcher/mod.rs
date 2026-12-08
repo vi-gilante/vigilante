@@ -19,6 +19,8 @@ mod scroll;
 mod textfield;
 mod vcredist;
 #[cfg(windows)]
+mod driver;
+#[cfg(windows)]
 mod trust;
 pub mod profile;
 pub mod http;

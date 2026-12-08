@@ -84,7 +84,8 @@ function release(outRoot) {
   const env = {
     ...process.env,
     CARGO_TARGET_DIR: targetDir,
-    CARGO_ENCODED_RUSTFLAGS: remap.map(([from, to]) => `--remap-path-prefix=${from}=${to}`).join('\x1f'),
+    // Setting this replaces .cargo/config.toml's rustflags, so the static runtime is named here too.
+    CARGO_ENCODED_RUSTFLAGS: ['-Ctarget-feature=+crt-static', ...remap.map(([from, to]) => `--remap-path-prefix=${from}=${to}`)].join('\x1f'),
     CFLAGS: trim,
     CXXFLAGS: trim,
   };

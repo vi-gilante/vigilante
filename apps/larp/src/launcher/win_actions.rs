@@ -52,12 +52,13 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             }
         }
         Action::GpuChip => {
-            let Some((rect, gpus, pick)) = with_ui(|ui| (rect_of(ui, Action::GpuChip), ui.gpus.clone(), ui.gpu_pick.clone())) else { return };
+            let Some((rect, gpus, labels, pick)) = with_ui(|ui| (rect_of(ui, Action::GpuChip), ui.gpus.clone(), (0..ui.gpus.len()).map(|i| ui.label(i)).collect::<Vec<_>>(), ui.gpu_pick.clone())) else { return };
             let mut items = vec!["Automatic (Windows chooses)".to_owned()];
-            items.extend(gpus.iter().cloned());
+            items.extend(labels);
             let checked = if pick.is_empty() { 0 } else { gpus.iter().position(|g| *g == pick).map_or(0, |i| i + 1) };
             let Some(n) = popup(hwnd, rect, &items, Some(checked)) else { return };
-            let chosen = if n == 0 { String::new() } else { items[n].clone() };
+            // The saved name, without what the list says about the adapter.
+            let chosen = if n == 0 { String::new() } else { gpus[n - 1].clone() };
             match super::super::set_gpu_choice(&chosen) {
                 Ok(()) => with_ui(|ui| {
                     ui.gpu_pick = chosen.clone();
@@ -169,6 +170,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::PathBrowse(_) | Action::PathDefault(_) | Action::CreateAll | Action::Install(_) | Action::InstallAll => super::wsetup::click(hwnd, a),
         Action::HeapSet => set_chosen(hwnd),
         Action::HeapFix => set_recommended(hwnd),
+        Action::DriverPage => open_driver_page(hwnd),
         Action::RuntimeFix => super::wruntime::offer(hwnd),
         Action::HeapRefresh => refresh(hwnd),
         // The mouse's own messages move the bar (win_proc).

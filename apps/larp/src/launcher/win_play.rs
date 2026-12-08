@@ -33,7 +33,11 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
         super::wruntime::warning(g, ui, &w, 70);
         drop += WARN_H + 10;
     }
-    if super::heap::show_warning(ui.heap, &ui.gpu_pick) {
+    if let Some(w) = super::super::driver::warning(ui.card()) {
+        strip(g, 70 + drop, &w.title, (w.detail, theme::TEXT), Some(("Open NVIDIA's driver page", Action::DriverPage, true)));
+        drop += WARN_H + 10;
+    }
+    if super::heap::show_warning(ui.heap, ui.card()) {
         warning(g, ui, 70 + drop);
         drop += WARN_H + 10;
     }

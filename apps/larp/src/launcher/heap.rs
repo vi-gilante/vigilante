@@ -2,6 +2,8 @@
 //! warns about it, which size it offers, the arguments of the elevated run
 //! and what to say afterwards. Pure, so it is tested without a window.
 
+use larp_gpu::adapters::{Adapter, NVIDIA};
+
 /// The driver's own heap size when nothing is set, MiB.
 pub const DRIVER_DEFAULT_MB: u32 = 512;
 /// The sizes offered, MiB: the ones `nv-profile --mb` takes.
@@ -60,9 +62,9 @@ impl Heap {
 }
 
 /// The PLAY page's warning: the heap is at the default, and the game is not
-/// told to run on a card of another make (`pick` empty: Windows picks).
-pub fn show_warning(heap: Heap, pick: &str) -> bool {
-    heap.warn() && (pick.is_empty() || looks_nvidia(pick))
+/// run is not on a card of another make (`card` the one it will use, when known).
+pub fn show_warning(heap: Heap, card: Option<&Adapter>) -> bool {
+    heap.warn() && card.is_none_or(|c| c.vendor == NVIDIA)
 }
 
 /// Whether an adapter name is an NVIDIA one.
@@ -71,13 +73,13 @@ pub fn looks_nvidia(gpu: &str) -> bool {
     !g.contains("radeon") && ["nvidia", "geforce", "rtx", "gtx", "quadro"].iter().any(|k| g.contains(k))
 }
 
-/// The memory (MiB) of the NVIDIA card the game would use: the one picked,
-/// else the largest. `None` when it is not known.
-pub fn card_mib(adapters: &[(String, Option<u64>)], pick: &str) -> Option<u64> {
-    if let Some((_, mib)) = adapters.iter().find(|(n, _)| !pick.is_empty() && n == pick && looks_nvidia(n)) {
-        return *mib;
+/// The memory (MiB) of the NVIDIA card the game would use: that one, else
+/// the largest NVIDIA card. `None` when it is not known.
+pub fn card_mib(adapters: &[Adapter], card: Option<&Adapter>) -> Option<u64> {
+    match card.filter(|c| c.vendor == NVIDIA) {
+        Some(c) => c.memory_mib,
+        None => adapters.iter().filter(|a| a.vendor == NVIDIA).filter_map(|a| a.memory_mib).max(),
     }
-    adapters.iter().filter(|(n, _)| looks_nvidia(n)).filter_map(|(_, m)| *m).max()
 }
 
 /// 1024 MiB for a card of 8 GB or less, else 2048 (also when not known).
@@ -155,14 +157,18 @@ mod tests {
         assert_eq!(Heap::from_query(Some(Some(2048))), Heap::Set(2048));
     }
 
+    fn card(name: &str, vendor: u32, mib: u64) -> Adapter {
+        Adapter { memory_mib: Some(mib), ..Adapter::new(name, vendor, larp_gpu::adapters::Kind::Hardware) }
+    }
+
     #[test]
     fn warns_only_at_the_default_on_nvidia() {
-        assert!(show_warning(Heap::Default, ""));
-        assert!(show_warning(Heap::Default, "NVIDIA GeForce RTX 4070"));
-        assert!(!show_warning(Heap::Default, "AMD Radeon RX 7800 XT"));
-        assert!(!show_warning(Heap::Default, "Intel(R) Arc(TM) A770"));
+        assert!(show_warning(Heap::Default, None));
+        assert!(show_warning(Heap::Default, Some(&card("NVIDIA GeForce RTX 4070", NVIDIA, 12010))));
+        assert!(!show_warning(Heap::Default, Some(&card("AMD Radeon RX 7800 XT", 0x1002, 16368))));
+        assert!(!show_warning(Heap::Default, Some(&card("Intel(R) Arc(TM) A770", 0x8086, 16256))));
         for h in [Heap::Unknown, Heap::NotNvidia, Heap::Unreadable, Heap::Set(1024), Heap::Set(2048)] {
-            assert!(!show_warning(h, ""), "{h:?}");
+            assert!(!show_warning(h, None), "{h:?}");
         }
         assert!(!Heap::NotNvidia.is_nvidia() && !Heap::Unreadable.is_nvidia() && Heap::Default.is_nvidia());
         assert_eq!(Heap::Default.text(), "512 MiB (default)");
@@ -182,14 +188,11 @@ mod tests {
 
     #[test]
     fn the_card_asked_about_is_the_nvidia_one() {
-        let a = vec![
-            ("AMD Radeon(TM) Graphics".to_owned(), Some(512)),
-            ("NVIDIA GeForce RTX 4060".to_owned(), Some(8188)),
-            ("NVIDIA GeForce RTX 4090".to_owned(), Some(24564)),
-        ];
-        assert_eq!(card_mib(&a, ""), Some(24564));
-        assert_eq!(card_mib(&a, "NVIDIA GeForce RTX 4060"), Some(8188));
-        assert_eq!(card_mib(&a[..1], ""), None);
+        let a = [card("AMD Radeon(TM) Graphics", 0x1002, 512), card("NVIDIA GeForce RTX 4060", NVIDIA, 8188), card("NVIDIA GeForce RTX 4090", NVIDIA, 24564)];
+        assert_eq!(card_mib(&a, None), Some(24564));
+        assert_eq!(card_mib(&a, Some(&a[1])), Some(8188));
+        assert_eq!(card_mib(&a, Some(&a[0])), Some(24564));
+        assert_eq!(card_mib(&a[..1], None), None);
         assert!(looks_nvidia("NVIDIA GeForce RTX 4070"));
         assert!(!looks_nvidia("AMD Radeon RX 7800"));
     }

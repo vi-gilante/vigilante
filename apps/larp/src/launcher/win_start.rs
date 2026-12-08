@@ -77,6 +77,23 @@ pub(super) fn adapter_list() -> Vec<(String, Option<u64>)> {
     found
 }
 
+/// DXGI's adapters; where it gives none, the driver registry's, with nothing said about them.
+pub(super) fn adapters() -> Vec<larp_gpu::adapters::Adapter> {
+    use larp_gpu::adapters::{Adapter, Kind, NVIDIA};
+    let found = larp_gpu::adapters::list();
+    if !found.is_empty() {
+        return found;
+    }
+    adapter_list()
+        .into_iter()
+        .enumerate()
+        .map(|(n, (name, memory_mib))| {
+            let vendor = if heap::looks_nvidia(&name) { NVIDIA } else { 0 };
+            Adapter { memory_mib, preference: n, ..Adapter::new(&name, vendor, Kind::Unknown("read from the registry")) }
+        })
+        .collect()
+}
+
 /// What the cache folder holds, looked at to a small depth and count.
 fn cache_status() -> String {
     let Ok(cfg) = larp_core::Config::load() else { return "Unknown \u{b7} no cache folder".to_owned() };
@@ -255,21 +272,21 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
         let last = Last::load(&store.dir);
         let groups = layout::groups();
         let mut ui = blank_ui(scale, fonts, brush_bg, store, groups);
-        ui.adapters = adapter_list();
+        ui.adapters = adapters();
         ui.gpu = gpu_name();
-        ui.gpus = ui.adapters.iter().map(|a| a.0.clone()).collect();
+        ui.gpus = larp_gpu::adapters::keys(&ui.adapters);
         ui.gpu_pick = super::super::gpu_choice();
-        super::super::setup::set_card(&super::super::setup::game_card(&ui.gpu_pick, &ui.gpus, &ui.gpu));
+        let card = ui.card().map(|c| c.name.clone()).unwrap_or_default();
+        super::super::setup::set_card(&super::super::setup::game_card(&card, &ui.gpus, &ui.gpu));
         ui.cache = cache_status();
         ui.skip = super::super::skipped();
         ui.paths = super::super::paths();
         ui.keep = super::super::keep_open();
         ui.lib = super::super::saves::library(&ui.paths.home.join("saves-library"));
         // Any NVIDIA adapter, not only the first listed (a processor's own graphics may come before it).
-        if !ui.gpus.iter().any(|g| heap::looks_nvidia(g)) {
+        if !ui.adapters.iter().any(|a| a.vendor == larp_gpu::adapters::NVIDIA) {
             ui.heap = Heap::NotNvidia;
         }
-        ui.heap_choice = heap::choice_of(recommended_for(&ui));
         ui.runtime = super::wruntime::read_now();
         let read_heap = ui.heap == Heap::Unknown;
         let from_game = super::super::game_dir().and_then(|d| super::super::title_in(&d)).map(|p| p.to_string_lossy().into_owned());
@@ -287,6 +304,7 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             first_profile(&mut ui);
         }
         ui.sel = ui.profiles.iter().position(|s| s.profile.name == last.profile).or((!ui.profiles.is_empty()).then_some(0));
+        ui.heap_choice = heap::choice_of(recommended_for(&ui));
         // Logs of the old `larp-` naming lying in the home or beside the program move into `logs` as
         // `vigilante-*` (a move: nothing is copied, deleted or overwritten).
         {

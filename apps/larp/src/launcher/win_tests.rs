@@ -6,12 +6,18 @@ use super::*;
 
 const SCALES: [f32; 6] = [0.7, 1.0, 1.25, 1.5, 1.75, 2.0];
 
+/// An RTX 4070 on driver 32.0.16.`build` (2147 is 621.47).
+fn nvidia(build: u64) -> larp_gpu::adapters::Adapter {
+    use larp_gpu::adapters::{Adapter, Kind, NVIDIA};
+    Adapter { memory_mib: Some(12010), driver: Some((32u64 << 48) | (16 << 16) | build), ..Adapter::new("NVIDIA GeForce RTX 4070", NVIDIA, Kind::Hardware) }
+}
+
 fn test_ui(scale: f32) -> Ui {
     let dir = std::env::temp_dir().join(format!("vig-window-test-{}", std::process::id()));
     let mut ui = startup::blank_ui(scale, startup::fonts_at(scale), null_mut(), ProfileStore::new(dir), layout::groups());
     ui.gpu = "NVIDIA GeForce RTX 4070".to_owned();
     ui.gpus = vec![ui.gpu.clone()];
-    ui.adapters = vec![(ui.gpu.clone(), Some(12282))];
+    ui.adapters = vec![nvidia(2147)];
     ui.cache = "Warm \u{b7} 120 files, 1.2 GB".to_owned();
     ui.heap = Heap::Set(2048);
     ui
@@ -115,7 +121,10 @@ fn no_warning_for_another_make_or_an_unread_heap() {
     for (heap, pick) in [(Heap::NotNvidia, ""), (Heap::Unreadable, ""), (Heap::Unknown, ""), (Heap::Set(1024), ""), (Heap::Default, "AMD Radeon RX 7800 XT")] {
         let mut ui = test_ui(1.0);
         ui.heap = heap;
-        ui.gpu_pick = pick.to_owned();
+        if !pick.is_empty() {
+            ui.adapters.push(larp_gpu::adapters::Adapter::new(pick, 0x1002, larp_gpu::adapters::Kind::Hardware));
+            ui.gpu_pick = pick.to_owned();
+        }
         shoot(&mut ui, "unused");
         assert!(rect_for(&ui, Action::HeapFix).is_none(), "{heap:?} {pick}");
     }
@@ -124,7 +133,7 @@ fn no_warning_for_another_make_or_an_unread_heap() {
 /// The three runtime files, all of one version, in System32.
 fn runtime(version: [u16; 4]) -> Vec<super::super::vcredist::Found> {
     use super::super::vcredist::{FILES, Found};
-    FILES.iter().map(|&name| Found { name, beside: false, path: Some(name.into()), version: Some(version), system: Some(version) }).collect()
+    FILES.iter().map(|&name| Found { name, system: Some(Some(version)), beside: None }).collect()
 }
 
 #[test]
@@ -155,11 +164,56 @@ fn the_runtime_warning_stacks_over_the_heap_one() {
         assert!(rect_for(&ui, Action::RuntimeFix).is_some() && rect_for(&ui, Action::ProfileChip).is_some());
         ui.runtime_note = None;
         ui.runtime = runtime([14, 44, 35211, 0]);
-        ui.runtime[0].beside = true;
-        ui.runtime[0].version = Some([14, 29, 30133, 0]);
+        ui.runtime[0].beside = Some(Some([14, 29, 30133, 0]));
         shoot(&mut ui, &format!("play-runtime-{pct}-beside"));
         assert!(rect_for(&ui, Action::RuntimeFix).is_none());
     }
+}
+
+#[test]
+fn three_warnings_fit_the_play_page() {
+    for scale in SCALES {
+        let pct = (scale * 100.0) as i32;
+        let mut ui = test_ui(scale);
+        shoot(&mut ui, "unused");
+        assert!(rect_for(&ui, Action::DriverPage).is_none(), "{scale}: 621.47 is not warned about");
+        ui.adapters = vec![nvidia(1692)];
+        ui.runtime = runtime([14, 29, 30133, 0]);
+        ui.heap = Heap::Default;
+        fill_log(&mut ui, 400);
+        shoot(&mut ui, &format!("play-three-{pct}"));
+        let [a, b, c] = [Action::RuntimeFix, Action::DriverPage, Action::HeapFix].map(|a| rect_for(&ui, a).unwrap());
+        assert!(a.bottom < b.top && b.bottom < c.top, "{scale}");
+        let track = ui.bar.unwrap().track;
+        assert!(c.bottom < track.top && track.bottom < rect_for(&ui, Action::ProfileCell).unwrap().top);
+        assert!(!overlap(c, rect_for(&ui, Action::LogHide).unwrap()));
+        assert!(ui.log.rows() >= 9, "{scale}: {} rows", ui.log.rows());
+        // With the banner: its profile chip and "Show log" stay apart and on it.
+        ui.show_log = false;
+        shoot(&mut ui, &format!("play-three-{pct}-banner"));
+        let (chip, show) = (rect_for(&ui, Action::ProfileChip).unwrap(), rect_for(&ui, Action::LogShow).unwrap());
+        assert!(show.top > c.bottom && chip.top > show.bottom && chip.bottom < rect_for(&ui, Action::ProfileCell).unwrap().top, "{scale}");
+        // A card of another make: neither the driver's nor the heap's.
+        ui.adapters[0].vendor = 0x1002;
+        shoot(&mut ui, "unused");
+        assert!(rect_for(&ui, Action::DriverPage).is_none() && rect_for(&ui, Action::HeapFix).is_none());
+    }
+}
+
+#[test]
+fn a_virtual_adapter_is_marked_and_not_the_default() {
+    use larp_gpu::adapters::Kind;
+    let mut ui = test_ui(1.0);
+    let virtual_one = larp_gpu::adapters::Adapter { kind: Kind::Virtual("test"), ..nvidia(1692) };
+    ui.adapters = vec![virtual_one, larp_gpu::adapters::Adapter { preference: 1, ..nvidia(2147) }];
+    ui.gpus = larp_gpu::adapters::keys(&ui.adapters);
+    assert_eq!([ui.label(0), ui.label(1)], ["NVIDIA GeForce RTX 4070 [2] (virtual)", "NVIDIA GeForce RTX 4070 (hardware)"]);
+    // Automatic is the hardware one, and the warnings are about it.
+    shoot(&mut ui, "play-virtual");
+    assert!(rect_for(&ui, Action::DriverPage).is_none());
+    ui.gpu_pick = ui.gpus[0].clone();
+    shoot(&mut ui, "play-virtual-picked");
+    assert!(rect_for(&ui, Action::DriverPage).is_some(), "the chosen one's driver");
 }
 
 /// Reads this PC's own files; changes nothing.
@@ -170,7 +224,7 @@ fn file_versions_are_read() {
     let v = wruntime::file_version(std::path::Path::new("C:\\Windows\\System32\\kernel32.dll")).unwrap();
     assert!(v[0] >= 6, "{v:?}");
     // The runtime of the PC that builds this is there, and is a 14.
-    assert!(found[0].version.is_some_and(|v| v[0] == 14), "{found:?}");
+    assert!(found[0].system.flatten().is_some_and(|v| v[0] == 14), "{found:?}");
     assert_eq!(wruntime::file_version(std::path::Path::new("C:\\no-such-file.dll")), None);
     println!("{found:#?}");
 }
@@ -525,7 +579,7 @@ fn the_log_follows_the_two_files() {
 fn this_pc_adapters() {
     let adapters = startup::adapter_list();
     println!("{adapters:?}");
-    println!("offered: {} MiB", super::heap::recommended(super::heap::card_mib(&adapters, "")));
+    println!("offered: {} MiB", super::heap::recommended(super::heap::card_mib(&startup::adapters(), None)));
 }
 
 /// Writes a picture as `name`.bmp where `VIGILANTE_TEST_SHOTS` says; rows top first.

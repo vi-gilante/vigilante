@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, GetLastError, WAIT_OBJECT_0};
 use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
-use windows_sys::Win32::UI::Shell::{SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
+use windows_sys::Win32::UI::Shell::{SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW, ShellExecuteW};
 
 use super::heap::{self, Heap, Outcome};
 use super::*;
@@ -142,7 +142,7 @@ pub(super) fn set_recommended(hwnd: HWND) {
 }
 
 pub(super) fn recommended_for(ui: &Ui) -> u32 {
-    heap::recommended(heap::card_mib(&ui.adapters, &ui.gpu_pick))
+    heap::recommended(heap::card_mib(&ui.adapters, ui.card()))
 }
 
 pub(super) fn refresh(hwnd: HWND) {
@@ -161,22 +161,44 @@ pub(super) fn refresh(hwnd: HWND) {
     }
 }
 
-/// The warning across the top of the PLAY page, `y` down from the window's top.
-pub(super) fn warning(g: &mut G, ui: &Ui, y: i32) {
+/// A warning across the top of the PLAY page, `y` down from the window's top: a title, a line
+/// under it, and a button (its words, what it does, whether it can be pressed).
+pub(super) fn strip(g: &mut G, y: i32, title: &str, detail: (&str, Rgb), button: Option<(&str, Action, bool)>) {
     let (x, w) = (28, W - 56);
     g.round(g.r(x, y, w, WARN_H), 12, Some(theme::SELECTED_BAND), Some(theme::LATER));
     g.round(g.r(x + 14, y + 14, 6, WARN_H - 28), 3, Some(theme::LATER), None);
-    let bw = 280;
+    let bw = if button.is_some() { 280 } else { 0 };
     let tw = w - bw - 70;
-    g.line(g.r(x + 34, y + 11, tw, 24), g.f.bold, "NVIDIA shader heap is at the 512 MiB default", theme::LATER, 0);
-    let (text, colour) = match &ui.heap_note {
+    g.line(g.r(x + 34, y + 11, tw, 24), g.f.bold, title, theme::LATER, DT_END_ELLIPSIS);
+    g.line(g.r(x + 34, y + 39, tw, 22), g.f.small, detail.0, detail.1, DT_END_ELLIPSIS);
+    if let Some((words, action, on)) = button {
+        g.button(g.r(x + w - bw - 18, y + (WARN_H - 40) / 2, bw, 40), words, action, true, on);
+    }
+}
+
+/// The shader heap's warning.
+pub(super) fn warning(g: &mut G, ui: &Ui, y: i32) {
+    let detail = match &ui.heap_note {
         Some(t) => (t.as_str(), theme::FIXED),
         None => ("The game can crash with a lost device (0x887A0005). A driver update puts the heap back to 512 MiB.", theme::TEXT),
     };
-    g.line(g.r(x + 34, y + 39, tw, 22), g.f.small, text, colour, 0);
     let busy = ui.heap_waiting.is_some();
     let label = if busy { "Waiting for Windows\u{2026}".to_owned() } else { heap::button(recommended_for(ui)) };
-    g.button(g.r(x + w - bw - 18, y + (WARN_H - 40) / 2, bw, 40), &label, Action::HeapFix, true, !busy);
+    strip(g, y, "NVIDIA shader heap is at the 512 MiB default", detail, Some((&label, Action::HeapFix, !busy)));
+}
+
+/// The driver warning's button. Opens the page; nothing is downloaded or installed.
+pub(super) fn open_driver_page(hwnd: HWND) {
+    let (verb, page) = (wide("open"), wide(super::super::driver::PAGE));
+    // SAFETY: zero-ended strings that live through the call.
+    let done = unsafe { ShellExecuteW(hwnd, verb.as_ptr(), page.as_ptr(), null(), null(), SW_SHOWNORMAL) };
+    with_ui(|ui| {
+        if done as usize > 32 {
+            ui.say("NVIDIA's driver page is opening in your browser.", true);
+        } else {
+            ui.say(&format!("The browser did not open. The page is {}", super::super::driver::PAGE), false);
+        }
+    });
 }
 
 /// The settings row: value, the size choice, the button, Refresh.

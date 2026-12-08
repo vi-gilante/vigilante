@@ -18,6 +18,8 @@ larp-core.workspace = true
 larp-pe.workspace = true
 larp-loader.workspace = true
 larp-hle.workspace = true
+# The graphics adapters, listed the way the run lists them (`larp_gpu::adapters`).
+larp-gpu.workspace = true
 larp-shader = { workspace = true, features = ["host"] }
 larp-pipeline.workspace = true
 larp-game.workspace = true

@@ -66,11 +66,21 @@ Use this guide to diagnose any startup error, exit code, or mid-game crash in se
 - **Fix:** Run `configure.cmd` first, check `Larp\options.ini`, and run `series-s.cmd` from an open Command Prompt window to read any error message printed.
 
 ### F. Crash at start in `MSVCP140.dll`, or "`VCRUNTIME140.dll` was not found" (Visual C++ runtime)
-- **Symptom 1:** the game stops while starting, every time, with `0xc0000005` reading address `0x0` inside `MSVCP140.dll` (seen at `MSVCP140.dll+0x12f70`, under the texture allocator, on VIgilante 2.2.1).
-- **Cause (very likely, from the crash's stack; the PC's runtime version was not confirmed):** a Visual C++ x64 runtime older than **14.40**. Code built with a newer compiler locks a `std::mutex` that the old `msvcp140.dll` does not understand.
-- **Symptom 2:** Windows says `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll` or `MSVCP140.dll` was not found, and nothing opens. The runtime is not installed. VIgilante cannot warn about this one: Windows stops it before it starts.
-- **Fix:** the launcher's PLAY page warns about an old or missing file, names it with its version, and offers **Download and install** (Microsoft's installer, its signature checked, Windows asks for administrator rights). By hand, or for symptom 2: run <https://aka.ms/vs/17/release/vc_redist.x64.exe>, then restart Windows if it asks.
-- **A copy beside the program:** Windows uses a `msvcp140.dll`, `vcruntime140.dll` or `vcruntime140_1.dll` lying in the same folder as `vigilante.exe` before the installed one, so installing does not help while an old one is there. Move it to another folder; the launcher names it and leaves it alone.
+- **Symptom:** the game stops while starting, every time, with `0xc0000005` reading address `0x0` inside `MSVCP140.dll` (seen at `MSVCP140.dll+0x12f70`, under the texture allocator, on VIgilante 2.2.1).
+- **Cause: not confirmed.** The crash's stack fits an `msvcp140.dll` older than **14.40** being used by code built with a newer compiler. On the one PC it was seen on, Microsoft's 14.44 installer then reported a newer version already installed, so the file actually loaded may have been another (a stale copy, a damaged System32 file), or the cause may be something else.
+- **In newer builds:** `vigilante.exe` carries its own C++ runtime, so its own code no longer depends on those files, and it starts even when they are missing. The game itself and the upscalers still use the ones in System32.
+- **The PLAY page warns** when `msvcp140.dll`, `vcruntime140.dll` or `vcruntime140_1.dll` in System32 is missing or older than 14.40, names it with its version, and offers **Download and install** (Microsoft's installer from <https://aka.ms/vc14/vc_redist.x64.exe>, its signature checked; Windows asks for administrator rights).
+- **"A newer version is already installed" (`0x80070666`):** repair it instead: Windows Settings, Apps, Installed apps, *Microsoft Visual C++ v14 Redistributable (x64)*, Modify, Repair.
+- **A copy beside the program:** an old `msvcp140.dll`, `vcruntime140.dll` or `vcruntime140_1.dll` in the same folder as `vigilante.exe` is named by the launcher and left alone. Move it to another folder.
+- **Check a file's version** in PowerShell: `(Get-Item C:\Windows\System32\msvcp140.dll).VersionInfo.FileVersion`
+
+### G. NVIDIA driver older than 621
+- The PLAY page recommends 621 or newer for better compatibility, and opens NVIDIA's driver page; it never holds LAUNCH back. Series **616 to 620** has a known shader compiler problem (out of memory), which VIgilante already works around (`VIGILANTE_NVIDIA_SHADOW_REPLACE=1` or `0` overrides).
+- A driver update resets the shader heap setting; the launcher's heap warning offers to set it again.
+
+### H. The same card listed several times, some "(virtual)"
+- Virtual display software adds adapters that carry the real card's name. The list marks each one `(hardware)` or `(virtual)` as Windows describes it (no mark when Windows does not say), numbers repeated names (`[2]`), and **Automatic** passes over a virtual one when there is a hardware one.
+- The game's log has one `host device: adapter found` line per adapter with its kind, the reason and its PCI address (the same address is the same physical card).
 
 ---
 

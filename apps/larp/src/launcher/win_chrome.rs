@@ -72,8 +72,11 @@ fn top_bar(g: &mut G, ui: &Ui) {
         x += width + gap;
     }
     // The GPU chip, then minimise and close.
-    let shown = if ui.gpu_pick.is_empty() { ui.gpu.clone() } else { ui.gpu_pick.clone() };
-    let cw = (g.width(g.f.small, &shown) + 60).min(290);
+    let shown = match ui.card().and_then(|c| ui.adapters.iter().position(|a| std::ptr::eq(a, c))) {
+        Some(i) => ui.label(i),
+        None => ui.gpu.clone(),
+    };
+    let cw = (g.width(g.f.small, &shown) + 60).min(340);
     let chip = g.r(W - 100 - cw - 12, 14, cw, 30);
     g.round(chip, 15, Some(theme::BACKGROUND), Some(theme::BORDER));
     let dot = RECT { left: chip.left + g.s(12), top: chip.top + g.s(11), right: chip.left + g.s(20), bottom: chip.top + g.s(19) };

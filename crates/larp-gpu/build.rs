@@ -11,8 +11,8 @@ fn main() {
         .std("c++17")
         .include("d3d12ma")
         // MSVC 14.40 made std::mutex's constructor constexpr: a program built so, run with an
-        // older msvcp140.dll, reads a null pointer at the first lock (a crash at start in
-        // MSVCP140.dll under D3D12MA). This keeps the constructor that every runtime knows.
+        // older msvcp140.dll, can read a null pointer at the first lock. The runtime is linked
+        // in (.cargo/config.toml); this covers a build made without that.
         .define("_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR", None)
         .file("d3d12ma/D3D12MemAlloc.cpp")
         .file("d3d12ma/shim.cpp")

@@ -1,22 +1,23 @@
-//! The Microsoft Visual C++ x64 runtime the game's process will load: which
-//! file of each, how new, what to say about it, and what became of an install.
-//! No window code, so it is tested.
+//! The Microsoft Visual C++ x64 runtime the game uses: which files, how new,
+//! what to say about them, and what became of an install. No window code, so
+//! it is tested.
 //!
-//! The process is this program. Windows takes a runtime file from the
-//! program's own folder first and from System32 otherwise, and the title's
-//! and the upscalers' imports then get the same loaded module.
+//! The program has its own C++ runtime linked in. The title's imports are
+//! bound to System32's files, and the upscalers then get those same loaded
+//! modules, so System32 is what counts. An old copy beside the program is
+//! named too: anything loaded before the title would take it.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-/// The files of the redistributable the program, the title and the upscalers import.
+/// The files of the redistributable the title and the upscalers import.
 pub const FILES: [&str; 3] = ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"];
 
 /// The oldest runtime that is not warned about: 14.40 changed `std::mutex`, and code built
 /// since then can crash with an older `msvcp140.dll`.
 pub const LEAST: (u16, u16) = (14, 40);
 
-/// Microsoft's own address for the newest x64 redistributable.
-pub const URL: &str = "https://aka.ms/vs/17/release/vc_redist.x64.exe";
+/// Microsoft's own address for the current v14 x64 redistributable.
+pub const URL: &str = "https://aka.ms/vc14/vc_redist.x64.exe";
 /// About its size, for the question.
 pub const MB: u32 = 25;
 /// How it is run: its progress shown, no questions, no restart of its own.
@@ -24,54 +25,37 @@ pub const ARGS: &str = "/install /passive /norestart";
 
 pub type Version = [u16; 4];
 
-/// One file as the process would get it.
+/// One of the files, where it may be. In each place: `None` there is no file, `Some(None)`
+/// there is one whose version cannot be read.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     pub name: &'static str,
-    /// True when it is the copy in the program's folder.
-    pub beside: bool,
-    /// Where it is; `None` when it is nowhere.
-    pub path: Option<PathBuf>,
-    /// `None` when there is no file, or its version cannot be read.
-    pub version: Option<Version>,
-    /// System32's copy, which a copy beside the program hides: `None` when there is none.
-    pub system: Option<Version>,
+    pub system: Option<Option<Version>>,
+    /// A copy in the program's folder.
+    pub beside: Option<Option<Version>>,
 }
 
-fn old(v: Version) -> bool {
-    (v[0], v[1]) < LEAST
+fn old(v: Option<Version>) -> bool {
+    v.is_some_and(|v| (v[0], v[1]) < LEAST)
 }
 
 impl Found {
-    pub fn missing(&self) -> bool {
-        self.path.is_none()
+    /// System32's file is missing or older than [`LEAST`]: installing helps. A version that
+    /// cannot be read is not warned about.
+    pub fn system_bad(&self) -> bool {
+        self.system.is_none_or(old)
     }
 
-    /// Missing, or older than [`LEAST`]. A version that cannot be read is not warned about.
-    pub fn bad(&self) -> bool {
-        self.missing() || self.version.is_some_and(old)
-    }
-
-    /// Would installing the redistributable help this file?
-    fn installable(&self) -> bool {
-        // A copy beside the program stays in the way, unless System32 is no better without it.
-        self.bad() && (!self.beside || self.system.is_none_or(old))
+    /// The copy beside the program is old.
+    pub fn stale_copy(&self) -> bool {
+        self.beside.is_some_and(old)
     }
 }
 
-/// What the process would load, from the program's folder and System32.
+/// The files as they are in the program's folder and in System32.
 pub fn find(app: &Path, system: &Path, version: impl Fn(&Path) -> Option<Version>) -> Vec<Found> {
-    FILES
-        .iter()
-        .map(|&name| {
-            let (own, sys) = (app.join(name), system.join(name));
-            let in_system = sys.is_file().then(|| version(&sys)).flatten();
-            let beside = own.is_file();
-            let path = if beside { Some(own) } else { sys.is_file().then_some(sys) };
-            let version = path.as_deref().and_then(&version);
-            Found { name, beside, path, version, system: in_system }
-        })
-        .collect()
+    let at = |p: std::path::PathBuf| p.is_file().then(|| version(&p));
+    FILES.iter().map(|&name| Found { name, system: at(system.join(name)), beside: at(app.join(name)) }).collect()
 }
 
 /// `14.29.30133`
@@ -79,25 +63,22 @@ pub fn shown(v: Version) -> String {
     format!("{}.{}.{}", v[0], v[1], v[2])
 }
 
-/// What is wrong with a file that is [`Found::bad`].
-fn state(f: &Found) -> String {
-    match f.version {
-        Some(v) if !f.missing() => format!("{} {}", shown(v), if f.beside { "beside the program" } else { "in System32" }),
-        _ => "missing".to_owned(),
-    }
-}
-
-/// The bad files, those in the same state named together.
-fn files_text(bad: &[&Found]) -> String {
+/// Files in the same state named together: `a, b: 14.29.30133; c: missing`.
+fn grouped(files: impl Iterator<Item = (&'static str, String)>) -> String {
     let mut groups: Vec<(String, Vec<&str>)> = Vec::new();
-    for f in bad {
-        let s = state(f);
-        match groups.iter_mut().find(|g| g.0 == s) {
-            Some(g) => g.1.push(f.name),
-            None => groups.push((s, vec![f.name])),
+    for (name, state) in files {
+        match groups.iter_mut().find(|g| g.0 == state) {
+            Some(g) => g.1.push(name),
+            None => groups.push((state, vec![name])),
         }
     }
     groups.iter().map(|(s, names)| format!("{}: {s}", names.join(", "))).collect::<Vec<_>>().join("; ")
+}
+
+/// The old copies beside the program, named; `None` when there are none.
+fn stale(found: &[Found]) -> Option<String> {
+    let copies = found.iter().filter(|f| f.stale_copy()).map(|f| (f.name, f.beside.flatten().map_or_else(String::new, shown)));
+    Some(grouped(copies)).filter(|t| !t.is_empty())
 }
 
 /// What the PLAY page says; `None` when nothing is wrong.
@@ -110,21 +91,25 @@ pub struct Warning {
 }
 
 pub fn warning(found: &[Found]) -> Option<Warning> {
-    let bad: Vec<&Found> = found.iter().filter(|f| f.bad()).collect();
-    if bad.is_empty() {
+    let system: Vec<&Found> = found.iter().filter(|f| f.system_bad()).collect();
+    let copies = stale(found);
+    if system.is_empty() && copies.is_none() {
         return None;
     }
-    let title = if bad.iter().any(|f| f.missing()) { "Microsoft Visual C++ runtime is missing" } else { "Microsoft Visual C++ runtime is too old" };
-    let files = files_text(&bad);
-    let install = bad.iter().any(|f| f.installable());
-    let stale = bad.iter().any(|f| f.beside);
-    let detail = if stale {
+    let title = if system.iter().any(|f| f.system.is_none()) { "Microsoft Visual C++ runtime is missing" } else { "Microsoft Visual C++ runtime is too old" };
+    let mut detail = String::new();
+    if !system.is_empty() {
+        let files = grouped(system.iter().map(|f| (f.name, f.system.flatten().map_or_else(|| "missing".to_owned(), |v| format!("{} in System32", shown(v))))));
+        detail = format!("{files}. {}.{} or newer is needed.", LEAST.0, LEAST.1);
+    }
+    if let Some(c) = copies {
         // Named, never deleted: it is the person's file.
-        format!("{files}. Move that copy elsewhere: Windows uses it before its own.")
-    } else {
-        format!("{files}. Needs {}.{} or newer; the game can crash at start.", LEAST.0, LEAST.1)
-    };
-    Some(Warning { title, detail, install })
+        if !detail.is_empty() {
+            detail.push(' ');
+        }
+        detail.push_str(&format!("Old copy beside the program ({c}): move it elsewhere."));
+    }
+    Some(Warning { title, detail, install: !system.is_empty() })
 }
 
 /// What became of the download and the run.
@@ -144,10 +129,26 @@ pub enum Outcome {
     StillRunning,
 }
 
+/// The installer's code for "a newer version is already installed": the plain number, or the
+/// same as Windows writes it (`0x80070666`).
+pub fn newer_installed(outcome: &Outcome) -> bool {
+    matches!(outcome, Outcome::Ended(1638 | -2_147_023_258))
+}
+
 /// What to tell, given what the files are now; true when all is well.
 pub fn result(outcome: &Outcome, after: &[Found]) -> (String, bool) {
     let fine = warning(after).is_none();
-    let newest = after.iter().find(|f| f.name == FILES[0]).and_then(|f| f.version).map_or_else(String::new, |v| format!(" {}", shown(v)));
+    let newest = after.iter().find(|f| f.name == FILES[0]).and_then(|f| f.system.flatten()).map_or_else(String::new, |v| format!(" {}", shown(v)));
+    if newer_installed(outcome) {
+        if fine {
+            return (format!("A newer Visual C++ runtime{newest} is already installed, and its files are in place."), true);
+        }
+        let mut text = "A newer Visual C++ runtime is already installed, so nothing was changed. Repair it: Windows Settings, Apps, Installed apps, Microsoft Visual C++ v14 Redistributable (x64), Modify, Repair.".to_owned();
+        if let Some(c) = stale(after) {
+            text.push_str(&format!("\n\nOld copy beside the program ({c}): move it elsewhere."));
+        }
+        return (text, false);
+    }
     match outcome {
         Outcome::NoDownload(why) => (format!("The runtime was not downloaded: {why}. Nothing was changed."), false),
         Outcome::NotTrusted => ("The downloaded file is not signed by Microsoft, so it was not run. Nothing was changed.".to_owned(), false),
@@ -156,9 +157,8 @@ pub fn result(outcome: &Outcome, after: &[Found]) -> (String, bool) {
         // 3010 and 1641: done, a restart finishes it.
         Outcome::Ended(3010 | 1641) => ("The runtime is installed. Restart Windows to finish, then play.".to_owned(), false),
         Outcome::Ended(1602) => ("The installer was cancelled. Nothing was changed.".to_owned(), false),
-        Outcome::Ended(0 | 1638) if fine => (format!("The Visual C++ runtime{newest} is in place."), true),
+        Outcome::Ended(0) if fine => (format!("The Visual C++ runtime{newest} is in place."), true),
         Outcome::Ended(0) => ("The installer finished, but the files are still not right. Restart Windows and look again.".to_owned(), false),
-        Outcome::Ended(1638) => ("A newer runtime is already installed; the file named in the warning is not part of it.".to_owned(), false),
         Outcome::Ended(code) => (format!("The installer failed (code {code})."), false),
         Outcome::StillRunning => ("The installer is still running. Start the launcher again once it has finished.".to_owned(), false),
     }
@@ -171,13 +171,8 @@ mod tests {
     const NEW: Version = [14, 44, 35211, 0];
     const OLD: Version = [14, 29, 30133, 0];
 
-    fn one(name: &'static str, beside: bool, version: Option<Version>, system: Option<Version>) -> Found {
-        let path = (beside || system.is_some()).then(|| PathBuf::from(name));
-        Found { name, beside, path, version, system }
-    }
-
     fn all(version: Version) -> Vec<Found> {
-        FILES.iter().map(|n| one(n, false, Some(version), Some(version))).collect()
+        FILES.iter().map(|&name| Found { name, system: Some(Some(version)), beside: None }).collect()
     }
 
     #[test]
@@ -186,17 +181,17 @@ mod tests {
         assert_eq!(warning(&all([14, 40, 0, 0])), None);
         assert_eq!(warning(&all([15, 0, 0, 0])), None);
         // A version that cannot be read is no reason to warn.
-        assert_eq!(warning(&[one("msvcp140.dll", true, None, None)]), None);
+        assert_eq!(warning(&[Found { name: "msvcp140.dll", system: Some(None), beside: Some(None) }]), None);
     }
 
     #[test]
     fn an_old_or_missing_one_names_file_and_version() {
         let w = warning(&all([14, 38, 33135, 0])).unwrap();
         assert_eq!(w.title, "Microsoft Visual C++ runtime is too old");
-        assert!(w.detail.starts_with("msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll: 14.38.33135 in System32. Needs 14.40"), "{}", w.detail);
+        assert_eq!(w.detail, "msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll: 14.38.33135 in System32. 14.40 or newer is needed.");
         assert!(w.install);
         let mut files = all(NEW);
-        files[2] = one("vcruntime140_1.dll", false, None, None);
+        files[2].system = None;
         let w = warning(&files).unwrap();
         assert_eq!(w.title, "Microsoft Visual C++ runtime is missing");
         assert!(w.detail.starts_with("vcruntime140_1.dll: missing."), "{}", w.detail);
@@ -206,20 +201,21 @@ mod tests {
     #[test]
     fn a_stale_copy_beside_the_program_is_named() {
         let mut files = all(NEW);
-        files[0] = one("msvcp140.dll", true, Some(OLD), Some(NEW));
+        files[0].beside = Some(Some(OLD));
         let w = warning(&files).unwrap();
-        assert!(w.detail.starts_with("msvcp140.dll: 14.29.30133 beside the program. Move"), "{}", w.detail);
-        assert!(!w.install, "installing would not help while the copy is there");
-        files[0].system = Some(OLD);
-        assert!(warning(&files).unwrap().install, "System32 is old too");
-        // A new copy beside the program hides an old System32: that is what loads.
+        assert_eq!(w.detail, "Old copy beside the program (msvcp140.dll: 14.29.30133): move it elsewhere.");
+        assert!(!w.install, "installing does not move a copy");
+        files[0].system = Some(Some(OLD));
+        let w = warning(&files).unwrap();
+        assert!(w.install && w.detail.contains("in System32") && w.detail.contains("beside the program"), "{}", w.detail);
+        // A new copy beside the program does not make up for an old System32.
         let mut files = all(NEW);
-        files[0] = one("msvcp140.dll", true, Some(NEW), Some(OLD));
-        assert_eq!(warning(&files), None);
+        files[0] = Found { name: "msvcp140.dll", system: Some(Some(OLD)), beside: Some(Some(NEW)) };
+        assert!(warning(&files).unwrap().install);
     }
 
     #[test]
-    fn the_programs_folder_comes_before_system32() {
+    fn both_places_are_looked_at() {
         let root = std::env::temp_dir().join(format!("vig-runtime-{}", std::process::id()));
         let (app, sys) = (root.join("app"), root.join("sys"));
         std::fs::create_dir_all(&app).unwrap();
@@ -228,17 +224,28 @@ mod tests {
             std::fs::write(f, b"x").unwrap();
         }
         let found = find(&app, &sys, |p| Some(if p.starts_with(&app) { OLD } else { NEW }));
-        assert_eq!((found[0].beside, found[0].version, found[0].system), (true, Some(OLD), Some(NEW)));
-        assert_eq!((found[1].beside, found[1].version), (false, Some(NEW)));
-        assert!(found[2].missing());
+        assert_eq!((found[0].system, found[0].beside), (Some(Some(NEW)), Some(Some(OLD))));
+        assert_eq!((found[1].system, found[1].beside), (Some(Some(NEW)), None));
+        assert_eq!((found[2].system, found[2].beside), (None, None));
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_newer_installed_one_is_not_a_failure() {
+        for code in [1638, 0x8007_0666_u32 as i32] {
+            assert!(newer_installed(&Outcome::Ended(code)), "{code}");
+            assert!(result(&Outcome::Ended(code), &all(NEW)).1);
+            let mut files = all(OLD);
+            files[0].beside = Some(Some(OLD));
+            let (text, ok) = result(&Outcome::Ended(code), &files);
+            assert!(!ok && !text.contains("failed") && text.contains("Repair") && text.contains("msvcp140.dll: 14.29.30133"), "{text}");
+        }
     }
 
     #[test]
     fn every_outcome_is_told_as_it_is() {
         let (good, bad) = (all(NEW), all(OLD));
         assert_eq!(result(&Outcome::Ended(0), &good), ("The Visual C++ runtime 14.44.35211 is in place.".to_owned(), true));
-        assert!(result(&Outcome::Ended(1638), &good).1);
         for (outcome, words) in [
             (Outcome::Declined, "answered No"),
             (Outcome::NotTrusted, "not signed by Microsoft"),

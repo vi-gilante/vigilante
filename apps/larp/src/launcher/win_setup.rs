@@ -247,7 +247,7 @@ pub(super) fn preflight(hwnd: HWND) -> bool {
 
 /// The card the game will run on; the shader package that fits it is remembered with it.
 pub(super) fn card(ui: &Ui) -> String {
-    let gpu = setup::game_card(&ui.gpu_pick, &ui.gpus, &ui.gpu);
+    let gpu = setup::game_card(&ui.card().map(|c| c.name.clone()).unwrap_or_default(), &ui.gpus, &ui.gpu);
     setup::set_card(&gpu);
     gpu
 }
