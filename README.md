@@ -4,7 +4,8 @@ A fork of larp that also takes in anything found in other forks and upstreams th
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from). The upstreams it follows are listed at the end.
 
-> **Tested status:** VIgilante 2.2.1 is **tested on NVIDIA** (Windows, DX12 GPU with DLSS). **AMD is
+> **Tested status:** VIgilante 2.2.1 is **tested on NVIDIA** (Windows, DX12 GPU with DLSS); **2.2.2 has not
+> been played yet**. **AMD is
 > experimental**: one RX 6750 XT test ran for about 5 minutes without a crash, at about 18 fps with freezes,
 > and the picture has not been confirmed. Intel is untested. Send logs (see below).
 
@@ -135,11 +136,11 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (2.2.1)
+## Install (2.2.2)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `vigilante.exe`.
-2. Download `VIgilante-2.2.1.zip` from the
-   [2.2.1 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.2.1) and replace
+2. Download `VIgilante-2.2.2.zip` from the
+   [2.2.2 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.2.2) and replace
    `VIgilante\bin\vigilante.exe` with the one inside. Keep it in `bin` beside the shader folder.
 3. NVIDIA only: run `vigilante.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
@@ -254,6 +255,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v2.2.2** — Squares on water fixed (new NVIDIA replacement-shader pack). The program carries its own C++ runtime, so an old Visual C++ runtime no longer crashes it at start. The launcher warns about an old runtime or NVIDIA driver and marks cards as hardware or virtual. Optional depth of field setting. Experimental ultra-wide output. Not played yet.
 - **v2.2.1** — Replacement shaders have a folder for each kind of card (`shader-replace-nvidia`, `shader-replace-amd`), and the game reads the one for the card it runs on. Existing folders keep working; the shaders are unchanged.
 - **v2.2.0** — One build for NVIDIA and AMD. AMD support is experimental: card-specific workarounds ported from iceboerg00/larp-amd (GPL-3.0-or-later, with the work of the projects it names), switched on only for AMD cards, and AMD's own replacement shaders. FSR now loads (it never did, on any card). The components question has Yes, No and Cancel again, and FSR is asked for only off NVIDIA.
 - **v2.1.2** — Launcher only. The PLAY screen warns when NVIDIA's shader heap is at its 512 MB default (it can end the game with a device removal, and a driver update can reset it), with a button that sets it after Windows asks for administrator permission. The log fills the window and scrolls.
