@@ -72,8 +72,12 @@ async function call(path, options = {}) {
   const reply = await fetch(`${api}${path}`, { ...options, headers });
   if (reply.status === 404 && !options.method) return null;
   if (!reply.ok) stop(`${options.method || 'GET'} ${path}: HTTP ${reply.status}`);
-  return reply.json();
+  return reply.status === 204 ? null : reply.json();
 }
+
+const wait = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
+// A release made before the server has read a new tag is dated 1970, so it never counts as the latest.
+const dated = (release) => Date.parse(release.created_at) > Date.parse('2020-01-01');
 
 async function main() {
   const args = process.argv.slice(2);
@@ -121,7 +125,14 @@ async function main() {
   const user = userInfo().username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (new RegExp(`(Users|home)[\\\\/]+${user}(?![A-Za-z0-9])`, 'i').test(added)) stop('a path of this PC is in the new commits');
   const tagged = git('ls-remote', remote, `refs/tags/${tag}`).split(/\s/)[0];
-  if (tagged && tagged !== head) stop(`${tag} is already on the server at another commit`);
+  if (tagged && tagged !== head) {
+    // Later commits may follow a tag (tooling, docs), as long as they are not part of the program.
+    try {
+      git('diff', '--quiet', tagged, head, '--', 'apps', 'crates', 'locales', 'Cargo.toml', 'Cargo.lock');
+    } catch {
+      stop(`${tag} is already on the server with other source`);
+    }
+  }
 
   console.log(`\n${tag} "VIgilante ${version}: ${title}"\n  commit ${head.slice(0, 8)} (main on the server: ${main_.slice(0, 8)}, ${git('rev-list', '--count', `${main_}..${head}`)} new)\n  files ${assets.join(', ')}`);
   if (!push) return console.log('checks passed; nothing sent (add --publish)');
@@ -131,16 +142,28 @@ async function main() {
   if (!tagged) {
     git('tag', '-f', tag, head);
     git('push', '-q', remote, `refs/tags/${tag}`);
+    if (publish) await wait(30);
   }
-  console.log(`pushed: main and ${tag} are at ${head.slice(0, 8)}`);
+  console.log(`pushed: main is at ${head.slice(0, 8)}, ${tag} at ${(tagged || head).slice(0, 8)}`);
   if (!publish) return console.log('no release made (add --publish)');
 
   let release = await call(`/releases/tags/${tag}`);
+  if (release && !dated(release)) {
+    console.log('the release there is dated 1970: made again, with its tag');
+    const commit = tagged || head;
+    await call(`/releases/${release.id}`, { method: 'DELETE' });
+    git('push', '-q', remote, `:refs/tags/${tag}`);
+    git('tag', '-f', tag, commit);
+    git('push', '-q', remote, `refs/tags/${tag}`);
+    await wait(60);
+    release = null;
+  }
   release ??= await call('/releases', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ tag_name: tag, target_commitish: 'main', name: `VIgilante ${version}: ${title}`, body: notes }),
   });
+  if (!dated(release)) stop('the server dated the release 1970: run the same command again');
   for (const name of assets) {
     if (release.assets?.some((a) => a.name === name)) continue;
     const form = new FormData();
