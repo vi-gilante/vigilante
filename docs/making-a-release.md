@@ -13,7 +13,8 @@ Publishing needs the owner's own word, each time.
    `RELEASE-NOTES.md` with the SHA-256 values into `D:\VIgilante-release\<version>`, with
    `shader-replace-amd.zip` (the replacement shaders for AMD cards). It publishes nothing.
 4. `node tools/publish.mjs "<short title>"` checks the package and the branch and sends nothing. With
-   `--publish` it pushes `main` (fast-forward only) and the tag `v<version>`, makes the release with
+   `--publish` it pushes `main` (fast-forward only), makes the release and its tag `v<version>` (do not push the tag
+   yourself: such a release is dated 1970 by the server and launchers do not see it) with
    `VIgilante-<version>.zip` and `.sig` (without the `.sig`, launchers from 2.1.1 on refuse the update), and
    downloads both again to compare. It needs a Gitea token: `node tools/publish.mjs save-token`, once.
 5. The replacement shaders are two **pre-releases** (pre-releases, so launchers never take them for a new

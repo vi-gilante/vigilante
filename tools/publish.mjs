@@ -3,8 +3,8 @@
 //
 //   node tools/publish.mjs save-token            keeps the server token in a file (typed in, not shown)
 //   node tools/publish.mjs "<short title>"       checks only
-//   node tools/publish.mjs "<short title>" --push-only   pushes main and the tag
-//   node tools/publish.mjs "<short title>" --publish     pushes, makes the release, uploads, reads it back
+//   node tools/publish.mjs "<short title>" --push-only   pushes main
+//   node tools/publish.mjs "<short title>" --publish     pushes main, makes the release and tag, uploads, reads it back
 //
 // The token is read from VIGILANTE_GITEA_TOKEN or %USERPROFILE%\.vigilante-signing\gitea-token. It is sent
 // in a header only and never printed.
@@ -139,31 +139,30 @@ async function main() {
   if (publish && !token()) stop(`no token: run node tools/publish.mjs save-token once (it writes ${tokenFile})`);
 
   if (main_ !== head) git('push', '-q', remote, `${head}:refs/heads/main`);
-  if (!tagged) {
-    git('tag', '-f', tag, head);
-    git('push', '-q', remote, `refs/tags/${tag}`);
-    if (publish) await wait(30);
-  }
-  console.log(`pushed: main is at ${head.slice(0, 8)}, ${tag} at ${(tagged || head).slice(0, 8)}`);
+  console.log(`pushed: main is at ${head.slice(0, 8)}`);
   if (!publish) return console.log('no release made (add --publish)');
 
+  // The server makes the tag itself, with the release: a release for a tag pushed beforehand is dated 1970
+  // here, never counts as the latest, and launchers see no update.
+  const commit = tagged || head;
   let release = await call(`/releases/tags/${tag}`);
   if (release && !dated(release)) {
-    console.log('the release there is dated 1970: made again, with its tag');
-    const commit = tagged || head;
     await call(`/releases/${release.id}`, { method: 'DELETE' });
-    git('push', '-q', remote, `:refs/tags/${tag}`);
-    git('tag', '-f', tag, commit);
-    git('push', '-q', remote, `refs/tags/${tag}`);
-    await wait(60);
     release = null;
   }
-  release ??= await call('/releases', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tag_name: tag, target_commitish: 'main', name: `VIgilante ${version}: ${title}`, body: notes }),
-  });
-  if (!dated(release)) stop('the server dated the release 1970: run the same command again');
+  if (!release) {
+    if (git('ls-remote', remote, `refs/tags/${tag}`)) git('push', '-q', remote, `:refs/tags/${tag}`);
+    await wait(10);
+    release = await call('/releases', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tag_name: tag, target_commitish: commit, name: `VIgilante ${version}: ${title}`, body: notes }),
+    });
+  }
+  if (!dated(release)) stop('the server dated the release 1970');
+  git('fetch', '-q', '--force', remote, `refs/tags/${tag}:refs/tags/${tag}`);
+  if (git('rev-parse', `${tag}^{commit}`) !== commit) stop(`${tag} is not at ${commit.slice(0, 8)}`);
+  console.log(`${tag} is at ${commit.slice(0, 8)}`);
   for (const name of assets) {
     if (release.assets?.some((a) => a.name === name)) continue;
     const form = new FormData();
