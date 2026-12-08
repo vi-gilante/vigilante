@@ -1824,14 +1824,19 @@ fn vkd3d_reports_faults() -> Option<String> {
 /// behaves as before: nothing executes).
 pub(crate) fn host() -> Option<&'static Host> {
     static HOST: OnceLock<Option<Host>> = OnceLock::new();
-    HOST.get_or_init(|| match create() {
+    let host = HOST.get_or_init(|| match create() {
         Ok(host) => Some(host),
         Err(e) => {
             tracing::error!(error = %e, "host device: no D3D12 device; command lists will not run");
             None
         }
     })
-    .as_ref()
+    .as_ref();
+    // Once the host is published, so the thread of memory made ahead finds it there.
+    if host.is_some() {
+        crate::ahead::start_once();
+    }
+    host
 }
 
 /// Native driver blob compatibility for the adapter selected by D3D12.
@@ -2070,6 +2075,8 @@ fn create() -> windows::core::Result<Host> {
             D3D12CreateDevice(None, D3D_FEATURE_LEVEL_12_0, &mut device)?;
         }
         let device = device.ok_or_else(windows::core::Error::empty)?;
+        // Before anything else has a static sampler.
+        crate::pipeline::samplers::prime(&device);
         crate::tdr::log();
         // Before anything is made with it (`LARP_MEM_OWNERS`).
         crate::memhook::install(&device);
@@ -12793,6 +12800,36 @@ impl Host {
         }
     }
 
+    /// [`Host::upload_buffer`] in the upload heaps there are only
+    /// (`crate::heaps::buffer_existing`): no heap is made for it and nothing
+    /// is committed; a mapping the host refuses is `Failed`. For memory made
+    /// ahead (`crate::texevents`).
+    #[track_caller]
+    pub(crate) fn upload_buffer_existing(&self, pool: Pool, size: u64) -> crate::heaps::Existing<(ID3D12Resource, *mut u8)> {
+        use crate::heaps::Existing;
+        let buffer = match crate::heaps::buffer_existing(
+            &self.device,
+            crate::heaps::Kind::Upload,
+            pool,
+            size,
+            D3D12_RESOURCE_STATE_GENERIC_READ,
+            D3D12_RESOURCE_FLAG_NONE,
+        ) {
+            Existing::Placed(buffer) => buffer,
+            Existing::NoRoom => return Existing::NoRoom,
+            Existing::Failed => return Existing::Failed,
+        };
+        let mut data = std::ptr::null_mut();
+        // SAFETY: a live upload buffer, mapped whole.
+        if unsafe { buffer.Map(0, None, Some(&mut data)) }.is_err() {
+            return Existing::Failed;
+        }
+        MADE[0].fetch_add(1, Ordering::Relaxed);
+        MADE[1].fetch_add(size, Ordering::Relaxed);
+        note_buffer("upload", &buffer, size);
+        Existing::Placed((buffer, data.cast()))
+    }
+
     /// A buffer in the upload heap, mapped for writing, counted in `pool`
     /// (`crate::hostmem`).
     #[track_caller]
@@ -13107,6 +13144,8 @@ impl Meter {
                 at(&steps, 1.0),
             );
         }
+        // VIGILANTE_UPLOAD_AHEAD: what was made ahead and what inline (atomics only).
+        crate::ahead::line();
         times.clear();
         self.intervals = times;
     }

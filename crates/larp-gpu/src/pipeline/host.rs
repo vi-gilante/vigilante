@@ -950,6 +950,11 @@ impl HostPipeline {
         }
         let host = host()?;
 
+        // Where the driver keeps the static samplers (`super::samplers`);
+        // asked before the root signature is made. Empty unless the option is on.
+        let places: Vec<u8> =
+            stages.iter().flat_map(|s| super::samplers::places(&host.device, &s.3.host.static_samplers)).collect();
+
         // Build the root signature key in a thread-local scratch buffer so
         // cache hits (~95%+ of pipelines) allocate zero Vecs.
         thread_local! {
@@ -986,6 +991,8 @@ impl HostPipeline {
                 return None;
             }
         };
+        // `root_blob` only names the cached blobs from here on.
+        let root_blob = if places.is_empty() { root_blob } else { [&root_blob[..], &places[..]].concat().into() };
         let dxil = |i: usize| -> &[u8] {
             stages.get(i).map_or(&[], |s| s.3.host.dxil.as_slice())
         };
