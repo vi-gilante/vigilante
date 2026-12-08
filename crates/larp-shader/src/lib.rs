@@ -99,4 +99,5 @@ pub const SWITCHES: &[&str] = &[
     "LARP_NO_LIVE_QUADS",
     "LARP_SHADER_LOOP_LIMIT",
     "LARP_SHADER_OPT",
+    "LARP_WAVE32_REFLECT",
 ];

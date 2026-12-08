@@ -258,8 +258,25 @@ pub(super) fn idle_lds_reads(c: &Container) -> bool {
 }
 
 fn idle_lds_reads_of(h: u64) -> bool {
-    IDLE_LDS_READS.contains(&h)
+    IDLE_LDS_READS.contains(&h) && (super::wave32_reflect() || !REFLECT_IDLE_LDS_READS.contains(&h))
 }
+
+/// The entries of [`IDLE_LDS_READS`] that apply only with [`super::wave32_reflect`].
+const REFLECT_IDLE_LDS_READS: [u64; 4] =
+    [0xbc76c37f9fa3672b, 0x12b0005a30bc18a9, 0x5dc3b25986622949, 0x6f225b641c5b0708];
+
+/// The entries of [`WHOLE`] that apply only with [`super::wave32_reflect`].
+const REFLECT_RULES: [u64; 9] = [
+    0xbc76_c37f_9fa3_672b, // CS_GenerateShadowMasks
+    0x12b0_005a_30bc_18a9, // CS_GenerateShadowMasks_Raytraced
+    0x40bc_5fd0_52ac_fdf4, // CS_DeferredFallback_Fallback
+    0xf8f7_1293_0c60_6707, // CS_DeferredFallback_BVH
+    0x294e_7cdd_91eb_d1f1, // CS_DeferredFallback_Voxels
+    0xb271_1644_ca55_66cc, // CS_Gather
+    0x0903_8027_4598_5664, // CS_Gather_Reference
+    0xa893_b565_f109_94b2, // CS_ResolveVBuffer_Voxels
+    0x55d2_bce9_1ec9_abcc, // CS_ClusterLightsWorldSpaceIntensityBased
+];
 
 /// Programs that are one console wave per group and keep wave-uniform data in VGPRs: the
 /// lowering asks [`super::alike`] what every lane of the console wave holds alike and which
@@ -460,6 +477,9 @@ fn rule_of(h: u64) -> Option<Rule> {
     if tiled_shadows_together() && TILED_SHADOWS.contains(&h) {
         return None;
     }
+    if !super::wave32_reflect() && REFLECT_RULES.contains(&h) {
+        return None;
+    }
     WHOLE.iter().find(|e| e.0 == h).map(|e| e.1)
 }
 
@@ -598,6 +618,43 @@ impl Feed {
         self.usize(items.len());
         for item in items {
             each(self, item);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each program once per table: of a hash [`TABLE`], [`WHOLE`] or [`OWN_BARRIERS`] names
+    /// twice only the first entry would be read, and a list that names one twice holds a copy
+    /// meant for another program. ([`CODE`] may hold several stretches of one program's code.)
+    /// The tables are grouped by program family, not sorted; lookups and [`rules_for`] do not
+    /// depend on the order.
+    #[test]
+    fn tables_name_each_program_once() {
+        let tables: [(&str, Vec<u64>); 12] = [
+            ("TABLE", TABLE.iter().map(|e| e.0).collect()),
+            ("WHOLE", WHOLE.iter().map(|e| e.0).collect()),
+            ("OWN_BARRIERS", OWN_BARRIERS.iter().map(|e| e.0).collect()),
+            ("IDLE_LDS_READS", IDLE_LDS_READS.to_vec()),
+            ("ALIKE", ALIKE.to_vec()),
+            ("HALF_WAVE_LDS", HALF_WAVE_LDS.to_vec()),
+            ("BATCHED_LANE_READS", BATCHED_LANE_READS.to_vec()),
+            ("COUNTED_VIEWS", COUNTED_VIEWS.to_vec()),
+            ("CHOSEN_SAMPLERS", CHOSEN_SAMPLERS.to_vec()),
+            ("ORDERED_VIEWS", ORDERED_VIEWS.to_vec()),
+            ("EXCHANGED_ADDS", EXCHANGED_ADDS.to_vec()),
+            ("STRIPPED_GONE", STRIPPED_GONE.to_vec()),
+        ];
+        for (name, table) in tables {
+            let mut seen = std::collections::HashSet::new();
+            let twice: Vec<String> = table
+                .iter()
+                .filter(|&&h| !seen.insert(h))
+                .map(|h| format!("{h:016x}"))
+                .collect();
+            assert!(twice.is_empty(), "{name} names {twice:?} more than once");
         }
     }
 }

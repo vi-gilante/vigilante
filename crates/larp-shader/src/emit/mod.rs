@@ -139,6 +139,23 @@ pub use shader::{LOOP_REPORT_ENTRIES, loop_report_read, loop_report_slot};
 /// The loop limit without an override: 2^20.
 pub const DEFAULT_LOOP_LIMIT: u32 = lower::LOOP_LIMIT;
 
+/// `LARP_WAVE32_REFLECT=1` (`VIGILANTE_WAVE32_REFLECT`), off by default: the exact 32-lane rules
+/// of upstream 3782be1c for nine reflection, probe and shadow programs, the wider vote of
+/// [`alike`] and the guarded LDS reads that go with them. Under test for squares on water.
+pub(super) fn wave32_reflect() -> bool {
+    #[cfg(test)]
+    if let Some(on) = TEST_WAVE32_REFLECT.get() {
+        return on;
+    }
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_WAVE32_REFLECT").is_ok_and(|v| v.trim() == "1"))
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static TEST_WAVE32_REFLECT: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
 /// The iteration count after which a translated loop is left, per lane and
 /// per entry into the loop: [`DEFAULT_LOOP_LIMIT`].
 ///
