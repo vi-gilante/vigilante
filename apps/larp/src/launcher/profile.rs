@@ -94,7 +94,7 @@ pub const STARTS: &[Start] = &[
         label: "Streaming memory budget",
         about: "Memory the title may stream textures and geometry in, lower than the console's: for a card with less memory.",
         store: Store::Menu,
-        values: &[("", "default"), ("2000", "2000 MB"), ("3000", "3000 MB"), ("4000", "4000 MB"), ("5000", "5000 MB"), ("6000", "6000 MB")],
+        values: &[("", "default"), ("2000", "2000 MB"), ("2500", "2500 MB"), ("3000", "3000 MB"), ("4000", "4000 MB"), ("5000", "5000 MB"), ("6000", "6000 MB")],
     },
     Start {
         key: "card_budget",
@@ -522,6 +522,9 @@ pub fn file_stem(name: &str) -> String {
 /// version changes (an update replaces them), so a change to one is kept only until then: copy it
 /// first (Duplicate).
 pub const SHIPPED: &[&str] = &[
+    include_str!("default-profiles/series-x-2160p-high.ini"),
+    include_str!("default-profiles/series-x-2160p-mid.ini"),
+    include_str!("default-profiles/series-x-2160p-low.ini"),
     include_str!("default-profiles/series-x-1440p-high.ini"),
     include_str!("default-profiles/series-x-1440p-benchmark.ini"),
     include_str!("default-profiles/series-x-1440p-mid.ini"),
@@ -925,9 +928,32 @@ mod tests {
     }
 
     #[test]
+    fn shipped_profiles_cap_the_memory_by_output_size() {
+        for p in shipped() {
+            let four_k = p.settings.get("resolution").map(String::as_str) == Some("3840x2160");
+            assert_eq!(four_k, p.name.contains(" - 2160p - "), "{}", p.name);
+            // Series S Mid and Low stay lower: they are for the smallest cards.
+            let s = p.menu.get("console").map(String::as_str) == Some("series-s");
+            let stream = match () {
+                () if s && p.name.ends_with(" - Mid") => "2500",
+                () if s && p.name.ends_with(" - Low") => "2000",
+                () => "3000",
+            };
+            assert_eq!(p.menu.get("stream_budget").map(String::as_str), Some(stream), "{}", p.name);
+            assert_eq!(p.menu.get("card_budget").map(String::as_str), Some(if four_k { "12288" } else { "10240" }), "{}", p.name);
+            // A value the option's list does not have is applied but not shown as chosen.
+            for key in ["stream_budget", "card_budget"] {
+                let value = p.menu.get(key).map(String::as_str);
+                assert!(start(key).unwrap().values.iter().any(|(v, _)| Some(*v) == value), "{}: {key}", p.name);
+            }
+        }
+        assert_eq!(shipped().iter().filter(|p| p.name.contains(" - 2160p - ")).count(), 3);
+    }
+
+    #[test]
     fn shipped_profiles_are_read_whole_and_replaced_once_per_version() {
         let all = shipped();
-        assert_eq!(all.len(), 13);
+        assert_eq!(all.len(), 16);
         assert_eq!(all.iter().filter(|p| p.menu.get("console").map(String::as_str) == Some("series-s")).count(), 6);
         assert!(all.iter().all(|p| p.name.starts_with("Default - ") && p.env.get("VIGILANTE_PREMAKE_DRAWN").map(String::as_str) == Some("1") && p.env.get("VIGILANTE_SKIP_INTRO").map(String::as_str) == Some("1")));
         let by = |n: &str| all.iter().find(|p| p.name == n).unwrap_or_else(|| panic!("{n}"));
@@ -935,7 +961,7 @@ mod tests {
         assert_eq!(s.settings.get("resolution").map(String::as_str), Some("1280x720"));
         assert_eq!(s.settings.get("upscaler_mode").map(String::as_str), Some("performance"));
         assert_eq!(s.menu.get("stream_budget").map(String::as_str), Some("2000"));
-        assert_eq!(s.menu.get("card_budget").map(String::as_str), Some("12288"));
+        assert_eq!(s.menu.get("card_budget").map(String::as_str), Some("10240"));
         let x = by("Default - Series X - 1440p - High");
         assert_eq!(x.settings.get("frame_rate").map(String::as_str), Some("60"));
         assert_eq!(x.settings.get("upscaler_mode").map(String::as_str), Some("quality"));
@@ -946,8 +972,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("larp-shipped-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let store = ProfileStore::new(&dir);
-        assert_eq!(store.install_shipped("1.2.1"), 13);
-        assert_eq!(store.list().len(), 13);
+        assert_eq!(store.install_shipped("1.2.1"), 16);
+        assert_eq!(store.list().len(), 16);
         assert!(store.list().iter().all(|s| is_shipped(&s.path)));
         // A change of the user's stays within the same version...
         let mut first = store.list().remove(0);
@@ -966,9 +992,9 @@ name = old
         assert!(store.rename(&first, "Mine").is_err() && store.delete(&first).is_err());
         assert!(store.delete(&copy).is_ok());
         let copy = store.duplicate(&first).unwrap();
-        assert_eq!(store.install_shipped("1.3.1"), 13);
+        assert_eq!(store.install_shipped("1.3.1"), 16);
         let again = store.list();
-        assert_eq!(again.len(), 14);
+        assert_eq!(again.len(), 17);
         assert!(!retired.exists(), "an earlier Default profile is taken away at the update");
         assert_ne!(again.iter().find(|s| s.path == first.path).unwrap().profile.settings.get("frame_rate").map(String::as_str), Some("30"));
         assert_eq!(again.iter().find(|s| s.path == copy.path).unwrap().profile.settings.get("frame_rate").map(String::as_str), Some("30"));
