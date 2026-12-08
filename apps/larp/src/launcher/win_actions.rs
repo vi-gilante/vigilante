@@ -167,8 +167,14 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             }
         }
         Action::PathBrowse(_) | Action::PathDefault(_) | Action::CreateAll | Action::Install(_) | Action::InstallAll => super::wsetup::click(hwnd, a),
-        Action::HeapSet => set(hwnd),
+        Action::HeapSet => set_chosen(hwnd),
+        Action::HeapFix => set_recommended(hwnd),
         Action::HeapRefresh => refresh(hwnd),
+        // The mouse's own messages move the bar (win_proc).
+        Action::LogBar => {}
+        Action::LogEnd => {
+            with_ui(|ui| ui.log.end());
+        }
         Action::HeapSize => {
             let Some((r, cur)) = with_ui(|ui| (rect_of(ui, a), ui.heap_choice)) else { return };
             let names: Vec<String> = heap::CHOICES.iter().map(|m| format!("{m} MB")).collect();

@@ -37,16 +37,18 @@ fn gpu_name() -> String {
     best.unwrap_or_else(|| "GPU unknown".to_owned())
 }
 
-/// Every display adapter's name from the driver's registry class (the integrated one too), once each.
-fn gpu_list() -> Vec<String> {
+/// Every display adapter's name from the driver's registry class (the integrated one too), once
+/// each, with its memory in MiB where the driver says it.
+pub(super) fn adapter_list() -> Vec<(String, Option<u64>)> {
     let b = char::from(92u8);
-    let mut names: Vec<String> = Vec::new();
+    let mut found: Vec<(String, Option<u64>)> = Vec::new();
     for n in 0..10 {
         let key = wide(&format!("SYSTEM{b}CurrentControlSet{b}Control{b}Class{b}{{4d36e968-e325-11ce-bfc1-08002be10318}}{b}{n:04}"));
         let value = wide("DriverDesc");
+        let memory = wide("HardwareInformation.qwMemorySize");
         let mut hkey = null_mut();
-        // SAFETY: zero-ended names and a buffer that live through the calls.
-        let name = unsafe {
+        // SAFETY: zero-ended names and buffers that live through the calls.
+        let (name, mib) = unsafe {
             if RegOpenKeyExW(HKEY_LOCAL_MACHINE, key.as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
                 continue;
             }
@@ -54,17 +56,25 @@ fn gpu_list() -> Vec<String> {
             let mut size = (buf.len() * 2) as u32;
             let mut ty = 0u32;
             let r = RegQueryValueExW(hkey, value.as_ptr(), null(), &mut ty, buf.as_mut_ptr().cast(), &mut size);
+            let mut bytes = 0u64;
+            let mut len = 8u32;
+            let m = RegQueryValueExW(hkey, memory.as_ptr(), null(), &mut ty, (&raw mut bytes).cast(), &mut len);
             RegCloseKey(hkey);
             if r != 0 {
                 continue;
             }
-            String::from_utf16_lossy(&buf[..(size as usize / 2).min(buf.len())]).trim_end_matches(char::from(0u8)).to_owned()
+            let name = String::from_utf16_lossy(&buf[..(size as usize / 2).min(buf.len())]).trim_end_matches(char::from(0u8)).to_owned();
+            (name, (m == 0 && len == 8 && bytes > 0).then_some(bytes >> 20))
         };
-        if !name.is_empty() && !name.contains("Basic") && !name.contains("Remote") && !names.contains(&name) {
-            names.push(name);
+        if name.is_empty() || name.contains("Basic") || name.contains("Remote") {
+            continue;
+        }
+        match found.iter_mut().find(|(f, _)| *f == name) {
+            Some((_, have)) => *have = (*have).max(mib),
+            None => found.push((name, mib)),
         }
     }
-    names
+    found
 }
 
 /// What the cache folder holds, looked at to a small depth and count.
@@ -141,6 +151,75 @@ fn first_profile(ui: &mut Ui) {
     ui.profiles = ui.store.list();
 }
 
+/// The state before anything of this PC is read into it.
+pub(super) fn blank_ui(scale: f32, fonts: Fonts, brush_bg: HBRUSH, store: ProfileStore, groups: Vec<Group>) -> Ui {
+    Ui {
+        scale,
+        fonts,
+        brush_bg,
+        page: Page::Play,
+        group: 0,
+        scroll: vec![0; groups.len()],
+        pscroll: 0,
+        focus: None,
+        hover: None,
+        hits: Vec::new(),
+        groups,
+        store,
+        profiles: Vec::new(),
+        sel: None,
+        title: String::new(),
+        gpu: String::new(),
+        gpus: Vec::new(),
+        gpu_pick: String::new(),
+        cache: String::new(),
+        note: None,
+        banner: None,
+        tracking: false,
+        heap: Heap::Unknown,
+        heap_choice: 0,
+        heap_waiting: None,
+        heap_note: None,
+        adapters: Vec::new(),
+        orig: None,
+        skip: false,
+        paths: super::super::setup::Paths { home: Default::default(), cache: Default::default(), data: Default::default(), chosen: [false; 3] },
+        installing: None,
+        launch_after: false,
+        only_over: false,
+        escroll: 0,
+        sscroll: 0,
+        efilter: String::new(),
+        eonly: false,
+        efocus: false,
+        esel: false,
+        egroup: String::new(),
+        keep: false,
+        lib: Vec::new(),
+        save_sel: None,
+        game: None,
+        log: LogView::default(),
+        log_out: Follower::default(),
+        log_err: Follower::default(),
+        log_track: RECT { left: 0, top: 0, right: 0, bottom: 0 },
+        log_grab: None,
+        log_head: String::new(),
+        show_log: false,
+    }
+}
+
+pub(super) fn fonts_at(scale: f32) -> Fonts {
+    Fonts {
+        title: make_font(theme::TITLE_FACE, 30, 400, scale),
+        brand: make_font(theme::TITLE_FACE, 34, 400, scale),
+        tab: make_font(theme::TITLE_FACE, 22, 400, scale),
+        body: make_font(theme::BODY_FACE, 15, 400, scale),
+        bold: make_font(theme::BODY_FACE, 16, 600, scale),
+        small: make_font(theme::BODY_FACE, 13, 400, scale),
+        big: make_font(theme::TITLE_FACE, 150, 400, scale),
+    }
+}
+
 pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
     // SAFETY: Win32 calls on this thread, every pointer to a value that lives through its call.
     unsafe {
@@ -168,71 +247,27 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
         if main.is_null() {
             bail!("window not created");
         }
-        let fonts = Fonts {
-            title: make_font(theme::TITLE_FACE, 30, 400, scale),
-            brand: make_font(theme::TITLE_FACE, 34, 400, scale),
-            tab: make_font(theme::TITLE_FACE, 22, 400, scale),
-            body: make_font(theme::BODY_FACE, 15, 400, scale),
-            bold: make_font(theme::BODY_FACE, 16, 600, scale),
-            small: make_font(theme::BODY_FACE, 13, 400, scale),
-            big: make_font(theme::TITLE_FACE, 150, 400, scale),
-        };
+        let fonts = fonts_at(scale);
         let store = ProfileStore::new(super::super::profile_dir());
         store.migrate_env_names();
         store.install_shipped(env!("CARGO_PKG_VERSION"));
         let last = Last::load(&store.dir);
         let groups = layout::groups();
-        let mut ui = Ui {
-            scale,
-            fonts,
-            brush_bg,
-            page: Page::Play,
-            group: 0,
-            scroll: vec![0; groups.len()],
-            pscroll: 0,
-            focus: None,
-            hover: None,
-            hits: Vec::new(),
-            groups,
-            store,
-            profiles: Vec::new(),
-            sel: None,
-            title: String::new(),
-            gpu: gpu_name(),
-            gpus: gpu_list(),
-            gpu_pick: super::super::gpu_choice(),
-            cache: cache_status(),
-            note: None,
-            banner: None,
-            tracking: false,
-            heap: Heap::Unknown,
-            heap_choice: heap::DEFAULT_CHOICE,
-            heap_waiting: None,
-            orig: None,
-            skip: super::super::skipped(),
-            paths: super::super::paths(),
-            installing: None,
-            launch_after: false,
-            only_over: false,
-            escroll: 0,
-            sscroll: 0,
-            efilter: String::new(),
-            eonly: false,
-            efocus: false,
-            esel: false,
-            egroup: String::new(),
-            keep: super::super::keep_open(),
-            lib: Vec::new(),
-            save_sel: None,
-            game: None,
-            log: Vec::new(),
-            log_head: String::new(),
-            show_log: false,
-        };
+        let mut ui = blank_ui(scale, fonts, brush_bg, store, groups);
+        ui.adapters = adapter_list();
+        ui.gpu = gpu_name();
+        ui.gpus = ui.adapters.iter().map(|a| a.0.clone()).collect();
+        ui.gpu_pick = super::super::gpu_choice();
+        ui.cache = cache_status();
+        ui.skip = super::super::skipped();
+        ui.paths = super::super::paths();
+        ui.keep = super::super::keep_open();
         ui.lib = super::super::saves::library(&ui.paths.home.join("saves-library"));
-        if !heap::looks_nvidia(&ui.gpu) {
+        // Any NVIDIA adapter, not only the first listed (a processor's own graphics may come before it).
+        if !ui.gpus.iter().any(|g| heap::looks_nvidia(g)) {
             ui.heap = Heap::NotNvidia;
         }
+        ui.heap_choice = heap::choice_of(recommended_for(&ui));
         let read_heap = ui.heap == Heap::Unknown;
         let from_game = super::super::game_dir().and_then(|d| super::super::title_in(&d)).map(|p| p.to_string_lossy().into_owned());
         ui.title = [Some(last.title.clone()), from_game].into_iter().flatten().find(|t| !t.is_empty() && std::path::Path::new(t).is_file()).unwrap_or_default();
@@ -270,7 +305,7 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
         UI.with(|u| *u.borrow_mut() = Some(ui));
 
         if read_heap {
-            start_read(main, None);
+            start_read(main);
         }
         ShowWindow(main, SW_SHOW);
         // Look for a new version at every start (quietly: only a newer one is said).

@@ -27,17 +27,23 @@ fn draw_banner(g: &G, ui: &mut Ui, br: RECT) {
 
 pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     let dy = H - 720;
-    let (bx, by, bw, bh) = (28, 70, W - 56, 380 + dy);
+    // The heap warning, when due, takes the top of the space the banner and the log share.
+    let warn = super::heap::show_warning(ui.heap, &ui.gpu_pick);
+    let drop = if warn { WARN_H + 10 } else { 0 };
+    let (bx, by, bw, bh) = (28, 70 + drop, W - 56, 380 + dy - drop);
+    if warn {
+        warning(g, ui, 70);
+    }
     let br = g.r(bx, by, bw, bh);
     if ui.show_log {
-        super::wsaves::draw_log(g, ui, br);
+        super::wsaves::draw_log(g, ui, (bx, by, bw, bh));
     } else {
         draw_banner(g, ui, br);
         g.round(br, 12, None, Some(theme::BORDER));
     }
     // A log that was hidden comes back with a button on the banner, while there is one to show.
     if !ui.show_log && (ui.game.is_some() || !ui.log.is_empty()) {
-        g.button(g.r(W - 28 - 20 - 120, 80, 120, 32), "Show log", Action::LogShow, false, true);
+        g.button(g.r(W - 28 - 20 - 120, by + 10, 120, 32), "Show log", Action::LogShow, false, true);
     }
     let name = ui.current().map_or("no profile".to_owned(), |s| s.profile.name.clone());
     let chip = g.r(bx + 60, by + bh - 62, 360, 36);

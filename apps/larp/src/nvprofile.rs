@@ -25,6 +25,30 @@ const PROFILE_NOT_FOUND: i32 = -163;
 const EXECUTABLE_NOT_FOUND: i32 = -166;
 const INVALID_USER_PRIVILEGE: i32 = -137;
 
+/// A call the driver refused, with its NVAPI status.
+#[derive(Debug)]
+struct Refused {
+    status: i32,
+    message: String,
+}
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+fn refused(what: &str, status: i32) -> anyhow::Error {
+    Refused { status, message: format!("{what} failed ({status})") }.into()
+}
+
+/// The driver's status behind an error of this module, if it has one.
+pub fn status_of(error: &anyhow::Error) -> Option<i32> {
+    error.downcast_ref::<Refused>().map(|r| r.status)
+}
+
 const fn version<T>(v: u32) -> u32 {
     size_of::<T>() as u32 | (v << 16)
 }
@@ -126,6 +150,8 @@ struct Api {
     set_setting: unsafe extern "C" fn(Session, Handle, *mut Setting) -> i32,
     get_setting: unsafe extern "C" fn(Session, Handle, u32, *mut Setting) -> i32,
     get_profile_info: unsafe extern "C" fn(Session, Handle, *mut Profile) -> i32,
+    /// The profile of programs that are in none; only for reading, and not asked of every driver.
+    global_profile: Option<unsafe extern "C" fn(Session, *mut Handle) -> i32>,
 }
 
 impl Api {
@@ -175,6 +201,9 @@ impl Api {
                 set_setting: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Session, Handle, *mut Setting) -> i32>(get(0x577D_D202, "NvAPI_DRS_SetSetting")?),
                 get_setting: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Session, Handle, u32, *mut Setting) -> i32>(get(0x73BF_8338, "NvAPI_DRS_GetSetting")?),
                 get_profile_info: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Session, Handle, *mut Profile) -> i32>(get(0x61CD_6FD6, "NvAPI_DRS_GetProfileInfo")?),
+                global_profile: get(0x617B_FF9F, "NvAPI_DRS_GetCurrentGlobalProfile")
+                    .ok()
+                    .map(|f| std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Session, *mut Handle) -> i32>(f)),
             })
         }
     }
@@ -243,8 +272,18 @@ impl Drs {
                 setting.current[..4].try_into().expect("4 bytes"),
             ))),
             SETTING_NOT_FOUND => Ok(None),
-            status => bail!("NvAPI_DRS_GetSetting failed ({status})"),
+            status => Err(refused("NvAPI_DRS_GetSetting", status)),
         }
+    }
+
+    /// The heap of programs that have no profile of their own; `None` where nothing says.
+    fn global_heap(&self) -> Option<u32> {
+        let mut handle: Handle = std::ptr::null_mut();
+        let status = unsafe { (self.api.global_profile?)(self.session, &mut handle) };
+        if status != OK {
+            return None;
+        }
+        self.heap(handle).ok().flatten()
     }
 
     fn set_heap(&self, profile: Handle, bytes: u32) -> Result<()> {
@@ -255,7 +294,7 @@ impl Drs {
         setting.current[..4].copy_from_slice(&bytes.to_le_bytes());
         let status = unsafe { (self.api.set_setting)(self.session, profile, &mut *setting) };
         if status != OK {
-            bail!("NvAPI_DRS_SetSetting failed ({status})");
+            return Err(refused("NvAPI_DRS_SetSetting", status));
         }
         Ok(())
     }
@@ -267,7 +306,7 @@ impl Drs {
         let mut handle: Handle = std::ptr::null_mut();
         let status = unsafe { (self.api.create_profile)(self.session, &mut *profile, &mut handle) };
         if status != OK {
-            bail!("NvAPI_DRS_CreateProfile failed ({status})");
+            return Err(refused("NvAPI_DRS_CreateProfile", status));
         }
         Ok(handle)
     }
@@ -279,7 +318,7 @@ impl Drs {
         app.friendly_name = *unicode(exe);
         let status = unsafe { (self.api.create_application)(self.session, profile, &mut *app) };
         if status != OK {
-            bail!("NvAPI_DRS_CreateApplication({exe}) failed ({status})");
+            return Err(refused(&format!("NvAPI_DRS_CreateApplication({exe})"), status));
         }
         Ok(())
     }
@@ -295,12 +334,12 @@ impl Drs {
     fn save(&self) -> Result<()> {
         match unsafe { (self.api.save_settings)(self.session) } {
             OK => Ok(()),
-            INVALID_USER_PRIVILEGE => {
-                bail!(
-                    "the driver refused to save: run this from an administrator prompt (right-click Terminal or PowerShell, Run as administrator)"
-                )
+            INVALID_USER_PRIVILEGE => Err(Refused {
+                status: INVALID_USER_PRIVILEGE,
+                message: "the driver refused to save: run this from an administrator prompt (right-click Terminal or PowerShell, Run as administrator)".to_owned(),
             }
-            status => bail!("NvAPI_DRS_SaveSettings failed ({status})"),
+            .into()),
+            status => Err(refused("NvAPI_DRS_SaveSettings", status)),
         }
     }
 }
@@ -341,7 +380,8 @@ pub fn query_heap_mb(exe: &str) -> Option<Option<u32>> {
     let drs = Drs::open().ok()?;
     let bytes = match drs.profile_of(exe).ok()? {
         Some((handle, _)) => drs.heap(handle).ok()?,
-        None => None,
+        // In no profile: the global one applies (a heap set there for every program counts).
+        None => drs.global_heap(),
     };
     Some(bytes.map(|b| b >> 20))
 }
@@ -397,6 +437,15 @@ pub fn remove() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::exe_names;
+
+    /// Read-only, on the PC it runs on: `cargo test -p larp this_pc -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn this_pc_heap_as_the_driver_tells_it() {
+        for exe in ["vigilante.exe", "larp.exe", "no-such-program-for-a-test.exe"] {
+            println!("{exe}: {:?}", super::query_heap_mb(exe));
+        }
+    }
 
     #[test]
     fn the_driver_profile_names_vigilante_exe_and_the_running_name_only() {

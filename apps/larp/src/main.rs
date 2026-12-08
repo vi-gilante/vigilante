@@ -162,6 +162,9 @@ enum Command {
         /// Extra executable names to include alongside `vigilante.exe`.
         #[arg(long = "exe", value_name = "EXE")]
         exes: Vec<String>,
+        /// For the launcher: when the driver refuses, end with its error number.
+        #[arg(long, hide = true)]
+        status_exit: bool,
     },
 }
 
@@ -259,18 +262,23 @@ fn main() -> Result<()> {
         Command::Config => show_config(),
         Command::ZipLogs => ziplogs::run(),
         #[cfg(windows)]
-        Command::NvProfile { mb, remove, exes } => {
+        Command::NvProfile { mb, remove, exes, status_exit } => {
             let own = std::env::current_exe()
                 .ok()
                 .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
             let names = nvprofile::exe_names(own.as_deref(), &exes);
-            if remove {
+            let done = if remove {
                 nvprofile::remove()
             } else if let Some(mb) = mb {
                 nvprofile::install(mb, &names)
             } else {
                 nvprofile::status(&names)
+            };
+            if status_exit && let Err(e) = &done {
+                eprintln!("{e:#}");
+                std::process::exit(nvprofile::status_of(e).unwrap_or(1));
             }
+            done
         }
     }
 }

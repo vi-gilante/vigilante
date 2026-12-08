@@ -14,7 +14,7 @@
 //! `win_play`, `win_settings`, `win_profiles` (the pages), `win_start`
 //! (set-up and the message loop), `win_proc` (the window procedure),
 //! `win_actions` (what a click does), `win_prompt` (the text box),
-//! `win_heap` (the NVIDIA shader heap row).
+//! `win_heap` (the NVIDIA shader heap warning and row).
 
 #![allow(clippy::too_many_arguments)]
 
@@ -29,11 +29,12 @@ use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress
 use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, KEY_READ, RegCloseKey, RegOpenKeyExW, RegQueryValueExW};
 use windows_sys::Win32::UI::Controls::SetWindowTheme;
 use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_ESCAPE, VK_RETURN};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_NEXT, VK_PRIOR, VK_RETURN, VK_UP};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::heap::Heap;
 use super::layout::{self, Group, Item};
+use super::logview::{Follower, LogView};
 use super::profile::{Last, Profile, ProfileStore, STARTS, Stored, start};
 use super::theme::{self, Rgb};
 
@@ -80,6 +81,9 @@ mod wsetup;
 mod startup;
 #[path = "win_state.rs"]
 mod state;
+#[cfg(test)]
+#[path = "win_tests.rs"]
+mod window_tests;
 
 use actions::*;
 use advanced::*;
@@ -181,6 +185,8 @@ enum Action {
     HeapSize,
     HeapSet,
     HeapRefresh,
+    /// The PLAY page's warning button.
+    HeapFix,
     SkipLauncher,
     PathBrowse(super::setup::Dir),
     PathDefault(super::setup::Dir),
@@ -225,6 +231,9 @@ enum Action {
     KeepOpen,
     LogHide,
     LogShow,
+    /// The log pane's scrollbar, and its way back to the newest line.
+    LogBar,
+    LogEnd,
 }
 
 fn wide(s: &str) -> Vec<u16> {

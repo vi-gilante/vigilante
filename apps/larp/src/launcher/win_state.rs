@@ -41,6 +41,10 @@ pub(super) struct Ui {
     pub(super) heap: Heap,
     pub(super) heap_choice: usize,
     pub(super) heap_waiting: Option<u32>,
+    /// Why the last try to set the heap did not work.
+    pub(super) heap_note: Option<String>,
+    /// Display adapters with their memory in MiB, where the driver says it.
+    pub(super) adapters: Vec<(String, Option<u64>)>,
     /// The run command's arguments when the launcher opened in its place.
     pub(super) orig: Option<Vec<String>>,
     /// launcher-off.txt exists: the launcher is skipped when the game starts.
@@ -69,7 +73,13 @@ pub(super) struct Ui {
     pub(super) save_sel: Option<usize>,
     /// The game this launcher started and still watches, its log lines, and whether the pane shows.
     pub(super) game: Option<std::process::Child>,
-    pub(super) log: Vec<String>,
+    pub(super) log: LogView,
+    /// How far play.log and play.log.err have been read.
+    pub(super) log_out: Follower,
+    pub(super) log_err: Follower,
+    /// The scrollbar's track as last drawn (pixels), and where in the thumb a drag took hold.
+    pub(super) log_track: RECT,
+    pub(super) log_grab: Option<i32>,
     pub(super) log_head: String,
     pub(super) show_log: bool,
 }

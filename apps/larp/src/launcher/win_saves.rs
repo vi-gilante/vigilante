@@ -233,6 +233,8 @@ pub(super) fn watch(hwnd: HWND, child: std::process::Child) {
         ui.show_log = true;
         ui.page = Page::Play;
         ui.log.clear();
+        ui.log_out = Follower::default();
+        ui.log_err = Follower::default();
         ui.log_head = "GAME RUNNING".to_owned();
         ui.say("Game running: its log is on the PLAY page", true);
     });
@@ -241,59 +243,37 @@ pub(super) fn watch(hwnd: HWND, child: std::process::Child) {
     tick();
 }
 
-/// The text of `raw` without terminal colour codes.
-fn clean(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len());
-    let mut chars = raw.chars();
-    while let Some(c) = chars.next() {
-        if c == '\u{1b}' {
-            for n in chars.by_ref() {
-                if n.is_ascii_alphabetic() {
-                    break;
-                }
-            }
-        } else if c != '\r' {
-            out.push(c);
-        }
+/// The height of one line of the log, in window units.
+const LINE_H: i32 = 18;
+
+/// Adds what the two log files have gained since the last look. True when there is something new.
+pub(super) fn follow(ui: &mut Ui, logs: &std::path::Path, ended: bool) -> bool {
+    let mut lines = ui.log_out.read(&logs.join("play.log"));
+    if ended {
+        lines.extend(ui.log_out.finish());
     }
-    out
+    lines.extend(ui.log_err.read(&logs.join("play.log.err")));
+    if ended {
+        lines.extend(ui.log_err.finish());
+    }
+    let new = !lines.is_empty();
+    ui.log.push(lines);
+    new
 }
 
-/// The last `keep` lines of a file (reads only its end).
-fn tail(path: &std::path::Path, keep: usize) -> Vec<String> {
-    use std::io::{Read, Seek, SeekFrom};
-    let Ok(mut f) = std::fs::File::open(path) else { return Vec::new() };
-    let len = f.metadata().map_or(0, |m| m.len());
-    let from = len.saturating_sub(48 * 1024);
-    if f.seek(SeekFrom::Start(from)).is_err() {
-        return Vec::new();
-    }
-    let mut bytes = Vec::new();
-    if f.read_to_end(&mut bytes).is_err() {
-        return Vec::new();
-    }
-    let text = clean(&String::from_utf8_lossy(&bytes));
-    let mut lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
-    if from > 0 && !lines.is_empty() {
-        lines.remove(0); // the first line may be cut
-    }
-    lines.iter().rev().take(keep).rev().map(|l| (*l).to_owned()).collect()
-}
-
-/// Every half second while a game is watched: its exit, and the log's end. True when the window needs a repaint.
+/// Every half second while a game is watched: its exit, and what its log gained. True when the window needs a repaint.
 pub(super) fn tick() -> bool {
     with_ui(|ui| {
         if ui.game.is_none() {
             return false;
         }
-        let logs = super::super::paths().logs();
-        let mut lines = tail(&logs.join("play.log"), 18);
-        lines.extend(tail(&logs.join("play.log.err"), 18));
-        let skip = lines.len().saturating_sub(18);
-        let lines: Vec<String> = lines.into_iter().skip(skip).collect();
-        let mut changed = lines != ui.log;
-        ui.log = lines;
-        if let Some(Ok(Some(status))) = ui.game.as_mut().map(std::process::Child::try_wait) {
+        // Asked first: what a game wrote before it ended is then all in the files.
+        let status = match ui.game.as_mut().map(std::process::Child::try_wait) {
+            Some(Ok(Some(status))) => Some(status),
+            _ => None,
+        };
+        let mut changed = follow(ui, &super::super::paths().logs(), status.is_some());
+        if let Some(status) = status {
             ui.game = None;
             ui.log_head = format!("GAME STOPPED ({status})");
             ui.say(&format!("The game stopped ({status})"), status.success());
@@ -305,15 +285,38 @@ pub(super) fn tick() -> bool {
 }
 
 /// The log pane, drawn where the banner is while a watched game runs (and after it, until hidden).
-pub(super) fn draw_log(g: &mut G, ui: &Ui, r: RECT) {
-    g.round(r, 12, Some(theme::TITLE_BAND), Some(theme::BORDER));
+/// `(x, y, w, h)` is the pane in window units; it takes as many lines as fit.
+pub(super) fn draw_log(g: &mut G, ui: &mut Ui, (x, y, w, h): (i32, i32, i32, i32)) {
+    g.round(g.r(x, y, w, h), 12, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    let (head, text_top) = (y + 14, y + 50);
+    let rows = ((y + h - 12 - text_top) / LINE_H).max(1);
+    ui.log.set_rows(rows as usize);
     let running = ui.game.is_some();
-    g.line(g.r(48, 84, 600, 24), g.f.small, &format!("LIVE LOG \u{b7} {}", ui.log_head), if running { theme::NOW } else { theme::ACCENT_FROM }, 0);
-    g.button(g.r(W - 28 - 20 - 120, 80, 120, 32), "Hide log", Action::LogHide, false, true);
-    for (n, l) in ui.log.iter().enumerate() {
-        g.line(g.r(48, 120 + n as i32 * 18, W - 56 - 40, 18), g.f.small, l, theme::TEXT, 0);
+    let words = format!("LIVE LOG \u{b7} {}", ui.log_head);
+    g.line(g.r(x + 20, head, 500, 24), g.f.small, &words, if running { theme::NOW } else { theme::ACCENT_FROM }, 0);
+    g.button(g.r(x + w - 20 - 120, y + 10, 120, 32), "Hide log", Action::LogHide, false, true);
+    if !ui.log.following() {
+        let n = ui.log.first() + ui.log.rows();
+        let at = format!("line {n} of {} \u{b7} End returns to the newest", ui.log.len());
+        g.line(g.r(x + w - 20 - 120 - 12 - 130 - 12 - 320, head, 320, 24), g.f.small, &at, theme::DIM, DT_RIGHT);
+        g.button(g.r(x + w - 20 - 120 - 12 - 130, y + 10, 130, 32), "Newest \u{2193}", Action::LogEnd, false, true);
+    }
+    for (n, l) in ui.log.visible().enumerate() {
+        g.line(g.r(x + 20, text_top + n as i32 * LINE_H, w - 20 - 40, LINE_H), g.f.small, l, theme::TEXT, 0);
     }
     if ui.log.is_empty() {
-        g.line(g.r(48, 120, 600, 18), g.f.small, "Waiting for output\u{2026}", theme::DIM, 0);
+        g.line(g.r(x + 20, text_top, 600, LINE_H), g.f.small, "Waiting for output\u{2026}", theme::DIM, 0);
+    }
+    // The scrollbar: wider to the mouse than it is drawn.
+    let track = g.r(x + w - 26, text_top, 14, rows * LINE_H);
+    ui.log_track = track;
+    let least = g.s(super::wproc::THUMB_LEAST);
+    if let Some((at, len)) = ui.log.thumb(track.bottom - track.top, least) {
+        let (left, right) = (track.left + g.s(3), track.right - g.s(3));
+        g.round(RECT { left, right, ..track }, 4, Some(theme::BACKGROUND), None);
+        let hot = ui.log_grab.is_some() || g.hovered(Action::LogBar);
+        let thumb = RECT { left, right, top: track.top + at, bottom: track.top + at + len };
+        g.round(thumb, 4, Some(if hot { theme::MARK } else { theme::ACCENT_FROM }), None);
+        g.hit(track, Action::LogBar);
     }
 }

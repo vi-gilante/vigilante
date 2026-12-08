@@ -13,6 +13,8 @@ mod layout;
 pub mod setup;
 #[cfg(windows)]
 mod heap;
+#[cfg(windows)]
+mod logview;
 pub mod profile;
 pub mod http;
 pub mod saves;
