@@ -85,6 +85,9 @@ const BOX_W: i32 = 500;
 const BOX_H: i32 = 214;
 
 pub(super) unsafe extern "system" fn prewarm_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if let Some(r) = wframe::message(hwnd, msg, l) {
+        return r;
+    }
     // SAFETY: Win32 calls with this window's own handles.
     unsafe {
         match msg {
@@ -121,6 +124,7 @@ pub(super) unsafe extern "system" fn prewarm_proc(hwnd: HWND, msg: u32, w: WPARA
                     match at {
                         Some(Action::PrewarmLaunch) if p.ready => p.outcome = Some(Outcome::Launch),
                         Some(Action::PrewarmSkip) => p.outcome = Some(Outcome::Skip),
+                        Some(Action::FrameClose) => p.outcome = Some(Outcome::Cancel),
                         _ => {}
                     }
                 });
@@ -147,17 +151,13 @@ fn paint(hwnd: HWND) {
     let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     // SAFETY: our window.
     unsafe { GetClientRect(hwnd, &mut rc) };
-    let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
-    // The corners are cut smooth by the layered window (`aa::present`).
-    super::aa::present(hwnd, rc.right, rc.bottom, (10.0 * k).round() as i32, |mem| {
+    super::aa::present(hwnd, rc.right, rc.bottom, 0, |mem| {
         let _ = with_ui(|ui| {
             let (hover, shared, ready, status) = with_pre(|p| (p.hover, p.shared.clone(), p.ready, p.status.clone())).unwrap_or_default();
             let mut hits = Vec::new();
             {
                 let mut g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover };
-                g.fill(rc, theme::BACKGROUND);
-                g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 10, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
-                g.line(g.r(26, 14, BOX_W - 52, 36), g.f.title, "Pre-warming the shader cache", theme::ACCENT_FROM, 0);
+                wframe::draw(&mut g, rc, BOX_W, "Pre-warming the shader cache", true);
                 let (done, total) = (shared.done.load(Relaxed), shared.total.load(Relaxed));
                 let line = if !status.is_empty() {
                     status
@@ -210,10 +210,7 @@ pub(super) fn run(owner: HWND, profile: &Profile, title: &str, orig: Option<&[St
     // SAFETY: Win32 calls on this thread; strings and structs live through their calls.
     let outcome = unsafe {
         let (w, h) = (sc(BOX_W), sc(BOX_H));
-        let mut at = RECT { left: 0, top: 0, right: 0, bottom: 0 };
-        GetWindowRect(owner, &mut at);
-        let x = (at.left + (at.right - at.left - w) / 2).max(0);
-        let y = (at.top + (at.bottom - at.top - h) / 2).max(0);
+        let (x, y) = wframe::place(owner, w, h);
         let class = wide("LarpPrewarm");
         let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, class.as_ptr(), null(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if win.is_null() {
@@ -279,4 +276,18 @@ pub(super) fn run(owner: HWND, profile: &Profile, title: &str, orig: Option<&[St
     };
     PRE.with(|p| p.borrow_mut().take());
     outcome
+}
+
+/// The pre-warm box half way, painted off-screen; then its close button is pressed.
+#[cfg(test)]
+pub(super) fn preview(hwnd: HWND) -> Option<Outcome> {
+    let shared = Arc::new(Shared::default());
+    shared.done.store(1234, Relaxed);
+    shared.total.store(2900, Relaxed);
+    PRE.with(|p| *p.borrow_mut() = Some(Pre { shared, hits: Vec::new(), hover: None, ready: false, status: String::new(), outcome: None }));
+    paint(hwnd);
+    let close = with_pre(|p| p.hits.iter().find(|h| h.1 == Action::FrameClose).map(|h| h.0)).flatten()?;
+    // SAFETY: the box's own procedure on a window of this thread.
+    unsafe { prewarm_proc(hwnd, WM_LBUTTONDOWN, 1, super::window_tests::point(close.left + 3, close.top + 3)) };
+    PRE.with(|p| p.borrow_mut().take()).and_then(|p| p.outcome)
 }

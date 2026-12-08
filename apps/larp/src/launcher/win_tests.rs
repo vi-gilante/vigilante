@@ -118,7 +118,7 @@ fn no_warning_for_another_make_or_an_unread_heap() {
     }
 }
 
-fn point(x: i32, y: i32) -> LPARAM {
+pub(super) fn point(x: i32, y: i32) -> LPARAM {
     ((y as u32) << 16 | (x as u32 & 0xFFFF)) as LPARAM
 }
 
@@ -469,4 +469,90 @@ fn this_pc_adapters() {
     let adapters = startup::adapter_list();
     println!("{adapters:?}");
     println!("offered: {} MiB", super::heap::recommended(super::heap::card_mib(&adapters, "")));
+}
+
+/// Writes a picture as `name`.bmp where `VIGILANTE_TEST_SHOTS` says; rows top first.
+fn save_bmp(name: &str, w: i32, h: i32, pixels: &[u32]) {
+    let Some(out) = std::env::var_os("VIGILANTE_TEST_SHOTS") else { return };
+    let size = pixels.len() * 4;
+    let mut file = b"BM".to_vec();
+    for v in [(54 + size) as u32, 0, 54, 40, w as u32, (-h) as u32, 1 | 32 << 16, 0, size as u32, 0, 0, 0, 0] {
+        file.extend_from_slice(&v.to_le_bytes());
+    }
+    for p in pixels {
+        file.extend_from_slice(&p.to_le_bytes());
+    }
+    std::fs::write(std::path::Path::new(&out).join(format!("{name}.bmp")), file).unwrap();
+}
+
+/// The last box or list presented, laid over the launcher's header colour as it would lie.
+fn save_face(name: &str) -> (i32, i32, Vec<u32>) {
+    let (w, h, mut pixels) = wframe_face();
+    assert!(w > 0 && !pixels.is_empty(), "{name}: nothing presented");
+    let under = theme::TITLE_BAND;
+    for p in &mut pixels {
+        let keep = 255 - (*p >> 24);
+        let mix = |shift: u32, u: u8| (((*p >> shift) & 0xFF) + u32::from(u) * keep / 255).min(255) << shift;
+        *p = 0xFF00_0000 | mix(16, under.0) | mix(8, under.1) | mix(0, under.2);
+    }
+    save_bmp(name, w, h, &pixels);
+    (w, h, pixels)
+}
+
+fn wframe_face() -> (i32, i32, Vec<u32>) {
+    super::aa::LAST_FACE.with(|f| f.borrow().clone())
+}
+
+/// A layered window that is never shown, for a box to paint itself into.
+fn off_screen(scale: f32, w: i32, h: i32) -> HWND {
+    let s = |v: i32| (v as f32 * scale).round() as i32;
+    // SAFETY: a system class; the strings live through the call.
+    let hwnd = unsafe { CreateWindowExW(WS_EX_LAYERED, wide("STATIC").as_ptr(), null(), WS_POPUP, 0, 0, s(w), s(h), null_mut(), null_mut(), GetModuleHandleW(null()), null()) };
+    assert!(!hwnd.is_null());
+    hwnd
+}
+
+#[test]
+fn every_box_has_the_frame() {
+    for scale in [1.0f32, 1.5] {
+        let pct = (scale * 100.0) as i32;
+        UI.with(|u| *u.borrow_mut() = Some(test_ui(scale)));
+        let band = (wframe::BAR as f32 * scale) as i32;
+        // The band drags, the close button and the body do not.
+        let checked = |hwnd: HWND, w: i32| {
+            let s = |v: i32| (v as f32 * scale).round() as i32;
+            assert_eq!(wframe::message(hwnd, WM_NCHITTEST, point(s(100), band / 2)), Some(HTCAPTION as LRESULT));
+            assert_eq!(wframe::message(hwnd, WM_NCHITTEST, point(s(w - 20), band / 2)), Some(HTCLIENT as LRESULT));
+            assert_eq!(wframe::message(hwnd, WM_NCHITTEST, point(s(100), band + 10)), Some(HTCLIENT as LRESULT));
+        };
+        // Square corners and a whole edge: the face is solid to its last pixel.
+        let solid = |name: &str| {
+            let (w, h, raw) = wframe_face();
+            for at in [0, w - 1, (h - 1) * w, h * w - 1, w / 2, (h / 2) * w] {
+                assert_eq!(raw[at as usize] >> 24, 255, "{name}: the edge is see-through at {at}");
+            }
+            save_face(&format!("box-{name}-{pct}"));
+        };
+
+        let hwnd = off_screen(scale, 480, 190);
+        assert_eq!(msgbox::preview(hwnd, "Some components for your card are missing (about 96 MB). Download them now?", "Install components", 0x3 | 0x20, 44), Some(2));
+        checked(hwnd, 480);
+        solid("question");
+        let hwnd = off_screen(scale, 480, 230);
+        assert!(prompt::preview(hwnd, "VIGILANTE_CONTROLS", "values: auto, mnk, pad (default auto)"));
+        solid("prompt");
+        let hwnd = off_screen(scale, 500, 150);
+        updatebox::preview(hwnd);
+        solid("progress");
+        let hwnd = off_screen(scale, 500, 214);
+        assert_eq!(prewarm::preview(hwnd), Some(prewarm::Outcome::Cancel));
+        solid("prewarm");
+        let hwnd = off_screen(scale, 640, 520);
+        files::preview(hwnd);
+        solid("files");
+        let hwnd = off_screen(scale, 300, 12 + 30 * 3);
+        popup::preview(hwnd, &["NVIDIA GeForce RTX 4070", "Intel(R) UHD Graphics 770", "Automatic"]);
+        save_face(&format!("dropdown-{pct}"));
+        UI.with(|u| *u.borrow_mut() = None);
+    }
 }

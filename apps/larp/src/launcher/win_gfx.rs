@@ -34,22 +34,7 @@ impl G<'_> {
         if super::aa::round_rect(self.dc, r, self.s(rad), fill.map_or(super::aa::Fill::None, super::aa::Fill::Solid), border) {
             return;
         }
-        // SAFETY: GDI calls on our memory DC; objects made here are selected out and freed.
-        unsafe {
-            let pen = border.map_or(GetStockObject(NULL_PEN), |c| CreatePen(PS_SOLID, 1, rgb(c)));
-            let brush = fill.map_or(GetStockObject(NULL_BRUSH), |c| CreateSolidBrush(rgb(c)));
-            let (op, ob) = (SelectObject(self.dc, pen), SelectObject(self.dc, brush));
-            let d = self.s(rad) * 2;
-            RoundRect(self.dc, r.left, r.top, r.right + 1, r.bottom + 1, d, d);
-            SelectObject(self.dc, op);
-            SelectObject(self.dc, ob);
-            if border.is_some() {
-                DeleteObject(pen);
-            }
-            if fill.is_some() {
-                DeleteObject(brush);
-            }
-        }
+        super::aa::plain_round_rect(self.dc, r, self.s(rad), fill, border);
     }
 
     pub(super) fn grad(&self, r: RECT, a: Rgb, b: Rgb, vertical: bool) {
@@ -66,15 +51,7 @@ impl G<'_> {
         if super::aa::round_rect(self.dc, r, self.s(rad), super::aa::Fill::Across(a, b), None) {
             return;
         }
-        // SAFETY: a region made, used and freed here.
-        unsafe {
-            let d = self.s(rad) * 2;
-            let rgn = CreateRoundRectRgn(r.left, r.top, r.right + 1, r.bottom + 1, d, d);
-            SelectClipRgn(self.dc, rgn);
-            self.grad(r, a, b, false);
-            SelectClipRgn(self.dc, null_mut());
-            DeleteObject(rgn);
-        }
+        super::aa::plain_rounded_clip(self.dc, r, self.s(rad), || self.grad(r, a, b, false));
     }
 
     /// Everything drawn until [`unclip`](Self::unclip) stays inside `r`.

@@ -28,21 +28,24 @@ fn with_mb<R>(f: impl FnOnce(&mut Mb) -> R) -> Option<R> {
 }
 
 const BOX_W: i32 = 480;
-const TEXT_TOP: i32 = 62;
+const TEXT_TOP: i32 = wframe::BAR + 20;
+
+/// Where the text starts: past the sign, if the box has one.
+fn text_left(icon: u32) -> i32 {
+    if matches!(icon, 0x10 | 0x20 | 0x30 | 0x40) { 70 } else { 26 }
+}
 
 fn paint(hwnd: HWND) {
     let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     // SAFETY: our window.
     unsafe { GetClientRect(hwnd, &mut rc) };
-    let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
-    super::aa::present(hwnd, rc.right, rc.bottom, (10.0 * k).round() as i32, |mem| {
+    super::aa::present(hwnd, rc.right, rc.bottom, 0, |mem| {
         let _ = with_ui(|ui| {
             let Some((title, text, icon, buttons, default, hover, text_h)) = with_mb(|m| (m.title.clone(), m.text.clone(), m.icon, m.buttons.clone(), m.default, m.hover, m.text_h)) else { return };
             let mut hits = Vec::new();
             {
                 let mut g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover };
-                g.fill(rc, theme::BACKGROUND);
-                g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 10, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
+                wframe::draw(&mut g, rc, BOX_W, &title, true);
                 // The icon: a coloured disc with its sign.
                 let (sign, colour) = match icon {
                     0x10 => ("\u{d7}", theme::LATER),
@@ -51,14 +54,12 @@ fn paint(hwnd: HWND) {
                     0x40 => ("i", theme::VALUE),
                     _ => ("", theme::ACCENT_FROM),
                 };
-                let mut left = 26;
                 if !sign.is_empty() {
-                    g.round(g.r(26, 18, 30, 30), 15, Some(colour), None);
-                    g.line(g.r(26, 18, 30, 30), g.f.bold, sign, theme::BACKGROUND, DT_CENTER);
-                    left = 68;
+                    g.round(g.r(26, TEXT_TOP, 30, 30), 15, Some(colour), None);
+                    g.line(g.r(26, TEXT_TOP, 30, 30), g.f.bold, sign, theme::BACKGROUND, DT_CENTER);
                 }
-                g.line(g.r(left, 14, BOX_W - left - 26, 36), g.f.title, &title, theme::ACCENT_FROM, 0);
-                g.text(g.r(26, TEXT_TOP, BOX_W - 52, text_h), &text, g.f.body, theme::TEXT, DT_WORDBREAK);
+                let left = text_left(icon);
+                g.text(g.r(left, TEXT_TOP + 4, BOX_W - left - 26, text_h), &text, g.f.body, theme::TEXT, DT_WORDBREAK);
                 let (bw, bh) = (116, 34);
                 let by = TEXT_TOP + text_h + 24;
                 let n = buttons.len() as i32;
@@ -73,6 +74,9 @@ fn paint(hwnd: HWND) {
 }
 
 pub(super) unsafe extern "system" fn msgbox_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if let Some(r) = wframe::message(hwnd, msg, l) {
+        return r;
+    }
     // SAFETY: Win32 calls with this window's own handles.
     unsafe {
         match msg {
@@ -100,8 +104,10 @@ pub(super) unsafe extern "system" fn msgbox_proc(hwnd: HWND, msg: u32, w: WPARAM
             WM_LBUTTONDOWN => {
                 let (x, y) = (((l & 0xFFFF) as i16) as i32, (((l >> 16) & 0xFFFF) as i16) as i32);
                 with_mb(|p| {
-                    if let Some(Action::MsgButton(i)) = p.hits.iter().find(|(r, _)| x >= r.left && x < r.right && y >= r.top && y < r.bottom).map(|(_, a)| *a) {
-                        p.result = p.buttons.get(i).map(|b| b.1);
+                    match p.hits.iter().find(|(r, _)| inside(r, x, y)).map(|(_, a)| *a) {
+                        Some(Action::MsgButton(i)) => p.result = p.buttons.get(i).map(|b| b.1),
+                        Some(Action::FrameClose) => p.result = Some(p.cancel_value()),
+                        _ => {}
                     }
                 });
                 0
@@ -131,7 +137,7 @@ pub(super) fn show(owner: HWND, text: &str, title: &str, flags: u32) -> i32 {
     // The text's height at the box's width, measured with the body font.
     let text_h = with_ui(|ui| {
         let w = wide(text);
-        let mut r = RECT { left: 0, top: 0, right: px(BOX_W - 52), bottom: 0 };
+        let mut r = RECT { left: 0, top: 0, right: px(BOX_W - text_left(flags & 0xF0) - 26), bottom: 0 };
         // SAFETY: a screen DC taken and given back; the string lives through the call.
         unsafe {
             let dc = GetDC(null_mut());
@@ -140,21 +146,16 @@ pub(super) fn show(owner: HWND, text: &str, title: &str, flags: u32) -> i32 {
             SelectObject(dc, old);
             ReleaseDC(null_mut(), dc);
         }
-        ((r.bottom as f32 / k).ceil() as i32 + 6).clamp(24, 420)
+        ((r.bottom as f32 / k).ceil() as i32 + 6).clamp(34, 420)
     })
     .unwrap_or(40);
     MB.with(|p| *p.borrow_mut() = Some(Mb { title: title.to_owned(), text: text.to_owned(), icon: flags & 0xF0, buttons, default, hits: Vec::new(), hover: None, text_h, result: None }));
     let box_h = TEXT_TOP + text_h + 24 + 34 + 26;
     // SAFETY: Win32 calls on this thread; strings and structs live through their calls.
     let answer = unsafe {
-        let mut at = RECT { left: 0, top: 0, right: 0, bottom: 0 };
-        let have_owner = !owner.is_null() && GetWindowRect(owner, &mut at) != 0;
+        let have_owner = !owner.is_null();
         let (w, h) = (px(BOX_W), px(box_h));
-        let (x, y) = if have_owner {
-            ((at.left + (at.right - at.left - w) / 2).max(0), (at.top + (at.bottom - at.top - h) / 2).max(0))
-        } else {
-            ((GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2)
-        };
+        let (x, y) = wframe::place(owner, w, h);
         let class = wide("LarpMsg");
         let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TOPMOST, class.as_ptr(), null(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if win.is_null() {
@@ -249,4 +250,16 @@ mod tests {
         assert_eq!(letter_answer(&buttons_for(0), u32::from(b'Y')), None);
         assert_eq!(with_mb_default(0x3), 2);
     }
+}
+
+/// A sample box painted off-screen; then its close button is pressed. The answer that gives.
+#[cfg(test)]
+pub(super) fn preview(hwnd: HWND, text: &str, title: &str, flags: u32, text_h: i32) -> Option<i32> {
+    let buttons = buttons_for(flags);
+    MB.with(|p| *p.borrow_mut() = Some(Mb { title: title.to_owned(), text: text.to_owned(), icon: flags & 0xF0, buttons, default: 0, hits: Vec::new(), hover: None, text_h, result: None }));
+    paint(hwnd);
+    let close = with_mb(|m| m.hits.iter().find(|h| h.1 == Action::FrameClose).map(|h| h.0)).flatten()?;
+    // SAFETY: the box's own procedure on a window of this thread.
+    unsafe { msgbox_proc(hwnd, WM_LBUTTONDOWN, 1, super::window_tests::point(close.left + 3, close.top + 3)) };
+    MB.with(|p| p.borrow_mut().take()).and_then(|m| m.result)
 }

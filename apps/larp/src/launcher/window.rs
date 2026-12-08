@@ -71,6 +71,8 @@ mod profiles;
 mod files;
 #[path = "win_field.rs"]
 mod wfield;
+#[path = "win_frame.rs"]
+mod wframe;
 #[path = "win_msgbox.rs"]
 mod msgbox;
 #[path = "win_prompt.rs"]
@@ -228,6 +230,8 @@ enum Action {
     FileCancel,
     /// The name field of the picker that saves.
     FileName,
+    /// The close button of a box's title band.
+    FrameClose,
     /// The SAVES page: a row of the library, load it, load a zip, fetch the list, restore, the two folders.
     SaveRow(usize),
     SaveLoad,

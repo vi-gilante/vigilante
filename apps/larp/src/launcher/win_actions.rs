@@ -76,7 +76,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         },
         Action::Launch => launch(hwnd),
         // Handled by the pre-warm box itself.
-        Action::PrewarmLaunch | Action::PrewarmSkip | Action::PromptOk | Action::PromptCancel | Action::MsgButton(_) | Action::FileRow(_) | Action::FileUp | Action::FileDrive(_) | Action::FileAll | Action::FileOk | Action::FileCancel | Action::FileName => {}
+        Action::PrewarmLaunch | Action::PrewarmSkip | Action::PromptOk | Action::PromptCancel | Action::MsgButton(_) | Action::FileRow(_) | Action::FileUp | Action::FileDrive(_) | Action::FileAll | Action::FileOk | Action::FileCancel | Action::FileName | Action::FrameClose => {}
         Action::SaveRow(_) | Action::SaveLoad | Action::SaveZip | Action::SaveFetch | Action::SaveRestore | Action::SaveOpen | Action::SaveBackups => super::wsaves::click(hwnd, a),
         Action::KeepOpen => {
             let want = with_ui(|ui| !ui.keep).unwrap_or(false);

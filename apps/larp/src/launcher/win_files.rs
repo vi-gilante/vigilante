@@ -180,7 +180,7 @@ impl Fp {
                 self.load();
             }
             Action::FileOk => self.cmd = Some(Cmd::Accept),
-            Action::FileCancel => self.result = Some(None),
+            Action::FileCancel | Action::FrameClose => self.result = Some(None),
             _ => {}
         }
     }
@@ -190,17 +190,14 @@ fn paint(hwnd: HWND) {
     let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     // SAFETY: our window.
     unsafe { GetClientRect(hwnd, &mut rc) };
-    let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
-    super::aa::present(hwnd, rc.right, rc.bottom, (10.0 * k).round() as i32, |mem| {
+    super::aa::present(hwnd, rc.right, rc.bottom, 0, |mem| {
         let _ = with_ui(|ui| {
             let hover = with_fp(|p| p.hover).flatten();
             let mut hits = Vec::new();
             {
                 let mut g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover };
-                g.fill(rc, theme::BACKGROUND);
-                g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 10, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
                 let _ = with_fp(|p| {
-                    g.line(g.r(26, 14, BOX_W - 52, 36), g.f.title, &p.title, theme::ACCENT_FROM, 0);
+                    wframe::draw(&mut g, rc, BOX_W, &p.title, true);
                     // Drive chips.
                     let mut x = 26;
                     for &d in &p.drives {
@@ -276,6 +273,9 @@ fn at(l: LPARAM) -> (i32, i32) {
 }
 
 pub(super) unsafe extern "system" fn files_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if let Some(r) = wframe::message(hwnd, msg, l) {
+        return r;
+    }
     // SAFETY: Win32 calls with this window's own handles.
     unsafe {
         match msg {
@@ -511,14 +511,9 @@ pub(super) fn pick(owner: HWND, mode: Mode, title: &str, filter: &str, name: &st
     let px = |v: i32| (v as f32 * k).round() as i32;
     // SAFETY: Win32 calls on this thread; strings and structs live through their calls.
     let answer = unsafe {
-        let mut at = RECT { left: 0, top: 0, right: 0, bottom: 0 };
-        let have_owner = !owner.is_null() && GetWindowRect(owner, &mut at) != 0;
+        let have_owner = !owner.is_null();
         let (w, h) = (px(BOX_W), px(BOX_H));
-        let (x, y) = if have_owner {
-            ((at.left + (at.right - at.left - w) / 2).max(0), (at.top + (at.bottom - at.top - h) / 2).max(0))
-        } else {
-            ((GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2)
-        };
+        let (x, y) = wframe::place(owner, w, h);
         let class = wide("LarpFiles");
         let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TOPMOST, class.as_ptr(), null(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if win.is_null() {
@@ -678,4 +673,18 @@ mod tests {
             DestroyWindow(hwnd);
         }
     }
+}
+
+/// A picker that saves, painted off-screen with sample entries.
+#[cfg(test)]
+pub(super) fn preview(hwnd: HWND) {
+    let entries = ["backups", "profiles", "Balanced.ini", "Performance.ini", "Quality.ini"]
+        .iter()
+        .map(|n| Entry { name: (*n).to_owned(), dir: !n.contains('.') })
+        .collect();
+    let mut fp = Fp { mode: Mode::Save, title: "Export the profile".to_owned(), patterns: vec!["*.ini".to_owned()], all: false, dir: PathBuf::from("D:\\VIgilante"), entries, scroll: 0, grab: None, sel: Some(3), name: Default::default(), typing: true, drives: vec![2, 3, 4], hits: Vec::new(), hover: None, last_click: None, cmd: None, result: None };
+    fp.name.field.set("Quality copy.ini");
+    FP.with(|p| *p.borrow_mut() = Some(fp));
+    paint(hwnd);
+    FP.with(|p| p.borrow_mut().take());
 }

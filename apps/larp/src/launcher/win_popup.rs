@@ -185,7 +185,7 @@ fn paint(hwnd: HWND) {
         let _ = with_ui(|ui| {
             let mut hits = Vec::new();
             let mut g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover: None };
-            g.fill(rc, theme::BACKGROUND);
+            g.fill(rc, theme::ACCENT_FROM);
             g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 8, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
             let _ = with_pop(|p| {
                 let (pad, row) = (g.s(PAD), g.s(ROW));
@@ -341,4 +341,14 @@ mod tests {
             DestroyWindow(hwnd);
         }
     }
+}
+
+/// A drop-down painted off-screen.
+#[cfg(test)]
+pub(super) fn preview(hwnd: HWND, items: &[&str]) {
+    let items: Vec<String> = items.iter().map(|s| (*s).to_owned()).collect();
+    let vis = items.len().min(MAX_ROWS);
+    POP.with(|p| *p.borrow_mut() = Some(Pop { items, checked: Some(0), hover: Some(1), top: 0, vis, grab: None, done: false, result: None }));
+    paint(hwnd);
+    POP.with(|p| p.borrow_mut().take());
 }

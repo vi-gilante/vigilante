@@ -1,6 +1,7 @@
-//! Smooth (anti-aliased) rounded rectangles through GDI+, for the launcher's panels, buttons,
-//! bars and pop-ups. GDI's own RoundRect and clip regions have stair-stepped edges. `None` from
-//! [`round_rect`] means GDI+ is not there; the caller then draws the plain way.
+//! Every rounded shape of the launcher is drawn here, antialiased, through GDI+: panels,
+//! buttons, borders, dots, bars, and the outline of a window. GDI's own RoundRect and rounded
+//! regions have stair-stepped edges; they are used only when GDI+ is not there, and only in
+//! this file (a test holds the rest of the launcher to that, see `docs/launcher-ui.md`).
 
 use std::sync::OnceLock;
 
@@ -32,8 +33,16 @@ pub(super) enum Fill {
 }
 
 /// A rounded rectangle covering the pixels of `r` (right and bottom included), corners of
-/// `rad_px` pixels, filled and with a one-pixel border, edges smoothed. False if GDI+ is absent.
+/// `rad_px` pixels, filled and with a one-pixel border, edges smoothed. The path runs through
+/// the middle of the outer pixels, so the border covers them whole. False if GDI+ is absent.
 pub(super) fn round_rect(dc: HDC, r: RECT, rad_px: i32, fill: Fill, border: Option<Rgb>) -> bool {
+    let (x, y) = (r.left as f32 + 0.5, r.top as f32 + 0.5);
+    let (w, h) = ((r.right - r.left) as f32, (r.bottom - r.top) as f32);
+    path(dc, (x, y, w, h), rad_px as f32, fill, border)
+}
+
+/// The rounded rectangle `(x, y, width, height)` in GDI+ coordinates.
+fn path(dc: HDC, (x, y, w, h): (f32, f32, f32, f32), rad: f32, fill: Fill, border: Option<Rgb>) -> bool {
     if !started() {
         return false;
     }
@@ -45,9 +54,7 @@ pub(super) fn round_rect(dc: HDC, r: RECT, rad_px: i32, fill: Fill, border: Opti
         }
         GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
         GdipSetPixelOffsetMode(g, PixelOffsetModeHalf);
-        let (x, y) = (r.left as f32 + 0.5, r.top as f32 + 0.5);
-        let (w, h) = ((r.right - r.left) as f32, (r.bottom - r.top) as f32);
-        let d = (rad_px as f32 * 2.0).min(w).min(h).max(1.0);
+        let d = (rad * 2.0).min(w).min(h).max(1.0);
         let mut path = std::ptr::null_mut();
         GdipCreatePath(0, &mut path);
         GdipAddPathArc(path, x, y, d, d, 180.0, 90.0);
@@ -64,7 +71,7 @@ pub(super) fn round_rect(dc: HDC, r: RECT, rad_px: i32, fill: Fill, border: Opti
                 GdipDeleteBrush(b.cast());
             }
             Fill::Across(a, z) => {
-                let (p1, p2) = (Point { X: r.left, Y: r.top }, Point { X: r.right + 1, Y: r.top });
+                let (p1, p2) = (Point { X: x.floor() as i32, Y: y.floor() as i32 }, Point { X: (x + w).ceil() as i32 + 1, Y: y.floor() as i32 });
                 let mut b = std::ptr::null_mut();
                 GdipCreateLineBrushI(&p1, &p2, argb(a), argb(z), WrapModeTileFlipXY, &mut b);
                 GdipFillPath(g, b.cast(), path);
@@ -81,6 +88,43 @@ pub(super) fn round_rect(dc: HDC, r: RECT, rad_px: i32, fill: Fill, border: Opti
         GdipDeleteGraphics(g);
     }
     true
+}
+
+/// [`round_rect`] without GDI+: stair-stepped, better than nothing.
+pub(super) fn plain_round_rect(dc: HDC, r: RECT, rad_px: i32, fill: Option<Rgb>, border: Option<Rgb>) {
+    // SAFETY: GDI calls on the caller's memory DC; objects made here are selected out and freed.
+    unsafe {
+        let pen = border.map_or(GetStockObject(NULL_PEN), |c| CreatePen(PS_SOLID, 1, rgb(c)));
+        let brush = fill.map_or(GetStockObject(NULL_BRUSH), |c| CreateSolidBrush(rgb(c)));
+        let (op, ob) = (SelectObject(dc, pen), SelectObject(dc, brush));
+        RoundRect(dc, r.left, r.top, r.right + 1, r.bottom + 1, rad_px * 2, rad_px * 2);
+        SelectObject(dc, op);
+        SelectObject(dc, ob);
+        if border.is_some() {
+            DeleteObject(pen);
+        }
+        if fill.is_some() {
+            DeleteObject(brush);
+        }
+    }
+}
+
+/// Without GDI+: `draw` clipped to a rounded region.
+pub(super) fn plain_rounded_clip(dc: HDC, r: RECT, rad_px: i32, draw: impl FnOnce()) {
+    // SAFETY: a region made, used and freed here.
+    unsafe {
+        let rgn = CreateRoundRectRgn(r.left, r.top, r.right + 1, r.bottom + 1, rad_px * 2, rad_px * 2);
+        SelectClipRgn(dc, rgn);
+        draw();
+        SelectClipRgn(dc, null_mut());
+        DeleteObject(rgn);
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The last face presented: width, height, pixels (top row first).
+    pub(super) static LAST_FACE: RefCell<(i32, i32, Vec<u32>)> = const { RefCell::new((0, 0, Vec::new())) };
 }
 
 /// Draws a window of its own shape: `draw` paints the window's whole face into a memory DC of
@@ -115,7 +159,8 @@ pub(super) fn present(win: HWND, w: i32, h: i32, rad_px: i32, draw: impl FnOnce(
         draw(face_dc);
         // The shape: white, smooth-edged, on black; its blue is the coverage.
         std::ptr::write_bytes(mask_bits.cast::<u8>(), 0, (w * h * 4) as usize);
-        if !round_rect(mask_dc, RECT { left: 0, top: 0, right: w - 1, bottom: h - 1 }, rad_px, Fill::Solid((255, 255, 255)), None) {
+        // Square corners (or no GDI+): every pixel is the window's.
+        if rad_px <= 0 || !path(mask_dc, (0.0, 0.0, w as f32, h as f32), rad_px as f32 + 0.5, Fill::Solid((255, 255, 255)), None) {
             std::ptr::write_bytes(mask_bits.cast::<u8>(), 0xFF, (w * h * 4) as usize);
         }
         GdiFlush();
@@ -126,6 +171,8 @@ pub(super) fn present(win: HWND, w: i32, h: i32, rad_px: i32, draw: impl FnOnce(
             let ch = |shift: u32| (((*p >> shift) & 0xFF) * a / 255) << shift;
             *p = (a << 24) | ch(16) | ch(8) | ch(0);
         }
+        #[cfg(test)]
+        LAST_FACE.with(|f| *f.borrow_mut() = (w, h, px.to_vec()));
         let (size, from) = (SIZE { cx: w, cy: h }, POINT { x: 0, y: 0 });
         let blend = BLENDFUNCTION { BlendOp: 0, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: 1 };
         UpdateLayeredWindow(win, screen, std::ptr::null(), &size, face_dc, &from, 0, &blend, 2);
@@ -136,5 +183,29 @@ pub(super) fn present(win: HWND, w: i32, h: i32, rad_px: i32, draw: impl FnOnce(
         DeleteObject(face);
         DeleteObject(mask);
         ReleaseDC(null_mut(), screen);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Rounded shapes go through this file, so that they are antialiased without asking.
+    #[test]
+    fn no_other_file_draws_stair_stepped_shapes() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("launcher");
+        let banned = ["RoundRect(", "CreateRoundRectRgn", "CreateEllipticRgn", "CreatePolygonRgn", "SetWindowRgn", "Ellipse("];
+        let mut seen = 0;
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.extension().is_none_or(|e| e != "rs") || path.file_name().is_some_and(|n| n == "win_aa.rs") {
+                continue;
+            }
+            seen += 1;
+            let text = std::fs::read_to_string(&path).unwrap();
+            for (n, line) in text.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//")) {
+                let found = banned.iter().find(|b| line.contains(**b));
+                assert!(found.is_none(), "{}:{}: {} draws hard edges; use G::round or win_aa", path.display(), n + 1, found.unwrap_or(&""));
+            }
+        }
+        assert!(seen > 20, "only {seen} files looked at");
     }
 }

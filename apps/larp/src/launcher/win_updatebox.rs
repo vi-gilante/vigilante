@@ -46,6 +46,9 @@ fn with_src<R>(f: impl FnOnce(&Source) -> R) -> Option<R> {
 }
 
 pub(super) unsafe extern "system" fn updatebox_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if let Some(r) = wframe::message(hwnd, msg, l) {
+        return r;
+    }
     // SAFETY: Win32 calls with this window's own handles.
     unsafe {
         match msg {
@@ -97,15 +100,12 @@ fn paint(hwnd: HWND) {
     let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     // SAFETY: our window.
     unsafe { GetClientRect(hwnd, &mut rc) };
-    let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
-    super::aa::present(hwnd, rc.right, rc.bottom, (10.0 * k).round() as i32, |mem| {
+    super::aa::present(hwnd, rc.right, rc.bottom, 0, |mem| {
         let _ = with_ui(|ui| {
             let Some((title, line, frac)) = say() else { return };
             let mut hits = Vec::new();
             let mut g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover: None };
-            g.fill(rc, theme::BACKGROUND);
-            g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 10, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
-            g.line(g.r(26, 14, BOX_W - 52, 36), g.f.title, &title, theme::ACCENT_FROM, 0);
+            wframe::draw(&mut g, rc, BOX_W, &title, false);
             g.line(g.r(26, 56, BOX_W - 52, 22), g.f.body, &line, theme::TEXT, 0);
             // The bar: a dark track, a pink-to-cyan fill, the percent at its right. Not knowing how far, a
             // piece of the fill moves along the track.
@@ -139,10 +139,7 @@ fn show(owner: HWND, source: Source, finished: &AtomicBool) {
     // SAFETY: Win32 calls on this thread; strings and structs live through their calls.
     unsafe {
         let (w, h) = (sc(BOX_W), sc(BOX_H));
-        let mut at = RECT { left: 0, top: 0, right: 0, bottom: 0 };
-        GetWindowRect(owner, &mut at);
-        let x = (at.left + (at.right - at.left - w) / 2).max(0);
-        let y = (at.top + (at.bottom - at.top - h) / 2).max(0);
+        let (x, y) = wframe::place(owner, w, h);
         let class = wide("LarpUpdateBox");
         let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, class.as_ptr(), null(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if win.is_null() {
@@ -186,4 +183,14 @@ pub(super) fn run(owner: HWND, tag: &str, progress: Arc<update::Progress>, finis
 /// A box for a job of any kind: `title`, and what the job says through `busy`.
 pub(super) fn run_job(owner: HWND, title: &str, busy: Arc<Busy>, finished: &AtomicBool) {
     show(owner, Source::Job { title: title.to_owned(), busy }, finished);
+}
+
+/// The progress box of a job half done, painted off-screen.
+#[cfg(test)]
+pub(super) fn preview(hwnd: HWND) {
+    let busy = Busy::new("Downloading the save library   3.4 MB / 7.9 MB");
+    busy.set("Downloading the save library   3.4 MB / 7.9 MB", Some(0.43));
+    SRC.with(|p| *p.borrow_mut() = Some(Source::Job { title: "Fetching saves".to_owned(), busy }));
+    paint(hwnd);
+    SRC.with(|p| p.borrow_mut().take());
 }

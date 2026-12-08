@@ -9,6 +9,8 @@ pub type Rgb = (u8, u8, u8);
 pub const BACKGROUND: Rgb = (17, 13, 28);
 pub const BORDER: Rgb = (58, 43, 82);
 pub const TITLE_BAND: Rgb = (28, 21, 46);
+/// A close button under the mouse.
+pub const CLOSE_HOT: Rgb = (196, 43, 88);
 pub const SELECTED_BAND: Rgb = (48, 34, 78);
 pub const RULE: Rgb = (42, 32, 61);
 pub const MARK: Rgb = (232, 226, 244);

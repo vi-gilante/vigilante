@@ -40,16 +40,13 @@ fn paint(hwnd: HWND) {
     let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     // SAFETY: our window.
     unsafe { GetClientRect(hwnd, &mut rc) };
-    let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
-    super::aa::present(hwnd, rc.right, rc.bottom, (10.0 * k).round() as i32, |mem| {
+    super::aa::present(hwnd, rc.right, rc.bottom, 0, |mem| {
         let _ = with_ui(|ui| {
             let Some((title, label, hover, field)) = with_pr(|p| (p.title.clone(), p.label.clone(), p.hover, p.field)) else { return };
             let mut hits = Vec::new();
             {
                 let mut g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover };
-                g.fill(rc, theme::BACKGROUND);
-                g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 10, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
-                g.line(g.r(26, 14, BOX_W - 52, 36), g.f.title, &title, theme::ACCENT_FROM, 0);
+                wframe::draw(&mut g, rc, BOX_W, &title, true);
                 g.text(g.r(26, 56, BOX_W - 52, 44), &label, g.f.body, theme::TEXT, DT_WORDBREAK);
                 g.round(g.r(field.0, field.1, field.2, field.3), 8, Some(theme::TITLE_BAND), Some(theme::ACCENT_FROM));
                 let (bw, bh) = (120, 34);
@@ -63,6 +60,9 @@ fn paint(hwnd: HWND) {
 }
 
 pub(super) unsafe extern "system" fn prompt_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if let Some(r) = wframe::message(hwnd, msg, l) {
+        return r;
+    }
     // SAFETY: Win32 calls with this window's own handles.
     unsafe {
         match msg {
@@ -101,9 +101,22 @@ pub(super) unsafe extern "system" fn prompt_proc(hwnd: HWND, msg: u32, w: WPARAM
                 let at = with_pr(|p| p.hits.iter().find(|(r, _)| x >= r.left && x < r.right && y >= r.top && y < r.bottom).map(|(_, a)| *a)).flatten();
                 match at {
                     Some(Action::PromptOk) => answer(true),
-                    Some(Action::PromptCancel) => answer(false),
-                    _ => {}
+                    Some(Action::PromptCancel | Action::FrameClose) => answer(false),
+                    // A press on the face leaves the typing in the field.
+                    _ => {
+                        SetFocus(EDIT.with(Cell::get));
+                    }
                 }
+                0
+            }
+            // The field is a window of its own over the box: it goes where the box goes.
+            WM_MOVE => {
+                follow(hwnd);
+                0
+            }
+            // After a drag the typing is the field's again.
+            WM_EXITSIZEMOVE => {
+                SetFocus(EDIT.with(Cell::get));
                 0
             }
             WM_CLOSE => {
@@ -112,6 +125,28 @@ pub(super) unsafe extern "system" fn prompt_proc(hwnd: HWND, msg: u32, w: WPARAM
             }
             _ => DefWindowProcW(hwnd, msg, w, l),
         }
+    }
+}
+
+/// Where the field's window is over a box at `(x, y)`: left, top, width, height (pixels).
+fn field_at(x: i32, y: i32, field: (i32, i32, i32, i32), k: f32) -> (i32, i32, i32, i32) {
+    let px = |v: i32| (v as f32 * k).round() as i32;
+    let multi = field.3 > 38;
+    (x + px(field.0 + 12), y + px(field.1 + if multi { 10 } else { 8 }), px(field.2 - 24), px(field.3 - if multi { 20 } else { 16 }))
+}
+
+fn follow(dlg: HWND) {
+    let edit = EDIT.with(Cell::get);
+    let Some(field) = with_pr(|p| p.field) else { return };
+    let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
+    let mut at = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    // SAFETY: our two windows.
+    unsafe {
+        if edit.is_null() || GetWindowRect(dlg, &mut at) == 0 {
+            return;
+        }
+        let (x, y, _, _) = field_at(at.left, at.top, field, k);
+        SetWindowPos(edit, null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 }
 
@@ -138,11 +173,8 @@ pub(super) fn ask(owner: HWND, title: &str, label: &str, initial: &str, multi: b
     // SAFETY: Win32 calls on this thread; strings and structs live through their calls.
     unsafe {
         let (class, t) = (wide("LarpPrompt"), wide(title));
-        let mut at = RECT { left: 0, top: 0, right: 0, bottom: 0 };
-        GetWindowRect(owner, &mut at);
         let (w, h) = (px(BOX_W), px(box_h));
-        let x = (at.left + (at.right - at.left - w) / 2).max(0);
-        let y = (at.top + (at.bottom - at.top - h) / 2).max(0);
+        let (x, y) = wframe::place(owner, w, h);
         let dlg = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, class.as_ptr(), t.as_ptr(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if dlg.is_null() {
             PR.with(|p| p.borrow_mut().take());
@@ -150,7 +182,7 @@ pub(super) fn ask(owner: HWND, title: &str, label: &str, initial: &str, multi: b
         }
         // The edit window, over the field, in the launcher's body font.
         let style = WS_POPUP | WS_VISIBLE | WS_TABSTOP | if multi { (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32 | WS_VSCROLL } else { ES_AUTOHSCROLL as u32 };
-        let (ex, ey, ew, eh) = (x + px(field.0 + 12), y + px(field.1 + if multi { 10 } else { 8 }), px(field.2 - 24), px(field.3 - if multi { 20 } else { 16 }));
+        let (ex, ey, ew, eh) = field_at(x, y, field, scale);
         let (ec, et) = (wide("EDIT"), wide(initial));
         let edit = CreateWindowExW(0, ec.as_ptr(), et.as_ptr(), style, ex, ey, ew, eh, dlg, null_mut(), GetModuleHandleW(null()), null());
         EDIT.with(|e| e.set(edit));
@@ -191,4 +223,18 @@ pub(super) fn ask(owner: HWND, title: &str, label: &str, initial: &str, multi: b
     }
     let got = PROMPT.with(|p| p.borrow_mut().take())?;
     if multi { Some(got) } else { Some(got.trim().to_owned()).filter(|s| !s.is_empty()) }
+}
+
+/// A sample prompt painted off-screen (the typed text is a system window, not painted
+/// here); then its close button is pressed. True when that cancelled it.
+#[cfg(test)]
+pub(super) fn preview(hwnd: HWND, title: &str, label: &str) -> bool {
+    PR.with(|p| *p.borrow_mut() = Some(Pr { title: title.to_owned(), label: label.to_owned(), hits: Vec::new(), hover: None, field: (26, 108, BOX_W - 52, 38) }));
+    PROMPT_DONE.with(|d| d.set(false));
+    paint(hwnd);
+    let Some(close) = with_pr(|p| p.hits.iter().find(|h| h.1 == Action::FrameClose).map(|h| h.0)).flatten() else { return false };
+    // SAFETY: the box's own procedure on a window of this thread.
+    unsafe { prompt_proc(hwnd, WM_LBUTTONDOWN, 1, super::window_tests::point(close.left + 3, close.top + 3)) };
+    PR.with(|p| p.borrow_mut().take());
+    PROMPT_DONE.with(Cell::get)
 }

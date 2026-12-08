@@ -76,7 +76,7 @@ fn top_bar(g: &mut G, ui: &Ui) {
     for (n, (label, a)) in [("\u{2013}", Action::Minimize), ("\u{d7}", Action::Close)].iter().enumerate() {
         let r = g.r(W - 100 + n as i32 * 50, 3, 50, TOP - 3);
         if g.hovered(*a) {
-            g.fill(r, if *a == Action::Close { (196, 43, 88) } else { theme::SELECTED_BAND });
+            g.fill(r, if *a == Action::Close { theme::CLOSE_HOT } else { theme::SELECTED_BAND });
         }
         g.line(r, g.f.tab, label, theme::MARK, DT_CENTER);
         g.hit(r, *a);
