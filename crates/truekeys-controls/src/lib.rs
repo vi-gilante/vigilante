@@ -82,7 +82,7 @@ mod game {
         invert_y: None,
         menus: None,
     });
-    /// Started and not switched off with Shift+F10.
+    /// The game runs our per-frame step, and it is not switched off with Shift+F10.
     static ACTIVE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
     /// The layer's own menu is open: keys and mouse go nowhere.
     static SUSPENDED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
@@ -106,6 +106,10 @@ mod game {
         SUSPENDED.store(on, Ordering::Relaxed);
     }
 
+    static NOTED_KEYBOARD: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+    static NOTED_DRIVE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+    static NOTED_READ: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
     fn apply_overrides(m: &mut config::Mouse) {
         let o = *OVERRIDES.lock();
         m.sensitivity = o.sensitivity.unwrap_or(m.sensitivity);
@@ -127,7 +131,7 @@ mod game {
             Log
         }
         fn line(&mut self, s: &str) {
-            host::log::line(format_args!("{s}"));
+            host::log::info(format_args!("{s}"));
         }
         fn flush(&mut self) {}
     }
@@ -349,6 +353,10 @@ mod game {
             k.last_frame_step = sys::now_ms();
             tick(k);
             runtime::frame(k);
+            if k.frame_steps == 1 {
+                k.log.line("FRAME the game runs its pad update: TrueKeys is driving");
+            }
+            ACTIVE.store(k.enabled, Ordering::Relaxed);
         });
     }
 
@@ -1715,6 +1723,19 @@ mod game {
             }
         }
         hooks::publish(&drive);
+        if !NOTED_KEYBOARD.load(Ordering::Relaxed) && table.0.iter().any(|&v| v & KEY_DOWN != 0) {
+            NOTED_KEYBOARD.store(true, Ordering::Relaxed);
+            k.log.line("INPUT the keyboard reaches the game's key table");
+        }
+        if !NOTED_DRIVE.load(Ordering::Relaxed) && drive.iter().any(|d| d.cur != 0.0) {
+            NOTED_DRIVE.store(true, Ordering::Relaxed);
+            let l = alloc::format!("INPUT first control driven (state {state})");
+            k.log.line(&l);
+        }
+        if !NOTED_READ.load(Ordering::Relaxed) && drive.iter().any(|d| d.cur != 0.0 && reads(d.id) != [0; 4]) {
+            NOTED_READ.store(true, Ordering::Relaxed);
+            k.log.line("INPUT the game reads the controls TrueKeys drives");
+        }
         if k.installed.pad {
             hooks::set_pad(buttons, lt, rt, stick);
             // Keys a host also puts on its stand-in pad (for start-up screens): while
@@ -1998,7 +2019,6 @@ mod game {
             state.log.flush();
             let driven = state.frame_driven;
             CONTROLS.set(Some(state));
-            ACTIVE.store(driven, Ordering::Relaxed);
             if driven {
                 hooks::set_frame_hook(Some(on_frame));
             }
@@ -2058,7 +2078,6 @@ mod game {
             let combo = (t.down(0xA0) || t.down(0xA1) || t.down(0x10)) && t.down(0x79);
             if combo && !TOGGLE_HELD.swap(true, Ordering::Relaxed) {
                 k.enabled = !k.enabled;
-                ACTIVE.store(k.enabled && k.frame_driven, Ordering::Relaxed);
                 let l = alloc::format!("TOGGLE {}", if k.enabled { "on" } else { "off" });
                 k.log.line(&l);
             } else if !combo {

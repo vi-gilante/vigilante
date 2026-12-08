@@ -869,7 +869,13 @@ impl State {
             // must not all become one turn of the camera on hand-off.
             mouse::discard_motion();
         }
-        let typed = if mapped { fallback(&keys) } else { PadState::default() };
+        let typed = if mapped {
+            fallback(&keys)
+        } else if !blocked && truekeys_mod::running() {
+            truekeys_mod::stand_in(&keys)
+        } else {
+            PadState::default()
+        };
         let capture = mapped && if kbm_experimental() { crate::mouselook::captured() } else { mouse::mouse_captured() };
         let fallback = (!any_pad).then(PadState::default);
         for (slot, pad) in pads.into_iter().chain([fallback]).enumerate() {

@@ -44,7 +44,7 @@ pub unsafe fn install(image_base: usize, dir: &[u16], keycaps: bool, overrides: 
 /// Starts the controls (once; from the glyph hooks, on a game thread).
 pub(crate) fn start_controls() {
     if truekeys_controls::runtime::start() {
-        log::line(format_args!("controls: started"));
+        log::info(format_args!("controls: started"));
     }
 }
 
