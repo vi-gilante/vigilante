@@ -203,6 +203,11 @@ pub fn run(
             unsafe { crate::hooks::ultrawide_output(&hash, image.base(), series_s, res, legacy)? };
             let _ = larp_core::NATIVE_OUTPUT.set(res);
             println!("resolution     native SDR display mode {}x{}", res.0, res.1);
+            if !series_s && larp_game::settings::wide_scene_may_not_fit(res, larp_hle::settings::requested_render_part()) {
+                let advice = "this output at this render size is more than the title's render-target memory is made for: it is expected to stop at start, use DLSS or FSR at quality or lower";
+                tracing::warn!(width = res.0, height = res.1, "ultrawide: {advice}");
+                println!("resolution     {advice}");
+            }
         } else {
             crate::hooks::ui_pool_for_resolution(&hash, image.base(), series_s, res);
         }

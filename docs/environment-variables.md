@@ -45,6 +45,7 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `vigilante.e
 ### Display, HDR, Upscaling & Frame Generation
 | Variable | Values | Default | Description |
 |---|---|---|---|
+| `VIGILANTE_RESOLUTION` | `<WxH>` | title default | Output size at start. Wider than 16:9 (`2560x1080`, `3440x1440`, `3840x1600`, `5120x1440` and others) is experimental, game build 1.0.2.1 only: the scene is drawn at that shape and the interface stays 16:9 in the middle. Above about 3.7 million rendered pixels the game is expected to run out of memory at start, so use DLSS or FSR at quality or lower. `VIGILANTE_NATIVE_OUTPUT` and `VIGILANTE_NATIVE_SIZE` win over it, in that order. |
 | `VIGILANTE_DISPLAY_MODE` | `windowed`, `borderless`, `fullscreen` | `windowed` | Automatically enters Borderless or Exclusive Fullscreen at startup. |
 | `VIGILANTE_DISPLAY_REFRESH` | `<Hz>` (`24..500`) | desktop | Target refresh rate when `VIGILANTE_DISPLAY_MODE=fullscreen`. |
 | `VIGILANTE_DARK_TITLE` | `auto`, `1`, `0` | `auto` | Applies Windows 10/11 dark title bar (`auto` follows system theme). |

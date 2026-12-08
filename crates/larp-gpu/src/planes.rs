@@ -80,7 +80,37 @@ float4 texel(Corner c) : SV_Target {
     }
     return col;
 }
+// A row of the 16:9 interface that is opaque and black here: a cutscene bar.
+bool bar(float x, float y) {
+    float4 t = plane.SampleLevel(stretch, float2(x, y), 0);
+    return t.a > 0.98 && max(t.r, max(t.g, t.b)) < 0.02;
+}
+// A 16:9 interface over a wider picture, drawn over all of it: the interface in its centred 16:9 band, and beside
+// it only the rows it fills with black from edge to edge, carried out to the sides. From liam's 40ba4b98
+// (Vect/veccnf, GPL-3.0-or-later), adapted.
+float4 texel_band(Corner c) : SV_Target {
+    // The picture's shape, from how far uv moves in a pixel.
+    float picture = abs(ddy(c.uv.y)) / max(abs(ddx(c.uv.x)), 1e-9);
+    float w = (16.0 / 9.0) / picture;
+    float x = (c.uv.x - (1.0 - w) * 0.5) / w;
+    Corner inside = c;
+    inside.uv.x = saturate(x);
+    float4 shown = texel(inside);
+    if (x >= 0.0 && x <= 1.0) return shown;
+    return bar(0.002, c.uv.y) && bar(0.5, c.uv.y) && bar(0.998, c.uv.y) ? float4(0, 0, 0, 1) : float4(0, 0, 0, 0);
+}
 "#;
+
+/// How a plane is drawn into the back buffer.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Draw {
+    /// In place of what is there.
+    Copy,
+    /// Blended over it.
+    Blend,
+    /// Blended, a 16:9 interface over a wider native output (`texel_band`).
+    BandBlend,
+}
 
 /// Live exposure offset in EV (`LARP_EXPOSURE`, -2.0 to +2.0, 0.0 = off), stored as f32 bits.
 static EXPOSURE_EV: AtomicU32 = AtomicU32::new(0);
@@ -127,7 +157,7 @@ struct Pass {
     step: u32,
     next: AtomicU32,
     root: ID3D12RootSignature,
-    made: Mutex<Vec<(i32, bool, Option<ID3D12PipelineState>)>>,
+    made: Mutex<Vec<(i32, Draw, Option<ID3D12PipelineState>)>>,
 }
 
 // SAFETY: D3D12 objects are free-threaded.
@@ -223,32 +253,32 @@ impl Pass {
         }
     }
 
-    /// The pipeline that draws into a target of `format`, blending over it
-    /// (`blend`) or not.
-    fn pipeline(&self, device: &ID3D12Device, format: DXGI_FORMAT, blend: bool) -> Option<ID3D12PipelineState> {
+    /// The pipeline that draws into a target of `format` as `draw` says.
+    fn pipeline(&self, device: &ID3D12Device, format: DXGI_FORMAT, draw: Draw) -> Option<ID3D12PipelineState> {
         let mut made = self.made.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((_, _, pipeline)) = made.iter().find(|m| (m.0, m.1) == (format.0, blend)) {
+        if let Some((_, _, pipeline)) = made.iter().find(|m| (m.0, m.1) == (format.0, draw)) {
             return pipeline.clone();
         }
-        let pipeline = match self.make(device, format, blend) {
+        let pipeline = match self.make(device, format, draw) {
             Ok(pipeline) => Some(pipeline),
             Err(e) => {
-                tracing::warn!(error = %e, format = format.0, blend, "present planes: no pipeline to draw one, it is not shown");
+                tracing::warn!(error = %e, format = format.0, ?draw, "present planes: no pipeline to draw one, it is not shown");
                 None
             }
         };
-        made.push((format.0, blend, pipeline.clone()));
+        made.push((format.0, draw, pipeline.clone()));
         pipeline
     }
 
-    fn make(&self, device: &ID3D12Device, format: DXGI_FORMAT, blend: bool) -> windows::core::Result<ID3D12PipelineState> {
+    fn make(&self, device: &ID3D12Device, format: DXGI_FORMAT, draw: Draw) -> windows::core::Result<ID3D12PipelineState> {
         use windows::core::s;
         let vs = crate::host::compile(SOURCE, s!("corner"), s!("vs_5_1"))?;
-        let ps = crate::host::compile(SOURCE, s!("texel"), s!("ps_5_1"))?;
+        let entry = if draw == Draw::BandBlend { s!("texel_band") } else { s!("texel") };
+        let ps = crate::host::compile(SOURCE, entry, s!("ps_5_1"))?;
         let code = |bytes: &[u8]| D3D12_SHADER_BYTECODE { pShaderBytecode: bytes.as_ptr().cast(), BytecodeLength: bytes.len() };
         let mut blending = D3D12_BLEND_DESC::default();
         blending.RenderTarget[0] = D3D12_RENDER_TARGET_BLEND_DESC {
-            BlendEnable: blend.into(),
+            BlendEnable: (draw != Draw::Copy).into(),
             SrcBlend: D3D12_BLEND_ONE,
             DestBlend: D3D12_BLEND_INV_SRC_ALPHA,
             BlendOp: D3D12_BLEND_OP_ADD,
@@ -335,6 +365,10 @@ pub(crate) fn aspect_viewport(buf: [u32; 2]) -> Option<D3D12_VIEWPORT> {
     aspect_viewport_for(buf, win)
 }
 
+fn is_16_9(plane: D3D12_RESOURCE_DESC) -> bool {
+    plane.Height > 0 && plane.Width * 9 == u64::from(plane.Height) * 16
+}
+
 pub(crate) fn record(
     host: &crate::host::Host,
     list: &ID3D12GraphicsCommandList,
@@ -346,7 +380,14 @@ pub(crate) fn record(
     blend: bool,
 ) -> bool {
     let Some(pass) = pass(&host.device) else { return false };
-    let Some(pipeline) = pass.pipeline(&host.device, format, blend) else { return false };
+    // A 16:9 interface over a wider native output keeps its shape in the middle, its cutscene bars reaching the sides.
+    let banded = blend
+        && !crate::hud_layout::active()
+        && larp_core::NATIVE_OUTPUT.get() == Some(&(size[0], size[1]))
+        // SAFETY: a live resource.
+        && is_16_9(unsafe { plane.GetDesc() });
+    let draw = if banded { Draw::BandBlend } else if blend { Draw::Blend } else { Draw::Copy };
+    let Some(pipeline) = pass.pipeline(&host.device, format, draw) else { return false };
     let slot = pass.next.fetch_add(1, Ordering::Relaxed) % VIEWS;
     let view = D3D12_SHADER_RESOURCE_VIEW_DESC {
         Format: viewed,
@@ -381,7 +422,7 @@ pub(crate) fn record(
         let constants = [exposure_mul.to_bits(), paper_white.to_bits(), flags];
         list.SetGraphicsRoot32BitConstants(1, constants.len() as u32, constants.as_ptr().cast(), 0);
         let window_viewport = aspect_viewport(size);
-        let mut vp = window_viewport.unwrap_or(D3D12_VIEWPORT {
+        let vp = window_viewport.unwrap_or(D3D12_VIEWPORT {
             TopLeftX: 0.0,
             TopLeftY: 0.0,
             Width: size[0] as f32,
@@ -389,15 +430,6 @@ pub(crate) fn record(
             MinDepth: 0.0,
             MaxDepth: 1.0,
         });
-        if blend && !crate::hud_layout::active()
-            && larp_core::NATIVE_OUTPUT.get() == Some(&(size[0], size[1])) {
-            let source = plane.GetDesc();
-            if source.Height > 0 && source.Width * 9 == u64::from(source.Height) * 16 {
-                let width = vp.Width * (size[1] as f32 * 16.0 / 9.0) / size[0] as f32;
-                vp.TopLeftX += (vp.Width - width) * 0.5;
-                vp.Width = width;
-            }
-        }
         if !blend && window_viewport.is_some() {
             list.ClearRenderTargetView(target, &[0.0, 0.0, 0.0, 1.0], None);
         }
@@ -413,6 +445,14 @@ pub(crate) fn record(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_plane_shaders_compile() {
+        use windows::core::s;
+        for (entry, target) in [(s!("corner"), s!("vs_5_1")), (s!("texel"), s!("ps_5_1")), (s!("texel_band"), s!("ps_5_1"))] {
+            assert!(!crate::host::compile(SOURCE, entry, target).expect("compiles").is_empty());
+        }
+    }
 
     #[test]
     fn aspect_viewport_matches_16_9_and_letterboxes_16_10_and_21_9() {

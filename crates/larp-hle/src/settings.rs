@@ -355,7 +355,7 @@ fn display_choice(target: Target, text: &str) -> String {
         "auto" => Some("menu.choice.auto"),
         _ => None,
     };
-    key.map_or_else(|| text.to_owned(), |k| larp_core::i18n::text(k).to_owned())
+    key.map_or_else(|| larp_game::settings::choice_label(target, text), |k| larp_core::i18n::text(k).to_owned())
 }
 
 /// How one of the layer's own options stands, where it can say: a line
@@ -371,7 +371,6 @@ fn ours_status(target: Target) -> String {
         Target::FrameGenerator => larp_gpu::dlssfg::status(),
         Target::TextureDetail => larp_gpu::cardmem::texture_drop_status(),
         Target::NvapiCvv => larp_gpu::nvapi::status(),
-        Target::Language | Target::Field { .. } | Target::OutputSize { .. } => String::new(),
         Target::Language | Target::FirstPerson | Target::Field { .. } | Target::OutputSize { .. } => String::new(),
     }
 }
@@ -447,6 +446,17 @@ pub fn requested_resolution() -> Option<(u32, u32)> {
         }
     }
     None
+}
+
+/// The render size the settings ask for, as a part of each side of the output: 1 with the upscaler off, else its
+/// mode (performance when left at default).
+pub fn requested_render_part() -> f64 {
+    let guard = state();
+    let Some(s) = guard.as_ref() else { return 1.0 };
+    let value = |wanted: Target| {
+        s.opts.iter().find(|o| o.def.target == wanted).and_then(|o| o.env.as_ref().map(|(_, v)| *v).or_else(|| o.running.map(|i| o.def.choices[i].value)))
+    };
+    if value(Target::Upscaler) == Some(0.0) { 1.0 } else { value(Target::UpscalerScale).unwrap_or(0.5) }
 }
 
 pub fn load(path: PathBuf) {

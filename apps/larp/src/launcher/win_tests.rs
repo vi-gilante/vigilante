@@ -632,3 +632,18 @@ fn the_chosen_items_stripe_runs_its_whole_left_edge() {
         }
     }
 }
+
+#[test]
+fn the_resolution_list_marks_the_wide_sizes() {
+    let item = (0..larp_game::settings::SETTINGS.len()).find(|&i| larp_game::settings::SETTINGS[i].key == "resolution").unwrap();
+    let shown = layout::Item::Setting(item).options();
+    assert!(shown.iter().any(|s| s == "3440x1440 (experimental)"));
+    assert!(shown.iter().any(|s| s == "2560x1440"));
+    for scale in [1.0f32, 1.5] {
+        UI.with(|u| *u.borrow_mut() = Some(test_ui(scale)));
+        let hwnd = off_screen(scale, 300, 12 + 30 * shown.len() as i32);
+        popup::preview(hwnd, &shown.iter().map(String::as_str).collect::<Vec<_>>());
+        save_face(&format!("resolutions-{}", (scale * 100.0) as i32));
+        UI.with(|u| *u.borrow_mut() = None);
+    }
+}

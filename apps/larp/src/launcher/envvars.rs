@@ -213,7 +213,7 @@ pub const ENV: &[EnvVar] = &[
     EnvVar { name: "VIGILANTE_RECORD_TOGGLE_GB", group: "Not documented", values: "", default: "", about: "Not documented yet: named in the code only. See the source for what it does." },
     EnvVar { name: "VIGILANTE_REFLEX", group: "Not documented", values: "", default: "", about: "Not documented yet: named in the code only. See the source for what it does." },
     EnvVar { name: "VIGILANTE_RELAUNCHED_FROM", group: "Not documented", values: "", default: "", about: "Not documented yet: named in the code only. See the source for what it does." },
-    EnvVar { name: "VIGILANTE_RESOLUTION", group: "Not documented", values: "", default: "", about: "Not documented yet: named in the code only. See the source for what it does." },
+    EnvVar { name: "VIGILANTE_RESOLUTION", group: "Display, HDR, Upscaling & Frame Generation", values: "WxH, as 2560x1440 or 3440x1440", default: "title default", about: "Output size at start. Wider than 16:9 is experimental (game build 1.0.2.1): the picture is drawn at that shape, the interface stays 16:9 in the middle. VIGILANTE_NATIVE_OUTPUT and VIGILANTE_NATIVE_SIZE, if set, win over it." },
     EnvVar { name: "VIGILANTE_RT_POSITIONS_MB", group: "Not documented", values: "", default: "", about: "Not documented yet: named in the code only. See the source for what it does." },
     EnvVar { name: "VIGILANTE_RT_WHOLE", group: "Not documented", values: "", default: "", about: "Not documented yet: named in the code only. See the source for what it does." },
     EnvVar { name: "VIGILANTE_SDL_PATH", group: "Not documented", values: "", default: "", about: "Not documented yet: named in the code only. See the source for what it does." },

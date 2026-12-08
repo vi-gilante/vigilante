@@ -131,6 +131,23 @@ pub const fn is_native_ultrawide(res: (u32, u32)) -> bool {
     w > 0 && h > 0 && (w as u64) * 9 > (h as u64) * 16
 }
 
+/// A choice as a list shows it: an output wider than 16:9 is marked experimental. The stored value stays `text`.
+pub fn choice_label(target: Target, text: &str) -> String {
+    let wide = matches!(target, Target::OutputSize { .. })
+        && text.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))).is_some_and(is_native_ultrawide);
+    if wide { format!("{text} (experimental)") } else { text.to_owned() }
+}
+
+/// Whether an output wider than 16:9 asks for a scene with more pixels than the console's 2560x1440, which the
+/// title's own render-target memory is not made for (Darner measured 3440x1440 and 5120x1440 without an upscaler
+/// stopping at the title's out-of-memory break). `scale` is the render size as a part of each side of the output:
+/// 1 without an upscaler (the native ultrawide path renders the whole output) or at its native mode.
+pub fn wide_scene_may_not_fit(output: (u32, u32), scale: f64) -> bool {
+    let pixels = f64::from(output.0) * f64::from(output.1) * scale * scale;
+    // Rounding of the render size to multiples of 16 stays inside one percent.
+    is_native_ultrawide(output) && pixels > 2560.0 * 1440.0 * 1.01
+}
+
 /// When a changed value reaches the game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum When {
@@ -246,7 +263,7 @@ pub const SETTINGS: &[Setting] = &[
         key: "resolution",
         page: Page::Picture,
         label: "Resolution",
-        about: "Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it).",
+        about: "Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it). Sizes wider than 16:9 are experimental: the interface stays in a 16:9 band in the middle, and above 3.7 million rendered pixels the game is expected to run out of memory at start, so use DLSS or FSR at quality or lower with 3440x1440 and bigger.",
         // video.resolutionFullscreen: frame_settings_fill_device_cfg copies
         // it into the device config and takes the mode of that size from
         // the title's own fixed list (these five sizes; one not in it
@@ -619,7 +636,26 @@ pub const SETTINGS: &[Setting] = &[
 
 #[cfg(test)]
 mod ultrawide_tests {
-    use super::{SETTINGS, Target, is_native_ultrawide, size_of};
+    use super::{SETTINGS, Target, choice_label, is_native_ultrawide, size_of, wide_scene_may_not_fit};
+
+    #[test]
+    fn only_wider_outputs_are_shown_as_experimental() {
+        let out = Target::OutputSize { width_at: 0, height_at: 0 };
+        assert_eq!(choice_label(out, "3440x1440"), "3440x1440 (experimental)");
+        assert_eq!(choice_label(out, "2560x1440"), "2560x1440");
+        assert_eq!(choice_label(Target::Upscaler, "dlss"), "dlss");
+    }
+
+    #[test]
+    fn a_wide_scene_over_the_consoles_pixels_is_warned_about() {
+        for output in [(3440, 1440), (3840, 1600), (5120, 1440), (3840, 1080)] {
+            assert!(wide_scene_may_not_fit(output, 1.0), "{output:?} native");
+            assert!(!wide_scene_may_not_fit(output, 0.667), "{output:?} quality");
+        }
+        assert!(!wide_scene_may_not_fit((2560, 1080), 1.0));
+        assert!(!wide_scene_may_not_fit((3840, 2160), 1.0), "16:9 is the console's own affair");
+        assert!(wide_scene_may_not_fit((5120, 1440), 0.77));
+    }
 
     #[test]
     fn native_ultrawide_detects_aspect_wider_than_16_9() {
