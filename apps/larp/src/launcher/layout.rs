@@ -35,6 +35,7 @@ const UPSCALING: &[&str] = &[
     "motion_blur",
     "motion_blur_limit",
     "motion_blur_scale",
+    "depth_of_field",
 ];
 const ENGINE: &[&str] = &["stream_budget", "card_budget", "texture_detail", "nvapi_cvv", "advisor", "perf_overlay", "prewarm", "ray_tracing", "even_pace", "live_frame_log"];
 const GAME: &[&str] = &["prompts", "ds_triggers", "vehicle_auto_center", "sensitivity", "aim_sensitivity", "invert_y", "wheel_invert"];

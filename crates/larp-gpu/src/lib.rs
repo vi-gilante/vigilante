@@ -216,3 +216,18 @@ pub use watch::{
     title_memory_remapping,
     title_memory_view_again, title_memory_view_call, title_memory_view_cut, title_memory_view_short,
 };
+
+/// The depth of field's strength in percent (`None`: the title's own, and nothing changed
+/// unless it was set when the first shader was translated), `larp_shader::emit::dof`.
+pub fn ask_depth_of_field(value: Option<f64>) {
+    larp_shader::emit::dof::ask(value);
+}
+
+/// What the menu says beside the depth of field.
+pub fn depth_of_field_status() -> String {
+    if larp_shader::emit::dof::waits_for_restart() {
+        "from the next start".to_owned()
+    } else {
+        String::new()
+    }
+}

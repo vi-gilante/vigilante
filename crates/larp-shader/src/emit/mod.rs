@@ -129,15 +129,50 @@ pub use amd::{
 };
 pub use lower::{host_can_wave32, host_uses_wave32, set_host_max_wave, set_host_min_wave};
 pub use rect::rect_list_gs;
+pub mod dof;
 pub use shader::{
     BYTES_IN_HEAP, CONSTANTS_IN_HEAP, CONSTANTS_REACH, MEMORY_FAULTS, MEMORY_PAGES, ROOT_CBV_SPACE, SAMPLER_SPACE, SLOT_FAULTS, SLOT_MEMORY, SHIFT_STRUCTURE, SLOT_SHIFTS, SLOT_STRIDES,
-    SLOT_STRIDES_COUNT, SLOT_TABLES, USER_DATA_SPACE, USER_GROUP_BASE, USER_MEMORY_BASE, USER_QUAD_MASK,
+    SLOT_STRIDES_COUNT, SLOT_TABLES, USER_DATA_SPACE, USER_DOF, USER_GROUP_BASE, USER_MEMORY_BASE, USER_QUAD_MASK,
     USER_VIEW_ADDRESS, USER_VIEW_BIAS, VIEW_INTEGER, VIEW_SIGNED, VIEW_STRIDE_BITS, heap_view_slot, set_view_heap_limit, set_view_title_limit, view_heap_limit, view_title_limit,
 };
 pub use shader::{LOOP_REPORT_ENTRIES, loop_report_read, loop_report_slot};
 
 /// The loop limit without an override: 2^20.
 pub const DEFAULT_LOOP_LIMIT: u32 = lower::LOOP_LIMIT;
+
+/// `LARP_WAVE32_REFLECT=1` (`VIGILANTE_WAVE32_REFLECT`), off by default: the exact 32-lane rules
+/// of upstream 3782be1c for nine reflection, probe and shadow programs, the wider vote of
+/// [`alike`] and the guarded LDS reads that go with them. Under test for squares on water.
+pub(super) fn wave32_reflect() -> bool {
+    #[cfg(test)]
+    if let Some(on) = TEST_WAVE32_REFLECT.get() {
+        return on;
+    }
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_WAVE32_REFLECT").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// `LARP_RCP_ROUND=1` (`VIGILANTE_RCP_ROUND`), off by default: a `v_rcp_f32` that a rounding to a
+/// whole number reads soon after is rounded as the console's is (upstream 9b3d8db9). Under test
+/// for reflections that resolve in squares.
+pub(super) fn rcp_round() -> bool {
+    #[cfg(test)]
+    if let Some(on) = TEST_RCP_ROUND.get() {
+        return on;
+    }
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_RCP_ROUND").is_ok_and(|v| v.trim() == "1"))
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static TEST_RCP_ROUND: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static TEST_WAVE32_REFLECT: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
 
 /// The iteration count after which a translated loop is left, per lane and
 /// per entry into the loop: [`DEFAULT_LOOP_LIMIT`].
@@ -553,6 +588,8 @@ pub fn emit(
     res: &resource::Resources,
 ) -> Result<HostShader, ShaderError> {
     let _zone = larp_tracy::zone!("shader: emit");
+    // The depth of field's clamps of this program, for the lowering ([`dof`]).
+    let _dof = dof::translating(c.raw, native);
     ir::with_gone(by_hash::stripped_gone(c), || {
         let first = match emit_forms(c, native, p, st, io, res) {
             // A descriptor only measured: once more with eight-dword loads taken for 2D
