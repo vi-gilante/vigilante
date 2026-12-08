@@ -137,12 +137,9 @@ pub(super) fn page_settings(g: &mut G, ui: &mut Ui) {
         heap_row(g, ui, ry - off, cx, cwid, area);
     }
     g.unclip(rgn);
-    if max > 0 {
-        g.round(g.r(cx + cwid - 8, ry, 4, rh), 2, Some(theme::TITLE_BAND), None);
-        let th = ((rh as f32 * rh as f32 / (rh + max) as f32) as i32).max(30);
-        let ty = ry + ((rh - th) as f32 * off as f32 / max as f32) as i32;
-        g.round(g.r(cx + cwid - 8, ty, 4, th), 2, Some(theme::ACCENT_FROM), None);
-    }
+    let view = View { first: off.into(), shown: rh.into(), total: (rh + max).into(), line: ROW_H.into() };
+    let track = g.r(cx + cwid - wscroll::WIDTH, ry, wscroll::WIDTH, rh);
+    wscroll::main_bar(g, ui, track, view);
     summary(g, ui, cx, cwid);
 }
 

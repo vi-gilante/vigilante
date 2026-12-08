@@ -15,6 +15,7 @@ pub mod setup;
 mod heap;
 #[cfg(windows)]
 mod logview;
+mod scroll;
 pub mod profile;
 pub mod http;
 pub mod saves;

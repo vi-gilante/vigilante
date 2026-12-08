@@ -11,6 +11,7 @@ pub(super) fn paint(ui: &mut Ui, target: HDC) {
     let (pw, ph) = ((W as f32 * k).round() as i32, (H as f32 * k).round() as i32);
     let mut hits = std::mem::take(&mut ui.hits);
     hits.clear();
+    ui.bar = None;
     // SAFETY: GDI objects made here live until freed at the end.
     unsafe {
         let dc = CreateCompatibleDC(target);

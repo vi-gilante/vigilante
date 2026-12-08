@@ -29,6 +29,7 @@ use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress
 use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, KEY_READ, RegCloseKey, RegOpenKeyExW, RegQueryValueExW};
 use windows_sys::Win32::UI::Controls::SetWindowTheme;
 use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
+use super::scroll::{Press, View};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_NEXT, VK_PRIOR, VK_RETURN, VK_UP};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
@@ -73,6 +74,8 @@ mod msgbox;
 mod prompt;
 #[path = "win_saves.rs"]
 mod wsaves;
+#[path = "win_scroll.rs"]
+mod wscroll;
 #[path = "win_settings.rs"]
 mod settings;
 #[path = "win_setup.rs"]
@@ -231,8 +234,8 @@ enum Action {
     KeepOpen,
     LogHide,
     LogShow,
-    /// The log pane's scrollbar, and its way back to the newest line.
-    LogBar,
+    /// The scrollbar of the page shown (or of a list window), and the log's way back to the newest line.
+    ScrollBar,
     LogEnd,
 }
 

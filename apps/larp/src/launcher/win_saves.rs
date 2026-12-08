@@ -307,16 +307,7 @@ pub(super) fn draw_log(g: &mut G, ui: &mut Ui, (x, y, w, h): (i32, i32, i32, i32
     if ui.log.is_empty() {
         g.line(g.r(x + 20, text_top, 600, LINE_H), g.f.small, "Waiting for output\u{2026}", theme::DIM, 0);
     }
-    // The scrollbar: wider to the mouse than it is drawn.
-    let track = g.r(x + w - 26, text_top, 14, rows * LINE_H);
-    ui.log_track = track;
-    let least = g.s(super::wproc::THUMB_LEAST);
-    if let Some((at, len)) = ui.log.thumb(track.bottom - track.top, least) {
-        let (left, right) = (track.left + g.s(3), track.right - g.s(3));
-        g.round(RECT { left, right, ..track }, 4, Some(theme::BACKGROUND), None);
-        let hot = ui.log_grab.is_some() || g.hovered(Action::LogBar);
-        let thumb = RECT { left, right, top: track.top + at, bottom: track.top + at + len };
-        g.round(thumb, 4, Some(if hot { theme::MARK } else { theme::ACCENT_FROM }), None);
-        g.hit(track, Action::LogBar);
-    }
+    let track = g.r(x + w - 26, text_top, super::wscroll::WIDTH, rows * LINE_H);
+    let view = ui.log.view();
+    super::wscroll::main_bar(g, ui, track, view);
 }

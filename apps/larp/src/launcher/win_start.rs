@@ -201,8 +201,8 @@ pub(super) fn blank_ui(scale: f32, fonts: Fonts, brush_bg: HBRUSH, store: Profil
         log: LogView::default(),
         log_out: Follower::default(),
         log_err: Follower::default(),
-        log_track: RECT { left: 0, top: 0, right: 0, bottom: 0 },
-        log_grab: None,
+        bar: None,
+        bar_grab: None,
         log_head: String::new(),
         show_log: false,
     }

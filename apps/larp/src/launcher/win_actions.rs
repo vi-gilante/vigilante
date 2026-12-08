@@ -171,7 +171,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::HeapFix => set_recommended(hwnd),
         Action::HeapRefresh => refresh(hwnd),
         // The mouse's own messages move the bar (win_proc).
-        Action::LogBar => {}
+        Action::ScrollBar => {}
         Action::LogEnd => {
             with_ui(|ui| ui.log.end());
         }

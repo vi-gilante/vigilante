@@ -77,9 +77,9 @@ pub(super) struct Ui {
     /// How far play.log and play.log.err have been read.
     pub(super) log_out: Follower,
     pub(super) log_err: Follower,
-    /// The scrollbar's track as last drawn (pixels), and where in the thumb a drag took hold.
-    pub(super) log_track: RECT,
-    pub(super) log_grab: Option<i32>,
+    /// The page's scrollbar as last drawn, and where in the thumb a drag took hold (pixels).
+    pub(super) bar: Option<super::wscroll::Bar>,
+    pub(super) bar_grab: Option<i32>,
     pub(super) log_head: String,
     pub(super) show_log: bool,
 }

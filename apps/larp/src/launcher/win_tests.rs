@@ -1,6 +1,6 @@
-//! The window without showing it: the PLAY page painted into a bitmap at the
-//! scales the launcher takes, and the log's mouse and keyboard messages sent
-//! to a hidden window. Nothing here reads the driver or elevates.
+//! The window without showing it: pages painted into a bitmap at the scales
+//! the launcher takes, and the scrollbar's mouse and keyboard messages sent
+//! to hidden windows. Nothing here reads the driver or elevates.
 
 use super::*;
 
@@ -75,14 +75,14 @@ fn the_play_page_fits_at_every_scale() {
             }
             fill_log(&mut ui, 400);
             shoot(&mut ui, &format!("play-log-{pct}{}", if warn { "-warn" } else { "" }));
-            let track = ui.log_track;
+            let track = ui.bar.unwrap().track;
             // The log reaches to within a line and a margin of the cells below it, and never into them.
             let cells = rect_for(&ui, Action::ProfileCell).unwrap().top;
             assert!(track.bottom < cells, "{scale} {warn}");
             let gap = (cells - track.bottom) as f32 / scale;
             assert!(gap <= 12.0 + 12.0 + 18.0, "{scale} {warn}: {gap} units of empty space under the log");
             assert!(ui.log.rows() >= 20, "{scale} {warn}: {} rows", ui.log.rows());
-            assert!(rect_for(&ui, Action::LogBar).is_some());
+            assert!(rect_for(&ui, Action::ScrollBar).is_some());
             assert_eq!(rect_for(&ui, Action::HeapFix).is_some(), warn);
             if let Some(fix) = rect_for(&ui, Action::HeapFix) {
                 assert!(!overlap(fix, rect_for(&ui, Action::LogHide).unwrap()));
@@ -122,29 +122,151 @@ fn point(x: i32, y: i32) -> LPARAM {
     ((y as u32) << 16 | (x as u32 & 0xFFFF)) as LPARAM
 }
 
+type Proc = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
+
+/// A window that is never shown, with the procedure under test. Its class stays
+/// registered until the test process ends.
+fn hidden_window(class: &str, proc: Proc) -> HWND {
+    // SAFETY: strings and the class struct live through their calls.
+    unsafe {
+        let inst = GetModuleHandleW(null());
+        let name = wide(class);
+        let mut wc: WNDCLASSEXW = std::mem::zeroed();
+        wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
+        wc.lpfnWndProc = Some(proc);
+        wc.hInstance = inst;
+        wc.lpszClassName = name.as_ptr();
+        assert!(RegisterClassExW(&wc) != 0);
+        let hwnd = CreateWindowExW(0, name.as_ptr(), name.as_ptr(), WS_POPUP, 0, 0, W, H, null_mut(), null_mut(), inst, null());
+        assert!(!hwnd.is_null());
+        hwnd
+    }
+}
+
+/// A test window's state with a profile to list variables for.
+fn list_ui(scale: f32, page: Page) -> Ui {
+    let mut ui = test_ui(scale);
+    ui.page = page;
+    ui.profiles = vec![Stored { path: std::env::temp_dir().join("vig-scroll-test.ini"), profile: Profile::default(), base: None }];
+    ui.sel = Some(0);
+    ui
+}
+
+#[test]
+fn the_lists_have_the_logs_scrollbar_at_every_scale() {
+    for scale in SCALES {
+        let pct = (scale * 100.0) as i32;
+        for (page, name) in [(Page::Advanced, "advanced"), (Page::Settings, "settings")] {
+            let mut ui = list_ui(scale, page);
+            // The longest group of SETTINGS, so that it has something to scroll.
+            ui.group = (0..ui.groups.len()).max_by_key(|&g| ui.groups[g].items.len()).unwrap();
+            shoot(&mut ui, &format!("{name}-{pct}"));
+            let bar = ui.bar.unwrap();
+            assert!(bar.view.max() > 0, "{name}: nothing to scroll");
+            assert_eq!(((bar.track.right - bar.track.left) as f32 / scale).round() as i32, wscroll::WIDTH);
+            // Nothing else takes the mouse where the bar is.
+            for (r, a) in &ui.hits {
+                assert!(*a == Action::ScrollBar || !overlap(*r, bar.track), "{name} {scale}: a hit under the scrollbar");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_wheel_the_scrollbar_and_the_keys_move_the_variables() {
+    // SAFETY: a window of this thread, never shown, destroyed at the end.
+    unsafe {
+        let hwnd = hidden_window("LarpListTest", main_proc);
+        let mut ui = list_ui(1.0, Page::Advanced);
+        shoot(&mut ui, "unused");
+        UI.with(|u| *u.borrow_mut() = Some(ui));
+        let at = || with_ui(|ui| ui.escroll).unwrap();
+        let repaint = || with_ui(|ui| shoot(ui, "unused")).unwrap();
+        let bar = with_ui(|ui| ui.bar.unwrap()).unwrap();
+        let (max, track) = (bar.view.max() as i32, bar.track);
+        let page = (bar.view.shown - bar.view.line) as i32;
+        let key = |k: u16| {
+            SendMessageW(hwnd, WM_KEYDOWN, usize::from(k), 0);
+            repaint();
+        };
+
+        SendMessageW(hwnd, WM_MOUSEWHEEL, (-120i16 as u16 as usize) << 16, 0);
+        assert_eq!(at(), 60);
+        SendMessageW(hwnd, WM_MOUSEWHEEL, 120 << 16, 0);
+        assert_eq!(at(), 0);
+        key(VK_DOWN);
+        assert_eq!(at(), 60);
+        key(VK_UP);
+        assert_eq!(at(), 0);
+        key(VK_NEXT);
+        assert_eq!(at(), page);
+        key(VK_PRIOR);
+        assert_eq!(at(), 0);
+        key(VK_END);
+        assert_eq!(at(), max);
+        key(VK_HOME);
+        assert_eq!(at(), 0);
+
+        // Drag the thumb to the bottom and let go.
+        let x = (track.left + track.right) / 2;
+        SendMessageW(hwnd, WM_LBUTTONDOWN, 1, point(x, track.top + 2));
+        assert!(with_ui(|ui| ui.bar_grab.is_some()).unwrap());
+        SendMessageW(hwnd, WM_MOUSEMOVE, 1, point(x - 300, track.bottom + 80));
+        assert_eq!(at(), max);
+        SendMessageW(hwnd, WM_LBUTTONUP, 0, point(x, track.bottom));
+        assert!(with_ui(|ui| ui.bar_grab.is_none()).unwrap());
+        SendMessageW(hwnd, WM_MOUSEMOVE, 0, point(x, track.top));
+        assert_eq!(at(), max, "no drag without the button");
+
+        // A press on the track above the thumb goes up a page.
+        repaint();
+        SendMessageW(hwnd, WM_LBUTTONDOWN, 1, point(x, track.top + 2));
+        SendMessageW(hwnd, WM_LBUTTONUP, 0, point(x, track.top + 2));
+        assert_eq!(at(), max - page);
+
+        // While the search box is typed in, Home and End are its own; the pages still turn.
+        repaint();
+        with_ui(|ui| ui.efocus = true);
+        let before = at();
+        key(VK_HOME);
+        key(VK_END);
+        assert_eq!(at(), before);
+        key(VK_PRIOR);
+        assert_eq!(at(), before - page);
+        assert!(with_ui(|ui| ui.efocus && ui.efilter.is_empty()).unwrap());
+
+        // A search that leaves nothing to scroll has no bar, and the keys do nothing.
+        with_ui(|ui| {
+            ui.efilter = "no such variable at all".to_owned();
+            ui.efocus = false;
+        });
+        repaint();
+        assert!(with_ui(|ui| rect_for(ui, Action::ScrollBar).is_none()).unwrap());
+        key(VK_END);
+        assert_eq!(at(), 0);
+
+        // SETTINGS takes the same keys, per group.
+        with_ui(|ui| {
+            ui.page = Page::Settings;
+            ui.group = (0..ui.groups.len()).max_by_key(|&g| ui.groups[g].items.len()).unwrap();
+        });
+        repaint();
+        let (group, max) = with_ui(|ui| (ui.group, ui.bar.unwrap().view.max() as i32)).unwrap();
+        key(VK_END);
+        assert_eq!(with_ui(|ui| ui.scroll[group]).unwrap(), max);
+        key(VK_HOME);
+        assert_eq!(with_ui(|ui| ui.scroll[group]).unwrap(), 0);
+
+        UI.with(|u| *u.borrow_mut() = None);
+        DestroyWindow(hwnd);
+    }
+}
+
 #[test]
 fn the_wheel_the_scrollbar_and_the_keys_move_the_log() {
     // SAFETY: a window of this thread, never shown, destroyed at the end.
     unsafe {
-        let inst = GetModuleHandleW(null());
-        let name = wide("LarpLogTest");
-        let wc = WNDCLASSEXW {
-            cbSize: size_of::<WNDCLASSEXW>() as u32,
-            style: 0,
-            lpfnWndProc: Some(main_proc),
-            cbClsExtra: 0,
-            cbWndExtra: 0,
-            hInstance: inst,
-            hIcon: null_mut(),
-            hCursor: null_mut(),
-            hbrBackground: null_mut(),
-            lpszMenuName: null(),
-            lpszClassName: name.as_ptr(),
-            hIconSm: null_mut(),
-        };
-        assert!(RegisterClassExW(&wc) != 0);
-        let hwnd = CreateWindowExW(0, name.as_ptr(), name.as_ptr(), WS_POPUP, 0, 0, W, H, null_mut(), null_mut(), inst, null());
-        assert!(!hwnd.is_null());
+        let hwnd = hidden_window("LarpLogTest", main_proc);
 
         let mut ui = test_ui(1.0);
         fill_log(&mut ui, 400);
@@ -178,14 +300,14 @@ fn the_wheel_the_scrollbar_and_the_keys_move_the_log() {
 
         // Drag the thumb from the bottom to the top and let go.
         repaint();
-        let track = with_ui(|ui| ui.log_track).unwrap();
+        let track = with_ui(|ui| ui.bar.unwrap().track).unwrap();
         let x = (track.left + track.right) / 2;
         SendMessageW(hwnd, WM_LBUTTONDOWN, 1, point(x, track.bottom - 2));
-        assert!(with_ui(|ui| ui.log_grab.is_some()).unwrap());
+        assert!(with_ui(|ui| ui.bar_grab.is_some()).unwrap());
         SendMessageW(hwnd, WM_MOUSEMOVE, 1, point(x - 200, track.top - 50));
         assert_eq!(state(), (0, false));
         SendMessageW(hwnd, WM_LBUTTONUP, 0, point(x, track.top));
-        assert!(with_ui(|ui| ui.log_grab.is_none()).unwrap());
+        assert!(with_ui(|ui| ui.bar_grab.is_none()).unwrap());
         SendMessageW(hwnd, WM_MOUSEMOVE, 0, point(x, track.bottom));
         assert_eq!(state(), (0, false), "no drag without the button");
 
@@ -207,7 +329,6 @@ fn the_wheel_the_scrollbar_and_the_keys_move_the_log() {
 
         UI.with(|u| *u.borrow_mut() = None);
         DestroyWindow(hwnd);
-        UnregisterClassW(name.as_ptr(), inst);
     }
 }
 

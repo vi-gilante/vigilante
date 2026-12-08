@@ -5,6 +5,8 @@ use std::collections::VecDeque;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
+use super::scroll::View;
+
 /// The most lines kept to scroll back through.
 pub const KEEP: usize = 5000;
 /// Lines moved by one notch of the wheel.
@@ -92,16 +94,6 @@ impl LogView {
         self.set_first(to as usize);
     }
 
-    /// One pane's worth, keeping a line of what was there.
-    pub fn page(&mut self, older: bool) {
-        let step = self.rows.saturating_sub(1).max(1) as i64;
-        self.scroll_by(if older { -step } else { step });
-    }
-
-    pub fn home(&mut self) {
-        self.set_first(0);
-    }
-
     pub fn end(&mut self) {
         self.top = None;
     }
@@ -114,29 +106,9 @@ impl LogView {
         self.scroll_by(-i64::from(lines));
     }
 
-    /// The thumb in a track `track` long: where it starts and how long it is.
-    /// `None` when everything fits.
-    pub fn thumb(&self, track: i32, least: i32) -> Option<(i32, i32)> {
-        let max = self.max_first();
-        if max == 0 || track <= 0 {
-            return None;
-        }
-        let len = ((i64::from(track) * self.rows as i64 / self.lines.len() as i64) as i32).max(least).min(track);
-        let free = i64::from(track - len);
-        let at = (free * self.first() as i64 + max as i64 / 2) / max as i64;
-        Some((at as i32, len))
-    }
-
-    /// Dragging: the thumb's start is put at `at`.
-    pub fn drag_to(&mut self, at: i32, track: i32, least: i32) {
-        let Some((_, len)) = self.thumb(track, least) else { return };
-        let free = track - len;
-        if free <= 0 {
-            return;
-        }
-        let max = self.max_first() as i64;
-        let first = (i64::from(at.clamp(0, free)) * max + i64::from(free) / 2) / i64::from(free);
-        self.set_first(first as usize);
+    /// The pane as the scrollbar and the keys see it, in lines.
+    pub fn view(&self) -> View {
+        View { first: self.first() as i64, shown: self.rows as i64, total: self.lines.len() as i64, line: 1 }
     }
 }
 
@@ -253,47 +225,34 @@ mod tests {
             v.wheel(30);
         }
         assert_eq!(v.first(), 87);
-        v.page(true);
+        v.set_first(v.view().page(true) as usize);
         assert_eq!(v.first(), 78);
-        v.page(false);
+        v.set_first(v.view().page(false) as usize);
         assert_eq!(v.first(), 87);
-        v.home();
-        assert_eq!(v.first(), 0);
+        v.set_first(0);
         v.scroll_by(-1);
         assert_eq!(v.first(), 0);
-        v.end();
-        assert_eq!(v.first(), 90);
+        v.set_first(v.view().max() as usize);
+        assert_eq!((v.first(), v.following()), (90, true));
     }
 
     #[test]
     fn a_short_log_has_no_scrollbar_and_does_not_scroll() {
         let mut v = view(5, 10);
-        assert_eq!(v.thumb(200, 30), None);
+        assert_eq!(v.view().thumb(200, 30), None);
         v.wheel(120);
-        v.home();
+        v.set_first(0);
         assert_eq!((v.first(), v.following()), (0, true));
-        v.drag_to(50, 200, 30);
-        assert!(v.following());
     }
 
     #[test]
-    fn the_thumb_and_dragging_agree() {
-        let mut v = view(100, 10);
-        assert_eq!(v.thumb(400, 30), Some((360, 40)));
-        v.home();
-        assert_eq!(v.thumb(400, 30), Some((0, 40)));
-        v.drag_to(180, 400, 30);
-        assert_eq!(v.first(), 45);
-        assert_eq!(v.thumb(400, 30), Some((180, 40)));
-        v.drag_to(-50, 400, 30);
-        assert_eq!(v.first(), 0);
-        v.drag_to(9999, 400, 30);
-        assert!(v.following());
-        // The least length holds on a long log, and the ends are still reachable.
+    fn a_long_log_keeps_a_thumb_that_can_be_held() {
         let mut v = view(KEEP, 10);
-        assert_eq!(v.thumb(400, 30), Some((370, 30)));
-        v.drag_to(0, 400, 30);
-        assert_eq!(v.first(), 0);
+        assert_eq!(v.view().thumb(400, 30), Some((370, 30)));
+        v.set_first(v.view().at(0, 400, 30).unwrap() as usize);
+        assert_eq!((v.first(), v.following()), (0, false));
+        v.set_first(v.view().at(9999, 400, 30).unwrap() as usize);
+        assert!(v.following());
     }
 
     #[test]

@@ -165,7 +165,7 @@ pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
         if y + row_h < ry || y > ry + rh {
             continue;
         }
-        let r = g.r(28, y, W - 56 - 14, row_h - 6);
+        let r = g.r(28, y, W - 56 - wscroll::WIDTH, row_h - 6);
         let a = Action::EnvRow(i);
         g.round(r, 8, Some(if row.value.is_some() { theme::SELECTED_BAND } else { theme::TITLE_BAND }), Some(if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
         g.hit(clipped(r), a);
@@ -195,12 +195,9 @@ pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
         g.line(g.r(44, ry + 20, 700, 26), g.f.body, if ui.current().is_none() { "Make or pick a profile first." } else { "Nothing matches." }, theme::DIM, 0);
     }
     g.unclip(rgn);
-    if max > 0 {
-        g.round(g.r(W - 28 - 6, ry, 4, rh), 2, Some(theme::TITLE_BAND), None);
-        let th = ((rh as f32 * rh as f32 / (rh + max) as f32) as i32).max(30);
-        let ty = ry + ((rh - th) as f32 * off as f32 / max as f32) as i32;
-        g.round(g.r(W - 28 - 6, ty, 4, th), 2, Some(theme::ACCENT_FROM), None);
-    }
+    let view = View { first: off.into(), shown: rh.into(), total: (rh + max).into(), line: row_h.into() };
+    let track = g.r(W - 28 - wscroll::WIDTH, ry, wscroll::WIDTH, rh);
+    wscroll::main_bar(g, ui, track, view);
 }
 
 /// A valid variable name: `VIGILANTE_` (or the older `LARP_`) and upper-case letters, digits, underscores.

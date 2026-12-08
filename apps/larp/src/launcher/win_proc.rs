@@ -33,61 +33,9 @@ fn xy(l: LPARAM) -> (i32, i32) {
     ((l & 0xFFFF) as i16 as i32, ((l >> 16) & 0xFFFF) as i16 as i32)
 }
 
-/// The shortest the log's thumb is drawn, in window units.
-pub(super) const THUMB_LEAST: i32 = 36;
-
-fn thumb_least(ui: &Ui) -> i32 {
-    (THUMB_LEAST as f32 * ui.scale).round() as i32
-}
-
-/// A press on the log's scrollbar: take hold of the thumb, or move a page towards the press.
-fn press_bar(hwnd: HWND, y: i32) {
-    let held = with_ui(|ui| {
-        let track = ui.log_track;
-        let (at, len) = ui.log.thumb(track.bottom - track.top, thumb_least(ui))?;
-        let top = track.top + at;
-        if y < top {
-            ui.log.page(true);
-        } else if y >= top + len {
-            ui.log.page(false);
-        } else {
-            ui.log_grab = Some(y - top);
-        }
-        ui.log_grab
-    });
-    if held.flatten().is_some() {
-        // SAFETY: our own window.
-        unsafe { SetCapture(hwnd) };
-    }
-}
-
-/// The PLAY page's keys while the log shows. True when the key was one of them.
-fn log_key(ui: &mut Ui, key: u16) -> bool {
-    if !(ui.page == Page::Play && ui.show_log) {
-        return false;
-    }
-    match key {
-        VK_UP => ui.log.scroll_by(-1),
-        VK_DOWN => ui.log.scroll_by(1),
-        VK_PRIOR => ui.log.page(true),
-        VK_NEXT => ui.log.page(false),
-        VK_HOME => ui.log.home(),
-        VK_END => ui.log.end(),
-        _ => return false,
-    }
-    true
-}
-
 fn mouse_move(hwnd: HWND, l: LPARAM) {
     let (x, y) = xy(l);
-    let dragged = with_ui(|ui| {
-        let grab = ui.log_grab?;
-        let track = ui.log_track;
-        let least = thumb_least(ui);
-        ui.log.drag_to(y - grab - track.top, track.bottom - track.top, least);
-        Some(())
-    });
-    if dragged.flatten().is_some() {
+    if with_ui(|ui| wscroll::drag(ui, y)) == Some(true) {
         invalidate(hwnd);
         return;
     }
@@ -241,8 +189,8 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                     ui.esel = false;
                 });
                 if let Some(Some(a)) = with_ui(|ui| top_hit(ui, x, y).0) {
-                    if a == Action::LogBar {
-                        press_bar(hwnd, y);
+                    if a == Action::ScrollBar {
+                        wscroll::press(hwnd, y);
                     } else {
                         click(hwnd, a);
                     }
@@ -251,17 +199,17 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                 0
             }
             WM_LBUTTONUP => {
-                if with_ui(|ui| ui.log_grab.take()).flatten().is_some() {
+                if with_ui(|ui| ui.bar_grab.take()).flatten().is_some() {
                     ReleaseCapture();
                 }
                 0
             }
             WM_CAPTURECHANGED => {
-                with_ui(|ui| ui.log_grab = None);
+                with_ui(|ui| ui.bar_grab = None);
                 0
             }
             WM_KEYDOWN => {
-                if with_ui(|ui| log_key(ui, w as u16)) == Some(true) {
+                if with_ui(|ui| wscroll::key(ui, w as u16)) == Some(true) {
                     invalidate(hwnd);
                     return 0;
                 }

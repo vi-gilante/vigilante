@@ -35,6 +35,8 @@ struct Fp {
     dir: PathBuf,
     entries: Vec<Entry>,
     scroll: usize,
+    /// Where in the scrollbar's thumb a drag took hold.
+    grab: Option<i32>,
     sel: Option<usize>,
     /// The file name typed (Save) or taken from the list (Open).
     name: String,
@@ -141,6 +143,10 @@ impl Fp {
         self.entries.len().saturating_sub(ROWS)
     }
 
+    fn view(&self) -> View {
+        View { first: self.scroll as i64, shown: ROWS as i64, total: self.entries.len() as i64, line: 1 }
+    }
+
     /// What Enter or a double click on the selected row does: open a folder, or take the choice.
     fn activate(&mut self, i: usize) {
         let Some(e) = self.entries.get(i) else { return };
@@ -222,13 +228,8 @@ fn paint(hwnd: HWND) {
                         let (label, colour) = if e.dir { (format!("\u{25b8}  {}", e.name), theme::VALUE) } else { (format!("     {}", e.name), theme::TEXT) };
                         g.line(g.r(40, y, BOX_W - 90 - 12, ROW_PX), g.f.body, &label, colour, 0);
                     }
-                    // A thumb for what is scrolled past.
-                    if p.entries.len() > ROWS {
-                        let track = ROW_PX * ROWS as i32;
-                        let thumb = (track * ROWS as i32 / p.entries.len() as i32).max(24);
-                        let at = (track - thumb) * p.scroll as i32 / p.max_scroll().max(1) as i32;
-                        g.round(g.r(BOX_W - 26 - 12, LIST_Y + 4 + at, 6, thumb), 3, Some(theme::MARK), None);
-                    }
+                    let bar = g.r(BOX_W - 28 - wscroll::WIDTH, LIST_Y + 4, wscroll::WIDTH, ROW_PX * ROWS as i32);
+                    wscroll::draw(&mut g, bar, p.view(), p.grab.is_some(), theme::BACKGROUND);
                     // The name.
                     let (label, text) = match p.mode {
                         Mode::Folder => ("Folder", match p.sel.and_then(|i| p.entries.get(i)) {
@@ -278,7 +279,14 @@ pub(super) unsafe extern "system" fn files_proc(hwnd: HWND, msg: u32, w: WPARAM,
             }
             WM_MOUSEMOVE => {
                 let (x, y) = at(l);
+                let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
                 let changed = with_fp(|p| {
+                    if let Some(grab) = p.grab {
+                        let Some(&(t, _)) = p.hits.iter().find(|h| h.1 == Action::ScrollBar) else { return false };
+                        let Some(first) = p.view().at(y - grab - t.top, t.bottom - t.top, wscroll::thumb_least(k)) else { return false };
+                        p.scroll = first as usize;
+                        return true;
+                    }
                     let found = p.hits.iter().find(|(r, _)| x >= r.left && x < r.right && y >= r.top && y < r.bottom).map(|(_, a)| *a);
                     let c = found != p.hover;
                     p.hover = found;
@@ -300,12 +308,34 @@ pub(super) unsafe extern "system" fn files_proc(hwnd: HWND, msg: u32, w: WPARAM,
             }
             WM_LBUTTONDOWN => {
                 let (x, y) = at(l);
-                with_fp(|p| {
-                    if let Some(a) = p.hits.iter().find(|(r, _)| x >= r.left && x < r.right && y >= r.top && y < r.bottom).map(|(_, a)| *a) {
+                let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
+                let held = with_fp(|p| {
+                    let (r, a) = p.hits.iter().find(|(r, _)| inside(r, x, y)).copied()?;
+                    if a != Action::ScrollBar {
                         p.click(a);
+                        return None;
                     }
+                    match p.view().press(y - r.top, r.bottom - r.top, wscroll::thumb_least(k))? {
+                        Press::Page(first) => p.scroll = first as usize,
+                        Press::Grab(by) => p.grab = Some(by),
+                    }
+                    p.grab
                 });
+                if held.flatten().is_some() {
+                    SetCapture(hwnd);
+                }
                 paint(hwnd);
+                0
+            }
+            WM_LBUTTONUP => {
+                if with_fp(|p| p.grab.take()).flatten().is_some() {
+                    ReleaseCapture();
+                    paint(hwnd);
+                }
+                0
+            }
+            WM_CAPTURECHANGED => {
+                with_fp(|p| p.grab = None);
                 0
             }
             WM_CLOSE => {
@@ -410,6 +440,7 @@ pub(super) fn pick(owner: HWND, mode: Mode, title: &str, filter: &str, name: &st
         dir: start_dir(start),
         entries: Vec::new(),
         scroll: 0,
+        grab: None,
         sel: None,
         name: name.to_owned(),
         drives,
@@ -492,4 +523,60 @@ pub(super) fn pick(owner: HWND, mode: Mode, title: &str, filter: &str, name: &st
         LAST.with(|l| *l.borrow_mut() = dir.map(Path::to_path_buf));
     }
     answer
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_file_list_scrolls_by_its_bar_without_choosing() {
+        // SAFETY: a window of this thread, never shown, destroyed at the end.
+        unsafe {
+            let inst = GetModuleHandleW(null());
+            let name = wide("LarpFilesTest");
+            let mut wc: WNDCLASSEXW = std::mem::zeroed();
+            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
+            wc.lpfnWndProc = Some(files_proc);
+            wc.hInstance = inst;
+            wc.lpszClassName = name.as_ptr();
+            assert!(RegisterClassExW(&wc) != 0);
+            let hwnd = CreateWindowExW(WS_EX_LAYERED, name.as_ptr(), null(), WS_POPUP, 0, 0, BOX_W, BOX_H, null_mut(), null_mut(), inst, null());
+            assert!(!hwnd.is_null());
+            let dir = std::env::temp_dir().join(format!("vig-files-test-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            for n in 0..40 {
+                std::fs::write(dir.join(format!("file{n:02}.ini")), "").unwrap();
+            }
+            let ui = startup::blank_ui(1.0, startup::fonts_at(1.0), null_mut(), ProfileStore::new(dir.clone()), layout::groups());
+            UI.with(|u| *u.borrow_mut() = Some(ui));
+            let mut fp = Fp { mode: Mode::Open, title: "Test".to_owned(), patterns: Vec::new(), all: false, dir: dir.clone(), entries: Vec::new(), scroll: 0, grab: None, sel: None, name: String::new(), drives: Vec::new(), hits: Vec::new(), hover: None, last_click: None, cmd: None, result: None };
+            fp.load();
+            FP.with(|p| *p.borrow_mut() = Some(fp));
+            paint(hwnd);
+
+            let (track, _) = with_fp(|p| p.hits.iter().copied().find(|h| h.1 == Action::ScrollBar)).flatten().expect("a scrollbar");
+            for (r, a) in with_fp(|p| p.hits.clone()).unwrap() {
+                assert!(a == Action::ScrollBar || r.right <= track.left || r.bottom <= track.top || r.top >= track.bottom);
+            }
+            let point = |x: i32, y: i32| ((y as u32) << 16 | (x as u32 & 0xFFFF)) as LPARAM;
+            let state = || with_fp(|p| (p.scroll, p.sel, p.grab.is_some())).unwrap();
+            let x = (track.left + track.right) / 2;
+            SendMessageW(hwnd, WM_LBUTTONDOWN, 1, point(x, track.bottom - 2));
+            SendMessageW(hwnd, WM_LBUTTONUP, 0, point(x, track.bottom - 2));
+            assert_eq!(state(), (9, None, false));
+            let (at, _) = with_fp(|p| p.view().thumb(track.bottom - track.top, 36)).flatten().unwrap();
+            SendMessageW(hwnd, WM_LBUTTONDOWN, 1, point(x, track.top + at + 3));
+            SendMessageW(hwnd, WM_MOUSEMOVE, 1, point(x - 100, 2000));
+            assert_eq!(state(), (30, None, true));
+            SendMessageW(hwnd, WM_LBUTTONUP, 0, point(x, 2000));
+            SendMessageW(hwnd, WM_MOUSEMOVE, 0, point(x, track.top));
+            assert_eq!(state(), (30, None, false));
+
+            FP.with(|p| *p.borrow_mut() = None);
+            UI.with(|u| *u.borrow_mut() = None);
+            DestroyWindow(hwnd);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
 }

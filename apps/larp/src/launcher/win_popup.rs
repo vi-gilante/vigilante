@@ -19,6 +19,8 @@ struct Pop {
     hover: Option<usize>,
     top: usize,
     vis: usize,
+    /// Where in the thumb a drag took hold.
+    grab: Option<i32>,
     done: bool,
     result: Option<usize>,
 }
@@ -44,6 +46,10 @@ impl Pop {
     fn wheel(&mut self, delta: i32) {
         let max = self.items.len().saturating_sub(self.vis);
         self.top = (self.top as i32 - delta.signum() * 2).clamp(0, max as i32) as usize;
+    }
+
+    fn view(&self) -> View {
+        View { first: self.top as i64, shown: self.vis as i64, total: self.items.len() as i64, line: 1 }
     }
 
     fn key(&mut self, key: u32) {
@@ -72,6 +78,12 @@ impl Pop {
     }
 }
 
+/// The scrollbar's track in a list window of `rc` (pixels), at the scale `k`.
+fn track(rc: RECT, k: f32) -> RECT {
+    let s = |v: i32| (v as f32 * k).round() as i32;
+    RECT { left: rc.right - s(wscroll::WIDTH + 2), top: s(PAD), right: rc.right - s(2), bottom: rc.bottom - s(PAD) }
+}
+
 /// The row under a client y (in pixels), if any.
 fn row_at(y: i32, k: f32) -> Option<usize> {
     let (pad, row) = ((PAD as f32 * k).round() as i32, (ROW as f32 * k).round() as i32);
@@ -95,6 +107,14 @@ pub(super) unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, w: WPARAM,
                 let y = ((l >> 16) & 0xFFFF) as i16 as i32;
                 let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
                 let changed = with_pop(|p| {
+                    if let Some(grab) = p.grab {
+                        let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+                        GetClientRect(hwnd, &mut rc);
+                        let t = track(rc, k);
+                        let Some(first) = p.view().at(y - grab - t.top, t.bottom - t.top, wscroll::thumb_least(k)) else { return false };
+                        p.top = first as usize;
+                        return true;
+                    }
                     let at = row_at(y, k).map(|r| r + p.top).filter(|&i| i < p.items.len() && i < p.top + p.vis);
                     let c = at != p.hover;
                     p.hover = at;
@@ -120,8 +140,28 @@ pub(super) unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, w: WPARAM,
                 let within = x >= rc.left && x < rc.right && y >= rc.top && y < rc.bottom;
                 with_pop(|p| {
                     let at = if within && msg == WM_LBUTTONDOWN { row_at(y, k).map(|r| r + p.top).filter(|&i| i < p.items.len() && i < p.top + p.vis) } else { None };
+                    // On the scrollbar a press scrolls; it chooses nothing.
+                    let t = track(rc, k);
+                    if msg == WM_LBUTTONDOWN
+                        && inside(&t, x, y)
+                        && let Some(press) = p.view().press(y - t.top, t.bottom - t.top, wscroll::thumb_least(k))
+                    {
+                        match press {
+                            Press::Page(first) => p.top = first as usize,
+                            Press::Grab(by) => p.grab = Some(by),
+                        }
+                        p.hover = None;
+                        return;
+                    }
                     p.finish(at);
                 });
+                paint(hwnd);
+                0
+            }
+            WM_LBUTTONUP => {
+                if with_pop(|p| p.grab.take()).flatten().is_some() {
+                    paint(hwnd);
+                }
                 0
             }
             // Capture taken away (another window, Alt-Tab): the list closes.
@@ -144,14 +184,14 @@ fn paint(hwnd: HWND) {
     super::aa::present(hwnd, rc.right, rc.bottom, (8.0 * k).round() as i32, |mem| {
         let _ = with_ui(|ui| {
             let mut hits = Vec::new();
-            let g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover: None };
+            let mut g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover: None };
             g.fill(rc, theme::BACKGROUND);
             g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 8, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
             let _ = with_pop(|p| {
                 let (pad, row) = (g.s(PAD), g.s(ROW));
                 for (n, text) in p.items.iter().enumerate().skip(p.top).take(p.vis) {
                     let y = pad + (n - p.top) as i32 * row;
-                    let r = RECT { left: g.s(6), top: y, right: rc.right - g.s(6), bottom: y + row };
+                    let r = RECT { left: g.s(6), top: y, right: rc.right - g.s(if p.items.len() > p.vis { wscroll::WIDTH + 4 } else { 6 }), bottom: y + row };
                     let hot = p.hover == Some(n);
                     let now = p.checked == Some(n);
                     if hot {
@@ -165,13 +205,8 @@ fn paint(hwnd: HWND) {
                     let c = if now { theme::VALUE } else if hot { theme::MARK } else { theme::TEXT };
                     g.line(RECT { left: r.left + g.s(28), right: r.right - g.s(8), ..r }, g.f.body, text, c, 0);
                 }
-                // A scroll bar when the list is longer than the box.
-                if p.items.len() > p.vis {
-                    let (h, n) = (rc.bottom - 2 * pad, p.items.len() as f32);
-                    let th = ((h as f32 * p.vis as f32 / n) as i32).max(g.s(20));
-                    let ty = pad + ((h - th) as f32 * p.top as f32 / (n - p.vis as f32)) as i32;
-                    g.round(RECT { left: rc.right - g.s(7), top: ty, right: rc.right - g.s(4), bottom: ty + th }, 2, Some(theme::ACCENT_FROM), None);
-                }
+                let bar = track(rc, g.k);
+                wscroll::draw(&mut g, bar, p.view(), p.grab.is_some(), theme::TITLE_BAND);
             });
         });
     });
@@ -194,7 +229,7 @@ pub(super) fn drop_down(owner: HWND, below: RECT, items: &[String], checked: Opt
         .unwrap_or((1.0, 100));
         ReleaseDC(owner, dc);
         let sc = |v: i32| (v as f32 * k).round() as i32;
-        let w = (below.right - below.left).max(sc(text_w + 28 + 8 + 24 + if items.len() > vis { 8 } else { 0 })).max(sc(160));
+        let w = (below.right - below.left).max(sc(text_w + 28 + 8 + 24 + if items.len() > vis { wscroll::WIDTH } else { 0 })).max(sc(160));
         let h = sc(PAD * 2 + ROW * vis as i32);
         let mut at = POINT { x: below.left, y: below.bottom + sc(4) };
         ClientToScreen(owner, &mut at);
@@ -213,7 +248,7 @@ pub(super) fn drop_down(owner: HWND, below: RECT, items: &[String], checked: Opt
         }
         at.x = at.x.min(wa.right - w).max(wa.left);
 
-        POP.with(|p| *p.borrow_mut() = Some(Pop { items: items.to_vec(), checked, hover: checked, top: 0, vis, done: false, result: None }));
+        POP.with(|p| *p.borrow_mut() = Some(Pop { items: items.to_vec(), checked, hover: checked, top: 0, vis, grab: None, done: false, result: None }));
         with_pop(|p| {
             if let Some(c) = checked.filter(|&c| c >= p.vis) {
                 p.top = (c + 1 - p.vis).min(p.items.len() - p.vis);
@@ -259,5 +294,51 @@ pub(super) fn drop_down(owner: HWND, below: RECT, items: &[String], checked: Opt
         InvalidateRect(owner, null(), 0);
         UpdateWindow(owner);
         POP.with(|p| p.borrow_mut().take()).and_then(|p| p.result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_drop_down_scrolls_by_its_bar_without_choosing() {
+        // SAFETY: a window of this thread, never shown, destroyed at the end.
+        unsafe {
+            let inst = GetModuleHandleW(null());
+            let name = wide("LarpPopupTest");
+            let mut wc: WNDCLASSEXW = std::mem::zeroed();
+            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
+            wc.lpfnWndProc = Some(popup_proc);
+            wc.hInstance = inst;
+            wc.lpszClassName = name.as_ptr();
+            assert!(RegisterClassExW(&wc) != 0);
+            let hwnd = CreateWindowExW(0, name.as_ptr(), null(), WS_POPUP, 0, 0, 200, PAD * 2 + ROW * 12, null_mut(), null_mut(), inst, null());
+            assert!(!hwnd.is_null());
+            let items = (0..40).map(|n| n.to_string()).collect();
+            POP.with(|p| *p.borrow_mut() = Some(Pop { items, checked: None, hover: None, top: 0, vis: 12, grab: None, done: false, result: None }));
+            let point = |x: i32, y: i32| ((y as u32) << 16 | (x as u32 & 0xFFFF)) as LPARAM;
+            let state = || with_pop(|p| (p.top, p.done, p.result)).unwrap();
+            let x = 200 - 9;
+
+            // Under the thumb: a page down, nothing chosen.
+            SendMessageW(hwnd, WM_LBUTTONDOWN, 1, point(x, PAD + ROW * 12 - 3));
+            SendMessageW(hwnd, WM_LBUTTONUP, 0, point(x, PAD + ROW * 12 - 3));
+            assert_eq!(state(), (11, false, None));
+            // The thumb, dragged to the bottom.
+            let (at, _) = with_pop(|p| p.view().thumb(ROW * 12, 36)).flatten().unwrap();
+            SendMessageW(hwnd, WM_LBUTTONDOWN, 1, point(x, PAD + at + 3));
+            SendMessageW(hwnd, WM_MOUSEMOVE, 1, point(x, 2000));
+            assert_eq!(state(), (28, false, None));
+            SendMessageW(hwnd, WM_LBUTTONUP, 0, point(x, 2000));
+            // Let go: the mouse over a row only lights it, and a press on it chooses it.
+            SendMessageW(hwnd, WM_MOUSEMOVE, 0, point(40, PAD + 5));
+            assert_eq!(with_pop(|p| (p.top, p.hover)), Some((28, Some(28))));
+            SendMessageW(hwnd, WM_LBUTTONDOWN, 1, point(40, PAD + 5));
+            assert_eq!(state(), (28, true, Some(28)));
+
+            POP.with(|p| *p.borrow_mut() = None);
+            DestroyWindow(hwnd);
+        }
     }
 }
