@@ -33,7 +33,7 @@ VIgilante exists to make the game run **smoothly** and to make **starting and ma
 
 ### Quality-of-life launcher
 
-- **Profiles, and fifteen ready-made ones.** *Default - Series X* (2160p, 1440p, 1080p) and *Default - Series S* (1080p, 720p), each in High, Mid and Low, carry the tested engine options, the console, the resolution through DLSS, the frame cap, the intro skipped, a 3000 MB streaming budget and a card memory budget of 10240 MB (12288 MB at 2160p). They are written again at every update (the launcher says so), so Duplicate one to keep changes; your own profiles are never touched.
+- **Profiles, and fifteen ready-made ones.** *Default - Series X* (2160p, 1440p, 1080p) and *Default - Series S* (1080p, 720p), each in High, Mid and Low, carry the tested engine options, the console, the resolution through DLSS, the frame cap, the intro skipped, a 3000 MB streaming budget (Series S Mid 2500, Low 2000) and a card memory budget of 10240 MB (12288 MB at 2160p). They are written again at every update (the launcher says so), so Duplicate one to keep changes; your own profiles are never touched.
 - **Everything on one page set:** PLAY, SETTINGS, PROFILES, SAVES, SETUP (folders, DLSS / FSR / the D3D12 runtime fetched on a click) and ADVANCED (every `LARP_*` variable with its values, default and meaning, a search box and a group filter).
 - **Saves with a safety net:** load a save from the bundled library or any `.zip`; what was there is copied to `saves-backups` first and can be restored.
 - **A live log** of the running game on the PLAY page (hide it and bring it back), so a crash or a long start is not a black box.

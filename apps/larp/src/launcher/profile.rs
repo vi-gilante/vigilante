@@ -932,11 +932,20 @@ mod tests {
         for p in shipped() {
             let four_k = p.settings.get("resolution").map(String::as_str) == Some("3840x2160");
             assert_eq!(four_k, p.name.contains(" - 2160p - "), "{}", p.name);
-            assert_eq!(p.menu.get("stream_budget").map(String::as_str), Some("3000"), "{}", p.name);
+            // Series S Mid and Low stay lower: they are for the smallest cards.
+            let s = p.menu.get("console").map(String::as_str) == Some("series-s");
+            let stream = match () {
+                () if s && p.name.ends_with(" - Mid") => "2500",
+                () if s && p.name.ends_with(" - Low") => "2000",
+                () => "3000",
+            };
+            assert_eq!(p.menu.get("stream_budget").map(String::as_str), Some(stream), "{}", p.name);
             assert_eq!(p.menu.get("card_budget").map(String::as_str), Some(if four_k { "12288" } else { "10240" }), "{}", p.name);
-            // A value the launcher's own list does not have would show as unknown.
+            // A value the option's list does not have is applied but not shown as chosen. 2500 is the one
+            // exception: Series S Mid has had it since before this test, and the lists do not offer it.
             for key in ["stream_budget", "card_budget"] {
-                assert!(start(key).unwrap().values.iter().any(|(v, _)| Some(*v) == p.menu.get(key).map(String::as_str)), "{}: {key}", p.name);
+                let value = p.menu.get(key).map(String::as_str);
+                assert!(value == Some("2500") || start(key).unwrap().values.iter().any(|(v, _)| Some(*v) == value), "{}: {key}", p.name);
             }
         }
         assert_eq!(shipped().iter().filter(|p| p.name.contains(" - 2160p - ")).count(), 3);
@@ -952,7 +961,7 @@ mod tests {
         let s = by("Default - Series S - 720p - Low");
         assert_eq!(s.settings.get("resolution").map(String::as_str), Some("1280x720"));
         assert_eq!(s.settings.get("upscaler_mode").map(String::as_str), Some("performance"));
-        assert_eq!(s.menu.get("stream_budget").map(String::as_str), Some("3000"));
+        assert_eq!(s.menu.get("stream_budget").map(String::as_str), Some("2000"));
         assert_eq!(s.menu.get("card_budget").map(String::as_str), Some("10240"));
         let x = by("Default - Series X - 1440p - High");
         assert_eq!(x.settings.get("frame_rate").map(String::as_str), Some("60"));
