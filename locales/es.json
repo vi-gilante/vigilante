@@ -97,6 +97,8 @@
     "look.start.stretch.label": "Estirar a la ventana",
     "look.start.vehicle_auto_center.about": "La cámara vuelve detrás del vehículo después de moverla con el ratón.",
     "look.start.vehicle_auto_center.label": "Autocentrar la cámara al conducir",
+    "look.start.wordmark.about": "El nombre VIgilante arriba a la izquierda, sobre el panel de rendimiento. F2 también lo cambia.",
+    "look.start.wordmark.label": "Rótulo VIgilante",
     "look.start.wheel_invert.about": "La rueda desplaza en el otro sentido.",
     "look.start.wheel_invert.label": "Invertir la rueda del ratón",
     "look.tab.controls": "Controles",

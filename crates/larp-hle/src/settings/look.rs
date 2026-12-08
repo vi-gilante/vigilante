@@ -250,7 +250,7 @@ const LAYOUT: &[(&str, &[(&str, &[&str])])] = &[
     ),
     (
         "look.tab.hud",
-        &[("look.section.indicators", &["+perf_overlay", "+live_frame_log", "+advisor"])],
+        &[("look.section.indicators", &["+wordmark", "+perf_overlay", "+live_frame_log", "+advisor"])],
     ),
     (
         "look.tab.memory",
@@ -964,7 +964,7 @@ fn view(s: &State) -> View {
             let at = super::extra::current(s, i);
             let mut notes = if o.key == "display_mode" {
                 Vec::new()
-            } else if o.store == super::extra::Store::Controls && !matches!(o.key, "keyboard_driving" | "vehicle_auto_center") {
+            } else if o.key == "wordmark" || (o.store == super::extra::Store::Controls && !matches!(o.key, "keyboard_driving" | "vehicle_auto_center")) {
                 vec!["Takes effect at once.".to_owned()]
             } else {
                 vec![t("look.console.next").to_owned()]

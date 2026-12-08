@@ -37,6 +37,7 @@ Stock `larp` only supported keyboard-as-gamepad buttons with no mouse input. Our
 | **Camera Mode / View** | `V` | View / Select |
 | **Pause / Map** | `Esc` / `P` / `M` | Menu / Start |
 | **VIgilante Settings Menu** | **`F1`** | — |
+| **VIgilante label** (above the performance overlay, on by default) | **`F2`** (shows or hides it; the choice is kept. Also in the F1 menu; `VIGILANTE_WORDMARK=0` starts without it) | — |
 | **VIgilante Performance Overlay** | **`F3`** (shows it at level 1, then 1 > 2 > 3 > hidden > 1: fps only with frame generation; fps, graph, lows and basic stats; everything. `LARP_PERF_LEVEL=1-3` sets the level shown at start) | — |
 | **Borderless Window Toggle** | **`Alt + Enter`** | — |
 

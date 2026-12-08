@@ -93,6 +93,8 @@
     "look.start.stretch.label": "Esticar para a janela",
     "look.start.vehicle_auto_center.about": "A câmera volta para trás do veículo depois que o mouse a move.",
     "look.start.vehicle_auto_center.label": "Centralizar a câmera ao dirigir",
+    "look.start.wordmark.about": "O nome VIgilante no canto superior esquerdo, acima do painel de desempenho. F2 também alterna.",
+    "look.start.wordmark.label": "Nome VIgilante",
     "look.start.wheel_invert.about": "A roda rola no sentido contrário.",
     "look.start.wheel_invert.label": "Inverter roda do mouse",
     "look.tab.controls": "Controles",

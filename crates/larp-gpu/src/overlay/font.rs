@@ -194,6 +194,20 @@ pub(super) fn rasterize_unicode(
     }
 }
 
+/// A line of text in `face`, `font_px` pixels high, as a coverage mask (0..=255) of its own width
+/// and height. `None` on non-Windows targets or if GDI setup fails.
+pub(super) fn rasterize_line(text: &str, face: &str, font_px: u32) -> Option<(u32, u32, Vec<u8>)> {
+    #[cfg(windows)]
+    {
+        windows_gdi::line(text, face, font_px)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (text, face, font_px);
+        None
+    }
+}
+
 #[cfg(windows)]
 mod windows_gdi {
     use std::collections::HashMap;
@@ -315,6 +329,70 @@ mod windows_gdi {
             }
         } else {
             LATIN.get_or_init(|| installed(&["Consolas", "Segoe UI", "Tahoma"]))
+        }
+    }
+
+    pub(super) fn line(text: &str, face: &str, font_px: u32) -> Option<(u32, u32, Vec<u8>)> {
+        let face: Vec<u16> = face.encode_utf16().chain([0]).collect();
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let count = units.len() as i32;
+        // SAFETY: the DC, font and DIB section are owned by this call and released before return;
+        // the section is read as the 32-bit pixels it was made with.
+        unsafe {
+            let dc = CreateCompatibleDC(std::ptr::null_mut());
+            if dc.is_null() {
+                return None;
+            }
+            let font = CreateFontW(-(font_px as i32), 0, 0, 0, FW_NORMAL, 0, 0, 0, 1, 0, 0, ANTIALIASED_QUALITY, 0, face.as_ptr());
+            if font.is_null() {
+                DeleteDC(dc);
+                return None;
+            }
+            let old_font = SelectObject(dc, font);
+            let mut extent = GdiSize { cx: 0, cy: 0 };
+            GetTextExtentPoint32W(dc, units.as_ptr(), count, &mut extent);
+            let mut made = None;
+            if extent.cx > 0 && extent.cy > 0 {
+                let (width, height) = (extent.cx as u32, extent.cy as u32);
+                let info = BitmapInfo {
+                    header: BitmapInfoHeader {
+                        size: std::mem::size_of::<BitmapInfoHeader>() as u32,
+                        width: extent.cx,
+                        height: -extent.cy,
+                        planes: 1,
+                        bit_count: 32,
+                        compression: 0,
+                        size_image: 0,
+                        x_pels_per_meter: 0,
+                        y_pels_per_meter: 0,
+                        clr_used: 0,
+                        clr_important: 0,
+                    },
+                    colors: [0],
+                };
+                let mut bits: *mut c_void = std::ptr::null_mut();
+                let bmp = CreateDIBSection(dc, &info, 0, &mut bits, std::ptr::null_mut(), 0);
+                if !bmp.is_null() && !bits.is_null() {
+                    let old_bmp = SelectObject(dc, bmp);
+                    let total = (width * height) as usize;
+                    std::ptr::write_bytes(bits.cast::<u32>(), 0, total);
+                    SetBkMode(dc, TRANSPARENT);
+                    SetTextColor(dc, 0x00FF_FFFF);
+                    TextOutW(dc, 0, 0, units.as_ptr(), count);
+                    GdiFlush();
+                    let raw = std::slice::from_raw_parts(bits.cast::<u32>(), total);
+                    let mask = raw.iter().map(|&p| ((((p >> 16) & 0xFF) + 2 * ((p >> 8) & 0xFF) + (p & 0xFF)) / 4) as u8).collect();
+                    made = Some((width, height, mask));
+                    SelectObject(dc, old_bmp);
+                }
+                if !bmp.is_null() {
+                    DeleteObject(bmp);
+                }
+            }
+            SelectObject(dc, old_font);
+            DeleteObject(font);
+            DeleteDC(dc);
+            made
         }
     }
 

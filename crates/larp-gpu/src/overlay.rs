@@ -2,7 +2,7 @@
 //! menu (`larp_hle::settings`) in the middle, the performance panel
 //! ([`perf`]) in the top left corner, and the pipelines' progress
 //! (`crate::pipeline`) in the middle of the top, each shown and hidden on
-//! its own.
+//! its own; and the VIgilante name ([`wordmark`]) above the corner's panel.
 //! Drawn on the host side, at the output size, after the title's frame is
 //! copied into the swap chain's buffer.
 //!
@@ -16,6 +16,7 @@
 
 mod font;
 pub mod perf;
+pub mod wordmark;
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -95,9 +96,12 @@ enum Place {
     Middle = 0,
     Corner = 1,
     Top = 2,
+    /// The top left corner, above [`Place::Corner`] ([`wordmark`]).
+    Label = 3,
 }
 
-const PLACES: [Place; 3] = [Place::Middle, Place::Corner, Place::Top];
+/// In the order drawn: the label before the corner, which stands under it.
+const PLACES: [Place; 4] = [Place::Middle, Place::Label, Place::Corner, Place::Top];
 
 /// A place's panel: whether it shows, and the panel with its number (one
 /// more at each show, over all places).
@@ -118,7 +122,7 @@ enum Content {
     Painted(Painter),
 }
 
-static SLOTS: [Slot; 3] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 3];
+static SLOTS: [Slot; 4] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 4];
 /// Whether any panel shows: the one thing the present reads while none does.
 static SHOWN: AtomicBool = AtomicBool::new(false);
 /// Held while a place's flag and [`SHOWN`] change together, so that one
@@ -222,6 +226,12 @@ pub(crate) fn hide_top() {
 /// Whether a panel is to be drawn.
 pub(crate) fn shown() -> bool {
     SHOWN.load(Ordering::Acquire)
+}
+
+/// Whether anything other than the label shows: what asks for the card's clock. The label is on
+/// from the start, and must not cost a run what the panels' figures cost.
+pub(crate) fn shown_besides_label() -> bool {
+    shown() && [Place::Middle, Place::Corner, Place::Top].iter().any(|&p| SLOTS[p as usize].shown.load(Ordering::Acquire))
 }
 
 /// A cell of the grid before scaling: the smoothed glyph (10 x 18) and a
@@ -335,6 +345,19 @@ pub(crate) struct Picture {
     pub(crate) rgba: Option<Vec<[u8; 4]>>,
 }
 
+/// The accent bar across the top, `rows` high, from pink to cyan.
+fn accent_bar(pixels: &mut [[u8; 3]], width: u32, height: u32, rows: u32) {
+    for x in 0..width {
+        let t = x as f32 / width.saturating_sub(1).max(1) as f32;
+        let colour: [u8; 3] = std::array::from_fn(|n| {
+            (f32::from(ACCENT_FROM[n]) + (f32::from(ACCENT_TO[n]) - f32::from(ACCENT_FROM[n])) * t).round() as u8
+        });
+        for y in 0..rows.min(height) {
+            pixels[(y * width + x) as usize] = colour;
+        }
+    }
+}
+
 /// Draws `panel` as `look` has it. An edge is its place before scaling
 /// times the look's scale, rounded to a pixel. A glyph's pixels are laid
 /// over the picture by how much of each of the picture's they cover, so
@@ -427,16 +450,7 @@ fn raster(panel: &Panel, look: Look) -> Picture {
         }
         y += rh;
     }
-    // The accent bar across the top, from pink to cyan.
-    for x in 0..width {
-        let t = x as f32 / width.saturating_sub(1).max(1) as f32;
-        let colour: [u8; 3] = std::array::from_fn(|n| {
-            (f32::from(ACCENT_FROM[n]) + (f32::from(ACCENT_TO[n]) - f32::from(ACCENT_FROM[n])) * t).round() as u8
-        });
-        for y in 0..px(ACCENT_H).min(height) {
-            pixels[(y * width + x) as usize] = colour;
-        }
-    }
+    accent_bar(&mut pixels, width, height, px(ACCENT_H));
     let is_zh_tw = larp_core::i18n::language() == "zh-TW";
     for (column, top, big, text, colour) in texts {
         let mut col = column;
@@ -903,14 +917,16 @@ mod copy {
     use windows::Win32::Graphics::Direct3D12::*;
     use windows::Win32::Graphics::Dxgi::Common::*;
 
-    use super::{Look, PLACES, Panel, Place, SLOTS, Texel, encode, picture, raster, scale, size, squeeze, squeeze_of};
+    use super::{Look, PLACES, Panel, Place, SLOTS, Texel, encode, picture, raster, scale, size, squeeze, squeeze_of, wordmark};
 
     /// A place's drawn panel: an upload buffer laid out as a texture of the
     /// back buffer's format, for one output, and the number of the panel in
     /// it. A changed panel is drawn into a new buffer; the one before lives
     /// on with the lists that copy from it.
     struct Drawn {
-        output: (u32, u32, i32, (u32, u32)),
+        /// Width, height, format, squeeze, and the label's scale (its bits; 0 elsewhere: those
+        /// panels are made anew as their text changes).
+        output: (u32, u32, i32, (u32, u32), u32),
         buffer: Option<(ID3D12Resource, D3D12_PLACED_SUBRESOURCE_FOOTPRINT)>,
         number: u64,
         /// How far the picture stands in from the output's edges (the
@@ -936,7 +952,31 @@ mod copy {
         ((dpi as f32 / 96.0 * AT_96_DPI * stretch * 8.0).round() / 8.0).clamp(0.5, 4.0)
     }
 
-    static DRAWN: [Mutex<Option<Drawn>>; 3] = [const { Mutex::new(None) }; 3];
+    static DRAWN: [Mutex<Option<Drawn>>; 4] = [const { Mutex::new(None) }; 4];
+
+    /// [`corner_scale`] for the label, which nothing else would draw anew: asked once a second.
+    fn label_scale(back_height: u32) -> f32 {
+        static LAST: Mutex<Option<(std::time::Instant, u32, f32)>> = Mutex::new(None);
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, height, scale)) = *last
+            && height == back_height
+            && at.elapsed().as_secs() < 1
+        {
+            return scale;
+        }
+        let scale = corner_scale(back_height);
+        *last = Some((std::time::Instant::now(), back_height, scale));
+        scale
+    }
+
+    /// The rows the label takes above the corner's panel; 0 while it is hidden.
+    fn label_height() -> u32 {
+        if !SLOTS[Place::Label as usize].shown.load(std::sync::atomic::Ordering::Acquire) {
+            return 0;
+        }
+        let drawn = DRAWN[Place::Label as usize].lock().unwrap_or_else(|e| e.into_inner());
+        drawn.as_ref().and_then(|d| d.buffer.as_ref()).map_or(0, |b| b.1.Footprint.Height)
+    }
 
     fn texel(format: DXGI_FORMAT) -> Option<Texel> {
         Some(match format {
@@ -984,7 +1024,8 @@ mod copy {
     ) -> Option<ID3D12Resource> {
         let mut drawn = DRAWN[place as usize].lock().unwrap_or_else(|e| e.into_inner());
         let sq = squeeze_of(width, height);
-        let output = (width, height, format.0, sq);
+        let label = if place == Place::Label { label_scale(height) } else { 0.0 };
+        let output = (width, height, format.0, sq, label.to_bits());
         if drawn.as_ref().is_some_and(|d| d.output != output) {
             *drawn = None;
         }
@@ -996,6 +1037,10 @@ mod copy {
                     let s = scale(panel, width, height);
                     (s > 0).then_some(())?;
                     (raster(panel, Look::menu(s)), 0)
+                }
+                Place::Label => {
+                    let look = Look::corner(label);
+                    (wordmark::picture(look), look.px(CORNER_INSET))
                 }
                 Place::Corner | Place::Top => {
                     let look = Look::corner(corner_scale(height));
@@ -1055,12 +1100,14 @@ mod copy {
         let (buffer, footprint) = d.buffer.as_ref()?;
         let f = footprint.Footprint;
         let inset = d.inset;
-        if f.Width + inset > width || f.Height + inset > height {
+        let above = if place == Place::Corner { label_height() } else { 0 };
+        if f.Width + inset > width || f.Height + inset + above > height {
             return None;
         }
         let (x, y) = match place {
             Place::Middle => ((width - f.Width) / 2, (height - f.Height) / 2),
-            Place::Corner => (inset, inset),
+            Place::Label => (inset, inset),
+            Place::Corner => (inset, inset + above),
             Place::Top => ((width - f.Width) / 2, inset),
         };
         let from = D3D12_TEXTURE_COPY_LOCATION {

@@ -62,6 +62,7 @@ pub(super) const STARTS: &[Start] = &[
     },
     Start { key: "ds_triggers", store: Store::Menu, values: OFF_ON, first: Some("LARP_DS_TRIGGERS") },
     Start { key: "mfg_unlocker", store: Store::Menu, values: OFF_ON, first: Some("LARP_MFG_UNLOCKER") },
+    Start { key: "wordmark", store: Store::Menu, values: ON_OFF, first: Some("LARP_WORDMARK") },
     Start { key: "perf_overlay", store: Store::Menu, values: OFF_ON, first: Some("LARP_PERF_OVERLAY") },
     Start { key: "live_frame_log", store: Store::Menu, values: OFF_ON, first: Some("LARP_DEBUG_LIVE_STREAM_LOG_FRAME") },
     Start { key: "advisor", store: Store::Menu, values: ON_OFF, first: Some("LARP_NO_ADVISOR") },
@@ -215,6 +216,11 @@ pub(super) fn set(s: &mut State, i: usize, to: usize) {
             println!("settings       menu: {} at once -> {}", o.key, name(o.values[to].1));
             return;
         }
+    }
+    if o.key == "wordmark" {
+        larp_gpu::overlay::wordmark::set(value == "1");
+        println!("settings       menu: wordmark at once -> {}", name(o.values[to].1));
+        return;
     }
     if o.key == "display_mode" {
         // Also at once, as Alt+Enter does.

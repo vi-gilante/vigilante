@@ -1347,7 +1347,7 @@ static CARD_CLOCK_US: [std::sync::atomic::AtomicU64; 6] = [const { std::sync::at
 static CARD_CLOCK_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn card_clock_needed() -> bool {
-    cfg!(feature = "diagnostics") || crate::overlay::shown()
+    cfg!(feature = "diagnostics") || crate::overlay::shown_besides_label()
 }
 
 /// Of the thread that holds the submission lock: the microseconds it has

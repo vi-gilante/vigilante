@@ -242,6 +242,8 @@ fn main() -> Result<()> {
                 return r;
             }
             let (stream_budget, card_budget) = run::menu_choices(&exe, stream_budget, card_budget);
+            // The VIgilante label over the game: on unless that choice or the environment says no.
+            larp_gpu::overlay::wordmark::start();
             if execute {
                 // Before anything that can pull a mod in (see `host_name::apply`).
                 let host = host_name::apply();

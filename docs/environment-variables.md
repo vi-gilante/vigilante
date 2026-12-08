@@ -75,6 +75,7 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `vigilante.e
 | `VIGILANTE_MOUSE_CAMERA` | `direct`, `1`, `native` | unset (right stick) | Opt-in direct 1:1 mouse camera (no stick deadzone/smoothing) ported from Darner; `VIGILANTE_MOUSE_CAMERA_SENS` sets radians per mouse count (default `0.0015`). |
 | `VIGILANTE_MAP_MOUSE` | `0` to disable | on (mouse & keyboard) | Mouse on the world map: click = waypoint, drag = pan, wheel = zoom, right click = back. |
 | `VIGILANTE_FIRST_PERSON` | `0`, `1` | `0` | The title's own first-person view (also the `F1` `first_person` row and `F7` in game). Game build 1.0.2.1 only. |
+| `VIGILANTE_WORDMARK` | `0`, `1` | `1` | The VIgilante name in the top left corner of the game, above the performance overlay. `F2` in game and the `F1` menu switch it and remember the choice. |
 
 ### Mods, AMD Workarounds, Performance & Diagnostics
 | Variable | Values | Default | Description |

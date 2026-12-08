@@ -383,6 +383,19 @@ fn ours_status(target: Target) -> String {
 }
 
 pub use extra::{set_by_menu, shader_heap_is};
+
+/// F2: the VIgilante label shown or hidden, and the choice kept in the menu's file (the F1 menu
+/// reads the same line).
+pub fn toggle_wordmark() {
+    let to = !larp_gpu::overlay::wordmark::on();
+    larp_gpu::overlay::wordmark::set(to);
+    if let Some(s) = state().as_mut() {
+        menu::set_value(s, "wordmark", (!to).then_some("0"));
+        if s.menu.open {
+            menu::show(s);
+        }
+    }
+}
 pub use pointer::{bind_key, listening, mouse_message};
 
 /// The menu's own file beside the settings file (`menu::menu_file`).
