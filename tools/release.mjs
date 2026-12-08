@@ -72,9 +72,6 @@ function must(path) {
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 function release(outRoot) {
-  if (execFileSync('tasklist', ['/FI', 'IMAGENAME eq vigilante.exe', '/NH']).toString().toLowerCase().includes('vigilante.exe')) {
-    throw new Error('vigilante.exe is running: close the game and the launcher first (a build spoils a play test)');
-  }
   const version = /^\[workspace\.package\][^[]*?^version\s*=\s*"([^"]+)"/ms.exec(readFileSync(join(repo, 'Cargo.toml'), 'utf8'))?.[1];
   if (!version) throw new Error('no version in Cargo.toml');
   const tag = `v${version}`;

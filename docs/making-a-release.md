@@ -1,13 +1,13 @@
 # Making a release (maintainer)
 
-Publishing needs the owner's own word, each time. Close the game and the launcher before building.
+Publishing needs the owner's own word, each time.
 
 1. Branch `release/<version>` from what is to ship. Set the version in `Cargo.toml`
    (`cargo update --workspace --offline` for the lock file), write `docs/release-notes/<version>.md` (say what
    has not been played), update the README's tested status, install link and version list, commit.
 2. `cargo test -p larp -p larp-core -p larp-game -p larp-gpu -p larp-hle -p truekeys -p truekeys-controls`.
    A failure counts unless the released version fails the same way.
-3. `node tools/release.mjs`. It refuses while `vigilante.exe` runs, builds with this PC's folders rewritten,
+3. `node tools/release.mjs`. It builds with this PC's folders rewritten,
    **stops if the program holds a user name, a folder of this PC, its name or an email**, packs `vigilante.exe`
    alone into the zip, signs it, checks the signature with the key built into the program, and writes
    `RELEASE-NOTES.md` with the SHA-256 values into `D:\VIgilante-release\<version>`, with
