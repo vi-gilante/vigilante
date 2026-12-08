@@ -248,6 +248,15 @@ const AMD_MARK: &str = "amd.txt";
 
 static AMD_CARD: AtomicBool = AtomicBool::new(false);
 
+/// The card the game will run on: the one picked in the launcher, else NVIDIA's if the PC has one, else
+/// AMD's, else `first`. A processor's own graphics is often listed ahead of the card.
+pub fn game_card(pick: &str, adapters: &[String], first: &str) -> String {
+    if !pick.is_empty() {
+        return pick.to_owned();
+    }
+    adapters.iter().find(|a| is_nvidia(a)).or_else(|| adapters.iter().find(|a| is_amd(a))).map_or_else(|| first.to_owned(), Clone::clone)
+}
+
 /// Told once the launcher knows the card.
 pub fn set_card(gpu: &str) {
     AMD_CARD.store(is_amd(gpu), Ordering::Relaxed);
@@ -509,6 +518,16 @@ pub fn install(c: &Component, bin: &Path, say: &dyn Fn(&str)) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_processors_own_graphics_does_not_pick_the_shaders() {
+        let both = ["AMD Radeon(TM) Graphics".to_owned(), "NVIDIA GeForce RTX 5070".to_owned()];
+        assert_eq!(game_card("", &both, &both[0]), both[1]);
+        assert_eq!(game_card("AMD Radeon(TM) Graphics", &both, &both[0]), both[0], "a pick is obeyed");
+        let amd = ["Intel(R) Arc(TM) Graphics".to_owned(), "AMD Radeon RX 9070 XT".to_owned()];
+        assert_eq!(game_card("", &amd, &amd[0]), amd[1]);
+        assert_eq!(game_card("", &[], "GPU unknown"), "GPU unknown");
+    }
 
     #[test]
     fn an_amd_card_needs_the_amd_shader_folder() {

@@ -256,9 +256,9 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
         let mut ui = blank_ui(scale, fonts, brush_bg, store, groups);
         ui.adapters = adapter_list();
         ui.gpu = gpu_name();
-        super::super::setup::set_card(&ui.gpu);
         ui.gpus = ui.adapters.iter().map(|a| a.0.clone()).collect();
         ui.gpu_pick = super::super::gpu_choice();
+        super::super::setup::set_card(&super::super::setup::game_card(&ui.gpu_pick, &ui.gpus, &ui.gpu));
         ui.cache = cache_status();
         ui.skip = super::super::skipped();
         ui.paths = super::super::paths();

@@ -190,7 +190,7 @@ pub(super) fn arrived(hwnd: HWND) {
 /// the game now; false: stay (a question was cancelled, downloads run, or a
 /// folder could not be made).
 pub(super) fn preflight(hwnd: HWND) -> bool {
-    let Some((installing, paths, gpu)) = with_ui(|ui| (ui.installing.is_some(), ui.paths.clone(), ui.gpu.clone())) else { return true };
+    let Some((installing, paths, gpu)) = with_ui(|ui| (ui.installing.is_some(), ui.paths.clone(), card(ui))) else { return true };
     if installing {
         ask_yes_no(hwnd, "Downloads are still running. The game starts when they are done if you pressed LAUNCH for them; otherwise wait for the footer to say so.", "VIgilante", 0x40);
         return false;
@@ -245,6 +245,13 @@ pub(super) fn preflight(hwnd: HWND) -> bool {
     }
 }
 
+/// The card the game will run on; the shader package that fits it is remembered with it.
+pub(super) fn card(ui: &Ui) -> String {
+    let gpu = setup::game_card(&ui.gpu_pick, &ui.gpus, &ui.gpu);
+    setup::set_card(&gpu);
+    gpu
+}
+
 /// A folder picked in the launcher's picker.
 fn pick_folder(hwnd: HWND, title: &str, start: &std::path::Path) -> Option<std::path::PathBuf> {
     super::files::pick(hwnd, super::files::Mode::Folder, title, "", "", start)
@@ -296,7 +303,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
                 return;
             }
             let bin = super::super::bin_dir();
-            let gpu = with_ui(|ui| ui.gpu.clone()).unwrap_or_default();
+            let gpu = with_ui(|ui| card(ui)).unwrap_or_default();
             let todo: Vec<_> = COMPONENTS.iter().filter(|c| c.wanted_for(&gpu) && !c.installed(&bin)).collect();
             if todo.is_empty() {
                 with_ui(|ui| ui.say("Everything for this card is installed.", true));
@@ -320,6 +327,7 @@ fn row(g: &mut G, y: i32) -> RECT {
 
 pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
     let bin = super::super::bin_dir();
+    let gpu = card(ui);
     g.line(g.r(28, 62, 300, 36), g.f.title, "Setup", theme::ACCENT_FROM, 0);
     let busy = ui.installing.is_some();
     let missing = ui.paths.missing().len();
@@ -372,7 +380,7 @@ pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
         g.line(g.r(44, y + 28, 640, 18), g.f.small, c.about, theme::DIM, DT_END_ELLIPSIS);
         let (text, col) = if ok {
             ("Installed".to_owned(), theme::NOW)
-        } else if !c.wanted_for(&ui.gpu) {
+        } else if !c.wanted_for(&gpu) {
             (format!("Optional \u{b7} {} MB", c.mb), theme::DIM)
         } else {
             let left = c.absent(&bin).len();
