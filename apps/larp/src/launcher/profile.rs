@@ -94,7 +94,7 @@ pub const STARTS: &[Start] = &[
         label: "Streaming memory budget",
         about: "Memory the title may stream textures and geometry in, lower than the console's: for a card with less memory.",
         store: Store::Menu,
-        values: &[("", "default"), ("2000", "2000 MB"), ("3000", "3000 MB"), ("4000", "4000 MB"), ("5000", "5000 MB"), ("6000", "6000 MB")],
+        values: &[("", "default"), ("2000", "2000 MB"), ("2500", "2500 MB"), ("3000", "3000 MB"), ("4000", "4000 MB"), ("5000", "5000 MB"), ("6000", "6000 MB")],
     },
     Start {
         key: "card_budget",
@@ -941,11 +941,10 @@ mod tests {
             };
             assert_eq!(p.menu.get("stream_budget").map(String::as_str), Some(stream), "{}", p.name);
             assert_eq!(p.menu.get("card_budget").map(String::as_str), Some(if four_k { "12288" } else { "10240" }), "{}", p.name);
-            // A value the option's list does not have is applied but not shown as chosen. 2500 is the one
-            // exception: Series S Mid has had it since before this test, and the lists do not offer it.
+            // A value the option's list does not have is applied but not shown as chosen.
             for key in ["stream_budget", "card_budget"] {
                 let value = p.menu.get(key).map(String::as_str);
-                assert!(value == Some("2500") || start(key).unwrap().values.iter().any(|(v, _)| Some(*v) == value), "{}: {key}", p.name);
+                assert!(start(key).unwrap().values.iter().any(|(v, _)| Some(*v) == value), "{}: {key}", p.name);
             }
         }
         assert_eq!(shipped().iter().filter(|p| p.name.contains(" - 2160p - ")).count(), 3);
