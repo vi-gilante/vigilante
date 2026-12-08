@@ -125,7 +125,7 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                         Page::Advanced => ui.escroll += by,
                         Page::Setup => ui.sscroll += by,
                         Page::Play if ui.show_log => ui.log.wheel(delta),
-                        Page::Play | Page::Saves => {}
+                        Page::Play | Page::Saves | Page::Mods => {}
                     }
                 });
                 invalidate(hwnd);

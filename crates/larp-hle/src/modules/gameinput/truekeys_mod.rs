@@ -1,0 +1,201 @@
+//! The TrueKeys mod (`crates/truekeys`, MIT): native keyboard and mouse. Off unless
+//! `LARP_TRUEKEYS=1`.
+//!
+//! While it is on, TrueKeys wins over the layer's own mouse and keyboard: nothing is turned into
+//! a controller ([`running`]), the layer's mouse look, map mouse, keyboard driving and (with its
+//! key caps) button prompts are not installed. Before TrueKeys has started, and after Shift+F10
+//! switches it off, the layer's own handling answers again.
+
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
+use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
+use windows_sys::Win32::UI::Input::{RAWINPUTDEVICE, RegisterRawInputDevices};
+use windows_sys::Win32::UI::WindowsAndMessaging as wm;
+
+/// The one build TrueKeys' addresses are for (BLAKE3, as the layer's vehicle hooks).
+const BUILD: &str = "b99f876b74d4a77f";
+
+static INSTALLED: AtomicBool = AtomicBool::new(false);
+
+fn flag(name: &str) -> Option<bool> {
+    match std::env::var(name).ok()?.trim() {
+        "1" => Some(true),
+        "0" => Some(false),
+        _ => None,
+    }
+}
+
+/// A sensitivity from the environment (0.05 to 10).
+fn factor(name: &str) -> Option<f32> {
+    parse_factor(&std::env::var(name).ok()?)
+}
+
+fn parse_factor(text: &str) -> Option<f32> {
+    let v: f32 = text.trim().parse().ok()?;
+    v.is_finite().then(|| v.clamp(0.05, 10.0))
+}
+
+/// Whether TrueKeys is asked for and this is a build it fits.
+pub fn wanted(blake3_hex: &str) -> bool {
+    flag("LARP_TRUEKEYS") == Some(true) && blake3_hex.to_ascii_lowercase().starts_with(BUILD)
+}
+
+/// Whether its key caps are to replace the layer's button prompts (`LARP_TRUEKEYS_KEYCAPS=0`
+/// leaves the prompts alone).
+pub fn keycaps() -> bool {
+    flag("LARP_TRUEKEYS_KEYCAPS").unwrap_or(true)
+}
+
+/// Whether the hooks are in.
+pub fn installed() -> bool {
+    INSTALLED.load(Ordering::Relaxed)
+}
+
+/// Whether TrueKeys is driving the game now.
+pub fn running() -> bool {
+    installed() && truekeys::active()
+}
+
+/// The layer's own menu or a loading hold has the input.
+pub(super) fn set_blocked(blocked: bool) {
+    if installed() {
+        truekeys::set_suspended(blocked);
+    }
+}
+
+/// Puts the hooks in when asked for.
+///
+/// # Safety
+/// `base` is the mapped title image and no title thread runs yet.
+pub unsafe fn install(blake3_hex: &str, base: usize) {
+    if flag("LARP_TRUEKEYS") != Some(true) {
+        return;
+    }
+    if !wanted(blake3_hex) {
+        tracing::warn!("TrueKeys: not for this build, it stays off");
+        return;
+    }
+    // truekeys.ini lives beside the executable, as bindings.ini does.
+    let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_owned())) else {
+        tracing::warn!("TrueKeys: no folder for truekeys.ini, it stays off");
+        return;
+    };
+    let dir: Vec<u16> = std::os::windows::ffi::OsStrExt::encode_wide(dir.as_os_str()).collect();
+    let overrides = truekeys::Overrides {
+        sensitivity: factor("LARP_TRUEKEYS_SENS"),
+        aim_sensitivity: factor("LARP_TRUEKEYS_AIM_SENS"),
+        vehicle_sensitivity: factor("LARP_TRUEKEYS_VEHICLE_SENS"),
+        invert_y: flag("LARP_TRUEKEYS_INVERT_Y"),
+        menus: flag("LARP_TRUEKEYS_MENUS"),
+    };
+    // SAFETY: the caller's promise; every site's bytes are checked before it is written.
+    if unsafe { truekeys::install(base, &dir, keycaps(), overrides) } {
+        INSTALLED.store(true, Ordering::Relaxed);
+        tracing::info!("TrueKeys: on (keyboard and mouse drive the game's own controls; Shift+F10 switches)");
+    } else {
+        tracing::warn!("TrueKeys: the game's code is not as expected, it stays off");
+    }
+}
+
+/// The player clicked into the window, so the mouse may be held for looking around.
+static CLICKED: AtomicBool = AtomicBool::new(false);
+static PINNED: AtomicBool = AtomicBool::new(false);
+static PIN_AGAIN_MS: AtomicU64 = AtomicU64::new(0);
+static RAW_ASKED: AtomicBool = AtomicBool::new(false);
+
+fn release() {
+    if PINNED.swap(false, Ordering::Relaxed) {
+        // SAFETY: no rectangle frees the cursor.
+        unsafe { wm::ClipCursor(std::ptr::null()) };
+    }
+}
+
+/// Holds the cursor on the middle of the window. TrueKeys reads a clip this small as "the mouse
+/// is looking around".
+fn pin(hwnd: HWND) {
+    let mut client = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    // SAFETY: the title's window and a rectangle to fill.
+    if unsafe { wm::GetClientRect(hwnd, &mut client) } == 0 {
+        return;
+    }
+    let mut middle = POINT { x: client.right / 2, y: client.bottom / 2 };
+    // SAFETY: as above.
+    unsafe { ClientToScreen(hwnd, &mut middle) };
+    let clip = RECT { left: middle.x - 1, top: middle.y - 1, right: middle.x + 1, bottom: middle.y + 1 };
+    // SAFETY: a rectangle that lives for the call.
+    unsafe { wm::ClipCursor(&clip) };
+    PINNED.store(true, Ordering::Relaxed);
+}
+
+/// What the title's window procedure does with a message while TrueKeys runs.
+///
+/// `None`: TrueKeys is not running, the layer's own mouse handling takes it. `Some(None)`: it
+/// goes on to the title. `Some(Some(result))`: it was answered here.
+pub fn window_message(hwnd: HWND, message: u32, wparam: usize, lparam: isize) -> Option<Option<isize>> {
+    if !running() {
+        release();
+        return None;
+    }
+    if !RAW_ASKED.swap(true, Ordering::Relaxed) {
+        // Relative mouse movement for the camera (usage page 1, usage 2: mouse).
+        let device = RAWINPUTDEVICE { usUsagePage: 1, usUsage: 2, dwFlags: 0, hwndTarget: hwnd };
+        // SAFETY: one device, and its size.
+        if unsafe { RegisterRawInputDevices(&device, 1, size_of::<RAWINPUTDEVICE>() as u32) } == 0 {
+            tracing::warn!("TrueKeys: raw mouse input refused, the camera will not follow the mouse");
+        }
+    }
+    if matches!(message, wm::WM_KILLFOCUS | wm::WM_DESTROY) {
+        CLICKED.store(false, Ordering::Relaxed);
+        release();
+        return Some(None);
+    }
+    if crate::settings::is_open() {
+        release();
+        return Some(crate::settings::mouse_message(hwnd, message, wparam, lparam).then_some(0));
+    }
+    if message == wm::WM_LBUTTONDOWN {
+        CLICKED.store(true, Ordering::Relaxed);
+    }
+    let hold = CLICKED.load(Ordering::Relaxed) && !truekeys::cursor_wanted();
+    if !hold {
+        release();
+        return Some(None);
+    }
+    // Moves of the window or other programs drop a clip: put it back twice a second.
+    // SAFETY: no arguments.
+    let now = unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount64() };
+    if !PINNED.load(Ordering::Relaxed) || now >= PIN_AGAIN_MS.load(Ordering::Relaxed) {
+        PIN_AGAIN_MS.store(now + 500, Ordering::Relaxed);
+        pin(hwnd);
+    }
+    if message == wm::WM_SETCURSOR && (lparam as u32 & 0xffff) == wm::HTCLIENT {
+        // SAFETY: no cursor.
+        unsafe { wm::SetCursor(std::ptr::null_mut()) };
+        return Some(Some(1));
+    }
+    Some(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn off_unless_asked_and_only_for_the_known_build() {
+        // The test process has no LARP_TRUEKEYS.
+        assert!(!wanted(BUILD));
+        assert!(!installed() && !running());
+        assert!(keycaps());
+        assert_eq!(window_message(std::ptr::null_mut(), wm::WM_LBUTTONDOWN, 0, 0), None);
+    }
+
+    #[test]
+    fn sensitivities_are_numbers_within_bounds() {
+        assert_eq!(parse_factor(" 1.5 "), Some(1.5));
+        assert_eq!(parse_factor("100"), Some(10.0));
+        assert_eq!(parse_factor("0"), Some(0.05));
+        assert_eq!(parse_factor("NaN"), None);
+        assert_eq!(parse_factor("fast"), None);
+    }
+}

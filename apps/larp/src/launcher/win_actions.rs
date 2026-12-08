@@ -156,6 +156,14 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             });
         }
         Action::Bindings(..) => edit_bindings(hwnd),
+        Action::ModPick(n) => {
+            with_ui(|ui| ui.msel = n);
+        }
+        Action::ModSwitch(n, on) => super::wmods::switch_mod(n, on),
+        Action::ModSet(n, i, on) => super::wmods::switch_setting(n, i, on),
+        Action::ModDrop(n, i) => super::wmods::choose(hwnd, n, i),
+        Action::ModLink(n) => super::wmods::open_link(hwnd, n),
+        Action::ModFile(n) => super::wmods::open_file(hwnd, n),
         Action::SkipLauncher => {
             let want = with_ui(|ui| !ui.skip).unwrap_or(false);
             match super::super::set_skipped(want) {

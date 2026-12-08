@@ -28,6 +28,7 @@ pub(super) fn paint(ui: &mut Ui, target: HDC) {
             match ui.page {
                 Page::Play => page_play(&mut g, ui),
                 Page::Settings => page_settings(&mut g, ui),
+                Page::Mods => page_mods(&mut g, ui),
                 Page::Profiles => page_profiles(&mut g, ui),
                 Page::Saves => page_saves(&mut g, ui),
                 Page::Setup => page_setup(&mut g, ui),

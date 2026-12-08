@@ -27,6 +27,7 @@ use crate::{HleExport, HleModule};
 pub mod mouse;
 pub(crate) mod menumouse;
 pub(crate) mod mnk;
+pub mod truekeys_mod;
 pub(crate) use mnk::aim_settings;
 mod taps;
 
@@ -202,7 +203,8 @@ impl PadActivity {
 static ACTIVITY: PadActivity = PadActivity::new();
 
 fn maps_keys() -> bool {
-    ACTIVITY.maps_keys(mouse::controls_mode(), HOST_PAD_USED.load(Ordering::Relaxed), now())
+    // While TrueKeys drives the game nothing is made into a controller.
+    !truekeys_mod::running() && ACTIVITY.maps_keys(mouse::controls_mode(), HOST_PAD_USED.load(Ordering::Relaxed), now())
 }
 
 #[cfg(test)]
@@ -805,6 +807,7 @@ impl Hub {
         // Neutralise mapped mouse buttons as well as host keys/pads while
         // the settings overlay or pipeline prewarm owns input.
         let blocked = menu_input(&pads, &keys) || larp_gpu::pipeline::holding_input();
+        truekeys_mod::set_blocked(blocked);
         let events = self.state().poll(&self.devices, pads, keys, blocked);
         stats::polled();
         self.deliver(events);

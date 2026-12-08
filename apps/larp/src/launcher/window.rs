@@ -76,6 +76,8 @@ mod files;
 mod wfield;
 #[path = "win_frame.rs"]
 mod wframe;
+#[path = "win_mods.rs"]
+mod wmods;
 #[path = "win_msgbox.rs"]
 mod msgbox;
 #[path = "win_prompt.rs"]
@@ -112,6 +114,7 @@ use profiles::*;
 use prompt::*;
 use settings::*;
 use wsaves::page_saves;
+use wmods::page_mods;
 use startup::*;
 use wfield::Typed;
 use state::*;
@@ -145,14 +148,16 @@ const DT_END_ELLIPSIS: u32 = 0x8000;
 enum Page {
     Play,
     Settings,
+    Mods,
     Profiles,
     Saves,
     Setup,
     Advanced,
 }
-const PAGES: [(Page, &str); 6] = [
+const PAGES: [(Page, &str); 7] = [
     (Page::Play, "PLAY"),
     (Page::Settings, "SETTINGS"),
+    (Page::Mods, "MODS"),
     (Page::Profiles, "PROFILES"),
     (Page::Saves, "SAVES"),
     (Page::Setup, "SETUP"),
@@ -174,6 +179,13 @@ enum Action {
     CacheCell,
     TargetCell,
     Group(usize),
+    /// MODS page: the list, a mod's switch, a switch or drop-down of it, its page and its file.
+    ModPick(usize),
+    ModSwitch(usize, bool),
+    ModSet(usize, usize, bool),
+    ModDrop(usize, usize),
+    ModLink(usize),
+    ModFile(usize),
     /// A settings row (hovering it sets the help panel).
     Row(usize, usize),
     Drop(usize, usize),

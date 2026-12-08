@@ -103,7 +103,8 @@ pub fn keyboard_driving() -> bool {
 /// # Safety
 /// `base` is the mapped title image and no title thread runs yet.
 pub unsafe fn install(blake3_hex: &str, base: usize) {
-    let driving = mouse::keyboard_driving_wanted();
+    // TrueKeys drives vehicles itself.
+    let driving = mouse::keyboard_driving_wanted() && !crate::modules::gameinput::truekeys_mod::installed();
     let no_auto_center = !mouse::vehicle_auto_center();
     if !driving && !no_auto_center {
         return;

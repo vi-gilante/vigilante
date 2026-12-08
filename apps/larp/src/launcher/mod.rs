@@ -15,6 +15,7 @@ pub mod setup;
 mod heap;
 #[cfg(windows)]
 mod logview;
+pub(crate) mod modlist;
 mod scroll;
 mod textfield;
 mod vcredist;

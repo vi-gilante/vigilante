@@ -1,0 +1,16 @@
+[package]
+name = "truekeys-host"
+description = "TrueKeys (MIT) ported: files, call-site redirects and game addresses for the controls."
+version.workspace = true
+# Upstream's edition and style, so later TrueKeys changes merge cleanly.
+edition = "2021"
+license = "MIT"
+publish.workspace = true
+
+[dependencies]
+tracing.workspace = true
+windows-sys = { workspace = true, features = ["Win32_System_LibraryLoader", "Win32_System_SystemInformation"] }
+
+[features]
+# Test builds only (upstream): every hook through a jump stub in the game image.
+force-stubs = []

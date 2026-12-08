@@ -18,6 +18,8 @@ pub(super) struct Ui {
     pub(super) brush_bg: HBRUSH,
     pub(super) page: Page,
     pub(super) group: usize,
+    /// The mod shown on the MODS page.
+    pub(super) msel: usize,
     pub(super) scroll: Vec<i32>,
     pub(super) pscroll: i32,
     pub(super) focus: Option<(usize, usize)>,
