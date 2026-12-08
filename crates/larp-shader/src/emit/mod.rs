@@ -151,6 +151,23 @@ pub(super) fn wave32_reflect() -> bool {
     *ON.get_or_init(|| std::env::var("LARP_WAVE32_REFLECT").is_ok_and(|v| v.trim() == "1"))
 }
 
+/// `LARP_RCP_ROUND=1` (`VIGILANTE_RCP_ROUND`), off by default: a `v_rcp_f32` that a rounding to a
+/// whole number reads soon after is rounded as the console's is (upstream 9b3d8db9). Under test
+/// for reflections that resolve in squares.
+pub(super) fn rcp_round() -> bool {
+    #[cfg(test)]
+    if let Some(on) = TEST_RCP_ROUND.get() {
+        return on;
+    }
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_RCP_ROUND").is_ok_and(|v| v.trim() == "1"))
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static TEST_RCP_ROUND: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
 #[cfg(test)]
 thread_local! {
     pub(super) static TEST_WAVE32_REFLECT: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
