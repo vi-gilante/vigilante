@@ -58,7 +58,7 @@ pub unsafe fn reach(base: usize, at: usize, to: usize) -> Option<usize> {
         return None;
     }
     stubs[slot] = (to, stub);
-    log::line(format_args!("hook: {to:#x} is out of a call's reach; through a jump at {stub:#x} in the game's code"));
+    log::info(format_args!("hook: {to:#x} is out of a call's reach; through a jump at {stub:#x} in the game's code"));
     Some(stub)
 }
 
@@ -109,24 +109,24 @@ unsafe fn is_call_to(base: usize, site: u32, target: u32) -> bool {
 /// Points the call at `site` (RVA) to `to` (an address in this image). Returns whether it did.
 pub unsafe fn redirect(base: usize, site: u32, target: u32, to: usize) -> bool {
     if !is_call_to(base, site, target) {
-        log::line(format_args!("hook: site {:#x} is not the stock call to {:#x}; left alone", 0x1_4000_0000u64 + u64::from(site), 0x1_4000_0000u64 + u64::from(target)));
+        log::info(format_args!("hook: site {:#x} is not the stock call to {:#x}; left alone", 0x1_4000_0000u64 + u64::from(site), 0x1_4000_0000u64 + u64::from(target)));
         return false;
     }
     let at = base + site as usize;
     let Some(to) = reach(base, at, to) else {
-        log::line(format_args!("hook: {to:#x} is out of reach of site {:#x} and no jump stub could be placed; left alone", 0x1_4000_0000u64 + u64::from(site)));
+        log::info(format_args!("hook: {to:#x} is out of reach of site {:#x} and no jump stub could be placed; left alone", 0x1_4000_0000u64 + u64::from(site)));
         return false;
     };
     let rel = (to as i64 - (at as i64 + 5)) as i32;
     let vp = win::VIRTUAL_PROTECT.get();
     if vp == 0 {
-        log::line(format_args!("hook: no VirtualProtect; site {:#x} left alone", 0x1_4000_0000u64 + u64::from(site)));
+        log::info(format_args!("hook: no VirtualProtect; site {:#x} left alone", 0x1_4000_0000u64 + u64::from(site)));
         return false;
     }
     let protect: extern "system" fn(usize, usize, u32, *mut u32) -> i32 = core::mem::transmute(vp);
     let mut old = 0u32;
     if protect(at, 5, PAGE_EXECUTE_READWRITE, &mut old) == 0 {
-        log::line(format_args!("hook: VirtualProtect refused site {:#x}", 0x1_4000_0000u64 + u64::from(site)));
+        log::info(format_args!("hook: VirtualProtect refused site {:#x}", 0x1_4000_0000u64 + u64::from(site)));
         return false;
     }
     ((at + 1) as *mut i32).write_unaligned(rel);

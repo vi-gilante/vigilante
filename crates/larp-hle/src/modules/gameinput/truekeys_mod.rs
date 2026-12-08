@@ -1,8 +1,8 @@
 //! The TrueKeys mod (`crates/truekeys`, MIT): native keyboard and mouse. Off unless
 //! `LARP_TRUEKEYS=1`.
 //!
-//! While it is on, TrueKeys wins over the layer's own mouse and keyboard: nothing is turned into
-//! a controller ([`running`]), the layer's mouse look, map mouse, keyboard driving and (with its
+//! While it is on, TrueKeys wins over the layer's own mouse and keyboard: of the keys only a few
+//! are still turned into controller buttons ([`stand_in`]), the layer's mouse look, map mouse, keyboard driving and (with its
 //! key caps) button prompts are not installed. Before TrueKeys has started, and after Shift+F10
 //! switches it off, the layer's own handling answers again.
 
@@ -50,6 +50,30 @@ pub fn keycaps() -> bool {
 /// Whether the hooks are in.
 pub fn installed() -> bool {
     INSTALLED.load(Ordering::Relaxed)
+}
+
+/// The few keys that still press the controller while TrueKeys runs: Enter (A), Backspace (B), Y
+/// and the arrows (D-pad).
+///
+/// The title's start-up screens listen to a controller only, so without these a keyboard cannot
+/// get past them. TrueKeys expects a host to do this and keeps these same buttons away from the
+/// game's controls while the key is down (its `STAND_IN` list), so nothing acts twice.
+pub(super) fn stand_in(keys: &[super::KeyState]) -> super::PadState {
+    use super::{A, B, DOWN, LEFT, RIGHT, UP, Y};
+    let mut pad = super::PadState::default();
+    for key in keys {
+        pad.buttons |= match key.virtual_key {
+            0x0D => A,
+            0x08 => B,
+            0x59 => Y,
+            0x26 => UP,
+            0x27 => RIGHT,
+            0x28 => DOWN,
+            0x25 => LEFT,
+            _ => 0,
+        };
+    }
+    pad
 }
 
 /// Whether TrueKeys is driving the game now.
@@ -162,6 +186,10 @@ pub fn window_message(hwnd: HWND, message: u32, wparam: usize, lparam: isize) ->
         release();
         return Some(None);
     }
+    static SAID: AtomicBool = AtomicBool::new(false);
+    if !SAID.swap(true, Ordering::Relaxed) {
+        tracing::info!("TrueKeys: the window was clicked, the mouse is held for looking around");
+    }
     // Moves of the window or other programs drop a clip: put it back twice a second.
     // SAFETY: no arguments.
     let now = unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount64() };
@@ -188,6 +216,18 @@ mod tests {
         assert!(!installed() && !running());
         assert!(keycaps());
         assert_eq!(window_message(std::ptr::null_mut(), wm::WM_LBUTTONDOWN, 0, 0), None);
+    }
+
+    #[test]
+    fn only_the_start_screen_keys_press_the_controller() {
+        let held = |keys: &[u8]| {
+            let keys: Vec<_> = keys.iter().map(|&virtual_key| super::super::KeyState { virtual_key, ..Default::default() }).collect();
+            stand_in(&keys).buttons
+        };
+        assert_eq!(held(&[0x0D]), super::super::A);
+        assert_eq!(held(&[0x08, 0x26]), super::super::B | super::super::UP);
+        // Moving, jumping, sprinting and pausing are TrueKeys' alone.
+        assert_eq!(held(&[b'W', b'A', b'S', b'D', 0x20, 0xA0, 0x1B, b'E', b'F']), 0);
     }
 
     #[test]

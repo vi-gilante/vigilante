@@ -71,7 +71,8 @@ any other build it stays off and says so in the log.
 
 While it is on, TrueKeys wins:
 
-- nothing is turned into a controller, so `controls.ini` and `bindings.ini` do not apply;
+- `controls.ini` and `bindings.ini` do not apply. Only Enter, Backspace, Y and the arrows still press
+  controller buttons, for the start-up screens that listen to a controller only;
 - VIgilante's mouse look, map mouse and keyboard driving are not installed;
 - its key caps replace VIgilante's button prompts (switch "Key-cap prompts" off to keep the
   prompts; VIgilante's own key caps stay off then, as they show other keys);
@@ -86,7 +87,8 @@ use and re-read when saved.
 
 Unlike upstream, VIgilante's copy writes no log of its own and records nothing about keys or the
 mouse: the run log, key learning, action trace and the F7 / F8 dump and recording tools are left
-out. The only file it writes is `truekeys.ini`.
+out. The only file it writes is `truekeys.ini`. The run log gets a few status lines (hooks placed,
+the game running TrueKeys' step, keyboard seen, controls read), never which key.
 
 ## 2. PlayStation DualSense / DualSense Edge / DualShock 4
 
