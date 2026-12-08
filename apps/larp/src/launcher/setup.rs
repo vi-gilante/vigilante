@@ -534,6 +534,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("a.compute.dxil"), b"x").unwrap();
         std::fs::write(dir.join("manifest.txt"), b"a.compute.dxil\n").unwrap();
+        std::fs::write(dir.join(shader_folders::REVISION_FILE), format!("{}\n", shader_folders::NVIDIA_REVISION)).unwrap();
         let shaders = COMPONENTS.iter().find(|c| c.id == "shaders").unwrap();
         assert!(shaders.absent_on(&bin, false).is_empty());
         assert!(!shaders.absent_on(&bin, true).is_empty());

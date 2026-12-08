@@ -17,7 +17,7 @@ pub const REVISION_FILE: &str = "revision.txt";
 
 /// The oldest package revision this build accepts without offering a new download. Raise one when its
 /// published zip changes, and put the same number in that zip's [`REVISION_FILE`].
-pub const NVIDIA_REVISION: u32 = 1;
+pub const NVIDIA_REVISION: u32 = 2;
 pub const AMD_REVISION: u32 = 1;
 
 /// The folder a package for this card goes in.
@@ -81,6 +81,7 @@ mod tests {
         std::fs::create_dir_all(dir).unwrap();
         std::fs::write(dir.join("a.compute.dxil"), b"x").unwrap();
         std::fs::write(dir.join("manifest.txt"), b"a.compute.dxil\n").unwrap();
+        std::fs::write(dir.join(REVISION_FILE), format!("{}\n", NVIDIA_REVISION.max(AMD_REVISION))).unwrap();
     }
 
     fn root(test: &str) -> PathBuf {
@@ -130,10 +131,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// The pack 2.2.1 installed has no revision file: still read by the game, and offered anew.
+    #[test]
+    fn the_2_2_1_nvidia_pack_is_outdated() {
+        let root = root("2-2-1");
+        package(&root.join(NVIDIA));
+        std::fs::remove_file(root.join(NVIDIA).join(REVISION_FILE)).unwrap();
+        assert_eq!(find(std::slice::from_ref(&root), false), Some((root.join(NVIDIA), State::Outdated)));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn a_folder_without_a_revision_file_is_revision_one() {
         let root = root("rev");
         package(&root);
+        std::fs::remove_file(root.join(REVISION_FILE)).unwrap();
         assert_eq!(revision(&root), 1);
         std::fs::write(root.join(REVISION_FILE), b"3\n").unwrap();
         assert_eq!(revision(&root), 3);
