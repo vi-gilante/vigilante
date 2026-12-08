@@ -12,17 +12,28 @@ fn cell(g: &mut G, x: i32, y: i32, w: i32, h: i32, label: &str, value: &str, sub
     g.hit(r, a);
 }
 
+/// The corners of the banner, in window units: the picture's and its border's.
+pub(super) const BANNER_RADIUS: i32 = 12;
+
 /// The VIgilante picture at the size it is drawn, made again only when that changes.
 fn draw_banner(g: &G, ui: &mut Ui, br: RECT) {
-    let (pw, ph) = (br.right - br.left, br.bottom - br.top);
+    // One pixel wider and taller than the rectangle: the border is drawn on its right and bottom too.
+    let (pw, ph) = (br.right - br.left + 1, br.bottom - br.top + 1);
     if ui.banner.as_ref().is_none_or(|b| b.0 != pw || b.1 != ph) {
         ui.banner = Some((pw, ph, theme::cover(&theme::banner(), theme::BANNER_W, theme::BANNER_H, pw as usize, ph as usize)));
     }
     let Some((w, h, px)) = &ui.banner else { return };
-    let header = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: *w, biHeight: -*h, biPlanes: 1, biBitCount: 32, biCompression: BI_RGB, biSizeImage: 0, biXPelsPerMeter: 0, biYPelsPerMeter: 0, biClrUsed: 0, biClrImportant: 0 };
-    let bi = BITMAPINFO { bmiHeader: header, bmiColors: [RGBQUAD { rgbBlue: 0, rgbGreen: 0, rgbRed: 0, rgbReserved: 0 }] };
-    // SAFETY: `px` holds w*h pixels and lives through the call.
-    unsafe { SetDIBitsToDevice(g.dc, br.left, br.top, *w as u32, *h as u32, 0, 0, 0, *h as u32, px.as_ptr().cast(), &bi, DIB_RGB_COLORS) };
+    let radius = g.s(BANNER_RADIUS);
+    if super::aa::round_picture(g.dc, br, radius, (px, *w, *h)) {
+        return;
+    }
+    // Without GDI+: the same picture in a stair-stepped region.
+    super::aa::plain_rounded_clip(g.dc, br, radius, || {
+        let header = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: *w, biHeight: -*h, biPlanes: 1, biBitCount: 32, biCompression: BI_RGB, biSizeImage: 0, biXPelsPerMeter: 0, biYPelsPerMeter: 0, biClrUsed: 0, biClrImportant: 0 };
+        let bi = BITMAPINFO { bmiHeader: header, bmiColors: [RGBQUAD { rgbBlue: 0, rgbGreen: 0, rgbRed: 0, rgbReserved: 0 }] };
+        // SAFETY: `px` holds w*h pixels and lives through the call.
+        unsafe { SetDIBitsToDevice(g.dc, br.left, br.top, *w as u32, *h as u32, 0, 0, 0, *h as u32, px.as_ptr().cast(), &bi, DIB_RGB_COLORS) };
+    });
 }
 
 pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
@@ -47,7 +58,7 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
         super::wsaves::draw_log(g, ui, (bx, by, bw, bh));
     } else {
         draw_banner(g, ui, br);
-        g.round(br, 12, None, Some(theme::BORDER));
+        g.round(br, BANNER_RADIUS, None, Some(theme::BORDER));
     }
     // A log that was hidden comes back with a button on the banner, while there is one to show.
     if !ui.show_log && (ui.game.is_some() || !ui.log.is_empty()) {

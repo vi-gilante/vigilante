@@ -25,12 +25,18 @@ fn argb(c: Rgb) -> u32 {
 
 /// What fills the shape.
 #[derive(Clone, Copy)]
-pub(super) enum Fill {
+pub(super) enum Fill<'a> {
     None,
     Solid(Rgb),
     /// Left to right.
     Across(Rgb, Rgb),
+    /// A picture of `(pixels as 0x00RRGGBB top row first, width, height)`, its first pixel at the
+    /// shape's top left.
+    Picture(&'a [u32], i32, i32),
 }
+
+/// `PixelFormat32bppRGB`: 32 bits a pixel, the top byte unused.
+const RGB32: i32 = 0x0002_2009;
 
 /// A rounded rectangle covering the pixels of `r` (right and bottom included), corners of
 /// `rad_px` pixels, filled and with a one-pixel border, edges smoothed. The path runs through
@@ -39,6 +45,16 @@ pub(super) fn round_rect(dc: HDC, r: RECT, rad_px: i32, fill: Fill, border: Opti
     let (x, y) = (r.left as f32 + 0.5, r.top as f32 + 0.5);
     let (w, h) = ((r.right - r.left) as f32, (r.bottom - r.top) as f32);
     path(dc, (x, y, w, h), (rad_px as f32, rad_px as f32), fill, border)
+}
+
+/// A picture inside [`round_rect`]'s shape, its edge smoothed the same way, so that nothing of it
+/// shows past the corners of the border drawn around it. `px` is `w` x `h` pixels and has to cover
+/// the pixels of `r`, right and bottom included. False if GDI+ is absent.
+pub(super) fn round_picture(dc: HDC, r: RECT, rad_px: i32, (px, w, h): (&[u32], i32, i32)) -> bool {
+    if w <= r.right - r.left || h <= r.bottom - r.top || px.len() < (w * h) as usize {
+        return false;
+    }
+    round_rect(dc, r, rad_px, Fill::Picture(px, w, h), None)
 }
 
 /// [`round_rect`] with square left corners, for the item of a list that carries a stripe there.
@@ -90,6 +106,18 @@ fn path(dc: HDC, (x, y, w, h): (f32, f32, f32, f32), (left, right): (f32, f32), 
                 GdipCreateLineBrushI(&p1, &p2, argb(a), argb(z), WrapModeTileFlipXY, &mut b);
                 GdipFillPath(g, b.cast(), path);
                 GdipDeleteBrush(b.cast());
+            }
+            Fill::Picture(px, pw, ph) => {
+                let mut bitmap = std::ptr::null_mut();
+                GdipCreateBitmapFromScan0(pw, ph, pw * 4, RGB32, px.as_ptr().cast(), &mut bitmap);
+                let mut b = std::ptr::null_mut();
+                GdipCreateTexture(bitmap.cast(), WrapModeTileFlipXY, &mut b);
+                // One pixel of the picture to one of the window: the shape starts half a pixel in.
+                GdipTranslateTextureTransform(b, x.floor(), y.floor(), MatrixOrderPrepend);
+                GdipSetInterpolationMode(g, InterpolationModeNearestNeighbor);
+                GdipFillPath(g, b.cast(), path);
+                GdipDeleteBrush(b.cast());
+                GdipDisposeImage(bitmap.cast());
             }
         }
         if let Some(c) = border {

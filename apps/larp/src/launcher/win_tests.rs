@@ -789,3 +789,43 @@ fn the_mods_page_switches_a_mod_for_the_profile_only() {
     shoot(&mut ui, "unused");
     assert!(rect_for(&ui, Action::ModSwitch(0, true)).is_none());
 }
+
+/// Nothing of the banner's picture shows outside the rounded border, in any corner, and inside
+/// it the picture is drawn pixel for pixel.
+#[test]
+fn the_banner_stays_inside_its_rounded_corners() {
+    for scale in SCALES {
+        let mut ui = test_ui(scale);
+        let name = format!("banner-corners-{}", (scale * 100.0) as i32);
+        let (w, picture) = shoot(&mut ui, &name);
+        let s = |v: i32| (v as f32 * scale).round() as i32;
+        let br = RECT { left: s(28), top: s(70), right: s(W - 28), bottom: s(70 + 380 + H - 720) };
+        let (pw, ph, px) = ui.banner.as_ref().expect("the banner was drawn");
+        assert_eq!((*pw, *ph), (br.right - br.left + 1, br.bottom - br.top + 1), "{scale}");
+        let at = |x: i32, y: i32| picture[(y * w + x) as usize] & 0x00FF_FFFF;
+        let (r, g, b) = theme::BACKGROUND;
+        let behind = u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b);
+        let rad = s(12);
+        // The corner squares: past the arc there is only the page.
+        let mut outside = 0;
+        for (left, top) in [(true, true), (false, true), (true, false), (false, false)] {
+            // The middle of the arc, in the coordinates in which pixel (i, j) has its middle at (i + 0.5, j + 0.5).
+            let cx = if left { br.left + rad } else { br.right - rad } as f32 + 0.5;
+            let cy = if top { br.top + rad } else { br.bottom - rad } as f32 + 0.5;
+            for dy in 0..=rad {
+                for dx in 0..=rad {
+                    let x = if left { br.left + dx } else { br.right - dx };
+                    let y = if top { br.top + dy } else { br.bottom - dy };
+                    if (x as f32 + 0.5 - cx).hypot(y as f32 + 0.5 - cy) > rad as f32 + 1.25 {
+                        assert_eq!(at(x, y), behind, "{scale}: pixel {x},{y} past the corner");
+                        outside += 1;
+                    }
+                }
+            }
+        }
+        assert!(outside >= 4, "{scale}: {outside}");
+        for (dx, dy) in [(rad + 5, 3), (3, rad + 5), (*pw - rad - 6, *ph - 4), (*pw - 4, *ph - rad - 6)] {
+            assert_eq!(at(br.left + dx, br.top + dy), px[(dy * pw + dx) as usize], "{scale}: the picture at {dx},{dy}");
+        }
+    }
+}
