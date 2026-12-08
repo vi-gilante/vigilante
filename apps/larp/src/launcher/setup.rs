@@ -229,6 +229,8 @@ pub enum Wanted {
     /// Every card.
     Any,
     Nvidia,
+    /// Cards that are not NVIDIA's: they have no DLSS, so FSR is their upscaler. Optional on NVIDIA.
+    NotNvidia,
     /// Only on the Setup page, never asked for at launch.
     Optional,
 }
@@ -300,7 +302,7 @@ pub const COMPONENTS: [Component; 5] = [
             need: "upscalers/fidelityfx_fsr/",
         },
         mb: 127,
-        wanted: Wanted::Any,
+        wanted: Wanted::NotNvidia,
     },
     Component {
         id: "d3d12",
@@ -358,10 +360,16 @@ impl Component {
     pub fn wanted_for(&self, gpu: &str) -> bool {
         match self.wanted {
             Wanted::Any => true,
-            Wanted::Nvidia => gpu.to_ascii_lowercase().contains("nvidia") || gpu.to_ascii_lowercase().contains("geforce") || gpu.to_ascii_lowercase().contains("rtx"),
+            Wanted::Nvidia => is_nvidia(gpu),
+            Wanted::NotNvidia => !is_nvidia(gpu),
             Wanted::Optional => false,
         }
     }
+}
+
+fn is_nvidia(gpu: &str) -> bool {
+    let gpu = gpu.to_ascii_lowercase();
+    ["nvidia", "geforce", "rtx"].iter().any(|n| gpu.contains(n))
 }
 
 /// Whether a package folder is whole: every file its `manifest.txt` lists is there. A folder with no
@@ -599,6 +607,7 @@ mod tests {
         assert!(by("dlss").wanted_for("NVIDIA GeForce RTX 4080"));
         assert!(!by("dlss").wanted_for("AMD Radeon RX 6700 XT"));
         assert!(by("fsr").wanted_for("AMD Radeon RX 6700 XT"));
+        assert!(!by("fsr").wanted_for("NVIDIA GeForce RTX 5070"));
         assert!(!by("streamline").wanted_for("NVIDIA GeForce RTX 4080"));
     }
 

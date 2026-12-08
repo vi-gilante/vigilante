@@ -297,7 +297,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             }
             let bin = super::super::bin_dir();
             let gpu = with_ui(|ui| ui.gpu.clone()).unwrap_or_default();
-            let todo: Vec<_> = COMPONENTS.iter().filter(|c| (c.wanted_for(&gpu) || c.wanted == setup::Wanted::Any) && !c.installed(&bin)).collect();
+            let todo: Vec<_> = COMPONENTS.iter().filter(|c| c.wanted_for(&gpu) && !c.installed(&bin)).collect();
             if todo.is_empty() {
                 with_ui(|ui| ui.say("Everything for this card is installed.", true));
                 return;
@@ -372,6 +372,8 @@ pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
         g.line(g.r(44, y + 28, 640, 18), g.f.small, c.about, theme::DIM, DT_END_ELLIPSIS);
         let (text, col) = if ok {
             ("Installed".to_owned(), theme::NOW)
+        } else if !c.wanted_for(&ui.gpu) {
+            (format!("Optional \u{b7} {} MB", c.mb), theme::DIM)
         } else {
             let left = c.absent(&bin).len();
             (format!("{left} of {} files missing \u{b7} {} MB", c.files.len(), c.mb), theme::LATER)

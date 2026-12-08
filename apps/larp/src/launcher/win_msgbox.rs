@@ -1,6 +1,6 @@
 //! The launcher's message box: the question or the news in the launcher's own look (smooth
 //! corners, plum face, pink buttons), in place of the system's `MessageBoxW`. It takes the
-//! same flags: buttons 0 OK, 1 OK / Cancel, 4 Yes / No; icon 0x10 error, 0x20 question,
+//! same flags: buttons 0 OK, 1 OK / Cancel, 3 Yes / No / Cancel, 4 Yes / No; icon 0x10 error, 0x20 question,
 //! 0x30 warning, 0x40 information; 0x100 makes the second button the one Enter presses. It answers
 //! as the system does: 1 OK, 2 Cancel, 6 Yes, 7 No.
 
@@ -124,11 +124,7 @@ impl Mb {
 
 /// Shows the box over `owner`; the answer as `MessageBoxW` gives it.
 pub(super) fn show(owner: HWND, text: &str, title: &str, flags: u32) -> i32 {
-    let buttons: Vec<(&'static str, i32)> = match flags & 0xF {
-        1 => vec![("OK", 1), ("Cancel", 2)],
-        4 => vec![("Yes", 6), ("No", 7)],
-        _ => vec![("OK", 1)],
-    };
+    let buttons = buttons_for(flags);
     let default = if flags & 0x100 != 0 && buttons.len() > 1 { 1 } else { 0 };
     let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
     let px = |v: i32| (v as f32 * k).round() as i32;
@@ -185,10 +181,8 @@ pub(super) fn show(owner: HWND, text: &str, title: &str, flags: u32) -> i32 {
                         m.result = Some(m.cancel_value());
                     } else if key == VK_RETURN as u32 {
                         m.result = m.buttons.get(m.default).map(|b| b.1);
-                    } else if m.buttons.len() == 2 && key == b'Y' as u32 && m.buttons[0].1 == 6 {
-                        m.result = Some(6);
-                    } else if m.buttons.len() == 2 && key == b'N' as u32 && m.buttons[1].1 == 7 {
-                        m.result = Some(7);
+                    } else if let Some(answer) = letter_answer(&m.buttons, key) {
+                        m.result = Some(answer);
                     }
                 });
                 continue;
@@ -212,10 +206,47 @@ pub(super) fn show(owner: HWND, text: &str, title: &str, flags: u32) -> i32 {
     answer
 }
 
-/// With no window to show: what Enter would have answered.
+/// The buttons the flags ask for, left to right, each with its answer.
+fn buttons_for(flags: u32) -> Vec<(&'static str, i32)> {
+    match flags & 0xF {
+        1 => vec![("OK", 1), ("Cancel", 2)],
+        3 => vec![("Yes", 6), ("No", 7), ("Cancel", 2)],
+        4 => vec![("Yes", 6), ("No", 7)],
+        _ => vec![("OK", 1)],
+    }
+}
+
+/// Y and N answer a box that has those buttons.
+fn letter_answer(buttons: &[(&'static str, i32)], key: u32) -> Option<i32> {
+    let wanted = match u8::try_from(key) {
+        Ok(b'Y') => 6,
+        Ok(b'N') => 7,
+        _ => return None,
+    };
+    buttons.iter().any(|b| b.1 == wanted).then_some(wanted)
+}
+
+/// With no window to show: what Enter would have answered. A three-way question is cancelled instead,
+/// so nothing is downloaded or remembered without an answer.
 fn with_mb_default(flags: u32) -> i32 {
     match flags & 0xF {
+        3 => 2,
         4 => 6,
         _ => 1,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_three_way_question_has_yes_no_and_cancel() {
+        let b = buttons_for(0x3 | 0x20);
+        assert_eq!(b.iter().map(|b| b.1).collect::<Vec<_>>(), [6, 7, 2]);
+        assert_eq!(letter_answer(&b, u32::from(b'Y')), Some(6));
+        assert_eq!(letter_answer(&b, u32::from(b'N')), Some(7));
+        assert_eq!(letter_answer(&buttons_for(0), u32::from(b'Y')), None);
+        assert_eq!(with_mb_default(0x3), 2);
     }
 }
