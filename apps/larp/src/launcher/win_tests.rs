@@ -24,7 +24,7 @@ fn fill_log(ui: &mut Ui, lines: usize) {
 }
 
 /// Paints the window; with `VIGILANTE_TEST_SHOTS` set, also writes it there as `name`.bmp.
-fn shoot(ui: &mut Ui, name: &str) {
+fn shoot(ui: &mut Ui, name: &str) -> (i32, Vec<u32>) {
     let (w, h) = ((W as f32 * ui.scale).round() as i32, (H as f32 * ui.scale).round() as i32);
     // SAFETY: GDI objects made, used and freed here.
     unsafe {
@@ -38,6 +38,8 @@ fn shoot(ui: &mut Ui, name: &str) {
         let old = SelectObject(dc, bmp);
         paint(ui, dc);
         GdiFlush();
+        let rows = std::slice::from_raw_parts(bits.cast::<u32>(), (w * h) as usize);
+        let picture: Vec<u32> = rows.chunks(w as usize).rev().flatten().copied().collect();
         if let Some(out) = std::env::var_os("VIGILANTE_TEST_SHOTS") {
             let size = (w * h * 4) as usize;
             let mut file = Vec::with_capacity(54 + size);
@@ -53,6 +55,7 @@ fn shoot(ui: &mut Ui, name: &str) {
         DeleteObject(bmp);
         DeleteDC(dc);
         ReleaseDC(null_mut(), screen);
+        (w, picture)
     }
 }
 
@@ -554,5 +557,78 @@ fn every_box_has_the_frame() {
         popup::preview(hwnd, &["NVIDIA GeForce RTX 4070", "Intel(R) UHD Graphics 770", "Automatic"]);
         save_face(&format!("dropdown-{pct}"));
         UI.with(|u| *u.borrow_mut() = None);
+    }
+}
+
+/// How far a pixel is from a colour, summed over the three channels.
+fn apart(p: u32, c: (u8, u8, u8)) -> u32 {
+    let d = |shift: u32, v: u8| ((p >> shift) & 0xFF).abs_diff(u32::from(v));
+    d(16, c.0) + d(8, c.1) + d(0, c.2)
+}
+
+/// The columns between `from` and `to` that hold something other than `ground` in the rows given,
+/// as runs: spaces narrower than `join` do not part them.
+fn runs((w, picture): &(i32, Vec<u32>), (from, to): (i32, i32), rows: std::ops::Range<i32>, ground: (u8, u8, u8), join: i32) -> Vec<(i32, i32)> {
+    let mut out: Vec<(i32, i32)> = Vec::new();
+    for x in from..to {
+        if !rows.clone().any(|y| apart(picture[(y * w + x) as usize], ground) > 60) {
+            continue;
+        }
+        match out.last_mut() {
+            Some(run) if x - run.1 <= join => run.1 = x + 1,
+            _ => out.push((x, x + 1)),
+        }
+    }
+    out
+}
+
+#[test]
+fn the_tabs_are_evenly_spaced_and_underlined_by_their_words() {
+    for scale in SCALES {
+        let pct = (scale * 100.0) as i32;
+        let s = |v: i32| (v as f32 * scale).round() as i32;
+        for (page, _) in PAGES {
+            let mut ui = list_ui(scale, page);
+            let shot = shoot(&mut ui, &format!("tabs-{pct}-{}", page as i32));
+            let words = runs(&shot, (s(232), s(830)), s(10)..s(TOP - 10), theme::TITLE_BAND, s(20));
+            assert_eq!(words.len(), PAGES.len(), "{scale}: {words:?}");
+            let gaps: Vec<i32> = words.windows(2).map(|p| p[1].0 - p[0].1).collect();
+            let (least, most) = (*gaps.iter().min().unwrap(), *gaps.iter().max().unwrap());
+            assert!(most - least <= 2, "{scale}: uneven spaces {gaps:?}");
+            let row = (s(TOP) - s(4) + s(TOP) - s(1)) / 2;
+            let line = runs(&shot, (s(232), s(830)), row..row + 1, theme::TITLE_BAND, 1);
+            assert_eq!(line.len(), 1, "{scale}: {line:?}");
+            let n = PAGES.iter().position(|p| p.0 == page).unwrap();
+            let (a, b) = (line[0], words[n]);
+            assert!((a.0 - b.0).abs() <= 2 && (a.1 - b.1).abs() <= 2, "{scale} tab {n}: line {a:?} under word {b:?}");
+            if scale == 1.0 && n == 0 {
+                println!("spaces between the words at 100%: {gaps:?}");
+            }
+            // The mouse has the word and half of each space.
+            let hit = rect_for(&ui, Action::Tab(page)).unwrap();
+            assert!(hit.left < b.0 - s(10) && hit.right > b.1 + s(10), "{scale} tab {n}");
+        }
+    }
+}
+
+#[test]
+fn the_chosen_items_stripe_runs_its_whole_left_edge() {
+    for scale in SCALES {
+        let pct = (scale * 100.0) as i32;
+        let mut ui = list_ui(scale, Page::Settings);
+        ui.group = 1;
+        let (w, picture) = shoot(&mut ui, &format!("sidebar-{pct}"));
+        let r = rect_for(&ui, Action::Group(1)).unwrap();
+        for y in [r.top, (r.top + r.bottom) / 2, r.bottom] {
+            let p = picture[(y * w + r.left) as usize];
+            assert!(apart(p, theme::BACKGROUND) > 150 && apart(p, theme::SELECTED_BAND) > 100, "{scale}: no stripe at {y}: {p:06x}");
+        }
+        // The right corners stay round: the corner pixel is not the item's colour.
+        let corner = picture[(r.top * w + r.right) as usize];
+        assert!(apart(corner, theme::BACKGROUND) < 20, "{scale}: square right corner");
+        for page in [Page::Profiles, Page::Saves] {
+            ui.page = page;
+            shoot(&mut ui, &format!("list-{pct}-{}", page as i32));
+        }
     }
 }

@@ -3,6 +3,9 @@
 use super::*;
 
 pub(super) const PINK2: Rgb = (214, 70, 210);
+/// Where the first tab's word starts, and the space between two words (window units).
+const TAB_FIRST: i32 = 256;
+const TAB_GAP: i32 = 36;
 
 /// Paints the whole window into a memory bitmap and copies it to `target`;
 /// the places that react to the mouse are listed on the way.
@@ -49,16 +52,24 @@ fn top_bar(g: &mut G, ui: &Ui) {
     let name_w = g.width(g.f.brand, "VIgilante");
     g.line(g.r(26, 6, name_w + 4, TOP - 6), g.f.brand, "VIgilante", theme::MARK, 0);
     g.line(g.r(26 + name_w + 10, 14, 150, TOP - 14), g.f.small, &format!("v{}", env!("CARGO_PKG_VERSION")), theme::DIM, 0);
-    for (n, (page, name)) in PAGES.iter().enumerate() {
-        let r = g.r(232 + n as i32 * 86, 3, 84, TOP - 3);
+    // The tabs follow each other by their ink, so the space between two words is the same
+    // for every pair, and the line under the open one is as wide as its word.
+    let gap = g.s(TAB_GAP);
+    let mut x = g.s(TAB_FIRST);
+    for (page, name) in PAGES.iter() {
+        let (lead, width) = g.ink(g.f.tab, name);
+        let (top, bottom) = (g.s(3), g.s(TOP));
         let on = ui.page == *page;
         let hot = g.hovered(Action::Tab(*page));
-        g.line(r, g.f.tab, name, if on || hot { theme::MARK } else { theme::DIM }, DT_CENTER);
+        let text = RECT { left: x - lead, right: x - lead + g.pixels(g.f.tab, name) + g.s(4), top, bottom };
+        g.text(text, name, g.f.tab, if on || hot { theme::MARK } else { theme::DIM }, DT_SINGLELINE | DT_VCENTER);
         if on {
-            let bar = RECT { left: r.left + g.s(14), top: r.bottom - g.s(4), right: r.right - g.s(14), bottom: r.bottom - g.s(1) };
+            let bar = RECT { left: x, top: bottom - g.s(4), right: x + width, bottom: bottom - g.s(1) };
             g.grad(bar, theme::ACCENT_FROM, PINK2, false);
         }
-        g.hit(r, Action::Tab(*page));
+        // The mouse takes half the space on each side too.
+        g.hit(RECT { left: x - gap / 2, right: x + width + gap - gap / 2, top, bottom }, Action::Tab(*page));
+        x += width + gap;
     }
     // The GPU chip, then minimise and close.
     let shown = if ui.gpu_pick.is_empty() { ui.gpu.clone() } else { ui.gpu_pick.clone() };

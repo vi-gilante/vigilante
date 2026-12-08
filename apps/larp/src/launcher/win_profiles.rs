@@ -19,10 +19,9 @@ pub(super) fn page_profiles(g: &mut G, ui: &mut Ui) {
         let r = g.r(28, y, 440, row - 6);
         let on = ui.sel == Some(n);
         let a = Action::ProfSel(n);
-        g.round(r, 8, Some(if on { theme::SELECTED_BAND } else { theme::TITLE_BAND }), Some(if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
+        g.item(r, 8, if on { theme::SELECTED_BAND } else { theme::TITLE_BAND }, if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER });
         if on {
-            let bar = RECT { left: r.left + 1, top: r.top + g.s(8), right: r.left + g.s(5), bottom: r.bottom - g.s(8) };
-            g.grad(bar, theme::ACCENT_FROM, theme::ACCENT_TO, true);
+            g.stripe(r);
         }
         let indent = g.s(22) * depth as i32;
         let name = if depth > 0 { format!("\u{21b3} {}", s.profile.name) } else { s.profile.name.clone() };

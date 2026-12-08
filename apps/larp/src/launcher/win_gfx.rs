@@ -37,6 +37,20 @@ impl G<'_> {
         super::aa::plain_round_rect(self.dc, r, self.s(rad), fill, border);
     }
 
+    /// The card of a list item: square on the left, rounded on the right.
+    pub(super) fn item(&self, r: RECT, rad: i32, fill: Rgb, border: Rgb) {
+        if super::aa::right_round_rect(self.dc, r, self.s(rad), super::aa::Fill::Solid(fill), Some(border)) {
+            return;
+        }
+        super::aa::plain_round_rect(self.dc, r, 0, Some(fill), Some(border));
+    }
+
+    /// The pink-to-blue stripe of the chosen item: its left edge, from top to bottom.
+    pub(super) fn stripe(&self, r: RECT) {
+        let bar = RECT { left: r.left, top: r.top, right: r.left + self.s(4), bottom: r.bottom + 1 };
+        self.grad(bar, theme::ACCENT_FROM, theme::ACCENT_TO, true);
+    }
+
     pub(super) fn grad(&self, r: RECT, a: Rgb, b: Rgb, vertical: bool) {
         let v = |x: i32, y: i32, c: Rgb| TRIVERTEX { x, y, Red: u16::from(c.0) << 8, Green: u16::from(c.1) << 8, Blue: u16::from(c.2) << 8, Alpha: 0 };
         let verts = [v(r.left, r.top, a), v(r.right, r.bottom, b)];
@@ -105,6 +119,45 @@ impl G<'_> {
             SelectObject(self.dc, old);
         }
         size.cx
+    }
+
+    /// Where the ink of `s` is when its text starts at 0: how far in it begins, and its
+    /// width, both in pixels. Found by painting it, white on black, and looking: hinting puts
+    /// pixels where the font's own widths do not say.
+    pub(super) fn ink(&self, font: HFONT, s: &str) -> (i32, i32) {
+        let (whole, pad) = (self.pixels(font, s), self.s(8));
+        let (w, h) = (whole + 2 * pad, self.s(60).max(1));
+        let text = wide(s);
+        // SAFETY: a DC and a bitmap made, used and freed here; the pixels are read while the bitmap lives.
+        unsafe {
+            let mut info: BITMAPINFO = std::mem::zeroed();
+            info.bmiHeader = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..std::mem::zeroed() };
+            let dc = CreateCompatibleDC(self.dc);
+            let mut bits = null_mut();
+            let bmp = CreateDIBSection(dc, &info, 0, &mut bits, null_mut(), 0);
+            if bmp.is_null() || bits.is_null() {
+                DeleteDC(dc);
+                return (0, whole);
+            }
+            let (old_bmp, old_font) = (SelectObject(dc, bmp), SelectObject(dc, font));
+            std::ptr::write_bytes(bits.cast::<u8>(), 0, (w * h * 4) as usize);
+            SetTextColor(dc, rgb((255, 255, 255)));
+            SetBkMode(dc, 1);
+            let mut r = RECT { left: pad, top: 0, right: w, bottom: h };
+            DrawTextW(dc, text.as_ptr(), -1, &mut r, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+            GdiFlush();
+            let pixels = std::slice::from_raw_parts(bits.cast::<u32>(), (w * h) as usize);
+            let inked = |x: i32| (0..h).any(|y| pixels[(y * w + x) as usize].to_le_bytes()[..3].iter().any(|&c| c > 64));
+            let (first, last) = ((0..w).find(|&x| inked(x)), (0..w).rev().find(|&x| inked(x)));
+            SelectObject(dc, old_font);
+            SelectObject(dc, old_bmp);
+            DeleteObject(bmp);
+            DeleteDC(dc);
+            match (first, last) {
+                (Some(a), Some(b)) => (a - pad, b + 1 - a),
+                _ => (0, whole),
+            }
+        }
     }
 
     pub(super) fn hit(&mut self, r: RECT, a: Action) {

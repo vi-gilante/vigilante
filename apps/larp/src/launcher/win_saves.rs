@@ -48,10 +48,9 @@ pub(super) fn page_saves(g: &mut G, ui: &mut Ui) {
         let r = g.r(28, ly + n as i32 * row, 440, row - 6);
         let on = ui.save_sel == Some(n);
         let a = Action::SaveRow(n);
-        g.round(r, 8, Some(if on { theme::SELECTED_BAND } else { theme::TITLE_BAND }), Some(if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
+        g.item(r, 8, if on { theme::SELECTED_BAND } else { theme::TITLE_BAND }, if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER });
         if on {
-            let bar = RECT { left: r.left + 1, top: r.top + g.s(8), right: r.left + g.s(5), bottom: r.bottom - g.s(8) };
-            g.grad(bar, theme::ACCENT_FROM, theme::ACCENT_TO, true);
+            g.stripe(r);
         }
         g.line(RECT { left: r.left + g.s(20), right: r.right - g.s(12), ..r }, g.f.bold, name, theme::MARK, 0);
         g.hit(r, a);

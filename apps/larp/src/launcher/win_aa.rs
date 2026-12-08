@@ -38,11 +38,18 @@ pub(super) enum Fill {
 pub(super) fn round_rect(dc: HDC, r: RECT, rad_px: i32, fill: Fill, border: Option<Rgb>) -> bool {
     let (x, y) = (r.left as f32 + 0.5, r.top as f32 + 0.5);
     let (w, h) = ((r.right - r.left) as f32, (r.bottom - r.top) as f32);
-    path(dc, (x, y, w, h), rad_px as f32, fill, border)
+    path(dc, (x, y, w, h), (rad_px as f32, rad_px as f32), fill, border)
+}
+
+/// [`round_rect`] with square left corners, for the item of a list that carries a stripe there.
+pub(super) fn right_round_rect(dc: HDC, r: RECT, rad_px: i32, fill: Fill, border: Option<Rgb>) -> bool {
+    let (x, y) = (r.left as f32 + 0.5, r.top as f32 + 0.5);
+    let (w, h) = ((r.right - r.left) as f32, (r.bottom - r.top) as f32);
+    path(dc, (x, y, w, h), (0.0, rad_px as f32), fill, border)
 }
 
 /// The rounded rectangle `(x, y, width, height)` in GDI+ coordinates.
-fn path(dc: HDC, (x, y, w, h): (f32, f32, f32, f32), rad: f32, fill: Fill, border: Option<Rgb>) -> bool {
+fn path(dc: HDC, (x, y, w, h): (f32, f32, f32, f32), (left, right): (f32, f32), fill: Fill, border: Option<Rgb>) -> bool {
     if !started() {
         return false;
     }
@@ -54,13 +61,20 @@ fn path(dc: HDC, (x, y, w, h): (f32, f32, f32, f32), rad: f32, fill: Fill, borde
         }
         GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
         GdipSetPixelOffsetMode(g, PixelOffsetModeHalf);
-        let d = (rad * 2.0).min(w).min(h).max(1.0);
+        let across = |rad: f32| (rad * 2.0).min(w).min(h).max(1.0);
+        let (l, d) = (across(left), across(right));
         let mut path = std::ptr::null_mut();
         GdipCreatePath(0, &mut path);
-        GdipAddPathArc(path, x, y, d, d, 180.0, 90.0);
+        if left > 0.0 {
+            GdipAddPathArc(path, x, y, l, l, 180.0, 90.0);
+        } else {
+            GdipAddPathLine(path, x, y + h, x, y);
+        }
         GdipAddPathArc(path, x + w - d, y, d, d, 270.0, 90.0);
         GdipAddPathArc(path, x + w - d, y + h - d, d, d, 0.0, 90.0);
-        GdipAddPathArc(path, x, y + h - d, d, d, 90.0, 90.0);
+        if left > 0.0 {
+            GdipAddPathArc(path, x, y + h - l, l, l, 90.0, 90.0);
+        }
         GdipClosePathFigure(path);
         match fill {
             Fill::None => {}
@@ -160,7 +174,7 @@ pub(super) fn present(win: HWND, w: i32, h: i32, rad_px: i32, draw: impl FnOnce(
         // The shape: white, smooth-edged, on black; its blue is the coverage.
         std::ptr::write_bytes(mask_bits.cast::<u8>(), 0, (w * h * 4) as usize);
         // Square corners (or no GDI+): every pixel is the window's.
-        if rad_px <= 0 || !path(mask_dc, (0.0, 0.0, w as f32, h as f32), rad_px as f32 + 0.5, Fill::Solid((255, 255, 255)), None) {
+        if rad_px <= 0 || !path(mask_dc, (0.0, 0.0, w as f32, h as f32), (rad_px as f32 + 0.5, rad_px as f32 + 0.5), Fill::Solid((255, 255, 255)), None) {
             std::ptr::write_bytes(mask_bits.cast::<u8>(), 0xFF, (w * h * 4) as usize);
         }
         GdiFlush();

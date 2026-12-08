@@ -10,11 +10,11 @@ fn sidebar(g: &mut G, ui: &Ui) {
         let on = ui.group == n;
         let a = Action::Group(n);
         if on || g.hovered(a) {
-            g.round(r, 8, Some(if on { theme::SELECTED_BAND } else { theme::TITLE_BAND }), None);
+            let fill = if on { theme::SELECTED_BAND } else { theme::TITLE_BAND };
+            g.item(r, 8, fill, fill);
         }
         if on {
-            let bar = RECT { left: r.left, top: r.top + g.s(8), right: r.left + g.s(4), bottom: r.bottom - g.s(8) };
-            g.grad(bar, theme::ACCENT_FROM, theme::ACCENT_TO, true);
+            g.stripe(r);
         }
         g.line(RECT { left: r.left + g.s(18), right: r.right - g.s(50), ..r }, g.f.body, grp.name, if on { theme::MARK } else { theme::TEXT }, 0);
         g.line(RECT { right: r.right - g.s(14), ..r }, g.f.small, &grp.items.len().to_string(), theme::DIM, DT_RIGHT);
