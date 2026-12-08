@@ -143,7 +143,7 @@ pub fn result(outcome: &Outcome, after: &[Found]) -> (String, bool) {
         if fine {
             return (format!("A newer Visual C++ runtime{newest} is already installed, and its files are in place."), true);
         }
-        let mut text = "A newer Visual C++ runtime is already installed, so nothing was changed. Repair it: Windows Settings, Apps, Installed apps, Microsoft Visual C++ v14 Redistributable (x64), Modify, Repair.".to_owned();
+        let mut text = "Windows says a newer Visual C++ runtime is already installed, yet the files are not right, so nothing was changed.\n\nOpen Windows Settings, Apps, Installed apps. On \"Microsoft Visual C++ Redistributable (x64)\" choose Modify, then Repair; or uninstall it, then press Download and install here again.".to_owned();
         if let Some(c) = stale(after) {
             text.push_str(&format!("\n\nOld copy beside the program ({c}): move it elsewhere."));
         }
@@ -238,7 +238,7 @@ mod tests {
             let mut files = all(OLD);
             files[0].beside = Some(Some(OLD));
             let (text, ok) = result(&Outcome::Ended(code), &files);
-            assert!(!ok && !text.contains("failed") && text.contains("Repair") && text.contains("msvcp140.dll: 14.29.30133"), "{text}");
+            assert!(!ok && !text.contains("failed") && text.contains("Repair") && text.contains("uninstall") && text.contains("msvcp140.dll: 14.29.30133"), "{text}");
         }
     }
 

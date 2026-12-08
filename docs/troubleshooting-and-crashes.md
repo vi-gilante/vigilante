@@ -67,10 +67,10 @@ Use this guide to diagnose any startup error, exit code, or mid-game crash in se
 
 ### F. Crash at start in `MSVCP140.dll`, or "`VCRUNTIME140.dll` was not found" (Visual C++ runtime)
 - **Symptom:** the game stops while starting, every time, with `0xc0000005` reading address `0x0` inside `MSVCP140.dll` (seen at `MSVCP140.dll+0x12f70`, under the texture allocator, on VIgilante 2.2.1).
-- **Cause: not confirmed.** The crash's stack fits an `msvcp140.dll` older than **14.40** being used by code built with a newer compiler. On the one PC it was seen on, Microsoft's 14.44 installer then reported a newer version already installed, so the file actually loaded may have been another (a stale copy, a damaged System32 file), or the cause may be something else.
+- **Cause (confirmed on a tester's PC): Visual C++ runtime 14.29.** Code built with MSVC 14.40 or newer crashes with an older `msvcp140.dll`. Replacing the 14.29 runtime made the game run.
 - **In newer builds:** `vigilante.exe` carries its own C++ runtime, so its own code no longer depends on those files, and it starts even when they are missing. The game itself and the upscalers still use the ones in System32.
 - **The PLAY page warns** when `msvcp140.dll`, `vcruntime140.dll` or `vcruntime140_1.dll` in System32 is missing or older than 14.40, names it with its version, and offers **Download and install** (Microsoft's installer from <https://aka.ms/vc14/vc_redist.x64.exe>, its signature checked; Windows asks for administrator rights).
-- **"A newer version is already installed" (`0x80070666`):** repair it instead: Windows Settings, Apps, Installed apps, *Microsoft Visual C++ v14 Redistributable (x64)*, Modify, Repair.
+- **"A newer version is already installed" (`0x80070666`)** while the files are still old: open Windows Settings, Apps, Installed apps, and on the listed *Microsoft Visual C++ Redistributable (x64)* choose Modify then Repair, or uninstall it; then install the current one from the link above.
 - **A copy beside the program:** an old `msvcp140.dll`, `vcruntime140.dll` or `vcruntime140_1.dll` in the same folder as `vigilante.exe` is named by the launcher and left alone. Move it to another folder.
 - **Check a file's version** in PowerShell: `(Get-Item C:\Windows\System32\msvcp140.dll).VersionInfo.FileVersion`
 
