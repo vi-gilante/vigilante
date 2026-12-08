@@ -16,6 +16,7 @@ mod heap;
 #[cfg(windows)]
 mod logview;
 mod scroll;
+mod textfield;
 pub mod profile;
 pub mod http;
 pub mod saves;

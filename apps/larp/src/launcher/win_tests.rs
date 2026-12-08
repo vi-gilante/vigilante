@@ -233,11 +233,11 @@ fn the_wheel_the_scrollbar_and_the_keys_move_the_variables() {
         assert_eq!(at(), before);
         key(VK_PRIOR);
         assert_eq!(at(), before - page);
-        assert!(with_ui(|ui| ui.efocus && ui.efilter.is_empty()).unwrap());
+        assert!(with_ui(|ui| ui.efocus && ui.search.field.is_empty()).unwrap());
 
         // A search that leaves nothing to scroll has no bar, and the keys do nothing.
         with_ui(|ui| {
-            ui.efilter = "no such variable at all".to_owned();
+            ui.search.field.set("no such variable at all");
             ui.efocus = false;
         });
         repaint();
@@ -326,6 +326,120 @@ fn the_wheel_the_scrollbar_and_the_keys_move_the_log() {
         key(VK_HOME);
         SendMessageW(hwnd, WM_MOUSEWHEEL, 120 << 16, 0);
         assert_eq!(state(), (end, true));
+
+        UI.with(|u| *u.borrow_mut() = None);
+        DestroyWindow(hwnd);
+    }
+}
+
+#[test]
+fn the_search_box_behaves_like_an_input() {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardState, SetKeyboardState, VK_CONTROL, VK_DELETE, VK_LEFT, VK_SHIFT};
+    // SAFETY: a window of this thread, never shown, destroyed at the end; the key state set is this thread's.
+    unsafe {
+        let hwnd = hidden_window("LarpSearchTest", main_proc);
+        let mut ui = list_ui(1.0, Page::Advanced);
+        shoot(&mut ui, "unused");
+        UI.with(|u| *u.borrow_mut() = Some(ui));
+        let repaint = || with_ui(|ui| shoot(ui, "unused")).unwrap();
+        let state = || with_ui(|ui| (ui.search.field.text().to_owned(), ui.search.field.selected().to_owned(), ui.search.field.caret())).unwrap();
+        let is = |text: &str, sel: &str, caret: usize| assert_eq!(state(), (text.to_owned(), sel.to_owned(), caret));
+        let area = with_ui(|ui| rect_for(ui, Action::EnvFilter)).unwrap().unwrap();
+        let (left, y) = (area.left + 14, (area.top + area.bottom) / 2);
+        let down = |x: i32| {
+            SendMessageW(hwnd, WM_LBUTTONDOWN, 1, point(x, y));
+            repaint();
+        };
+        let up = |x: i32| {
+            SendMessageW(hwnd, WM_LBUTTONUP, 0, point(x, y));
+        };
+        let typed = |s: &str| {
+            for c in s.chars() {
+                SendMessageW(hwnd, WM_CHAR, c as usize, 0);
+            }
+            repaint();
+        };
+        let key = |k: u16| {
+            SendMessageW(hwnd, WM_KEYDOWN, usize::from(k), 0);
+            repaint();
+        };
+        let hold = |k: u16, on: bool| {
+            let mut keys = [0u8; 256];
+            GetKeyboardState(keys.as_mut_ptr());
+            keys[usize::from(k)] = if on { 0x80 } else { 0 };
+            SetKeyboardState(keys.as_ptr());
+        };
+
+        down(left);
+        up(left);
+        assert!(with_ui(|ui| ui.efocus).unwrap());
+        typed("mouse sens");
+        is("mouse sens", "", 10);
+        with_ui(|ui| ui.search.leave());
+
+        // A click puts the caret where it is, far right and far left.
+        down(area.right - 60);
+        up(area.right - 60);
+        is("mouse sens", "", 10);
+        with_ui(|ui| ui.search.leave());
+        down(left);
+        up(left);
+        is("mouse sens", "", 0);
+
+        // A double click selects all; typing replaces it.
+        down(left + 30);
+        up(left + 30);
+        down(left + 30);
+        up(left + 30);
+        is("mouse sens", "mouse sens", 10);
+        typed("pad");
+        is("pad", "", 3);
+
+        // A drag selects, also past both ends of the box.
+        with_ui(|ui| ui.search.leave());
+        down(area.right - 60);
+        SendMessageW(hwnd, WM_MOUSEMOVE, 1, point(0, y + 200));
+        up(0);
+        is("pad", "pad", 0);
+        SendMessageW(hwnd, WM_MOUSEMOVE, 0, point(area.right, y));
+        is("pad", "pad", 0);
+
+        // Arrows, Shift, Home, End, Delete.
+        key(VK_END);
+        key(VK_LEFT);
+        is("pad", "", 2);
+        hold(VK_SHIFT, true);
+        key(VK_HOME);
+        is("pad", "pa", 0);
+        key(VK_END);
+        is("pad", "d", 3);
+        key(VK_LEFT);
+        is("pad", "", 2);
+        hold(VK_SHIFT, false);
+        key(VK_HOME);
+        key(VK_DELETE);
+        is("ad", "", 0);
+        hold(VK_CONTROL, true);
+        key(VK_DELETE);
+        is("", "", 0);
+        hold(VK_CONTROL, false);
+
+        // Ctrl+A then Backspace; Escape leaves the box.
+        typed("abc\u{1}");
+        is("abc", "abc", 3);
+        typed("\u{8}");
+        is("", "", 0);
+        typed("x\u{1b}");
+        assert!(!with_ui(|ui| ui.efocus).unwrap());
+        typed("y");
+        is("x", "", 1);
+
+        // A long text keeps the caret inside the box.
+        down(left);
+        up(left);
+        typed(&" long".repeat(40));
+        let shot = with_ui(|ui| ui.search.field.len()).unwrap();
+        assert!(shot > 150);
 
         UI.with(|u| *u.borrow_mut() = None);
         DestroyWindow(hwnd);

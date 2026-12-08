@@ -104,10 +104,6 @@ pub(super) fn drag(ui: &mut Ui, y: i32) -> bool {
 
 /// Up, Down, Page Up, Page Down, Home and End. True when the key scrolled (or would have).
 pub(super) fn key(ui: &mut Ui, key: u16) -> bool {
-    // Home and End belong to the search box while it is being typed in.
-    if ui.page == Page::Advanced && ui.efocus && matches!(key, VK_HOME | VK_END) {
-        return false;
-    }
     let Some(view) = current(ui) else { return false };
     let to = match key {
         VK_UP => view.step(-1),

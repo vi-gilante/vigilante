@@ -30,6 +30,7 @@ use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, KEY_READ, RegClos
 use windows_sys::Win32::UI::Controls::SetWindowTheme;
 use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
 use super::scroll::{Press, View};
+use super::textfield::{Field, nearest};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_NEXT, VK_PRIOR, VK_RETURN, VK_UP};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
@@ -68,6 +69,8 @@ mod wproc;
 mod profiles;
 #[path = "win_files.rs"]
 mod files;
+#[path = "win_field.rs"]
+mod wfield;
 #[path = "win_msgbox.rs"]
 mod msgbox;
 #[path = "win_prompt.rs"]
@@ -105,6 +108,7 @@ use prompt::*;
 use settings::*;
 use wsaves::page_saves;
 use startup::*;
+use wfield::Typed;
 use state::*;
 use wproc::*;
 
@@ -222,6 +226,8 @@ enum Action {
     FileAll,
     FileOk,
     FileCancel,
+    /// The name field of the picker that saves.
+    FileName,
     /// The SAVES page: a row of the library, load it, load a zip, fetch the list, restore, the two folders.
     SaveRow(usize),
     SaveLoad,

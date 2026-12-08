@@ -114,6 +114,11 @@ impl G<'_> {
 
     /// The width of `s` in window units.
     pub(super) fn width(&self, font: HFONT, s: &str) -> i32 {
+        (self.pixels(font, s) as f32 / self.k).ceil() as i32
+    }
+
+    /// The width of `s` in pixels.
+    pub(super) fn pixels(&self, font: HFONT, s: &str) -> i32 {
         let w = wide(s);
         let mut size = windows_sys::Win32::Foundation::SIZE { cx: 0, cy: 0 };
         // SAFETY: a zero-ended string that lives through the call.
@@ -122,7 +127,7 @@ impl G<'_> {
             GetTextExtentPoint32W(self.dc, w.as_ptr(), (w.len() - 1) as i32, &mut size);
             SelectObject(self.dc, old);
         }
-        (size.cx as f32 / self.k).ceil() as i32
+        size.cx
     }
 
     pub(super) fn hit(&mut self, r: RECT, a: Action) {

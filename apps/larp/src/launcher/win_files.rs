@@ -39,7 +39,9 @@ struct Fp {
     grab: Option<i32>,
     sel: Option<usize>,
     /// The file name typed (Save) or taken from the list (Open).
-    name: String,
+    name: wfield::Input,
+    /// Save: the name has the keys (not the list).
+    typing: bool,
     drives: Vec<u8>,
     hits: Vec<(RECT, Action)>,
     hover: Option<Action>,
@@ -111,7 +113,7 @@ impl Fp {
     fn enter(&mut self, dir: PathBuf) {
         self.dir = dir;
         if self.mode != Mode::Save {
-            self.name.clear();
+            self.name.field.clear();
         }
         self.load();
     }
@@ -135,7 +137,7 @@ impl Fp {
         }
         let e = &self.entries[i];
         if !e.dir && self.mode != Mode::Folder {
-            self.name = e.name.clone();
+            self.name.field.set(&e.name);
         }
     }
 
@@ -162,6 +164,7 @@ impl Fp {
     fn click(&mut self, a: Action) {
         match a {
             Action::FileRow(i) => {
+                self.typing = false;
                 let now = Instant::now();
                 let twice = self.last_click.is_some_and(|(j, at)| j == i && now.duration_since(at) < Duration::from_millis(450));
                 self.last_click = Some((i, now));
@@ -236,12 +239,19 @@ fn paint(hwnd: HWND) {
                             Some(e) if e.dir => p.dir.join(&e.name).to_string_lossy().into_owned(),
                             _ => p.dir.to_string_lossy().into_owned(),
                         }),
-                        Mode::Save => ("Name", format!("{}|", p.name)),
-                        Mode::Open => ("File", p.name.clone()),
+                        Mode::Save => ("Name", String::new()),
+                        Mode::Open => ("File", p.name.field.text().to_owned()),
                     };
                     g.line(g.r(26, 424, 60, 30), g.f.small, label, theme::DIM, 0);
                     g.round(g.r(96, 424, BOX_W - 96 - 26, 30), 6, Some(theme::TITLE_BAND), Some(theme::BORDER));
-                    g.line(g.r(106, 424, BOX_W - 96 - 46, 30), g.f.body, &text, theme::TEXT, 0);
+                    let inner = g.r(106, 424, BOX_W - 96 - 46, 30);
+                    if p.mode == Mode::Save {
+                        let font = g.f.body;
+                        p.name.draw(&g, inner, font, theme::TEXT, p.typing);
+                        g.hit(g.r(96, 424, BOX_W - 96 - 26, 30), Action::FileName);
+                    } else {
+                        g.line(inner, g.f.body, &text, theme::TEXT, 0);
+                    }
                     // The buttons.
                     let y = BOX_H - 26 - 34;
                     if p.mode != Mode::Folder && !p.patterns.is_empty() {
@@ -281,6 +291,10 @@ pub(super) unsafe extern "system" fn files_proc(hwnd: HWND, msg: u32, w: WPARAM,
                 let (x, y) = at(l);
                 let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
                 let changed = with_fp(|p| {
+                    if p.name.dragging {
+                        p.name.drag(x);
+                        return true;
+                    }
                     if let Some(grab) = p.grab {
                         let Some(&(t, _)) = p.hits.iter().find(|h| h.1 == Action::ScrollBar) else { return false };
                         let Some(first) = p.view().at(y - grab - t.top, t.bottom - t.top, wscroll::thumb_least(k)) else { return false };
@@ -311,6 +325,11 @@ pub(super) unsafe extern "system" fn files_proc(hwnd: HWND, msg: u32, w: WPARAM,
                 let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
                 let held = with_fp(|p| {
                     let (r, a) = p.hits.iter().find(|(r, _)| inside(r, x, y)).copied()?;
+                    if a == Action::FileName {
+                        p.typing = true;
+                        p.name.press(x);
+                        return p.name.dragging.then_some(());
+                    }
                     if a != Action::ScrollBar {
                         p.click(a);
                         return None;
@@ -319,7 +338,7 @@ pub(super) unsafe extern "system" fn files_proc(hwnd: HWND, msg: u32, w: WPARAM,
                         Press::Page(first) => p.scroll = first as usize,
                         Press::Grab(by) => p.grab = Some(by),
                     }
-                    p.grab
+                    p.grab.map(|_| ())
                 });
                 if held.flatten().is_some() {
                     SetCapture(hwnd);
@@ -328,15 +347,22 @@ pub(super) unsafe extern "system" fn files_proc(hwnd: HWND, msg: u32, w: WPARAM,
                 0
             }
             WM_LBUTTONUP => {
-                if with_fp(|p| p.grab.take()).flatten().is_some() {
+                if with_fp(|p| std::mem::take(&mut p.name.dragging) | p.grab.take().is_some()) == Some(true) {
                     ReleaseCapture();
                     paint(hwnd);
                 }
                 0
             }
             WM_CAPTURECHANGED => {
-                with_fp(|p| p.grab = None);
+                with_fp(|p| {
+                    p.grab = None;
+                    p.name.dragging = false;
+                });
                 0
+            }
+            WM_SETCURSOR if with_fp(|p| p.name.dragging || p.hover == Some(Action::FileName)) == Some(true) => {
+                SetCursor(LoadCursorW(null_mut(), IDC_IBEAM));
+                1
             }
             WM_CLOSE => {
                 with_fp(|p| p.result = Some(None));
@@ -353,6 +379,13 @@ fn bad_in_name(c: char) -> bool {
 
 /// What a key does: the list moves, Enter takes the choice, Esc leaves.
 fn key(p: &mut Fp, k: u32) {
+    let typing = p.mode == Mode::Save && p.typing;
+    if typing && p.name.key(k as u16) {
+        return;
+    }
+    if matches!(k, VK_UP_ | VK_DOWN_ | VK_PRIOR_ | VK_NEXT_) {
+        p.typing = false;
+    }
     let n = p.entries.len();
     let at = p.sel;
     match k {
@@ -367,22 +400,42 @@ fn key(p: &mut Fp, k: u32) {
         VK_NEXT_ if n > 0 => p.select(at.map_or(0, |i| (i + ROWS).min(n - 1))),
         VK_HOME_ if n > 0 => p.select(0),
         VK_END_ if n > 0 => p.select(n - 1),
-        VK_BACK_ => {
-            if p.mode == Mode::Save && !p.name.is_empty() {
-                p.name.pop();
-            } else {
-                p.up();
-            }
-        }
+        VK_BACK_ if !(typing && !p.name.field.is_empty()) => p.up(),
         _ => {}
     }
+}
+
+/// The picker's keyboard messages, whichever of its windows they are for. False when
+/// the message is another.
+fn keyboard(win: HWND, msg: &MSG) -> bool {
+    if msg.message == WM_KEYDOWN {
+        let k = msg.wParam as u32;
+        with_fp(|p| key(p, k));
+        // The characters of the key are made here; Enter and Escape have done their work.
+        if k != 0x0D && k != 0x1B {
+            // SAFETY: the message just read.
+            unsafe { TranslateMessage(msg) };
+        }
+    } else if msg.message == WM_CHAR_ {
+        with_fp(|p| {
+            let c = msg.wParam as u32;
+            // A letter typed with the list lit goes to the name; Backspace there went up a folder.
+            if p.mode == Mode::Save && (p.typing || c >= 32 && c != 127) && p.name.character(c, win, 120, |c| !bad_in_name(c)) != Typed::No {
+                p.typing = true;
+            }
+        });
+    } else {
+        return false;
+    }
+    paint(win);
+    true
 }
 
 /// The chosen path for the state as it stands, if it is one; a save over a file asks first.
 fn accept(owner: HWND) -> Option<PathBuf> {
     let (mode, dir, name, sel, ext) = with_fp(|p| {
         let sel = p.sel.and_then(|i| p.entries.get(i)).map(|e| (e.name.clone(), e.dir));
-        (p.mode, p.dir.clone(), p.name.clone(), sel, p.patterns.iter().find_map(|s| s.strip_prefix("*.")).map(str::to_owned))
+        (p.mode, p.dir.clone(), p.name.field.text().to_owned(), sel, p.patterns.iter().find_map(|s| s.strip_prefix("*.")).map(str::to_owned))
     })?;
     match mode {
         Mode::Folder => Some(match sel {
@@ -442,7 +495,8 @@ pub(super) fn pick(owner: HWND, mode: Mode, title: &str, filter: &str, name: &st
         scroll: 0,
         grab: None,
         sel: None,
-        name: name.to_owned(),
+        name: Default::default(),
+        typing: mode == Mode::Save,
         drives,
         hits: Vec::new(),
         hover: None,
@@ -450,6 +504,7 @@ pub(super) fn pick(owner: HWND, mode: Mode, title: &str, filter: &str, name: &st
         cmd: None,
         result: None,
     };
+    fp.name.field.set(name);
     fp.load();
     FP.with(|p| *p.borrow_mut() = Some(fp));
     let k = with_ui(|ui| ui.scale).unwrap_or(1.0);
@@ -484,19 +539,7 @@ pub(super) fn pick(owner: HWND, mode: Mode, title: &str, filter: &str, name: &st
                 with_fp(|p| p.result = Some(None));
                 break;
             }
-            if msg.message == WM_KEYDOWN {
-                let k = msg.wParam as u32;
-                with_fp(|p| key(p, k));
-                paint(win);
-            } else if msg.message == WM_CHAR_ {
-                let c = char::from_u32(msg.wParam as u32).unwrap_or('\0');
-                with_fp(|p| {
-                    if p.mode == Mode::Save && !bad_in_name(c) && p.name.chars().count() < 120 {
-                        p.name.push(c);
-                    }
-                });
-                paint(win);
-            } else {
+            if !keyboard(win, &msg) {
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
@@ -550,7 +593,7 @@ mod tests {
             }
             let ui = startup::blank_ui(1.0, startup::fonts_at(1.0), null_mut(), ProfileStore::new(dir.clone()), layout::groups());
             UI.with(|u| *u.borrow_mut() = Some(ui));
-            let mut fp = Fp { mode: Mode::Open, title: "Test".to_owned(), patterns: Vec::new(), all: false, dir: dir.clone(), entries: Vec::new(), scroll: 0, grab: None, sel: None, name: String::new(), drives: Vec::new(), hits: Vec::new(), hover: None, last_click: None, cmd: None, result: None };
+            let mut fp = Fp { mode: Mode::Open, title: "Test".to_owned(), patterns: Vec::new(), all: false, dir: dir.clone(), entries: Vec::new(), scroll: 0, grab: None, sel: None, name: Default::default(), typing: false, drives: Vec::new(), hits: Vec::new(), hover: None, last_click: None, cmd: None, result: None };
             fp.load();
             FP.with(|p| *p.borrow_mut() = Some(fp));
             paint(hwnd);
@@ -577,6 +620,62 @@ mod tests {
             UI.with(|u| *u.borrow_mut() = None);
             DestroyWindow(hwnd);
             let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[test]
+    fn the_save_name_is_typed_with_the_keys() {
+        // SAFETY: a window of this thread, never shown, destroyed at the end.
+        unsafe {
+            let inst = GetModuleHandleW(null());
+            let name = wide("LarpSaveNameTest");
+            let mut wc: WNDCLASSEXW = std::mem::zeroed();
+            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
+            wc.lpfnWndProc = Some(files_proc);
+            wc.hInstance = inst;
+            wc.lpszClassName = name.as_ptr();
+            assert!(RegisterClassExW(&wc) != 0);
+            let hwnd = CreateWindowExW(WS_EX_LAYERED, name.as_ptr(), null(), WS_POPUP, 0, 0, BOX_W, BOX_H, null_mut(), null_mut(), inst, null());
+            let ui = startup::blank_ui(1.0, startup::fonts_at(1.0), null_mut(), ProfileStore::new(std::env::temp_dir()), layout::groups());
+            UI.with(|u| *u.borrow_mut() = Some(ui));
+            let mut fp = Fp { mode: Mode::Save, title: "Test".to_owned(), patterns: Vec::new(), all: false, dir: std::env::temp_dir(), entries: Vec::new(), scroll: 0, grab: None, sel: None, name: Default::default(), typing: true, drives: Vec::new(), hits: Vec::new(), hover: None, last_click: None, cmd: None, result: None };
+            fp.name.field.set("profile.ini");
+            FP.with(|p| *p.borrow_mut() = Some(fp));
+            paint(hwnd);
+            let mut msg: MSG = std::mem::zeroed();
+            // A key press as the picker's loop gets it, then whatever characters it made.
+            let mut press = |key: u32| {
+                let mut down: MSG = std::mem::zeroed();
+                down.hwnd = hwnd;
+                down.message = WM_KEYDOWN;
+                down.wParam = key as usize;
+                down.lParam = 1;
+                assert!(keyboard(hwnd, &down));
+                while PeekMessageW(&mut msg, hwnd, WM_CHAR_, WM_CHAR_, PM_REMOVE) != 0 {
+                    assert!(keyboard(hwnd, &msg));
+                }
+            };
+            let text = || with_fp(|p| p.name.field.text().to_owned()).unwrap();
+            press(0x08);
+            assert_eq!(text(), "profile.in", "one Backspace takes one character");
+            press(u32::from(b'7'));
+            assert_eq!(text(), "profile.in7", "a typed key reaches the name");
+            press(VK_HOME_);
+            press(u32::from(b'1'));
+            assert_eq!(text(), "1profile.in7");
+
+            // A double click on the field selects all.
+            let (r, _) = with_fp(|p| p.hits.iter().copied().find(|h| h.1 == Action::FileName)).flatten().unwrap();
+            let at = ((((r.top + r.bottom) / 2) as u32) << 16 | (r.left + 60) as u32) as LPARAM;
+            for _ in 0..2 {
+                SendMessageW(hwnd, WM_LBUTTONDOWN, 1, at);
+                SendMessageW(hwnd, WM_LBUTTONUP, 0, at);
+            }
+            assert_eq!(with_fp(|p| p.name.field.selected().to_owned()).unwrap(), "1profile.in7");
+
+            FP.with(|p| *p.borrow_mut() = None);
+            UI.with(|u| *u.borrow_mut() = None);
+            DestroyWindow(hwnd);
         }
     }
 }

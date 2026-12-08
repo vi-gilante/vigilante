@@ -59,12 +59,10 @@ pub(super) struct Ui {
     pub(super) escroll: i32,
     /// The SETUP page's scroll offset.
     pub(super) sscroll: i32,
-    pub(super) efilter: String,
+    pub(super) search: super::wfield::Input,
     pub(super) eonly: bool,
     /// The search box has the keyboard, and the group the list is narrowed to (empty: all).
     pub(super) efocus: bool,
-    /// Ctrl+A: the whole text is selected; the next key replaces it.
-    pub(super) esel: bool,
     pub(super) egroup: String,
     /// Keep the launcher open while the game runs (launcher-keep-open.txt).
     pub(super) keep: bool,

@@ -75,7 +75,7 @@ pub(super) fn rows(ui: &Ui) -> Vec<Row> {
         }
     }
     // Every word typed must be in the name, the text or the group.
-    let words: Vec<String> = ui.efilter.to_lowercase().split_whitespace().map(str::to_owned).collect();
+    let words: Vec<String> = ui.search.field.text().to_lowercase().split_whitespace().map(str::to_owned).collect();
     all.retain(|r| {
         let hay = format!("{} {} {}", r.name, r.about, r.group).to_lowercase();
         (!ui.eonly || r.value.is_some()) && (ui.egroup.is_empty() || r.group == ui.egroup) && words.iter().all(|w| hay.contains(w.as_str()))
@@ -129,19 +129,13 @@ pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
     g.round(sr, 8, Some(theme::BACKGROUND), Some(if ui.efocus || hot { theme::ACCENT_FROM } else { theme::BORDER }));
     g.hit(sr, Action::EnvFilter);
     let inner = RECT { left: sr.left + g.s(14), right: sr.right - g.s(44), ..sr };
-    if ui.efilter.is_empty() && !ui.efocus {
+    if ui.search.field.is_empty() && !ui.efocus {
         g.line(inner, g.f.body, "Search variables\u{2026}  (words match name, text or group)", theme::DIM, DT_END_ELLIPSIS);
     } else {
-        if ui.esel && ui.efocus {
-            // Ctrl+A: the text sits on the accent band.
-            let w = g.width(g.f.body, &ui.efilter).min(inner.right - inner.left);
-            let band = RECT { left: inner.left - g.s(2), right: inner.left + w + g.s(2), top: inner.top + g.s(6), bottom: inner.bottom - g.s(6) };
-            g.round(band, 3, Some(theme::SELECTED_BAND), None);
-        }
-        let shown = if ui.efocus && !ui.esel { format!("{}|", ui.efilter) } else { ui.efilter.clone() };
-        g.line(inner, g.f.body, &shown, theme::MARK, DT_END_ELLIPSIS);
+        let font = g.f.body;
+        ui.search.draw(g, inner, font, theme::MARK, ui.efocus);
     }
-    if !ui.efilter.is_empty() {
+    if !ui.search.field.is_empty() {
         let x = g.r(28 + 420 - 34, 113, 26, 26);
         let ca = Action::EnvFilterClear;
         g.round(x, 13, Some(if g.hovered(ca) { theme::SELECTED_BAND } else { theme::TITLE_BAND }), None);

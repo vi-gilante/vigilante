@@ -35,7 +35,14 @@ fn xy(l: LPARAM) -> (i32, i32) {
 
 fn mouse_move(hwnd: HWND, l: LPARAM) {
     let (x, y) = xy(l);
-    if with_ui(|ui| wscroll::drag(ui, y)) == Some(true) {
+    let held = with_ui(|ui| {
+        if ui.search.dragging {
+            ui.search.drag(x);
+            return true;
+        }
+        wscroll::drag(ui, y)
+    });
+    if held == Some(true) {
         invalidate(hwnd);
         return;
     }
@@ -82,8 +89,13 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
             }
             WM_SETCURSOR => {
                 if loword(l as usize) == HTCLIENT {
-                    let hand = with_ui(|ui| ui.hover.is_some_and(|a| !matches!(a, Action::Row(..)))).unwrap_or(false);
-                    SetCursor(LoadCursorW(null_mut(), if hand { IDC_HAND } else { IDC_ARROW }));
+                    let cursor = with_ui(|ui| match ui.hover {
+                        _ if ui.search.dragging => IDC_IBEAM,
+                        Some(Action::EnvFilter) => IDC_IBEAM,
+                        Some(Action::Row(..)) | None => IDC_ARROW,
+                        Some(_) => IDC_HAND,
+                    });
+                    SetCursor(LoadCursorW(null_mut(), cursor.unwrap_or(IDC_ARROW)));
                     return 1;
                 }
                 DefWindowProcW(hwnd, msg, w, l)
@@ -125,56 +137,17 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                     if !(ui.efocus && ui.page == Page::Advanced) {
                         return false;
                     }
-                    let owner = hwnd.cast::<std::ffi::c_void>();
-                    match c {
-                        // Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V reach the window as these control characters.
-                        1 => {
-                            ui.esel = !ui.efilter.is_empty();
-                            return true;
-                        }
-                        3 => {
-                            clip::set_text(owner, &ui.efilter);
-                            return false;
-                        }
-                        24 => {
-                            clip::set_text(owner, &ui.efilter);
-                            ui.efilter.clear();
-                            ui.esel = false;
-                        }
-                        22 => {
-                            if let Some(text) = clip::get_text(owner) {
-                                if ui.esel {
-                                    ui.efilter.clear();
-                                }
-                                let line = text.lines().next().unwrap_or("");
-                                ui.efilter.extend(line.chars().filter(|c| !c.is_control()));
-                            }
-                            ui.esel = false;
-                        }
-                        8 => {
-                            if ui.esel {
-                                ui.efilter.clear();
-                            } else {
-                                ui.efilter.pop();
-                            }
-                            ui.esel = false;
-                        }
-                        27 | 13 => {
-                            ui.efocus = false;
-                            ui.esel = false;
-                        }
-                        _ if c >= 32 && c != 127 => {
-                            if let Some(ch) = char::from_u32(c) {
-                                if ui.esel {
-                                    ui.efilter.clear();
-                                }
-                                ui.esel = false;
-                                ui.efilter.push(ch);
-                            }
-                        }
-                        _ => return false,
+                    // Escape and Enter leave the box.
+                    if c == 27 || c == 13 {
+                        ui.efocus = false;
+                        ui.search.leave();
+                        return true;
                     }
-                    ui.escroll = 0;
+                    match ui.search.character(c, hwnd, usize::MAX, |c| !c.is_control()) {
+                        Typed::Changed => ui.escroll = 0,
+                        Typed::Used => {}
+                        Typed::No => return false,
+                    }
                     true
                 });
                 if used == Some(true) {
@@ -184,12 +157,24 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
             }
             WM_LBUTTONDOWN => {
                 let (x, y) = xy(l);
+                let hit = with_ui(|ui| top_hit(ui, x, y).0).flatten();
                 with_ui(|ui| {
-                    ui.efocus = false;
-                    ui.esel = false;
+                    if hit != Some(Action::EnvFilter) {
+                        ui.efocus = false;
+                        ui.search.leave();
+                    }
                 });
-                if let Some(Some(a)) = with_ui(|ui| top_hit(ui, x, y).0) {
-                    if a == Action::ScrollBar {
+                if let Some(a) = hit {
+                    if a == Action::EnvFilter {
+                        let drags = with_ui(|ui| {
+                            ui.efocus = true;
+                            ui.search.press(x);
+                            ui.search.dragging
+                        });
+                        if drags == Some(true) {
+                            SetCapture(hwnd);
+                        }
+                    } else if a == Action::ScrollBar {
                         wscroll::press(hwnd, y);
                     } else {
                         click(hwnd, a);
@@ -199,17 +184,23 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                 0
             }
             WM_LBUTTONUP => {
-                if with_ui(|ui| ui.bar_grab.take()).flatten().is_some() {
+                let held = with_ui(|ui| std::mem::take(&mut ui.search.dragging) | ui.bar_grab.take().is_some());
+                if held == Some(true) {
                     ReleaseCapture();
                 }
                 0
             }
             WM_CAPTURECHANGED => {
-                with_ui(|ui| ui.bar_grab = None);
+                with_ui(|ui| {
+                    ui.bar_grab = None;
+                    ui.search.dragging = false;
+                });
                 0
             }
             WM_KEYDOWN => {
-                if with_ui(|ui| wscroll::key(ui, w as u16)) == Some(true) {
+                // While the search box has the typing, its editing keys come before the list's.
+                let used = with_ui(|ui| (ui.page == Page::Advanced && ui.efocus && ui.search.key(w as u16)) || wscroll::key(ui, w as u16));
+                if used == Some(true) {
                     invalidate(hwnd);
                     return 0;
                 }

@@ -172,6 +172,11 @@ pub(super) fn ask(owner: HWND, title: &str, label: &str, initial: &str, multi: b
                 answer(ret);
                 continue;
             }
+            // A system field takes a word on a double click; the launcher's take all.
+            if !multi && msg.message == WM_LBUTTONDBLCLK && msg.hwnd == edit {
+                SendMessageW(edit, 0x00B1, 0, -1);
+                continue;
+            }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
