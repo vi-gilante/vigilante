@@ -55,6 +55,9 @@ pub enum Target {
     /// The title's first-person view (`larp_hle::firstperson`): 0 off,
     /// 1 on.
     FirstPerson,
+    /// How much of the title's depth of field is kept, in percent
+    /// (`larp_shader::emit::dof`): 0 to 100.
+    DepthOfField,
     /// Display language for the layer's menu, overlay and advisor
     /// (`larp_core::i18n`): index into `LANGUAGE_TAGS`, or `None` for auto.
     Language,
@@ -82,6 +85,7 @@ impl Target {
             Target::NvapiCvv => Some("off"),
             Target::Language => Some("auto"),
             Target::FirstPerson => Some("off"),
+            Target::DepthOfField => Some("the title's (100)"),
         }
     }
 
@@ -100,6 +104,7 @@ impl Target {
             | Target::TextureDetail
             | Target::NvapiCvv
             | Target::FirstPerson
+            | Target::DepthOfField
             | Target::Language => false,
         }
     }
@@ -431,6 +436,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("0", 0.0), c("1", 1.0), c("2", 2.0)],
         when: When::Reset,
         env: None,
+    },
+    Setting {
+        key: "depth_of_field",
+        page: Page::Picture,
+        label: "Depth of field (%)",
+        about: "How much of the blur of what is out of focus is kept: 0 none, 100 the title's own. Changes at once if it was set when the game started, otherwise from the next start.",
+        target: Target::DepthOfField,
+        choices: &[c("0", 0.0), c("10", 10.0), c("25", 25.0), c("40", 40.0), c("50", 50.0), c("60", 60.0), c("75", 75.0), c("90", 90.0), c("100", 100.0)],
+        when: When::Now,
+        env: Some("LARP_DOF"),
     },
     Setting {
         key: "motion_blur",

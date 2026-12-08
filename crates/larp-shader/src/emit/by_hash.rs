@@ -572,6 +572,12 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
     }
     // (tag 7)
     any |= super::sites::feed(h, &mut f);
+    // The depth of field's strength, only while asked for and only in the programs it
+    // changes ([`super::dof`]): no other program's key moves with it.
+    if super::dof::armed() && program.as_ref().is_some_and(|p| !super::dof::sites(c.raw, p).is_empty()) {
+        f.u64(8);
+        any = true;
+    }
     if any { *f.0.finalize().as_bytes() } else { NO_RULES }
 }
 

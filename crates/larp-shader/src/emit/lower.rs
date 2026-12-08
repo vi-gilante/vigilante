@@ -10554,6 +10554,14 @@ impl<'a> Lower<'a> {
                     }
                     _ => self.med3(a, bb, cc),
                 };
+                // The depth of field's circle of confusion, at the strength asked.
+                let r = if name == "v_med3_f32" && super::dof::here(inst.machine.offset) {
+                    let k = self.host_word(RootType::Other(super::shader::USER_DOF), 0, 0);
+                    let k = self.as_float(k);
+                    self.s.m.bin(c, Bin::Mul, r, k)
+                } else {
+                    r
+                };
                 float(self, r)
             }
             "v_rcp_f32" | "v_rcp_iflag_f32" => {

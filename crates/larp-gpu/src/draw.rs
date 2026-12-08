@@ -2813,6 +2813,9 @@ impl State {
         if kind == USER_QUAD_MASK {
             return self.quad_bits;
         }
+        if kind == larp_shader::emit::USER_DOF {
+            return larp_shader::emit::dof::scale_bits();
+        }
         if kind == USER_MEMORY_BASE {
             return memory.map_or(0, |m| m.base);
         }
