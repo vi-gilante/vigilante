@@ -1,0 +1,15 @@
+[package]
+name = "truekeys"
+description = "TrueKeys (MIT) ported: keycap prompts and the start of the keyboard & mouse controls."
+version.workspace = true
+edition = "2021"
+license = "MIT"
+publish.workspace = true
+
+[dependencies]
+truekeys-host = { path = "../truekeys-host" }
+truekeys-controls = { path = "../truekeys-controls" }
+
+[build-dependencies]
+png = "0.18"
+miniz_oxide = "0.8"

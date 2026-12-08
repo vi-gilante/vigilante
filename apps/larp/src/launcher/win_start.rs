@@ -176,6 +176,7 @@ pub(super) fn blank_ui(scale: f32, fonts: Fonts, brush_bg: HBRUSH, store: Profil
         brush_bg,
         page: Page::Play,
         group: 0,
+        msel: 0,
         scroll: vec![0; groups.len()],
         pscroll: 0,
         focus: None,

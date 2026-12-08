@@ -61,6 +61,33 @@ $env:LARP_PROMPTS = 'keys'
 
 ---
 
+### TrueKeys mod (MODS tab, off by default)
+
+[TrueKeys](https://github.com/FiveNine/truekeys) (MIT, the truekeys contributors) is built into
+`vigilante.exe`. It drives the game's own control actions from the keyboard and mouse, per state
+(on foot, each vehicle kind, passenger, menus), instead of making a controller out of them. Switch
+it on per profile on the launcher's **MODS** tab (`VIGILANTE_TRUEKEYS=1`). Build 1.0.2.1 only; on
+any other build it stays off and says so in the log.
+
+While it is on, TrueKeys wins:
+
+- nothing is turned into a controller, so `controls.ini` and `bindings.ini` do not apply;
+- VIgilante's mouse look, map mouse and keyboard driving are not installed;
+- its key caps replace VIgilante's button prompts (switch "Key-cap prompts" off to keep the
+  prompts; VIgilante's own key caps stay off then, as they show other keys);
+- a real controller keeps working (`host_pad = keep` in `truekeys.ini`);
+- F1 (VIgilante's menu) and F7 (first person) work as before; keys and mouse reach only the menu
+  while it is open.
+
+Click into the window to hand it the mouse. Shift+F10 switches TrueKeys off and on in the game;
+off, VIgilante's keyboard comes back (the mouse look hooks do not, until the next start without the
+mod). Bindings and the finer settings are in `truekeys.ini` beside `vigilante.exe`, written on first
+use and re-read when saved.
+
+Unlike upstream, VIgilante's copy writes no log of its own and records nothing about keys or the
+mouse: the run log, key learning, action trace and the F7 / F8 dump and recording tools are left
+out. The only file it writes is `truekeys.ini`.
+
 ## 2. PlayStation DualSense / DualSense Edge / DualShock 4
 
 Enhanced `larp.exe` includes **native HID support** over **both USB and Bluetooth** — no third-party remappers needed!

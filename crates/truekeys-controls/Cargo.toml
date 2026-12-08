@@ -1,0 +1,10 @@
+[package]
+name = "truekeys-controls"
+description = "TrueKeys (MIT) ported: each key sends the game's own control actions, per player state."
+version.workspace = true
+edition = "2021"
+license = "MIT"
+publish.workspace = true
+
+[dependencies]
+truekeys-host = { path = "../truekeys-host" }

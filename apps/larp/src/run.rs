@@ -158,6 +158,11 @@ pub fn run(
             Some("keys" | "keycaps" | "keyboard" | "kb") => Some(larp_game::prompts::Style::KeyCaps),
             _ => auto_prompt_style(),
         };
+        // TrueKeys' key caps take the place of the layer's prompts; with its caps off, the
+        // layer's key caps stay out (they show the layer's keys, not TrueKeys').
+        let truekeys = larp_hle::modules::gameinput::truekeys_mod::wanted(&hash);
+        let truekeys_caps = truekeys && larp_hle::modules::gameinput::truekeys_mod::keycaps();
+        let style = style.filter(|&s| !truekeys_caps && !(truekeys && s == larp_game::prompts::Style::KeyCaps));
         if let Some(style) = style {
             let label = match style {
                 larp_game::prompts::Style::PlayStation => "PlayStation symbols",
@@ -250,9 +255,15 @@ pub fn run(
     crate::hooks::settings(&hash, image.base());
     crate::hooks::first_person(&hash, image.base());
     crate::hooks::rain_height_range(&hash, image.base());
+    // The TrueKeys mod (`LARP_TRUEKEYS=1`). With it in, the layer's own mouse hooks stay out.
+    // SAFETY: the mapped title image; no title thread runs yet.
+    unsafe { larp_hle::modules::gameinput::truekeys_mod::install(&hash, image.base()) };
+    let truekeys = larp_hle::modules::gameinput::truekeys_mod::installed();
     // The mouse on the world map (build 1.0.2.1 only), before the title runs.
     // SAFETY: the mapped title image; no title thread runs yet.
-    if larp_hle::modules::gameinput::kbm_experimental() {
+    if truekeys {
+        // TrueKeys has the map mouse and the camera.
+    } else if larp_hle::modules::gameinput::kbm_experimental() {
         larp_hle::mouselook::install_for(&hash, image.base());
     } else {
         unsafe { larp_hle::mapmouse::install(image.base()) };
@@ -266,7 +277,7 @@ pub fn run(
     crate::heap_events::heap_events(&hash, image.base());
     // Direct 1:1 mouse camera (`LARP_MOUSE_CAMERA=direct`), before the title runs.
     // SAFETY: the mapped title image; no title thread runs yet.
-    if !larp_hle::modules::gameinput::kbm_experimental() {
+    if !truekeys && !larp_hle::modules::gameinput::kbm_experimental() {
         unsafe { larp_hle::mousehook::install(image.base()) };
     }
     // Keyboard driving and the vehicle camera auto-center switch (both opt-in).

@@ -758,3 +758,34 @@ fn the_resolution_list_marks_the_wide_sizes() {
         UI.with(|u| *u.borrow_mut() = None);
     }
 }
+
+#[test]
+fn the_mods_page_switches_a_mod_for_the_profile_only() {
+    use super::super::modlist::{self, MODS};
+    for scale in SCALES {
+        let pct = (scale * 100.0) as i32;
+        let mut ui = list_ui(scale, Page::Mods);
+        shoot(&mut ui, &format!("mods-off-{pct}"));
+        // Off: both halves of the switch, every setting, the link and the file react.
+        assert!(rect_for(&ui, Action::ModSwitch(0, true)).is_some());
+        assert!(rect_for(&ui, Action::ModLink(0)).is_some() && rect_for(&ui, Action::ModFile(0)).is_some());
+        for (i, s) in MODS[0].settings.iter().enumerate() {
+            let a = match s.kind {
+                modlist::Kind::Switch { default } => Action::ModSet(0, i, !default),
+                modlist::Kind::Choice { .. } => Action::ModDrop(0, i),
+            };
+            let r = rect_for(&ui, a).unwrap();
+            assert!(r.bottom < rect_for(&ui, Action::ModFile(0)).unwrap().top, "{}", s.label);
+        }
+        let env = &mut ui.profiles[0].profile.env;
+        modlist::set_on(env, &MODS[0], true);
+        env.insert("VIGILANTE_TRUEKEYS_SENS".into(), "1.5".into());
+        shoot(&mut ui, &format!("mods-on-{pct}"));
+    }
+    // With no profile there is nothing to switch.
+    let mut ui = list_ui(1.0, Page::Mods);
+    ui.profiles.clear();
+    ui.sel = None;
+    shoot(&mut ui, "unused");
+    assert!(rect_for(&ui, Action::ModSwitch(0, true)).is_none());
+}
