@@ -17,6 +17,9 @@ mod heap;
 mod logview;
 mod scroll;
 mod textfield;
+mod vcredist;
+#[cfg(windows)]
+mod trust;
 pub mod profile;
 pub mod http;
 pub mod saves;

@@ -169,6 +169,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::PathBrowse(_) | Action::PathDefault(_) | Action::CreateAll | Action::Install(_) | Action::InstallAll => super::wsetup::click(hwnd, a),
         Action::HeapSet => set_chosen(hwnd),
         Action::HeapFix => set_recommended(hwnd),
+        Action::RuntimeFix => super::wruntime::offer(hwnd),
         Action::HeapRefresh => refresh(hwnd),
         // The mouse's own messages move the bar (win_proc).
         Action::ScrollBar => {}

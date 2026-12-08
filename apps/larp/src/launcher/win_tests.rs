@@ -121,6 +121,60 @@ fn no_warning_for_another_make_or_an_unread_heap() {
     }
 }
 
+/// The three runtime files, all of one version, in System32.
+fn runtime(version: [u16; 4]) -> Vec<super::super::vcredist::Found> {
+    use super::super::vcredist::{FILES, Found};
+    FILES.iter().map(|&name| Found { name, beside: false, path: Some(name.into()), version: Some(version), system: Some(version) }).collect()
+}
+
+#[test]
+fn the_runtime_warning_stacks_over_the_heap_one() {
+    for scale in SCALES {
+        let pct = (scale * 100.0) as i32;
+        let mut ui = test_ui(scale);
+        ui.runtime = runtime([14, 44, 35211, 0]);
+        shoot(&mut ui, "unused");
+        assert!(rect_for(&ui, Action::RuntimeFix).is_none(), "{scale}: a new runtime");
+        ui.runtime = runtime([14, 29, 30133, 0]);
+        fill_log(&mut ui, 400);
+        shoot(&mut ui, &format!("play-runtime-{pct}"));
+        let fix = rect_for(&ui, Action::RuntimeFix).unwrap();
+        assert!(fix.bottom < ui.bar.unwrap().track.top);
+        // Both warnings: neither button on the other, the log still usable above the cells.
+        ui.heap = Heap::Default;
+        shoot(&mut ui, &format!("play-runtime-{pct}-both"));
+        let (fix, heap) = (rect_for(&ui, Action::RuntimeFix).unwrap(), rect_for(&ui, Action::HeapFix).unwrap());
+        assert!(fix.bottom < heap.top && !overlap(heap, rect_for(&ui, Action::LogHide).unwrap()));
+        let track = ui.bar.unwrap().track;
+        assert!(heap.bottom < track.top && track.bottom < rect_for(&ui, Action::ProfileCell).unwrap().top);
+        assert!(ui.log.rows() >= 14, "{scale}: {} rows", ui.log.rows());
+        // The banner, a copy beside the program (no install to offer) and a refused prompt.
+        ui.show_log = false;
+        ui.runtime_note = Some("Windows' admin question was answered No. Nothing was changed.".to_owned());
+        shoot(&mut ui, &format!("play-runtime-{pct}-declined"));
+        assert!(rect_for(&ui, Action::RuntimeFix).is_some() && rect_for(&ui, Action::ProfileChip).is_some());
+        ui.runtime_note = None;
+        ui.runtime = runtime([14, 44, 35211, 0]);
+        ui.runtime[0].beside = true;
+        ui.runtime[0].version = Some([14, 29, 30133, 0]);
+        shoot(&mut ui, &format!("play-runtime-{pct}-beside"));
+        assert!(rect_for(&ui, Action::RuntimeFix).is_none());
+    }
+}
+
+/// Reads this PC's own files; changes nothing.
+#[test]
+fn file_versions_are_read() {
+    let found = wruntime::read_now();
+    assert_eq!(found.len(), 3);
+    let v = wruntime::file_version(std::path::Path::new("C:\\Windows\\System32\\kernel32.dll")).unwrap();
+    assert!(v[0] >= 6, "{v:?}");
+    // The runtime of the PC that builds this is there, and is a 14.
+    assert!(found[0].version.is_some_and(|v| v[0] == 14), "{found:?}");
+    assert_eq!(wruntime::file_version(std::path::Path::new("C:\\no-such-file.dll")), None);
+    println!("{found:#?}");
+}
+
 pub(super) fn point(x: i32, y: i32) -> LPARAM {
     ((y as u32) << 16 | (x as u32 & 0xFFFF)) as LPARAM
 }
@@ -541,6 +595,9 @@ fn every_box_has_the_frame() {
         assert_eq!(msgbox::preview(hwnd, "Some components for your card are missing (about 96 MB). Download them now?", "Install components", 0x3 | 0x20, 44), Some(2));
         checked(hwnd, 480);
         solid("question");
+        let hwnd = off_screen(scale, 480, 300);
+        assert_eq!(msgbox::preview(hwnd, &wruntime::question(), "Visual C++ runtime", 0x4 | 0x20, 150), Some(7));
+        solid("runtime");
         let hwnd = off_screen(scale, 480, 230);
         assert!(prompt::preview(hwnd, "VIGILANTE_CONTROLS", "values: auto, mnk, pad (default auto)"));
         solid("prompt");

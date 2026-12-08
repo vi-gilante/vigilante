@@ -14,7 +14,8 @@
 //! `win_play`, `win_settings`, `win_profiles` (the pages), `win_start`
 //! (set-up and the message loop), `win_proc` (the window procedure),
 //! `win_actions` (what a click does), `win_prompt` (the text box),
-//! `win_heap` (the NVIDIA shader heap warning and row).
+//! `win_heap` (the NVIDIA shader heap warning and row), `win_vcredist` (the Visual C++ runtime
+//! warning and install).
 
 #![allow(clippy::too_many_arguments)]
 
@@ -52,6 +53,8 @@ mod gfx;
 mod clip;
 #[path = "win_heap.rs"]
 mod wheap;
+#[path = "win_vcredist.rs"]
+mod wruntime;
 use super::heap;
 #[path = "win_play.rs"]
 mod play;
@@ -196,6 +199,8 @@ enum Action {
     HeapRefresh,
     /// The PLAY page's warning button.
     HeapFix,
+    /// The Visual C++ warning's button.
+    RuntimeFix,
     SkipLauncher,
     PathBrowse(super::setup::Dir),
     PathDefault(super::setup::Dir),

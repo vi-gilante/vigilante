@@ -65,6 +65,13 @@ Use this guide to diagnose any startup error, exit code, or mid-game crash in se
 - **Cause:** Either `configure.cmd` was never run (`no game-dir.txt`), `game-dir.txt` points to the wrong folder (no `game_scarlett_master.exe`), `options.ini` has an invalid value (`frame_rate` only accepts `30`, `40`, or `60`), or you double-clicked `larp.exe` directly.
 - **Fix:** Run `configure.cmd` first, check `Larp\options.ini`, and run `series-s.cmd` from an open Command Prompt window to read any error message printed.
 
+### F. Crash at start in `MSVCP140.dll`, or "`VCRUNTIME140.dll` was not found" (Visual C++ runtime)
+- **Symptom 1:** the game stops while starting, every time, with `0xc0000005` reading address `0x0` inside `MSVCP140.dll` (seen at `MSVCP140.dll+0x12f70`, under the texture allocator, on VIgilante 2.2.1).
+- **Cause (very likely, from the crash's stack; the PC's runtime version was not confirmed):** a Visual C++ x64 runtime older than **14.40**. Code built with a newer compiler locks a `std::mutex` that the old `msvcp140.dll` does not understand.
+- **Symptom 2:** Windows says `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll` or `MSVCP140.dll` was not found, and nothing opens. The runtime is not installed. VIgilante cannot warn about this one: Windows stops it before it starts.
+- **Fix:** the launcher's PLAY page warns about an old or missing file, names it with its version, and offers **Download and install** (Microsoft's installer, its signature checked, Windows asks for administrator rights). By hand, or for symptom 2: run <https://aka.ms/vs/17/release/vc_redist.x64.exe>, then restart Windows if it asks.
+- **A copy beside the program:** Windows uses a `msvcp140.dll`, `vcruntime140.dll` or `vcruntime140_1.dll` lying in the same folder as `vigilante.exe` before the installed one, so installing does not help while an old one is there. Move it to another folder; the launcher names it and leaves it alone.
+
 ---
 
 ## 3. Diagnosing `exit -2147483645` (`0x80000003`) by Exact Crash Offset

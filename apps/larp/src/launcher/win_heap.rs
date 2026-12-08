@@ -48,21 +48,20 @@ pub(super) fn start_read(hwnd: HWND) {
     std::thread::spawn(|| deliver((read_now(), None)));
 }
 
-/// Runs this program with `params` as Administrator (Windows asks first) and waits for it.
-fn elevated(params: &str) -> Outcome {
-    let Ok(exe) = std::env::current_exe() else { return Outcome::NotStarted(0) };
-    let (verb, file, params) = (wide("runas"), wide(&exe.to_string_lossy()), wide(params));
+/// Runs `file` with `params` as Administrator (Windows asks first) and waits for it.
+pub(super) fn elevated(owner: HWND, file: &std::path::Path, params: &str, wait_ms: u32, show: i32) -> Outcome {
+    let (verb, file, params) = (wide("runas"), wide(&file.to_string_lossy()), wide(params));
     // SAFETY: the strings and the struct live through the calls; the process handle is closed here.
     unsafe {
         let com = CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32);
         let mut info: SHELLEXECUTEINFOW = std::mem::zeroed();
         info.cbSize = size_of::<SHELLEXECUTEINFOW>() as u32;
         info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
-        info.hwnd = MAIN.load(Ordering::SeqCst) as HWND;
+        info.hwnd = owner;
         info.lpVerb = verb.as_ptr();
         info.lpFile = file.as_ptr();
         info.lpParameters = params.as_ptr();
-        info.nShow = SW_HIDE;
+        info.nShow = show;
         let out = if ShellExecuteExW(&mut info) == 0 {
             match GetLastError() {
                 ERROR_CANCELLED => Outcome::Declined,
@@ -72,7 +71,7 @@ fn elevated(params: &str) -> Outcome {
             Outcome::StillRunning
         } else {
             let mut code = 1u32;
-            let ended = WaitForSingleObject(info.hProcess, WAIT_MS) == WAIT_OBJECT_0 && GetExitCodeProcess(info.hProcess, &mut code) != 0;
+            let ended = WaitForSingleObject(info.hProcess, wait_ms) == WAIT_OBJECT_0 && GetExitCodeProcess(info.hProcess, &mut code) != 0;
             CloseHandle(info.hProcess);
             if ended { Outcome::Ended(code as i32) } else { Outcome::StillRunning }
         };
@@ -119,7 +118,11 @@ fn set(hwnd: HWND, mb: u32) {
     }
     MAIN.store(hwnd as isize, Ordering::SeqCst);
     std::thread::spawn(move || {
-        let outcome = elevated(&heap::args(mb, Some(TITLE_EXE)));
+        let owner = MAIN.load(Ordering::SeqCst) as HWND;
+        let outcome = match std::env::current_exe() {
+            Ok(exe) => elevated(owner, &exe, &heap::args(mb, Some(TITLE_EXE)), WAIT_MS, SW_HIDE),
+            Err(_) => Outcome::NotStarted(0),
+        };
         deliver((read_now(), Some((mb, outcome))));
     });
 }

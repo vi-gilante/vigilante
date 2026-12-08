@@ -27,13 +27,17 @@ fn draw_banner(g: &G, ui: &mut Ui, br: RECT) {
 
 pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     let dy = H - 720;
-    // The heap warning, when due, takes the top of the space the banner and the log share.
-    let warn = super::heap::show_warning(ui.heap, &ui.gpu_pick);
-    let drop = if warn { WARN_H + 10 } else { 0 };
-    let (bx, by, bw, bh) = (28, 70 + drop, W - 56, 380 + dy - drop);
-    if warn {
-        warning(g, ui, 70);
+    // The warnings, when due, take the top of the space the banner and the log share.
+    let mut drop = 0;
+    if let Some(w) = super::super::vcredist::warning(&ui.runtime) {
+        super::wruntime::warning(g, ui, &w, 70);
+        drop += WARN_H + 10;
     }
+    if super::heap::show_warning(ui.heap, &ui.gpu_pick) {
+        warning(g, ui, 70 + drop);
+        drop += WARN_H + 10;
+    }
+    let (bx, by, bw, bh) = (28, 70 + drop, W - 56, 380 + dy - drop);
     let br = g.r(bx, by, bw, bh);
     if ui.show_log {
         super::wsaves::draw_log(g, ui, (bx, by, bw, bh));

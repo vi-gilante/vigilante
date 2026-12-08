@@ -43,6 +43,9 @@ pub(super) struct Ui {
     pub(super) heap_waiting: Option<u32>,
     /// Why the last try to set the heap did not work.
     pub(super) heap_note: Option<String>,
+    /// The Visual C++ runtime files the game would load, and why an install did not work.
+    pub(super) runtime: Vec<super::super::vcredist::Found>,
+    pub(super) runtime_note: Option<String>,
     /// Display adapters with their memory in MiB, where the driver says it.
     pub(super) adapters: Vec<(String, Option<u64>)>,
     /// The run command's arguments when the launcher opened in its place.
