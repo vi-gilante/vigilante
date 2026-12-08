@@ -9,9 +9,12 @@
 4. Publish a release tagged `v<version>` with **both** `VIgilante-<version>.zip` and
    `VIgilante-<version>.zip.sig`, and `RELEASE-NOTES.md` as its text. Without the `.sig`, launchers
    from 2.1.1 on refuse the update.
-5. When the shaders under `shaders/replace` changed, put the new `shader-replace-amd.zip` on the **pre-release**
-   tagged `shader-replace-amd` (a pre-release, so launchers never take it for a new version). The `shader-replace`
-   release used by other cards is a separate file.
+5. The replacement shaders are two **pre-releases** (pre-releases, so launchers never take them for a new
+   version): `shader-replace-nvidia` (NVIDIA and Intel) and `shader-replace-amd`, each with a zip of its own
+   name. When a zip changes, raise `NVIDIA_REVISION` or `AMD_REVISION` in
+   `crates/larp-core/src/shader_folders.rs` and put that number in the zip's `revision.txt` (the script does
+   it for AMD): launchers then offer the new download. The old `shader-replace` release stays, for
+   launchers up to 2.2.0.
 
 Keep `vigilante.pdb` of each release: it matches that program only.
 

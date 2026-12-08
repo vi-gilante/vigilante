@@ -2,8 +2,11 @@
 //! the title program's hash (the binding contract: `shaders/replace/README.md`).
 //!
 //! The folder ([`folder`]) is `LARP_SHADER_REPLACE=<folder>` when that is
-//! set, else the first that exists of `shader-replace` in the executable's
-//! folder (a distribution's layout) and `..\..\shader-replace` from it (the
+//! set, else the one for the card the run uses
+//! ([`larp_core::shader_folders`]: `shader-replace-nvidia`,
+//! `shader-replace-amd` or the older `shader-replace`), looked for in the
+//! executable's folder (a distribution's layout), the folders the launcher
+//! names in `LARP_SHADER_ROOTS`, and `..\..` from the executable (the
 //! build tree: the executable is `target\<target>\<profile>\larp.exe`,
 //! and the build compiles the replacements into `target\shader-replace`).
 //! `larp run` and `translate` stop at their start, with the folders
@@ -44,6 +47,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
+use larp_core::shader_folders;
 use larp_shader::emit::sites::{RTAS_VIEWS, SLOT_RT_COUNTS, SLOT_RTAS, USER_RTAS, is_rtas_slot};
 use larp_shader::emit::{
     HostShader, ROOT_CBV_SPACE, SAMPLER_SPACE, SLOT_SHIFTS, SLOT_STRIDES, SLOT_TABLES, StaticSampler, USER_DATA_SPACE,
@@ -232,9 +236,7 @@ pub(super) fn missing_wide_variants() -> usize {
 }
 
 /// The replacements' folder: `LARP_SHADER_REPLACE` when set (and not
-/// [`switched_off`]), else the
-/// first that exists of `<executable's folder>\shader-replace` and
-/// `<executable's folder>\..\..\shader-replace`.
+/// [`switched_off`]), else the best one for the card the run uses.
 fn folder() -> Result<PathBuf, String> {
     if let Some(dir) = std::env::var_os("LARP_SHADER_REPLACE") {
         return Ok(PathBuf::from(dir));
@@ -242,15 +244,25 @@ fn folder() -> Result<PathBuf, String> {
     let exe = std::env::current_exe()
         .map_err(|e| format!("no replacement shaders: the executable's folder is not known ({e})"))?;
     let at = exe.parent().unwrap_or(Path::new("."));
-    let looked: Vec<PathBuf> =
-        [Some(at), at.parent().and_then(Path::parent)].into_iter().flatten().map(|d| d.join("shader-replace")).collect();
-    looked.iter().find(|d| d.is_dir()).cloned().ok_or_else(|| {
-        let looked: Vec<String> = looked.iter().map(|d| d.display().to_string()).collect();
-        format!(
-            "no replacement shaders: none of these folders exists: {} (LARP_SHADER_REPLACE=<folder> names another)",
+    let mut places = vec![at.to_path_buf()];
+    if let Some(roots) = std::env::var_os("LARP_SHADER_ROOTS") {
+        places.extend(std::env::split_paths(&roots));
+    }
+    places.extend(at.parent().and_then(Path::parent).map(Path::to_path_buf));
+    let amd = crate::preferred_card_is_amd();
+    let Some((dir, state)) = shader_folders::find(&places, amd) else {
+        let looked: Vec<String> = places.iter().map(|d| d.join(shader_folders::name(amd)).display().to_string()).collect();
+        return Err(format!(
+            "no replacement shaders: none of these folders exists: {} (open the launcher's Setup page to install them, or LARP_SHADER_REPLACE=<folder> names another)",
             looked.join(", ")
-        )
-    })
+        ));
+    };
+    if state == shader_folders::State::Unfit {
+        tracing::warn!(folder = %dir.display(), amd, "replacement shaders: no whole folder for this card, using this one (the launcher's Setup page installs the right one)");
+    } else {
+        tracing::info!(folder = %dir.display(), amd, revision = shader_folders::revision(&dir), "replacement shaders");
+    }
+    Ok(dir)
 }
 
 fn read(dir: &Path) -> Result<HashMap<(String, &'static str), File>, String> {
@@ -258,7 +270,9 @@ fn read(dir: &Path) -> Result<HashMap<(String, &'static str), File>, String> {
     let mut refused = 0u64;
     let entries = std::fs::read_dir(dir)
         .map_err(|e| format!("the replacement shaders' folder {} cannot be read: {e}", dir.display()))?;
-    let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+    // The text files (manifest, revision, the AMD mark) are the package's, not shaders.
+    let mut paths: Vec<PathBuf> =
+        entries.flatten().map(|e| e.path()).filter(|p| p.is_file() && p.extension().is_none_or(|e| e != "txt")).collect();
     paths.sort();
     let (declarations, paths): (Vec<PathBuf>, Vec<PathBuf>) =
         paths.into_iter().partition(|p| p.extension().is_some_and(|e| e == "views"));

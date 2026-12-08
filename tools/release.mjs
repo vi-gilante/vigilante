@@ -126,6 +126,10 @@ function release(outRoot) {
   const amd = join(out, 'shader-replace-amd');
   cpSync(join(repo, 'target', 'shader-replace'), amd, { recursive: true, filter: (p) => !p.endsWith('.part') });
   writeFileSync(join(amd, 'amd.txt'), `Replacement shaders for AMD cards, built with VIgilante ${version}.\n`);
+  const folders = readFileSync(join(repo, 'crates', 'larp-core', 'src', 'shader_folders.rs'), 'utf8');
+  const revision = /AMD_REVISION: u32 = (\d+);/.exec(folders)?.[1];
+  if (!revision) throw new Error('no AMD_REVISION in shader_folders.rs');
+  writeFileSync(join(amd, 'revision.txt'), `${revision}\n`);
   const walk = (dir) => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [join(dir, n)]));
   const files = walk(amd).map((p) => relative(amd, p).replace(/\\/g, '/')).filter((p) => p !== 'manifest.txt').sort();
   writeFileSync(join(amd, 'manifest.txt'), `${files.join('\n')}\n`);

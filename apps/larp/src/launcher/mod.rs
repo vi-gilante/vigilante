@@ -355,13 +355,10 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
         if root.is_dir() {
             cmd.current_dir(root);
         }
-        // larp looks for shader-replace beside its executable (or two folders up). With vigilante.exe
-        // out of the package's `bin`, point it at the one in the VIgilante home.
-        if std::env::var_os("LARP_SHADER_REPLACE").is_none()
-            && !bin.join("shader-replace").is_dir()
-            && let Some(d) = shader_replace_near(&bin, root)
-        {
-            cmd.env("LARP_SHADER_REPLACE", d);
+        // The game looks for the replacement shaders beside its executable. With vigilante.exe out of
+        // the package's `bin`, name the VIgilante home's folders too; the game picks by its card.
+        if let Ok(roots) = std::env::join_paths(shader_places(&bin, root).into_iter().skip(1)) {
+            cmd.env("LARP_SHADER_ROOTS", roots);
         }
         let logs = chosen.logs();
         // The run's profile log goes to the same `logs` folder as play.log.
@@ -412,10 +409,12 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
     }
 }
 
-/// The replacement shaders' folder when vigilante.exe is not in `bin`: `<home>\bin\shader-replace`,
-/// `<home>\shader-replace`, or one beside the executable's folder.
-pub fn shader_replace_near(bin: &Path, home: &Path) -> Option<PathBuf> {
-    [home.join("bin"), home.to_path_buf(), bin.parent()?.join("bin")].into_iter().map(|d| d.join("shader-replace")).find(|d| d.is_dir())
+/// Where replacement shaders may be: beside vigilante.exe, `<home>\bin`, `<home>`, or the `bin`
+/// beside the executable's folder.
+pub fn shader_places(bin: &Path, home: &Path) -> Vec<PathBuf> {
+    let mut places = vec![bin.to_path_buf(), home.join("bin"), home.to_path_buf()];
+    places.extend(bin.parent().map(|d| d.join("bin")));
+    places
 }
 
 /// The last lines of the run's error output (what a game that stopped at once said).
@@ -463,13 +462,10 @@ mod gate_tests {
     }
 
     #[test]
-    fn shader_replace_is_found_in_the_homes_bin_when_larp_is_out_of_it() {
-        let home = std::env::temp_dir().join(format!("vig-sr-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&home);
-        assert_eq!(shader_replace_near(&home, &home), None);
-        std::fs::create_dir_all(home.join("bin").join("shader-replace")).unwrap();
-        assert_eq!(shader_replace_near(&home, &home), Some(home.join("bin").join("shader-replace")));
-        let _ = std::fs::remove_dir_all(&home);
+    fn shader_replace_is_looked_for_in_the_homes_bin_when_larp_is_out_of_it() {
+        let places = shader_places(Path::new("C:/Downloads"), Path::new("C:/Larp"));
+        assert_eq!(places[0], Path::new("C:/Downloads"));
+        assert!(places.contains(&PathBuf::from("C:/Larp/bin")));
     }
 
     #[test]

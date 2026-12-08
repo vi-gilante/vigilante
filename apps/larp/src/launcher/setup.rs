@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, bail};
+use larp_core::shader_folders;
 
 /// The file beside `vigilante.exe` that holds the chosen folders.
 pub const PATHS_FILE: &str = "launcher-paths.ini";
@@ -236,15 +237,11 @@ pub enum Wanted {
     Optional,
 }
 
-/// The package of the replacement shaders: the `shader-replace` zip on the release page tagged `shader-replace`.
-pub const SHADER_REPLACE_URL: &str = "https://git.gtahub.st/johnders/VIgilante/releases/download/shader-replace/shader-replace.zip";
+/// The replacement shaders for NVIDIA and Intel cards, on the release page tagged `shader-replace-nvidia`.
+pub const SHADER_REPLACE_URL: &str = "https://git.gtahub.st/johnders/VIgilante/releases/download/shader-replace-nvidia/shader-replace-nvidia.zip";
 
-/// The replacement shaders built for AMD cards, which every other card does without: the same layout, with
-/// [`AMD_MARK`] beside the shaders. On the release page tagged `shader-replace-amd`.
+/// The ones for AMD cards, on the release page tagged `shader-replace-amd`: the same layout.
 pub const SHADER_REPLACE_AMD_URL: &str = "https://git.gtahub.st/johnders/VIgilante/releases/download/shader-replace-amd/shader-replace-amd.zip";
-
-/// The file that says a shader folder is the AMD one.
-const AMD_MARK: &str = "amd.txt";
 
 static AMD_CARD: AtomicBool = AtomicBool::new(false);
 
@@ -297,7 +294,7 @@ pub const COMPONENTS: [Component; 5] = [
     Component {
         id: "shaders",
         name: "Replacement shaders",
-        about: "The ready shader replacements the game needs (shader-replace, built from VIgilante's own sources; from the VIgilante release page).",
+        about: "The ready shader replacements the game needs, the set for your card (built from VIgilante's own sources; from the VIgilante release page).",
         folder: "shader-replace",
         files: &["manifest.txt"],
         source: Source::Folder { url: SHADER_REPLACE_URL },
@@ -367,7 +364,15 @@ pub const COMPONENTS: [Component; 5] = [
 
 impl Component {
     pub fn dir(&self, bin: &Path) -> PathBuf {
-        bin.join(self.folder)
+        self.dir_on(bin, AMD_CARD.load(Ordering::Relaxed))
+    }
+
+    /// The replacement shaders have a folder for each kind of card.
+    fn dir_on(&self, bin: &Path, amd: bool) -> PathBuf {
+        match self.source {
+            Source::Folder { .. } => bin.join(shader_folders::name(amd)),
+            _ => bin.join(self.folder),
+        }
     }
 
     /// The files of it that are not in its folder.
@@ -376,13 +381,12 @@ impl Component {
     }
 
     fn absent_on(&self, bin: &Path, amd: bool) -> Vec<&'static str> {
-        let dir = self.dir(bin);
+        let dir = self.dir_on(bin, amd);
         if matches!(self.source, Source::Folder { .. }) {
-            // larp also finds one in the home folder's bin (what the launcher points it at).
-            let near = super::shader_replace_near(bin, bin.parent().unwrap_or(bin));
-            // On an AMD card a folder without the AMD mark is the other cards' one: still missing.
-            let fits = |d: &Path| folder_complete(d) && (!amd || d.join(AMD_MARK).is_file());
-            return if fits(&dir) || near.is_some_and(|d| fits(&d)) { Vec::new() } else { self.files.to_vec() };
+            // The same search the game makes: another card's folder, or an older revision, is still missing.
+            let places = super::shader_places(bin, bin.parent().unwrap_or(bin));
+            let current = shader_folders::find(&places, amd).is_some_and(|(_, s)| s == shader_folders::State::Current);
+            return if current { Vec::new() } else { self.files.to_vec() };
         }
         self.files.iter().copied().filter(|f| std::fs::metadata(dir.join(f)).map_or(true, |m| m.len() == 0)).collect()
     }
@@ -407,15 +411,6 @@ fn is_nvidia(gpu: &str) -> bool {
     ["nvidia", "geforce", "rtx"].iter().any(|n| gpu.contains(n))
 }
 
-/// Whether a package folder is whole: every file its `manifest.txt` lists is there. A folder with no
-/// manifest (the one of the full release package) counts when it holds compiled shaders.
-fn folder_complete(dir: &Path) -> bool {
-    match std::fs::read_to_string(dir.join("manifest.txt")) {
-        Ok(list) => list.lines().map(str::trim).filter(|l| !l.is_empty()).all(|f| std::fs::metadata(dir.join(f)).is_ok_and(|m| m.len() > 0)),
-        Err(_) => std::fs::read_dir(dir).is_ok_and(|d| d.flatten().any(|e| e.path().extension().is_some_and(|x| x == "dxil"))),
-    }
-}
-
 /// Puts the zip at `url` in place of the folder `dir`: unpacked beside it first, so a failed download or
 /// unpacking leaves what was there.
 fn install_folder(c: &Component, url: &str, dir: &Path, say: &dyn Fn(&str)) -> Result<()> {
@@ -429,7 +424,7 @@ fn install_folder(c: &Component, url: &str, dir: &Path, say: &dyn Fn(&str)) -> R
     let tar = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from("tar.exe"), |r| PathBuf::from(r).join("System32").join("tar.exe"));
     let out = quiet(Command::new(tar).arg("-xf").arg(&tmp).arg("-C").arg(&fresh)).output().context("tar.exe not started")?;
     let _ = std::fs::remove_file(&tmp);
-    if !out.status.success() || !fresh.join("manifest.txt").is_file() || !folder_complete(&fresh) {
+    if !out.status.success() || !fresh.join("manifest.txt").is_file() || !shader_folders::complete(&fresh) {
         let _ = std::fs::remove_dir_all(&fresh);
         bail!("unpacking failed: {}", String::from_utf8_lossy(&out.stderr).trim());
     }
@@ -542,7 +537,7 @@ mod tests {
         let shaders = COMPONENTS.iter().find(|c| c.id == "shaders").unwrap();
         assert!(shaders.absent_on(&bin, false).is_empty());
         assert!(!shaders.absent_on(&bin, true).is_empty());
-        std::fs::write(dir.join(AMD_MARK), b"AMD\n").unwrap();
+        std::fs::write(dir.join(shader_folders::AMD_MARK), b"AMD\n").unwrap();
         assert!(shaders.absent_on(&bin, true).is_empty());
         let _ = std::fs::remove_dir_all(bin.parent().unwrap());
     }
@@ -632,13 +627,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("vigilante-folder-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
-        assert!(!folder_complete(&dir), "empty folder");
+        assert!(!shader_folders::complete(&dir), "empty folder");
         std::fs::write(dir.join("a.dxil"), b"x").unwrap();
-        assert!(folder_complete(&dir), "no manifest: compiled shaders count");
+        assert!(shader_folders::complete(&dir), "no manifest: compiled shaders count");
         std::fs::write(dir.join("manifest.txt"), "a.dxil\nsub/b.dxil\n").unwrap();
-        assert!(!folder_complete(&dir), "b.dxil is listed and absent");
+        assert!(!shader_folders::complete(&dir), "b.dxil is listed and absent");
         std::fs::write(dir.join("sub").join("b.dxil"), b"y").unwrap();
-        assert!(folder_complete(&dir));
+        assert!(shader_folders::complete(&dir));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
