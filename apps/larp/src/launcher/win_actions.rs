@@ -252,6 +252,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::Duplicate => duplicate_profile(),
         Action::Export => export_profile(hwnd),
         Action::UpdateCheck => super::wsetup::check_update(hwnd),
+        Action::LangDrop => super::play::choose_language(hwnd),
         Action::Import => import_profile(hwnd),
         Action::Delete => delete_profile(hwnd),
     }

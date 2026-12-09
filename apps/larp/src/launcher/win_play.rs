@@ -86,6 +86,16 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     if !busy {
         g.hit(up, Action::UpdateCheck);
     }
+    // The language, after the update button.
+    let code = super::super::i18n::saved();
+    let name = super::super::i18n::CHOICES.iter().find(|c| c.0 == code).map_or("", |c| c.1);
+    let lang = g.r(28 + aw + 18 + 170 + 10, 591 + dy, 210, 24);
+    let lh = g.hovered(Action::LangDrop);
+    g.round(lang, 12, Some(if lh { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if lh { theme::ACCENT_FROM } else { theme::BORDER }));
+    let label = format!("{}: {}", super::super::i18n::tr("Language"), super::super::i18n::tr(name));
+    g.line(RECT { left: lang.left + g.s(12), right: lang.right - g.s(26), ..lang }, g.f.small, &label, theme::MARK, 0);
+    g.line(RECT { right: lang.right - g.s(10), ..lang }, g.f.small, "▾", theme::DIM, DT_RIGHT);
+    g.hit(lang, Action::LangDrop);
     // Skip the launcher next time.
     let check = |g: &mut G, y: i32, on: bool, a: Action, words: &str| {
         let sk = g.r(W - 28 - 400, y, 400, 24);
@@ -115,4 +125,16 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     let warm = ui.current().is_some_and(|s| s.profile.menu.get("prewarm").is_some_and(|v| v == "1"));
     cell(g, 28 + (cw + gap) * 3, cy, cw, ch, "Pre-warm", if warm { "On" } else { "Off" }, if warm { "compiles before launch \u{b7} click to turn off" } else { "click to compile before launch" }, Action::PrewarmCell);
     cell(g, 28 + (cw + gap) * 4, cy, cw, ch, "Target", &console, &mode, Action::TargetCell);
+}
+
+/// The language dropdown: keeps the choice and uses it at once.
+pub(super) fn choose_language(hwnd: HWND) {
+    use super::super::i18n::{self, CHOICES};
+    let Some(Some(r)) = with_ui(|ui| ui.hits.iter().rev().find(|(_, a)| *a == Action::LangDrop).map(|(r, _)| *r)) else { return };
+    let items: Vec<String> = CHOICES.iter().map(|c| i18n::tr(c.1).into_owned()).collect();
+    let now = i18n::saved();
+    let checked = CHOICES.iter().position(|c| c.0 == now);
+    if let Some(picked) = drop_down(hwnd, r, &items, checked) {
+        i18n::save(CHOICES[picked].0);
+    }
 }

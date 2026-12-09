@@ -4,8 +4,9 @@
 //! grown a few texts at a time, and texts built with `format!` stay English until their whole
 //! sentence is in a table.
 //!
-//! Which language: `VIGILANTE_LAUNCHER_LANG` (`en`, `fr`, `es`, `de`, `ru`, or `auto`), else the
-//! Windows display language when it is one of these, else English.
+//! Which language: `VIGILANTE_LAUNCHER_LANG` (`en`, `fr`, `es`, `de`, `ru`, or `auto`), else the choice
+//! made in the dropdown on the PLAY page (`profiles/language.txt`), else the Windows display language
+//! when it is one of these, else English.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -79,11 +80,37 @@ pub fn current() -> Lang {
     }
 }
 
-/// Reads the choice at start (once).
+/// The choices of the dropdown: the code kept in the file, the words shown (each in its own language;
+/// auto is translated).
+pub const CHOICES: [(&str, &str); 6] = [("auto", "Auto (Windows)"), ("en", "English"), ("fr", "Français"), ("es", "Español"), ("de", "Deutsch"), ("ru", "Русский")];
+
+fn saved_file() -> std::path::PathBuf {
+    crate::launcher::profile_dir().join("language.txt")
+}
+
+/// The code kept by the dropdown (`auto` when none).
+pub fn saved() -> String {
+    let text = std::fs::read_to_string(saved_file()).unwrap_or_default();
+    let code = text.trim();
+    if CHOICES.iter().any(|c| c.0 == code) { code.to_owned() } else { "auto".to_owned() }
+}
+
+/// Keeps the dropdown's choice and uses it now.
+pub fn save(code: &str) {
+    let Some(&(code, _)) = CHOICES.iter().find(|c| c.0 == code) else { return };
+    let file = saved_file();
+    let _ = std::fs::create_dir_all(file.parent().unwrap_or(std::path::Path::new(".")));
+    let _ = if code == "auto" { std::fs::remove_file(&file).or(Ok::<(), std::io::Error>(())) } else { std::fs::write(&file, code) };
+    init();
+}
+
+/// Reads the choice at start: the environment, else what the dropdown kept, else Windows.
 pub fn init() {
     // SAFETY: no arguments.
     let windows = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() };
-    set(choose(std::env::var("VIGILANTE_LAUNCHER_LANG").ok().as_deref(), windows));
+    let from_env = std::env::var("VIGILANTE_LAUNCHER_LANG").ok();
+    let asked = from_env.filter(|v| !v.trim().is_empty()).unwrap_or_else(saved);
+    set(choose(Some(&asked), windows));
 }
 
 fn entries(lang: Lang) -> Option<&'static HashMap<&'static str, &'static str>> {
@@ -131,6 +158,14 @@ mod tests {
                 assert!(entries(lang).unwrap().contains_key(en));
             }
         }
+    }
+
+    #[test]
+    fn every_dropdown_choice_is_a_language_or_auto() {
+        for (code, _) in CHOICES {
+            assert!(code == "auto" || Lang::from_code(code).is_some(), "{code}");
+        }
+        assert_eq!(CHOICES.len(), 1 + 1 + ALL.len());
     }
 
     #[test]

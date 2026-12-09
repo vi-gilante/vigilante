@@ -204,6 +204,7 @@ enum Action {
     Duplicate,
     Export,
     UpdateCheck,
+    LangDrop,
     Import,
     Delete,
     HeapSize,

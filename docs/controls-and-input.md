@@ -134,9 +134,10 @@ Details:
 
 ### Launcher language
 
-The launcher speaks English, French, Spanish, German and Russian. At start it uses the Windows display
-language when it is one of these, else English; `VIGILANTE_LAUNCHER_LANG=fr` (or `en`, `es`, `de`, `ru`,
-`auto`) in the environment of `vigilante.exe` overrides it. Tables: `apps/larp/src/launcher/lang/<code>.tsv`
+The launcher speaks English, French, Spanish, German and Russian. The **Language** dropdown on the PLAY page (after
+Check for updates) picks one or **Auto**, kept in `profiles/language.txt`. Auto uses the Windows display
+language when it is one of these, else English. `VIGILANTE_LAUNCHER_LANG=fr` (or `en`, `es`, `de`, `ru`,
+`auto`) in the environment of `vigilante.exe` overrides both. Tables: `apps/larp/src/launcher/lang/<code>.tsv`
 (English text, tab, translation; made by `tools/launcher-lang.mjs`). A text with no entry, and every
 text the launcher builds with `format!` (names, counts, paths), shows in English. The MODS tab, the page
 names, the common buttons and the Profiles, Saves and Advanced headings are covered; the rest is not yet.

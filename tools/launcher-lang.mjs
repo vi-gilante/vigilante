@@ -13,6 +13,8 @@ const T = [
   ["SAVES", "SAUVEGARDES", "PARTIDAS", "SPIELSTÄNDE", "СОХРАНЕНИЯ"],
   ["SETUP", "INSTALLATION", "INSTALACIÓN", "EINRICHTUNG", "УСТАНОВКА"],
   ["ADVANCED", "AVANCÉ", "AVANZADO", "ERWEITERT", "ДОПОЛНИТЕЛЬНО"],
+  ["Language", "Langue", "Idioma", "Sprache", "Язык"],
+  ["Auto (Windows)", "Auto (Windows)", "Auto (Windows)", "Auto (Windows)", "Авто (Windows)"],
   ["on", "actif", "activo", "an", "вкл"],
   ["off", "inactif", "inactivo", "aus", "выкл"],
   ["ON", "OUI", "SÍ", "AN", "ВКЛ"],
