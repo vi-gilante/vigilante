@@ -113,16 +113,85 @@ pub fn init() {
     set(choose(Some(&asked), windows));
 }
 
-fn entries(lang: Lang) -> Option<&'static HashMap<&'static str, &'static str>> {
-    static MAPS: [OnceLock<HashMap<&'static str, &'static str>>; 5] = [const { OnceLock::new() }; 5];
+/// One language: whole texts, and texts with `{}` in them (a name, a number) matched piece by piece.
+struct Table {
+    whole: HashMap<String, String>,
+    /// (the English pieces between the `{}`, the translation), longest English first.
+    templates: Vec<(Vec<String>, String)>,
+}
+
+/// A table line's text: a backslash and an n stand for a new line.
+fn unescape(s: &str) -> String {
+    s.replace("\\n", "\n")
+}
+
+fn parse(text: &str) -> Table {
+    let mut whole = HashMap::new();
+    let mut templates: Vec<(Vec<String>, String)> = Vec::new();
+    for (en, tr) in text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('\t')) {
+        let (en, tr) = (unescape(en), unescape(tr));
+        if en.contains("{}") {
+            templates.push((en.split("{}").map(str::to_owned).collect(), tr));
+        } else {
+            whole.insert(en, tr);
+        }
+    }
+    templates.sort_by_key(|(pieces, _)| std::cmp::Reverse(pieces.iter().map(String::len).sum::<usize>()));
+    Table { whole, templates }
+}
+
+fn table(lang: Lang) -> Option<&'static Table> {
+    static MAPS: [OnceLock<Table>; 5] = [const { OnceLock::new() }; 5];
     let text = lang.table()?;
-    Some(MAPS[lang as usize].get_or_init(|| text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('\t')).collect()))
+    Some(MAPS[lang as usize].get_or_init(|| parse(text)))
+}
+
+/// The values a template has in `text`, if it fits.
+fn captures<'a>(pieces: &[String], text: &'a str) -> Option<Vec<&'a str>> {
+    let (first, last) = (pieces.first()?, pieces.last()?);
+    if pieces.len() < 2 || text.len() < first.len() + last.len() || !text.starts_with(first.as_str()) || !text.ends_with(last.as_str()) {
+        return None;
+    }
+    let mut rest = &text[first.len()..text.len() - last.len()];
+    let mut out = Vec::new();
+    for piece in &pieces[1..pieces.len() - 1] {
+        let at = if piece.is_empty() { 0 } else { rest.find(piece.as_str())? };
+        out.push(&rest[..at]);
+        rest = &rest[at + piece.len()..];
+    }
+    out.push(rest);
+    Some(out)
+}
+
+fn translate(table: &Table, english: &str, depth: u8) -> Option<String> {
+    if let Some(t) = table.whole.get(english) {
+        return Some(t.clone());
+    }
+    if depth == 0 {
+        return None;
+    }
+    for (pieces, translation) in &table.templates {
+        if let Some(values) = captures(pieces, english) {
+            // The values are translated too ("windowed", a console name) where they have an entry.
+            let mut values = values.into_iter().map(|v| translate(table, v, depth - 1).unwrap_or_else(|| v.to_owned()));
+            let mut out = String::new();
+            let mut rest = translation.as_str();
+            while let Some(at) = rest.find("{}") {
+                out.push_str(&rest[..at]);
+                out.push_str(&values.next().unwrap_or_default());
+                rest = &rest[at + 2..];
+            }
+            out.push_str(rest);
+            return Some(out);
+        }
+    }
+    None
 }
 
 /// The text in the launcher's language; the English text when there is no translation.
 pub fn tr(english: &str) -> Cow<'_, str> {
-    match entries(current()).and_then(|m| m.get(english)) {
-        Some(t) => Cow::Borrowed(t),
+    match table(current()).and_then(|t| translate(t, english, 2)) {
+        Some(t) => Cow::Owned(t),
         None => Cow::Borrowed(english),
     }
 }
@@ -146,18 +215,29 @@ mod tests {
 
     #[test]
     fn every_table_is_whole_and_keeps_its_placeholders() {
-        let english = ALL[0].2.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('\t')).map(|(e, _)| e).collect::<Vec<_>>();
-        for (lang, code, text) in ALL {
-            let rows: Vec<(&str, &str)> = text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('\t')).collect();
+        let rows = |text: &'static str| text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('\t')).collect::<Vec<_>>();
+        let english: Vec<&str> = rows(ALL[0].2).iter().map(|r| r.0).collect();
+        for (_, code, text) in ALL {
+            let rows = rows(text);
             assert_eq!(rows.iter().map(|r| r.0).collect::<Vec<_>>(), english, "{code}: the same texts in the same order");
             let mut seen = std::collections::HashSet::new();
             for (en, t) in &rows {
                 assert!(seen.insert(*en), "{code}: {en} twice");
-                assert!(!t.trim().is_empty() && !t.contains('\t'), "{code}: {en}");
-                assert_eq!(en.matches("{}").count(), t.matches("{}").count(), "{code}: {en}");
-                assert!(entries(lang).unwrap().contains_key(en));
+                assert!(!t.trim().is_empty() && !t.contains('\t'),"{code}: {en}");
+                // A translation may leave a value out (a plural s), never invent one.
+                assert!(t.matches("{}").count() <= en.matches("{}").count(), "{code}: {en}");
+                assert!(en.matches("{}").count() == 0 || t.contains("{}"), "{code}: {en} shows no value");
             }
         }
+    }
+
+    #[test]
+    fn a_text_with_a_name_or_a_number_in_it_is_matched_by_its_pieces() {
+        set(Lang::Fr);
+        assert_eq!(tr("Target: Series S · windowed"), "Cible : Series S · fenêtré");
+        assert_eq!(tr("Renamed to \"X\""), "Renommé en « X »");
+        assert_eq!(tr("Something else {}"), "Something else {}");
+        set(Lang::En);
     }
 
     #[test]

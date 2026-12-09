@@ -6,7 +6,7 @@ fn cell(g: &mut G, x: i32, y: i32, w: i32, h: i32, label: &str, value: &str, sub
     let r = g.r(x, y, w, h);
     let hot = g.hovered(a);
     g.round(r, 10, Some(theme::TITLE_BAND), Some(if hot { theme::ACCENT_FROM } else { theme::BORDER }));
-    g.line(g.r(x + 18, y + 12, w - 36, 20), g.f.small, &label.to_uppercase(), theme::ACCENT_FROM, 0);
+    g.line(g.r(x + 18, y + 12, w - 36, 20), g.f.small, &super::super::i18n::tr(label).to_uppercase(), theme::ACCENT_FROM, 0);
     g.line(g.r(x + 18, y + 38, w - 36, 30), g.f.bold, value, theme::MARK, 0);
     g.line(g.r(x + 18, y + 72, w - 36, 22), g.f.small, sub, theme::DIM, 0);
     g.hit(r, a);

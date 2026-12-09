@@ -138,9 +138,10 @@ The launcher speaks English, French, Spanish, German and Russian. The **Language
 Check for updates) picks one or **Auto**, kept in `profiles/language.txt`. Auto uses the Windows display
 language when it is one of these, else English. `VIGILANTE_LAUNCHER_LANG=fr` (or `en`, `es`, `de`, `ru`,
 `auto`) in the environment of `vigilante.exe` overrides both. Tables: `apps/larp/src/launcher/lang/<code>.tsv`
-(English text, tab, translation; made by `tools/launcher-lang.mjs`). A text with no entry, and every
-text the launcher builds with `format!` (names, counts, paths), shows in English. The MODS tab, the page
-names, the common buttons and the Profiles, Saves and Advanced headings are covered; the rest is not yet.
+(English text, tab, translation; made by `tools/launcher-lang.mjs`). A text with no entry shows in English. Texts with a name or a number in them ("Target: {} · {}") are
+translated by their pieces. Covered: the page names, the PLAY, PROFILES, SETTINGS (labels), MODS, SAVES,
+SETUP pages, the file dialogs and the common messages. Not translated: the long descriptions of the
+ADVANCED page's environment variables, the longest confirmation dialogs and error details.
 
 ### Kerosene mod (MODS tab, off by default)
 

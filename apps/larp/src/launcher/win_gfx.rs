@@ -127,7 +127,7 @@ impl G<'_> {
     pub(super) fn ink(&self, font: HFONT, s: &str) -> (i32, i32) {
         let (whole, pad) = (self.pixels(font, s), self.s(8));
         let (w, h) = (whole + 2 * pad, self.s(60).max(1));
-        let text = wide(s);
+        let text = wide(&crate::launcher::i18n::tr(s));
         // SAFETY: a DC and a bitmap made, used and freed here; the pixels are read while the bitmap lives.
         unsafe {
             let mut info: BITMAPINFO = std::mem::zeroed();

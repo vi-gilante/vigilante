@@ -2,17 +2,18 @@
 // below. Run: node tools/launcher-lang.mjs. A text not listed is shown in English.
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import more from "./launcher-lang-more.mjs";
 import { fileURLToPath } from "node:url";
 
 const T = [
   // [English, French, Spanish, German, Russian]
-  ["PLAY", "JOUER", "JUGAR", "SPIELEN", "ИГРАТЬ"],
+  ["PLAY", "JOUER", "JUGAR", "SPIELEN", "ИГРА"],
   ["SETTINGS", "RÉGLAGES", "AJUSTES", "EINSTELLUNGEN", "НАСТРОЙКИ"],
   ["MODS", "MODS", "MODS", "MODS", "МОДЫ"],
   ["PROFILES", "PROFILS", "PERFILES", "PROFILE", "ПРОФИЛИ"],
   ["SAVES", "SAUVEGARDES", "PARTIDAS", "SPIELSTÄNDE", "СОХРАНЕНИЯ"],
   ["SETUP", "INSTALLATION", "INSTALACIÓN", "EINRICHTUNG", "УСТАНОВКА"],
-  ["ADVANCED", "AVANCÉ", "AVANZADO", "ERWEITERT", "ДОПОЛНИТЕЛЬНО"],
+  ["ADVANCED", "AVANCÉ", "AVANZADO", "ERWEITERT", "ПРОЧЕЕ"],
   ["Language", "Langue", "Idioma", "Sprache", "Язык"],
   ["Auto (Windows)", "Auto (Windows)", "Auto (Windows)", "Auto (Windows)", "Авто (Windows)"],
   ["on", "actif", "activo", "an", "вкл"],
@@ -139,6 +140,15 @@ const T = [
   ["Game running: its log is on the PLAY page", "Jeu en cours : son journal est sur la page JOUER", "Juego en marcha: su registro está en la página JUGAR", "Spiel läuft: sein Protokoll steht auf der Seite SPIELEN", "Игра запущена: её журнал на странице ИГРАТЬ"],
   ["The game is running. Stop it first.", "Le jeu est en cours. Arrêtez-le d'abord.", "El juego está en marcha. Deténlo primero.", "Das Spiel läuft. Beenden Sie es zuerst.", "Игра запущена. Сначала остановите её."],
 ];
+
+// The first listing of a text wins.
+const have = new Set(T.map((r) => r[0]));
+for (const row of more) {
+  if (!have.has(row[0])) {
+    have.add(row[0]);
+    T.push(row);
+  }
+}
 
 const codes = ["fr", "es", "de", "ru"];
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "larp", "src", "launcher", "lang");

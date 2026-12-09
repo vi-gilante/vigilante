@@ -99,3 +99,209 @@ Waiting for output…	Esperando salida…
 Point at an option to read what it does.	Señala una opción para leer qué hace.
 Game running: its log is on the PLAY page	Juego en marcha: su registro está en la página JUGAR
 The game is running. Stop it first.	El juego está en marcha. Deténlo primero.
+No title chosen. Click to browse.	Ningún título elegido. Haz clic para examinar.
+Title: {}	Título: {}
+Choose the title: game_scarlett_master.exe	Elige el título: game_scarlett_master.exe
+Saved profile "{}"	Perfil «{}» guardado
+default fps	fps predeterminados
+{} fps	{} fps
+as last chosen	como se eligió la última vez
+no profile	sin perfil
+Profile  {}	Perfil  {}
+{} custom option{} · click to switch	{} opción(es) personalizada(s) · clic para cambiar
+Upscaler: {}	Escalador: {}
+compiles before launch · click to turn off	compila antes de iniciar · clic para desactivar
+click to compile before launch	clic para compilar antes de iniciar
+Launch	Iniciar
+LAUNCH	INICIAR
+Open NVIDIA's driver page	Abrir la página de controladores de NVIDIA
+Checking…	Comprobando…
+SELECTED	SELECCIONADO
+{} override{}	{} anulación(es)
+Based on: {} · {} overrides	Basado en: {} · {} anulaciones
+Based on {} · {} override{}	Basado en {} · {} anulación(es)
+Base "{}" not found: last values kept	No se encuentra la base «{}»: se mantienen los últimos valores
+Base "{}" not found: its last values are kept	No se encuentra la base «{}»: se mantienen sus últimos valores
+{} picture settings, {} start options, {} controls, {} variables	{} ajustes de imagen, {} opciones de inicio, {} controles, {} variables
+Target: {} · {}	Destino: {} · {}
+windowed	en ventana
+borderless	sin bordes
+fullscreen	pantalla completa
+File: profiles/{}	Archivo: profiles/{}
+Default profile: replaced at every update, cannot be renamed or deleted. Duplicate it to keep changes.	Perfil predeterminado: se reemplaza en cada actualización y no se puede renombrar ni eliminar. Duplícalo para conservar los cambios.
+Overrides ({})	Anulaciones ({})
+All options ({})	Todas las opciones ({})
+{} options	{} opciones
+override ↺	anular ↺
+base: {}	base: {}
+from base	de la base
+Render target	Destino de render
+Game & Cache	Juego y caché
+Advanced Quality	Calidad avanzada
+Display & Output	Pantalla y salida
+Upscaling & Quality	Escalado y calidad
+Engine & Memory	Motor y memoria
+Key bindings	Atajos de teclado
+Console	Consola
+Display mode	Modo de pantalla
+Window style of the title.	Estilo de ventana del título.
+Stretch to window	Ajustar a la ventana
+Stretch the picture over the whole window.	Estira la imagen por toda la ventana.
+Button prompts	Indicaciones de botones
+Which button glyphs the title shows.	Qué símbolos de botones muestra el título.
+DualSense triggers	Gatillos DualSense
+Adaptive trigger effects on a DualSense pad.	Efectos de gatillos adaptativos en un mando DualSense.
+Frame-generation unlocker	Desbloqueo de generación de fotogramas
+Offer frame generation the title would otherwise hide.	Ofrece la generación de fotogramas que el título ocultaría.
+Performance overlay	Superposición de rendimiento
+Frame time and memory overlay.	Superposición de tiempo de fotograma y memoria.
+Pre-warm cache before launch	Precalentar la caché antes de iniciar
+Ray tracing	Trazado de rayos
+Even frame pacing	Ritmo de fotogramas uniforme
+Advisor	Asesor
+Start-up check of the machine with advice.	Comprobación del equipo al iniciar, con consejos.
+Streaming memory budget	Presupuesto de memoria de streaming
+Card memory budget	Presupuesto de memoria de la tarjeta
+Vehicle auto-centre	Autocentrado en vehículo
+Centre the steering when the mouse is idle in a vehicle.	Centra la dirección cuando el ratón está inactivo en un vehículo.
+Invert wheel scroll	Invertir la rueda
+Invert the mouse wheel in menus.	Invierte la rueda del ratón en los menús.
+Invert the vertical mouse look.	Invierte la vista vertical con el ratón.
+Mouse look sensitivity, 0.1 to 10 (1 is the default).	Sensibilidad de la vista con ratón, 0.1 a 10 (1 por defecto).
+No save archives yet	Aún no hay archivos de partidas
+Put save .zip files in the saves-library folder	Pon archivos .zip de partidas en la carpeta saves-library
+of the VIgilante folder, or load a .zip you have.	de la carpeta de VIgilante, o carga un .zip que tengas.
+Load a zip…	Cargar un zip…
+Restore a backup…	Restaurar una copia…
+A backup is made before every load.	Se hace una copia antes de cada carga.
+{} backups kept	{} copias guardadas
+No saves folder yet	Aún no hay carpeta de partidas
+Choose the title on the PLAY page, or start the game once so it makes its saves.	Elige el título en la página JUGAR, o inicia el juego una vez para que cree sus partidas.
+The game is running: stop it before changing its saves.	El juego está en marcha: deténlo antes de cambiar sus partidas.
+The game is running. Stop it first: it would write over the saves.	El juego está en marcha. Deténlo primero: sobrescribiría las partidas.
+The save was not loaded	No se cargó la partida
+Choose a save archive	Elegir un archivo de partidas
+Asking for the list of saves…	Pidiendo la lista de partidas…
+Fetching the saves	Descargando las partidas
+The list was not fetched	No se obtuvo la lista
+The backup was not restored	No se restauró la copia
+Newest ↓	Más reciente ↓
+There was nothing to back up.	No había nada que copiar.
+Check for update	Buscar actualización
+Checking for a new version...	Buscando una versión nueva...
+Starting...	Iniciando...
+Starting…	Iniciando…
+Update	Actualizar
+Update refused	Actualización rechazada
+Updating VIgilante	Actualizando VIgilante
+Downloading {}...	Descargando {}...
+Unpacking…	Descomprimiendo…
+Putting the new version in place…	Instalando la nueva versión…
+Downloading from Microsoft…	Descargando desde Microsoft…
+Checking Microsoft's signature…	Comprobando la firma de Microsoft…
+Installing (Windows asks for administrator rights)…	Instalando (Windows pide permisos de administrador)…
+Waiting for Windows…	Esperando a Windows…
+Visual C++ runtime	Runtime de Visual C++
+Download and install…	Descargar e instalar…
+Upscaler components	Componentes de escalado
+Install component	Instalar componente
+Install missing	Instalar los que faltan
+Install missing components	Instalar componentes que faltan
+Everything for this card is installed.	Todo lo necesario para esta tarjeta está instalado.
+Folders: all there	Carpetas: todas presentes
+Create {} missing	Crear {} que faltan
+Folders saved. They apply the next time the game starts.	Carpetas guardadas. Se aplican la próxima vez que se inicie el juego.
+Nothing to make: every folder and file is there.	Nada que crear: todas las carpetas y archivos están.
+First run	Primer inicio
+Not made	No creado
+VIgilante home	Carpeta de VIgilante
+Logs, options.ini and the game folder note. VIgilante runs from here.	Registros, options.ini y la nota de la carpeta del juego. VIgilante se ejecuta desde aquí.
+Shader cache	Caché de shaders
+Compiled shaders and pipelines. Large; safe to delete, it is rebuilt.	Shaders y pipelines compilados. Grande; se puede borrar, se reconstruye.
+Saves and settings	Partidas y ajustes
+The title's saves, settings.ini and crash logs. Back this one up.	Las partidas del título, settings.ini y registros de fallos. Haz copia de este.
+The unpacked game with game_scarlett_master.exe.	El juego descomprimido con game_scarlett_master.exe.
+not chosen	no elegido
+not made yet	aún no creado
+exists	existe
+FOLDERS	CARPETAS
+COMPONENTS (fetched from the vendors' public repositories and the VIgilante release page, only when you ask)	COMPONENTES (se descargan de los repositorios públicos de los fabricantes y de la página de versiones de VIgilante, solo cuando lo pides)
+Replacement shaders	Shaders de reemplazo
+The ready shader replacements the game needs, the set for your card (built from VIgilante's own sources; from the VIgilante release page).	Los shaders de reemplazo listos que el juego necesita, el conjunto para tu tarjeta (construidos con las fuentes de VIgilante; desde la página de versiones de VIgilante).
+Direct3D 12 Agility runtime	Runtime Direct3D 12 Agility
+Optional · {} MB	Opcional · {} MB
+{} of {} files missing · {} MB	Faltan {} de {} archivos · {} MB
+Cache pre-warmed	Caché precalentada
+Pre-warm off	Precalentamiento desactivado
+Pre-warm on: LAUNCH compiles the cache first	Precalentamiento activado: INICIAR compila primero la caché
+Pre-warming the shader cache	Precalentando la caché de shaders
+Compiling pipelines  {} / {}	Compilando pipelines  {} / {}
+Skip starts the game now; the game's own warm-up does the rest.	Omitir inicia el juego ahora; el calentamiento del propio juego hace el resto.
+Cold cache · shaders compile on first launch	Caché fría · los shaders se compilan en el primer inicio
+Warm · {} files, {} GB	Caliente · {} archivos, {} GB
+Unknown · no cache folder	Desconocido · sin carpeta de caché
+GPU unknown	GPU desconocida
+Name of the new profile (every option at its default):	Nombre del nuevo perfil (todas las opciones por defecto):
+New profile	Nuevo perfil
+New profile from this one	Nuevo perfil a partir de este
+Rename profile	Renombrar perfil
+New name:	Nuevo nombre:
+Save profile	Guardar perfil
+Open profile	Abrir perfil
+Delete profile	Eliminar perfil
+Delete the profile "{}"? Its file is removed.	¿Eliminar el perfil «{}»? Se borra su archivo.
+Deleted "{}"	«{}» eliminado
+Made profile "{}"	Perfil «{}» creado
+Renamed to "{}"	Renombrado a «{}»
+Duplicated as "{}"	Duplicado como «{}»
+Imported	Importado
+Imported as "{}"	Importado como «{}»
+Exported to {}	Exportado a {}
+Not saved: {}	No guardado: {}
+Not made: {}	No creado: {}
+Not changed: {}	No cambiado: {}
+Not renamed: {}	No renombrado: {}
+Not duplicated: {}	No duplicado: {}
+Not exported: {}	No exportado: {}
+Not imported: {}	No importado: {}
+Not deleted: {}	No eliminado: {}
+Choose or make a profile first.	Elige o crea primero un perfil.
+Make or pick a profile first.	Crea o elige primero un perfil.
+Choose the title	Elegir el título
+The game is running already.	El juego ya está en marcha.
+Choose the title first: the game folder's game_scarlett_master.exe.	Elige primero el título: el game_scarlett_master.exe de la carpeta del juego.
+Graphics card: Windows chooses	Tarjeta gráfica: la elige Windows
+Graphics card: {} (used at the next start)	Tarjeta gráfica: {} (se usa en el próximo inicio)
+Automatic (Windows chooses)	Automática (la elige Windows)
+Clear all	Borrar todo
+Put every variable of this profile back to unset?	¿Dejar todas las variables de este perfil sin definir?
+Custom value	Valor personalizado
+Custom value…	Valor personalizado…
+Added by you	Añadidas por ti
+All groups	Todos los grupos
+Group: all ▾	Grupo: todos ▾
+Only set: ON	Solo definidas: SÍ
+Only set: OFF	Solo definidas: NO
+Nothing matches.	Nada coincide.
+Search variables…  (words match name, text or group)	Buscar variables…  (las palabras coinciden con nombre, texto o grupo)
+{} shown of {} · {} set in this profile	{} mostradas de {} · {} definidas en este perfil
+Add variable	Añadir variable
+Add…	Añadir…
+Value (set it to 0 or 1 for a switch):	Valor (0 o 1 para un interruptor):
+Not a variable: write VIGILANTE_NAME or VIGILANTE_NAME=value	No es una variable: escribe VIGILANTE_NOMBRE o VIGILANTE_NOMBRE=valor
+All files	Todos los archivos
+Nothing here to choose.	Nada que elegir aquí.
+Folder	Carpeta
+Name	Nombre
+File	Archivo
+Only matching	Solo coincidentes
+{} is already there. Replace it?	{} ya existe. ¿Reemplazarlo?
+NVIDIA shader heap	Heap de shaders de NVIDIA
+NVIDIA shader heap is at the 512 MiB default	El heap de shaders de NVIDIA está en 512 MiB por defecto
+Compiled pipelines live in a heap of 512 MiB by default; a bigger one avoids Device Lost crashes on NVIDIA cards.	Los pipelines compilados viven por defecto en un heap de 512 MiB; uno mayor evita los fallos Device Lost en tarjetas NVIDIA.
+The game can crash with a lost device (0x887A0005). A driver update puts the heap back to 512 MiB.	El juego puede fallar con un dispositivo perdido (0x887A0005). Una actualización del controlador devuelve el heap a 512 MiB.
+Update the list	Actualizar la lista
+Not running	Detenido
+Default	Predeterminado
+By {} · {} licence	Por {} · licencia {}
+Not started	No iniciado

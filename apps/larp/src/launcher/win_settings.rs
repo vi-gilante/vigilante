@@ -151,7 +151,7 @@ fn summary(g: &mut G, ui: &Ui, cx: i32, cwid: i32) {
     let cache = ui.cache.split(" \u{b7} ").next().unwrap_or("").to_owned();
     for (n, (label, value)) in [("Output", ui.output_summary()), ("Render target", ui.render_summary()), ("Cache", cache)].iter().enumerate() {
         let x = cx + 20 + n as i32 * col;
-        g.line(g.r(x, sy + 10, col - 10, 20), g.f.small, &label.to_uppercase(), theme::ACCENT_FROM, 0);
+        g.line(g.r(x, sy + 10, col - 10, 20), g.f.small, &super::super::i18n::tr(label).to_uppercase(), theme::ACCENT_FROM, 0);
         g.line(g.r(x, sy + 34, col - 10, 28), g.f.bold, value, theme::MARK, 0);
     }
 }

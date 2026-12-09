@@ -99,3 +99,209 @@ Waiting for output…	En attente de sortie…
 Point at an option to read what it does.	Pointez une option pour lire ce qu'elle fait.
 Game running: its log is on the PLAY page	Jeu en cours : son journal est sur la page JOUER
 The game is running. Stop it first.	Le jeu est en cours. Arrêtez-le d'abord.
+No title chosen. Click to browse.	Aucun titre choisi. Cliquez pour parcourir.
+Title: {}	Titre : {}
+Choose the title: game_scarlett_master.exe	Choisissez le titre : game_scarlett_master.exe
+Saved profile "{}"	Profil « {} » enregistré
+default fps	fps par défaut
+{} fps	{} fps
+as last chosen	comme choisi la dernière fois
+no profile	aucun profil
+Profile  {}	Profil  {}
+{} custom option{} · click to switch	{} option(s) personnalisée(s) · cliquer pour changer
+Upscaler: {}	Upscaler : {}
+compiles before launch · click to turn off	compile avant le lancement · cliquer pour désactiver
+click to compile before launch	cliquer pour compiler avant le lancement
+Launch	Lancer
+LAUNCH	LANCER
+Open NVIDIA's driver page	Ouvrir la page des pilotes NVIDIA
+Checking…	Vérification…
+SELECTED	SÉLECTIONNÉ
+{} override{}	{} remplacement(s)
+Based on: {} · {} overrides	Basé sur : {} · {} remplacements
+Based on {} · {} override{}	Basé sur {} · {} remplacement(s)
+Base "{}" not found: last values kept	Base « {} » introuvable : dernières valeurs conservées
+Base "{}" not found: its last values are kept	Base « {} » introuvable : ses dernières valeurs sont conservées
+{} picture settings, {} start options, {} controls, {} variables	{} réglages d'image, {} options de démarrage, {} commandes, {} variables
+Target: {} · {}	Cible : {} · {}
+windowed	fenêtré
+borderless	sans bordure
+fullscreen	plein écran
+File: profiles/{}	Fichier : profiles/{}
+Default profile: replaced at every update, cannot be renamed or deleted. Duplicate it to keep changes.	Profil par défaut : remplacé à chaque mise à jour, ne peut être ni renommé ni supprimé. Dupliquez-le pour conserver vos changements.
+Overrides ({})	Remplacements ({})
+All options ({})	Toutes les options ({})
+{} options	{} options
+override ↺	remplacer ↺
+base: {}	base : {}
+from base	de la base
+Render target	Cible de rendu
+Game & Cache	Jeu et cache
+Advanced Quality	Qualité avancée
+Display & Output	Affichage et sortie
+Upscaling & Quality	Upscaling et qualité
+Engine & Memory	Moteur et mémoire
+Key bindings	Raccourcis clavier
+Console	Console
+Display mode	Mode d'affichage
+Window style of the title.	Style de fenêtre du titre.
+Stretch to window	Étirer à la fenêtre
+Stretch the picture over the whole window.	Étire l'image sur toute la fenêtre.
+Button prompts	Indications de boutons
+Which button glyphs the title shows.	Quels symboles de boutons le titre affiche.
+DualSense triggers	Gâchettes DualSense
+Adaptive trigger effects on a DualSense pad.	Effets de gâchettes adaptatives sur une manette DualSense.
+Frame-generation unlocker	Déblocage de la génération d'images
+Offer frame generation the title would otherwise hide.	Propose la génération d'images que le titre masquerait sinon.
+Performance overlay	Surimpression des performances
+Frame time and memory overlay.	Surimpression du temps d'image et de la mémoire.
+Pre-warm cache before launch	Préchauffer le cache avant le lancement
+Ray tracing	Lancer de rayons
+Even frame pacing	Cadence d'images régulière
+Advisor	Conseiller
+Start-up check of the machine with advice.	Vérification de la machine au démarrage, avec conseils.
+Streaming memory budget	Budget mémoire de streaming
+Card memory budget	Budget mémoire de la carte
+Vehicle auto-centre	Recentrage auto en véhicule
+Centre the steering when the mouse is idle in a vehicle.	Recentre la direction quand la souris est inactive dans un véhicule.
+Invert wheel scroll	Inverser la molette
+Invert the mouse wheel in menus.	Inverse la molette de la souris dans les menus.
+Invert the vertical mouse look.	Inverse la vue verticale à la souris.
+Mouse look sensitivity, 0.1 to 10 (1 is the default).	Sensibilité de la vue souris, 0.1 à 10 (1 par défaut).
+No save archives yet	Aucune archive de sauvegarde pour l'instant
+Put save .zip files in the saves-library folder	Placez des fichiers .zip de sauvegarde dans le dossier saves-library
+of the VIgilante folder, or load a .zip you have.	du dossier VIgilante, ou chargez un .zip que vous avez.
+Load a zip…	Charger un zip…
+Restore a backup…	Restaurer une copie…
+A backup is made before every load.	Une copie est faite avant chaque chargement.
+{} backups kept	{} copies conservées
+No saves folder yet	Pas encore de dossier de sauvegardes
+Choose the title on the PLAY page, or start the game once so it makes its saves.	Choisissez le titre sur la page JOUER, ou lancez le jeu une fois pour qu'il crée ses sauvegardes.
+The game is running: stop it before changing its saves.	Le jeu est en cours : arrêtez-le avant de modifier ses sauvegardes.
+The game is running. Stop it first: it would write over the saves.	Le jeu est en cours. Arrêtez-le d'abord : il écraserait les sauvegardes.
+The save was not loaded	La sauvegarde n'a pas été chargée
+Choose a save archive	Choisir une archive de sauvegarde
+Asking for the list of saves…	Demande de la liste des sauvegardes…
+Fetching the saves	Téléchargement des sauvegardes
+The list was not fetched	La liste n'a pas été récupérée
+The backup was not restored	La copie n'a pas été restaurée
+Newest ↓	Plus récent ↓
+There was nothing to back up.	Il n'y avait rien à sauvegarder.
+Check for update	Rechercher une mise à jour
+Checking for a new version...	Recherche d'une nouvelle version...
+Starting...	Démarrage...
+Starting…	Démarrage…
+Update	Mettre à jour
+Update refused	Mise à jour refusée
+Updating VIgilante	Mise à jour de VIgilante
+Downloading {}...	Téléchargement de {}...
+Unpacking…	Décompression…
+Putting the new version in place…	Mise en place de la nouvelle version…
+Downloading from Microsoft…	Téléchargement depuis Microsoft…
+Checking Microsoft's signature…	Vérification de la signature de Microsoft…
+Installing (Windows asks for administrator rights)…	Installation (Windows demande les droits d'administrateur)…
+Waiting for Windows…	En attente de Windows…
+Visual C++ runtime	Runtime Visual C++
+Download and install…	Télécharger et installer…
+Upscaler components	Composants d'upscaling
+Install component	Installer le composant
+Install missing	Installer les manquants
+Install missing components	Installer les composants manquants
+Everything for this card is installed.	Tout ce qu'il faut pour cette carte est installé.
+Folders: all there	Dossiers : tous présents
+Create {} missing	Créer {} manquant(s)
+Folders saved. They apply the next time the game starts.	Dossiers enregistrés. Ils s'appliquent au prochain démarrage du jeu.
+Nothing to make: every folder and file is there.	Rien à créer : tous les dossiers et fichiers sont là.
+First run	Premier lancement
+Not made	Non créé
+VIgilante home	Dossier VIgilante
+Logs, options.ini and the game folder note. VIgilante runs from here.	Journaux, options.ini et la note du dossier du jeu. VIgilante s'exécute d'ici.
+Shader cache	Cache des shaders
+Compiled shaders and pipelines. Large; safe to delete, it is rebuilt.	Shaders et pipelines compilés. Volumineux ; peut être supprimé, il est reconstruit.
+Saves and settings	Sauvegardes et réglages
+The title's saves, settings.ini and crash logs. Back this one up.	Les sauvegardes du titre, settings.ini et les journaux de plantage. À sauvegarder.
+The unpacked game with game_scarlett_master.exe.	Le jeu décompressé avec game_scarlett_master.exe.
+not chosen	non choisi
+not made yet	pas encore créé
+exists	existe
+FOLDERS	DOSSIERS
+COMPONENTS (fetched from the vendors' public repositories and the VIgilante release page, only when you ask)	COMPOSANTS (récupérés depuis les dépôts publics des éditeurs et la page de versions de VIgilante, seulement sur demande)
+Replacement shaders	Shaders de remplacement
+The ready shader replacements the game needs, the set for your card (built from VIgilante's own sources; from the VIgilante release page).	Les shaders de remplacement prêts dont le jeu a besoin, l'ensemble pour votre carte (construits depuis les sources de VIgilante ; depuis la page de versions de VIgilante).
+Direct3D 12 Agility runtime	Runtime Direct3D 12 Agility
+Optional · {} MB	Facultatif · {} Mo
+{} of {} files missing · {} MB	{} fichiers manquants sur {} · {} Mo
+Cache pre-warmed	Cache préchauffé
+Pre-warm off	Préchauffage désactivé
+Pre-warm on: LAUNCH compiles the cache first	Préchauffage activé : LANCER compile d'abord le cache
+Pre-warming the shader cache	Préchauffage du cache des shaders
+Compiling pipelines  {} / {}	Compilation des pipelines  {} / {}
+Skip starts the game now; the game's own warm-up does the rest.	Passer lance le jeu maintenant ; le préchauffage du jeu fait le reste.
+Cold cache · shaders compile on first launch	Cache froid · les shaders se compilent au premier lancement
+Warm · {} files, {} GB	Chaud · {} fichiers, {} Go
+Unknown · no cache folder	Inconnu · pas de dossier de cache
+GPU unknown	GPU inconnu
+Name of the new profile (every option at its default):	Nom du nouveau profil (toutes les options par défaut) :
+New profile	Nouveau profil
+New profile from this one	Nouveau profil d'après celui-ci
+Rename profile	Renommer le profil
+New name:	Nouveau nom :
+Save profile	Enregistrer le profil
+Open profile	Ouvrir un profil
+Delete profile	Supprimer le profil
+Delete the profile "{}"? Its file is removed.	Supprimer le profil « {} » ? Son fichier est effacé.
+Deleted "{}"	« {} » supprimé
+Made profile "{}"	Profil « {} » créé
+Renamed to "{}"	Renommé en « {} »
+Duplicated as "{}"	Dupliqué en « {} »
+Imported	Importé
+Imported as "{}"	Importé sous « {} »
+Exported to {}	Exporté vers {}
+Not saved: {}	Non enregistré : {}
+Not made: {}	Non créé : {}
+Not changed: {}	Non modifié : {}
+Not renamed: {}	Non renommé : {}
+Not duplicated: {}	Non dupliqué : {}
+Not exported: {}	Non exporté : {}
+Not imported: {}	Non importé : {}
+Not deleted: {}	Non supprimé : {}
+Choose or make a profile first.	Choisissez ou créez d'abord un profil.
+Make or pick a profile first.	Créez ou choisissez d'abord un profil.
+Choose the title	Choisir le titre
+The game is running already.	Le jeu est déjà en cours.
+Choose the title first: the game folder's game_scarlett_master.exe.	Choisissez d'abord le titre : le game_scarlett_master.exe du dossier du jeu.
+Graphics card: Windows chooses	Carte graphique : Windows choisit
+Graphics card: {} (used at the next start)	Carte graphique : {} (utilisée au prochain démarrage)
+Automatic (Windows chooses)	Automatique (Windows choisit)
+Clear all	Tout effacer
+Put every variable of this profile back to unset?	Remettre toutes les variables de ce profil à « non défini » ?
+Custom value	Valeur personnalisée
+Custom value…	Valeur personnalisée…
+Added by you	Ajoutées par vous
+All groups	Tous les groupes
+Group: all ▾	Groupe : tous ▾
+Only set: ON	Seulement définies : OUI
+Only set: OFF	Seulement définies : NON
+Nothing matches.	Aucun résultat.
+Search variables…  (words match name, text or group)	Rechercher des variables…  (les mots correspondent au nom, au texte ou au groupe)
+{} shown of {} · {} set in this profile	{} affichées sur {} · {} définies dans ce profil
+Add variable	Ajouter une variable
+Add…	Ajouter…
+Value (set it to 0 or 1 for a switch):	Valeur (0 ou 1 pour un interrupteur) :
+Not a variable: write VIGILANTE_NAME or VIGILANTE_NAME=value	Pas une variable : écrivez VIGILANTE_NOM ou VIGILANTE_NOM=valeur
+All files	Tous les fichiers
+Nothing here to choose.	Rien à choisir ici.
+Folder	Dossier
+Name	Nom
+File	Fichier
+Only matching	Seulement correspondants
+{} is already there. Replace it?	{} existe déjà. Le remplacer ?
+NVIDIA shader heap	Tas de shaders NVIDIA
+NVIDIA shader heap is at the 512 MiB default	Le tas de shaders NVIDIA est à 512 Mio par défaut
+Compiled pipelines live in a heap of 512 MiB by default; a bigger one avoids Device Lost crashes on NVIDIA cards.	Les pipelines compilés résident par défaut dans un tas de 512 Mio ; un plus grand évite les plantages « Device Lost » sur les cartes NVIDIA.
+The game can crash with a lost device (0x887A0005). A driver update puts the heap back to 512 MiB.	Le jeu peut planter avec un périphérique perdu (0x887A0005). Une mise à jour du pilote remet le tas à 512 Mio.
+Update the list	Mettre à jour la liste
+Not running	Arrêté
+Default	Défaut
+By {} · {} licence	Par {} · licence {}
+Not started	Non démarré

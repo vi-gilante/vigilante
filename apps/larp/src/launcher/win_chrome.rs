@@ -55,7 +55,17 @@ fn top_bar(g: &mut G, ui: &Ui) {
     g.line(g.r(26 + name_w + 10, 14, 150, TOP - 14), g.f.small, &format!("v{}", env!("CARGO_PKG_VERSION")), theme::DIM, 0);
     // The tabs follow each other by their ink, so the space between two words is the same
     // for every pair, and the line under the open one is as wide as its word.
-    let gap = g.s(TAB_GAP);
+    // A language with longer words closes the gaps up (down to 12) so the tabs stay left of the GPU chip.
+    let chip_w = {
+        let shown = match ui.card().and_then(|c| ui.adapters.iter().position(|a| std::ptr::eq(a, c))) {
+            Some(i) => ui.label(i),
+            None => ui.gpu.clone(),
+        };
+        (g.width(g.f.small, &shown) + 60).min(340)
+    };
+    let room = g.s(W - 100 - chip_w - 12 - 20 - TAB_FIRST);
+    let inks: i32 = PAGES.iter().map(|(_, n)| g.ink(g.f.tab, n).1).sum();
+    let gap = g.s(TAB_GAP).min(((room - inks) / (PAGES.len() as i32 - 1)).max(g.s(12)));
     let mut x = g.s(TAB_FIRST);
     for (page, name) in PAGES.iter() {
         let (lead, width) = g.ink(g.f.tab, name);
