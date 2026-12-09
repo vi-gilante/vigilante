@@ -248,7 +248,7 @@ checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 
 [[package]]
 name = "larp"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "anyhow",
  "blake3",
@@ -273,7 +273,7 @@ dependencies = [
 
 [[package]]
 name = "larp-core"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "anyhow",
  "thiserror",
@@ -283,11 +283,11 @@ dependencies = [
 
 [[package]]
 name = "larp-formats"
-version = "2.2.3"
+version = "2.2.4"
 
 [[package]]
 name = "larp-game"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "larp-core",
  "larp-formats",
@@ -319,7 +319,7 @@ dependencies = [
 
 [[package]]
 name = "larp-hle"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "blake3",
  "larp-core",
@@ -338,7 +338,7 @@ dependencies = [
 
 [[package]]
 name = "larp-kerosene"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "cc",
  "larp-gpu",
@@ -349,7 +349,7 @@ dependencies = [
 
 [[package]]
 name = "larp-loader"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "anyhow",
  "blake3",
@@ -364,7 +364,7 @@ dependencies = [
 
 [[package]]
 name = "larp-pe"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "object",
  "thiserror",
@@ -372,7 +372,7 @@ dependencies = [
 
 [[package]]
 name = "larp-pipeline"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "anyhow",
  "blake3",
@@ -384,7 +384,7 @@ dependencies = [
 
 [[package]]
 name = "larp-shader"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "blake3",
  "larp-tracy",
@@ -396,7 +396,7 @@ dependencies = [
 
 [[package]]
 name = "larp-tracy"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "tracy-client",
  "tracy-client-sys",
@@ -748,7 +748,7 @@ dependencies = [
 
 [[package]]
 name = "truekeys"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "miniz_oxide 0.8.9",
  "png",
@@ -758,14 +758,14 @@ dependencies = [
 
 [[package]]
 name = "truekeys-controls"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "truekeys-host",
 ]
 
 [[package]]
 name = "truekeys-host"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "tracing",
  "windows-sys",
