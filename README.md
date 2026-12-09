@@ -4,7 +4,7 @@ A fork of larp that also takes in anything found in other forks and upstreams th
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from). The upstreams it follows are listed at the end.
 
-> **Tested status:** VIgilante 2.2.1 is **tested on NVIDIA** (Windows, DX12 GPU with DLSS); **2.2.7 has not
+> **Tested status:** VIgilante 2.2.1 is **tested on NVIDIA** (Windows, DX12 GPU with DLSS); **2.2.8 has not
 > been played yet**. **AMD is
 > experimental**: one RX 6750 XT test ran for about 5 minutes without a crash, at about 18 fps with freezes,
 > and the picture has not been confirmed. Intel is untested. Send logs (see below).
@@ -136,11 +136,11 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (2.2.7)
+## Install (2.2.8)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `vigilante.exe`.
-2. Download `VIgilante-2.2.7.zip` from the
-   [2.2.7 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.2.7) and replace
+2. Download `VIgilante-2.2.8.zip` from the
+   [2.2.8 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.2.8) and replace
    `VIgilante\bin\vigilante.exe` with the one inside. Keep it in `bin` beside the shader folder.
 3. NVIDIA only: run `vigilante.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
@@ -255,6 +255,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v2.2.8** — two optional third-party additions, both off by default and never played: a SETUP-page download of MFG Unlocker v1.7.3 (size and SHA-256 pinned) and VISE v0.3.2 as an entry on the MODS tab (pinned download, loaded by the layer; one of VISE or Kerosene at a time). No Default profile value changed. Notes: `docs/release-notes/2.2.8.md`.
 - **v2.2.7** — TrueKeys (MODS tab, off by default) brought up to upstream 0.1.9: the world map answers W A S D again where two Windows clocks drift, a trigger pressure meter (tap Alt, mouse up / down), Settings with the mouse, scope zoom on the wheel, the vehicle camera stays where you look, Rest on Backspace, horn on G, H for the wardrobe. An unchanged `truekeys.ini` is updated, an edited one is left alone. Includes everything of 2.2.6. No Default profile value changed.
 - **v2.2.6** — Opt-in Scoped copy barrier (SETTINGS > Engine & Memory, off by default; measured as no significant gain on an RTX 4070). Launcher: a SESSIONS tab (track record of every play session: fps over time, percentiles, the profile used), the PLAY Profile card shows the profile again, the graphics card pill sits on the banner above the profile pill, the update button and language box fit their words. No Default profile value changed.
 - **v2.2.5** — TrueKeys keyboard layouts (AZERTY, QWERTZ, Spanish, Italian, Portuguese, UK, Nordic, US International, detect from Windows; English unchanged, never played). The launcher in French, Spanish, German and Russian, chosen from the language of Windows or a dropdown on the PLAY page. No Default profile value changed. Not played yet.
@@ -326,6 +327,7 @@ cargo build --release -p larp
 - **GIMZZY larp 2.0.0** (`GPL-3.0-or-later`): the `bindings.ini` mouse and keyboard pad, the native 1:1 mouse look and the menu and map pointer behind `LARP_KBM_EXPERIMENTAL=1` (`mnk.rs`, `menumouse.rs`, `mouselook.rs`) are taken from it; they are Darner's code (v2026.12.04.01) carried further, see their headers.
 - **[AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher)** by isaac-btw and contributors (`GPL-2.0-only`): the save archives in [`saves-library/`](saves-library/README.md) are copied from its `saves` folder, and the SAVES page follows its Auto Save idea. Thank you.
 - **[Kerosene](https://github.com/ACDevkit/Kerosene)** by ACDevkit and contributors (MIT) and **[ViceHook](https://github.com/0x000NULL/vicehook)** by Ethan Aldrich (MIT): the Kerosene mod on the MODS tab, notices in [`crates/larp-kerosene/vendor/`](crates/larp-kerosene/vendor/). Body Shape: Modmee, after the research of KLVS and Z-ROX.
+- **[VISE](https://github.com/letilav0/vise)** by letilav0 (MIT): the VISE mod on the MODS tab (downloaded on request, never bundled); see [docs/third-party-vise.md](docs/third-party-vise.md).
 - **[TrueKeys](https://github.com/FiveNine/truekeys)** by FiveNine and contributors (MIT): the TrueKeys mod on the MODS tab.
 - **[MFG Unlocker](https://github.com/dashdogy/MFG-Unlocker)** by dashdogy (Michael Robles) (MIT; its DLL also embeds XeSS frame generation data derived from Intel's XeSS SDK, which is Intel's work under Intel's licence terms, not MIT): not shipped with VIgilante. The launcher's SETUP page downloads release v1.7.3 from its release page on your click, after checking its SHA-256, for the option `VIGILANTE_MFG_UNLOCKER`.
 - **[XCL](https://github.com/ivall/xcl)** by ivall and contributors (`GPL-2.0-only`) as behavioral reference.
