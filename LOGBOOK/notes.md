@@ -22,3 +22,16 @@ Read in the log:
    narrow would show as stale buffer data). Any of it: switch off, report where.
 
 If the removed waits per frame are few (the count is the fast answer), stop there: nothing to gain.
+
+## 2026-12-09 MFG Unlocker download (branch feat/mfg-unlocker-download)
+
+- SETUP page last row downloads MFG Unlocker v1.7.3 (dashdogy, MIT; the DLL embeds Intel XeSS data under Intel's own
+  terms) into `%LOCALAPPDATA%\VIgilante\mfg\winmm.dll`. Pin in `launcher/mfg.rs`: zip 5,365,303 bytes
+  `004a2274...1222`, DLL 15,880,704 bytes `ae31d1d4...db7c` (same as VODKA's pins; fetched once into a scratch folder,
+  hashed, never run). The release asset is `MFGUnlocker.dll`; we install it as `winmm.dll` because that is the name
+  the loader (`mods.rs`) searches. Unproven that v1.7.3 loads as `winmm.dll` through our loader (VODKA loads it by path
+  as `MFGUnlocker.dll`): if it fails, accept `MFGUnlocker.dll` in `mfg_candidates` too.
+- The launcher's language tables are `lang/*.tsv`; `tools/launcher-lang.mjs` no longer regenerates them faithfully (it
+  drops about 25 later rows), so rows were added to the tsv by hand and to `launcher-lang-more.mjs` for the record.
+  The launcher has no pt-BR table and no `.po` catalogue (`p__` is game-side).
+- Not played, not run in the game. Test exe: `D:\VIgilante-release\test-mfg-unlocker\`.

@@ -26,7 +26,7 @@ Larp\
 ├── controls.ini          (optional — see docs/controls.example.ini)
 ├── game-dir.txt          (created by configure.cmd)
 ├── mods\                 (optional — drop .dll / .asi trainers here)
-├── mfg\                  (optional — drop MFGUnlocker winmm.dll here)
+├── mfg\                  (optional — MFG Unlocker's DLL as winmm.dll: the SETUP page downloads it, or drop it here by hand)
 └── bin\
     ├── larp.exe          <-- replace this with the Enhanced release binary
     ├── launch.ps1
@@ -35,6 +35,35 @@ Larp\
     ├── fsr\
     └── shader-replace\
 ```
+
+### Optional: MFG Unlocker (frame-generation unlocker)
+
+**Most people do not need this.** MFG Unlocker is a third-party DLL (by dashdogy, MIT licence) that shows DLSS frame
+generation on cards where it is otherwise hidden: RTX 20 and 30 series and some 40-series setups. Where the game
+already lists DLSS frame generation (an RTX 4070 does, for one), it changes nothing you need. VIgilante has **not tested it
+in the game yet**; it is off by default and nothing is downloaded until you press the button.
+
+Get it, either way:
+
+1. **From the launcher (recommended).** SETUP page, last row, **MFG Unlocker (third-party)**, **Download**. The launcher
+   asks first (what it is, the address, the size, the licence), downloads release **v1.7.3** from
+   `https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip`, checks the SHA-256
+   of the zip (`004a22747fd00aa0ea906b5d9a6f2f7ef35578631b7f3849da73cba811cd1222`) and of the DLL in it
+   (`ae31d1d40ad47c017e7a61c94b40ee828475ebc544bf4a84711c70b7fa46db7c`), and only then puts it in
+   `%LOCALAPPDATA%\VIgilante\mfg\winmm.dll` (no administrator rights). A file that does not match is refused and
+   nothing is installed. The row says *Not installed*, *Installed v1.7.3* or *Another file in use*.
+   Turning the option **Frame-generation unlocker** on without the file shows the same offer and a line in the row.
+2. **By hand.** Download the zip from the release page yourself, rename `MFGUnlocker.dll` to `winmm.dll` and put it
+   in one of the places the game looks, in this order (the first file found is the one loaded):
+   `bin\mfg\` (beside `vigilante.exe`; in the package layout above that is `Larp\bin\mfg`),
+   `Larp\mfg\` (one folder up), `%LOCALAPPDATA%\VIgilante\mfg\`, then the older `larp\mfg` and `darner\mfg`
+   there. Or name the file in the profile with `VIGILANTE_MFG_UNLOCKER_DLL=<path>`.
+
+The launcher never overwrites a different `winmm.dll` without asking: if one is in
+`%LOCALAPPDATA%\VIgilante\mfg`, it asks, and keeps yours beside the new one as `winmm.dll.old-<number>`; if one
+is in a place the game looks at first (beside the program, one folder up), it says so and changes nothing.
+Then turn on **Frame-generation unlocker** in the profile (SETTINGS, Upscaling & Quality). Its menu opens with
+**Backspace** in the game.
 
 ---
 

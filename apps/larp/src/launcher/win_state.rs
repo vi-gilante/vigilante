@@ -57,6 +57,8 @@ pub(super) struct Ui {
     /// The Visual C++ runtime files the game would load, and why an install did not work.
     pub(super) runtime: Vec<super::super::vcredist::Found>,
     pub(super) runtime_note: Option<String>,
+    /// MFG Unlocker's `winmm.dll` as the game's loader would find it (read at start and after an install).
+    pub(super) mfg: super::super::mfg::Status,
     /// The graphics adapters as the run lists them; `gpus` holds their saved names.
     pub(super) adapters: Vec<larp_gpu::adapters::Adapter>,
     /// The run command's arguments when the launcher opened in its place.
@@ -108,6 +110,12 @@ pub(super) fn with_ui<R>(f: impl FnOnce(&mut Ui) -> R) -> Option<R> {
 }
 
 impl Ui {
+    /// The profile has the unlocker on, no DLL of its own named, and the game's loader would find none:
+    /// the option would only log a warning, so the person is told how to get the file.
+    pub(super) fn mfg_hint(&self, item: Item, p: &Profile) -> bool {
+        item.is_mfg() && item.switch().is_some_and(|(_, on)| item.current(p) == on) && self.mfg == super::super::mfg::Status::NotInstalled && p.env.get("VIGILANTE_MFG_UNLOCKER_DLL").is_none_or(|v| v.trim().is_empty())
+    }
+
     pub(super) fn current(&self) -> Option<&Stored> {
         self.sel.and_then(|i| self.profiles.get(i))
     }

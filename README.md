@@ -298,7 +298,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **PlayStation & PC Keyboard Button Prompts** (`LARP_PROMPTS=auto|playstation|keys|xbox`).
 - **Auto NVIDIA Shader Heap Fix (`larp nv-profile`)** — sets `0x001ABC0F` (`1024` or `2048` MiB) via NVAPI without NVIDIA Profile Inspector.
 - **AMD `amdxc64` Crash Fixes** — includes both the DXIL `size_view_handle` non-uniform buffer query fix and automatic skip of `cad3ecfdcdcf2a7d` on AMD GPUs (`LARP_LEAVE_OUT` also supported).
-- **MFGUnlocker Support (`LARP_MFG_UNLOCKER=1`)** — unlocks DLSS Frame Gen / Multi-Frame Gen on RTX 30-series GPUs.
+- **MFG Unlocker support (`VIGILANTE_MFG_UNLOCKER=1`, off by default)** — loads the third-party MFG Unlocker DLL, which shows DLSS frame generation on cards where it is otherwise hidden (RTX 20/30 series, some 40-series setups; not needed where the game already lists it). The launcher's SETUP page can download it (v1.7.3, SHA-256 checked); not tested in the game yet.
 - **Built-in `mods\` DLL/ASI Loader + Z-ROX Controller Hold (`LARP_TRAINER=1`)**.
 - **Display Mode, Refresh Rate & Dark Title Bar** (`LARP_DISPLAY_MODE=borderless|fullscreen|windowed`, `LARP_DISPLAY_REFRESH=<Hz>`, `LARP_DARK_TITLE=auto|1|0`).
 - **Live Exposure / Brightness Slider (`LARP_EXPOSURE` + `F1` Menu)** (`-2.0` to `+2.0` EV live).
@@ -327,6 +327,7 @@ cargo build --release -p larp
 - **[AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher)** by isaac-btw and contributors (`GPL-2.0-only`): the save archives in [`saves-library/`](saves-library/README.md) are copied from its `saves` folder, and the SAVES page follows its Auto Save idea. Thank you.
 - **[Kerosene](https://github.com/ACDevkit/Kerosene)** by ACDevkit and contributors (MIT) and **[ViceHook](https://github.com/0x000NULL/vicehook)** by Ethan Aldrich (MIT): the Kerosene mod on the MODS tab, notices in [`crates/larp-kerosene/vendor/`](crates/larp-kerosene/vendor/). Body Shape: Modmee, after the research of KLVS and Z-ROX.
 - **[TrueKeys](https://github.com/FiveNine/truekeys)** by FiveNine and contributors (MIT): the TrueKeys mod on the MODS tab.
+- **[MFG Unlocker](https://github.com/dashdogy/MFG-Unlocker)** by dashdogy (Michael Robles) (MIT; its DLL also embeds XeSS frame generation data derived from Intel's XeSS SDK, which is Intel's work under Intel's licence terms, not MIT): not shipped with VIgilante. The launcher's SETUP page downloads release v1.7.3 from its release page on your click, after checking its SHA-256, for the option `VIGILANTE_MFG_UNLOCKER`.
 - **[XCL](https://github.com/ivall/xcl)** by ivall and contributors (`GPL-2.0-only`) as behavioral reference.
 
 Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE).

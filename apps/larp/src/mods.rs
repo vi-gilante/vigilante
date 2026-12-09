@@ -42,6 +42,31 @@ fn load_library(_path: &Path) -> Result<(), u32> {
     Err(0)
 }
 
+/// Where the loader looks for the unlocker's `winmm.dll`, in this order: `mfg\` beside `vigilante.exe`
+/// (in the package layout that is `bin\mfg`), `mfg\` one folder up (the package root, beside `bin\`),
+/// then `%LOCALAPPDATA%\VIgilante\mfg` (needs no admin rights; where the launcher's download goes), and
+/// the older `larp\mfg` and `darner\mfg`. The first one that is a file is the one loaded.
+pub fn mfg_candidates(exe_dir: Option<&Path>, local: Option<&Path>) -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(bin_dir) = exe_dir {
+        candidates.push(bin_dir.join("mfg").join("winmm.dll"));
+        if let Some(root) = bin_dir.parent() {
+            candidates.push(root.join("mfg").join("winmm.dll"));
+        }
+    }
+    if let Some(local) = local {
+        candidates.push(local.join("VIgilante").join("mfg").join("winmm.dll"));
+        candidates.push(local.join("larp").join("mfg").join("winmm.dll"));
+        candidates.push(local.join("darner").join("mfg").join("winmm.dll"));
+    }
+    candidates
+}
+
+/// The first of [`mfg_candidates`] that is a file: the one this process would load.
+pub fn mfg_found_in(exe_dir: Option<&Path>, local: Option<&Path>) -> Option<PathBuf> {
+    mfg_candidates(exe_dir, local).into_iter().find(|p| p.is_file())
+}
+
 fn find_mfg_dll() -> Option<PathBuf> {
     if let Some(explicit) = std::env::var_os("LARP_MFG_UNLOCKER_DLL")
         .filter(|v| !v.is_empty())
@@ -53,21 +78,9 @@ fn find_mfg_dll() -> Option<PathBuf> {
     if !enabled {
         return None;
     }
-    let mut candidates = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(bin_dir) = exe.parent() {
-            candidates.push(bin_dir.join("mfg").join("winmm.dll"));
-            if let Some(root) = bin_dir.parent() {
-                candidates.push(root.join("mfg").join("winmm.dll"));
-            }
-        }
-    }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
-        candidates.push(local.join("VIgilante").join("mfg").join("winmm.dll"));
-        candidates.push(local.join("larp").join("mfg").join("winmm.dll"));
-        candidates.push(local.join("darner").join("mfg").join("winmm.dll"));
-    }
-    candidates.into_iter().find(|p| p.is_file())
+    let exe = std::env::current_exe().ok();
+    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    mfg_found_in(exe.as_deref().and_then(Path::parent), local.as_deref())
 }
 
 /// Loads MFG Unlocker before D3D12 / Streamline initialization when requested.
@@ -75,7 +88,7 @@ pub fn load_mfg() {
     let Some(dll) = find_mfg_dll() else {
         if std::env::var("LARP_MFG_UNLOCKER").is_ok_and(|v| v.trim() == "1") {
             tracing::warn!(
-                "LARP_MFG_UNLOCKER=1 set, but winmm.dll was not found in mfg\\, %LOCALAPPDATA%\\larp\\mfg\\, or %LOCALAPPDATA%\\darner\\mfg\\"
+                "VIGILANTE_MFG_UNLOCKER=1 set, but winmm.dll was not found in mfg\\ (beside vigilante.exe or one folder up) or %LOCALAPPDATA%\\VIgilante\\mfg\\; the launcher's SETUP page can download it"
             );
         }
         return;

@@ -152,7 +152,7 @@ Which button glyphs the title shows.	Какие значки кнопок пок
 DualSense triggers	Курки DualSense
 Adaptive trigger effects on a DualSense pad.	Эффекты адаптивных курков на геймпаде DualSense.
 Frame-generation unlocker	Разблокировка генерации кадров
-Offer frame generation the title would otherwise hide.	Предлагает генерацию кадров, которую игра иначе скрыла бы.
+Loads MFG Unlocker, a third-party DLL (MIT licence, by dashdogy), so DLSS frame generation is offered on cards where it is otherwise hidden (RTX 20 and 30 series, some 40-series setups). Not needed where the game already lists DLSS frame generation. Download it on the SETUP page (nothing is downloaded unless you press Download). Not tested with VIgilante yet. Same as VIGILANTE_MFG_UNLOCKER=1.	Загружает MFG Unlocker, стороннюю DLL (лицензия MIT, автор dashdogy), чтобы генерация кадров DLSS предлагалась на картах, где она иначе скрыта (серии RTX 20 и 30, некоторые конфигурации 40-й серии). Не нужен там, где игра уже показывает генерацию кадров DLSS. Скачайте его на странице УСТАНОВКА (без нажатия «Скачать» ничего не загружается). С VIgilante ещё не проверялось. То же, что VIGILANTE_MFG_UNLOCKER=1.
 Performance overlay	Оверлей производительности
 Frame time and memory overlay.	Оверлей времени кадра и памяти.
 Pre-warm cache before launch	Прогреть кэш перед запуском
@@ -344,3 +344,17 @@ Build {}	Сборка {}
 Streaming {}	Streaming: {}
 Card {}	Карта: {}
 {} custom option{}	Настроек профиля: {}
+Download MFG Unlocker v1.7.3 (about 6 MB)?\n\nA third-party DLL by dashdogy (github.com/dashdogy/MFG-Unlocker), MIT licence; it also holds Intel XeSS frame generation data under Intel's own licence terms. It is only needed where DLSS frame generation is otherwise hidden (RTX 20/30 cards, some 40-series setups).\n\nFrom https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nIts SHA-256 is checked against the pinned value first; if it does not match, nothing is installed. It goes to %LOCALAPPDATA%\VIgilante\mfg\winmm.dll (no administrator rights) and is loaded only when the option Frame-generation unlocker is on.	Скачать MFG Unlocker v1.7.3 (около 6 МБ)?\n\nСторонняя DLL от dashdogy (github.com/dashdogy/MFG-Unlocker), лицензия MIT; в ней также есть данные генерации кадров Intel XeSS на собственных условиях лицензии Intel. Она нужна только там, где генерация кадров DLSS иначе скрыта (карты RTX 20/30, некоторые конфигурации 40-й серии).\n\nИз https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nСначала её SHA-256 сверяется с закреплённым значением; если не совпадает, ничего не устанавливается. Она попадает в %LOCALAPPDATA%\VIgilante\mfg\winmm.dll (права администратора не нужны) и загружается, только когда включён параметр «Разблокировка генерации кадров».
+A different winmm.dll is already in %LOCALAPPDATA%\VIgilante\mfg.\n\nReplace it with MFG Unlocker v1.7.3? Your file is not deleted: it is kept beside the new one as winmm.dll.old-<number>.	В %LOCALAPPDATA%\VIgilante\mfg уже лежит другой winmm.dll.\n\nЗаменить его на MFG Unlocker v1.7.3? Ваш файл не удаляется: он сохранится рядом с новым как winmm.dll.old-<номер>.
+A different winmm.dll is already in {}.\n\nThe game loads that one first, so a downloaded copy would not be used. Nothing was changed. Move or rename that file, then press Download again.	В {} уже лежит другой winmm.dll.\n\nИгра загружает именно его, поэтому скачанная копия не использовалась бы. Ничего не изменено. Переместите или переименуйте этот файл и снова нажмите «Скачать».
+MFG Unlocker v1.7.3 is already in place in {}.	MFG Unlocker v1.7.3 уже на месте: {}.
+MFG Unlocker is not installed, so this option has nothing to load yet.\n\nDownload MFG Unlocker v1.7.3 now (about 6 MB, from github.com/dashdogy/MFG-Unlocker, SHA-256 checked)? You can also do it later on the SETUP page.	MFG Unlocker не установлен, поэтому этому параметру пока нечего загружать.\n\nСкачать MFG Unlocker v1.7.3 сейчас (около 6 МБ, с github.com/dashdogy/MFG-Unlocker, SHA-256 проверяется)? Это можно сделать и позже на странице УСТАНОВКА.
+Not installed yet: the SETUP page downloads MFG Unlocker.	Ещё не установлен: страница УСТАНОВКА скачивает MFG Unlocker.
+Not installed	Не установлен
+Another file in use	Используется другой файл
+Download	Скачать
+Replace	Заменить
+MFG Unlocker (third-party)	MFG Unlocker (сторонний)
+Optional: only where DLSS frame generation is hidden (RTX 20/30). v1.7.3 by dashdogy, MIT licence.	Необязательно: только где генерация кадров DLSS скрыта (RTX 20/30). v1.7.3 от dashdogy, лицензия MIT.
+The downloaded file is {} bytes, not the {} of the v1.7.3 release (cut short, or another file). It was refused; nothing was installed.	Скачанный файл занимает {} байт, а не {}, как в версии v1.7.3 (обрезан или другой файл). Он отклонён; ничего не установлено.
+The downloaded file does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	Скачанный файл не совпадает с закреплённым SHA-256 (получено {}, ожидалось {}). Он отклонён; ничего не установлено.

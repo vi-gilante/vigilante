@@ -275,6 +275,8 @@ pub enum Source {
     /// A zip that is the whole folder (with `manifest.txt`, the list of its files, at its root). Installing
     /// replaces the folder, so it also repairs one with files missing or changed.
     Folder { url: &'static str },
+    /// MFG Unlocker: one pinned release, checked by SHA-256, put in `%LOCALAPPDATA%\VIgilante\mfg` (see `mfg.rs`).
+    Mfg,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -290,7 +292,7 @@ pub struct Component {
     pub wanted: Wanted,
 }
 
-pub const COMPONENTS: [Component; 5] = [
+pub const COMPONENTS: [Component; 6] = [
     Component {
         id: "shaders",
         name: "Replacement shaders",
@@ -360,6 +362,16 @@ pub const COMPONENTS: [Component; 5] = [
         mb: 276,
         wanted: Wanted::Optional,
     },
+    Component {
+        id: "mfg",
+        name: "MFG Unlocker (third-party)",
+        about: "Optional: only where DLSS frame generation is hidden (RTX 20/30). v1.7.3 by dashdogy, MIT licence.",
+        folder: "mfg",
+        files: &["winmm.dll"],
+        source: Source::Mfg,
+        mb: super::mfg::MB,
+        wanted: Wanted::Optional,
+    },
 ];
 
 impl Component {
@@ -371,6 +383,7 @@ impl Component {
     fn dir_on(&self, bin: &Path, amd: bool) -> PathBuf {
         match self.source {
             Source::Folder { .. } => bin.join(shader_folders::name(amd)),
+            Source::Mfg => super::mfg::local_dir().map_or_else(|| bin.join(self.folder), |l| super::mfg::target(&l).parent().map_or_else(|| bin.join(self.folder), Path::to_path_buf)),
             _ => bin.join(self.folder),
         }
     }
@@ -382,6 +395,10 @@ impl Component {
 
     fn absent_on(&self, bin: &Path, amd: bool) -> Vec<&'static str> {
         let dir = self.dir_on(bin, amd);
+        if matches!(self.source, Source::Mfg) {
+            // Present when the file the game would load is the pinned release.
+            return if matches!(super::mfg::status_now(bin), super::mfg::Status::Pinned(_)) { Vec::new() } else { self.files.to_vec() };
+        }
         if matches!(self.source, Source::Folder { .. }) {
             // The same search the game makes: another card's folder, or an older revision, is still missing.
             let places = super::shader_places(bin, bin.parent().unwrap_or(bin));
@@ -464,6 +481,9 @@ fn download(url: &str, to: &Path) -> Result<()> {
 /// Puts a component's files in its folder; `say` is told what is happening.
 pub fn install(c: &Component, bin: &Path, say: &dyn Fn(&str)) -> Result<()> {
     let dir = c.dir(bin);
+    if let Source::Mfg = c.source {
+        return super::mfg::install(say, bin).map(|_| ()).map_err(|e| e.context(super::mfg::NAME));
+    }
     if let Source::Folder { url } = c.source {
         std::fs::create_dir_all(bin).with_context(|| format!("{} not made", bin.display()))?;
         let url = if AMD_CARD.load(Ordering::Relaxed) { SHADER_REPLACE_AMD_URL } else { url };
@@ -501,7 +521,7 @@ pub fn install(c: &Component, bin: &Path, say: &dyn Fn(&str)) -> Result<()> {
                 std::fs::rename(dir.join(format!("{f}.part")), dir.join(f)).with_context(|| format!("{f} not put in place"))?;
             }
         }
-        Source::Folder { .. } => unreachable!("handled above"),
+        Source::Folder { .. } | Source::Mfg => unreachable!("handled above"),
     }
     let left = c.absent(bin);
     if !left.is_empty() {
@@ -669,6 +689,10 @@ mod tests {
         assert!(by("fsr").wanted_for("AMD Radeon RX 6700 XT"));
         assert!(!by("fsr").wanted_for("NVIDIA GeForce RTX 5070"));
         assert!(!by("streamline").wanted_for("NVIDIA GeForce RTX 4080"));
+        // MFG Unlocker is only ever fetched on a click: never asked at launch, never part of Install missing.
+        for gpu in ["NVIDIA GeForce RTX 3060", "NVIDIA GeForce RTX 4070", "AMD Radeon RX 6700 XT", ""] {
+            assert!(!by("mfg").wanted_for(gpu), "{gpu}");
+        }
     }
 
     #[test]
@@ -677,7 +701,7 @@ mod tests {
             match c.source {
                 Source::Files(f) => assert_eq!(f.iter().map(|x| x.1).collect::<Vec<_>>(), c.files, "{}", c.id),
                 Source::Zip { files, .. } => assert_eq!(files, c.files, "{}", c.id),
-                Source::Folder { .. } => {}
+                Source::Folder { .. } | Source::Mfg => {}
             }
         }
     }

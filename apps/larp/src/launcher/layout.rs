@@ -99,6 +99,11 @@ impl Item {
         }
     }
 
+    /// The option that loads MFG Unlocker (`mfg_unlocker`).
+    pub fn is_mfg(self) -> bool {
+        matches!(self, Item::Start(i) if STARTS[i].key == "mfg_unlocker")
+    }
+
     /// For an off/on start option: the index of "off" and of "on".
     pub fn switch(self) -> Option<(usize, usize)> {
         if matches!(self, Item::Env(_)) {
