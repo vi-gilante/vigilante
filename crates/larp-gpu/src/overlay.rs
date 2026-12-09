@@ -98,10 +98,12 @@ enum Place {
     Top = 2,
     /// The top left corner, above [`Place::Corner`] ([`wordmark`]).
     Label = 3,
+    /// The top right corner: a built-in mod's panel ([`show_side`]).
+    Side = 4,
 }
 
 /// In the order drawn: the label before the corner, which stands under it.
-const PLACES: [Place; 4] = [Place::Middle, Place::Label, Place::Corner, Place::Top];
+const PLACES: [Place; 5] = [Place::Middle, Place::Label, Place::Corner, Place::Top, Place::Side];
 
 /// A place's panel: whether it shows, and the panel with its number (one
 /// more at each show, over all places).
@@ -122,7 +124,7 @@ enum Content {
     Painted(Painter),
 }
 
-static SLOTS: [Slot; 4] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 4];
+static SLOTS: [Slot; 5] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 5];
 /// Whether any panel shows: the one thing the present reads while none does.
 static SHOWN: AtomicBool = AtomicBool::new(false);
 /// Held while a place's flag and [`SHOWN`] change together, so that one
@@ -223,6 +225,17 @@ pub(crate) fn hide_top() {
     take_away(Place::Top);
 }
 
+/// Shows `panel` in the top right corner from the next present on, drawn as the performance
+/// panel is: the place of a built-in mod's menu and notices.
+pub fn show_side(panel: Panel) {
+    put(Place::Side, panel);
+}
+
+/// Shows no panel in the top right corner from the next present on.
+pub fn hide_side() {
+    take_away(Place::Side);
+}
+
 /// Whether a panel is to be drawn.
 pub(crate) fn shown() -> bool {
     SHOWN.load(Ordering::Acquire)
@@ -231,7 +244,7 @@ pub(crate) fn shown() -> bool {
 /// Whether anything other than the label shows: what asks for the card's clock. The label is on
 /// from the start, and must not cost a run what the panels' figures cost.
 pub(crate) fn shown_besides_label() -> bool {
-    shown() && [Place::Middle, Place::Corner, Place::Top].iter().any(|&p| SLOTS[p as usize].shown.load(Ordering::Acquire))
+    shown() && [Place::Middle, Place::Corner, Place::Top, Place::Side].iter().any(|&p| SLOTS[p as usize].shown.load(Ordering::Acquire))
 }
 
 /// A cell of the grid before scaling: the smoothed glyph (10 x 18) and a
@@ -952,7 +965,7 @@ mod copy {
         ((dpi as f32 / 96.0 * AT_96_DPI * stretch * 8.0).round() / 8.0).clamp(0.5, 4.0)
     }
 
-    static DRAWN: [Mutex<Option<Drawn>>; 4] = [const { Mutex::new(None) }; 4];
+    static DRAWN: [Mutex<Option<Drawn>>; 5] = [const { Mutex::new(None) }; 5];
 
     /// [`corner_scale`] for the label, which nothing else would draw anew: asked once a second.
     fn label_scale(back_height: u32) -> f32 {
@@ -1042,7 +1055,7 @@ mod copy {
                     let look = Look::corner(label);
                     (wordmark::picture(look), look.px(CORNER_INSET))
                 }
-                Place::Corner | Place::Top => {
+                Place::Corner | Place::Top | Place::Side => {
                     let look = Look::corner(corner_scale(height));
                     let (w, h) = size(panel, &look);
                     (look.px(w + 2 * CORNER_INSET) <= width && look.px(h + 2 * CORNER_INSET) <= height).then_some(())?;
@@ -1109,6 +1122,7 @@ mod copy {
             Place::Label => (inset, inset),
             Place::Corner => (inset, inset + above),
             Place::Top => ((width - f.Width) / 2, inset),
+            Place::Side => (width.saturating_sub(f.Width + inset), inset),
         };
         let from = D3D12_TEXTURE_COPY_LOCATION {
             // SAFETY: a borrowed pointer the location never releases.

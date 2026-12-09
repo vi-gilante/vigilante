@@ -91,6 +91,32 @@ mouse: the run log, key learning, action trace and the F7 / F8 dump and recordin
 out. The only file it writes is `truekeys.ini`. The run log gets a few status lines (hooks placed,
 the game running TrueKeys' step, keyboard seen, controls read), never which key.
 
+### Kerosene mod (MODS tab, off by default)
+
+A story-mode menu (player, weapons, spawners, wardrobe, freecam, teleports, world, weather) from
+[ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene), built into `vigilante.exe` and drawn as the
+performance panel is, top right. Game build 1.0.2.1, offline only. `VIGILANTE_KEROSENE=1` or the MODS tab.
+
+| Key | Does |
+| --- | --- |
+| F9, or RB + d-pad left | open and close the menu |
+| arrows (or Num 8 / 2 / 4 / 6), Enter, Backspace; d-pad, A, B | move, select, back |
+| F11 | noclip |
+| F12 | ghost camera |
+
+While the menu is open the keyboard, the d-pad, A and B do not reach the game. Its settings, bookmarks
+and lists are in the `kerosene` folder beside the program. Keep a backup of your saves.
+
+Left out of the original: addons, the Visuals page (ESP, crosshair, radar, map blips), the speedometer,
+on-screen markers, and its own themes. Do not also put `Kerosene.asi` in the `mods\` folder: it would
+run twice.
+
+Licences: Kerosene is MIT (c) 2026 ACDevkit and the Kerosene contributors; its script hook part is from
+[ViceHook](https://github.com/0x000NULL/vicehook), MIT (c) 2026 Ethan Aldrich. Native names are from
+ScriptHook VI's NativeDB (CC BY 4.0) and place positions from GTA VI Landmarks Data (CC BY 4.0,
+gtadb.org). Body Shape follows the Modmee Character Editor, built on the research of KLVS and Z-ROX.
+The full notices are in `crates/larp-kerosene/vendor/`.
+
 ## 2. PlayStation DualSense / DualSense Edge / DualShock 4
 
 Enhanced `larp.exe` includes **native HID support** over **both USB and Bluetooth** — no third-party remappers needed!

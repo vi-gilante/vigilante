@@ -41,6 +41,7 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `vigilante.e
 | `VIGILANTE_DS_TRIGGERS` | `0`, `1` | `0` (`1` in `launch.ps1`) | Enables DualSense adaptive triggers over USB & Bluetooth. |
 | `VIGILANTE_DS_TRIGGER_RUMBLE` | `0`, `1` | `0` | Mirrors controller rumble onto DualSense triggers. |
 | `VIGILANTE_DS_LIGHTBAR` | `RRGGBB` hex or `off` | blue | Custom DualSense LED lightbar color (e.g. `FF0080`) or `off`. |
+| `VIGILANTE_KEROSENE` | `0`, `1` | `0` | The Kerosene mod (launcher MODS tab): a story-mode menu in the game, opened with F9 (build 1.0.2.1). |
 | `VIGILANTE_TRUEKEYS` | `0`, `1` | `0` | The TrueKeys mod (launcher MODS tab): native keyboard and mouse that drives the game's own controls (build 1.0.2.1). |
 | `VIGILANTE_TRUEKEYS_SENS`, `_AIM_SENS`, `_VEHICLE_SENS` | `0.05` to `10` | `truekeys.ini` | TrueKeys mouse sensitivity on foot, aiming, in vehicles. |
 | `VIGILANTE_TRUEKEYS_INVERT_Y` | `0`, `1` | `truekeys.ini` | TrueKeys: inverted vertical mouse look. |

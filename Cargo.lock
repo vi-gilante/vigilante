@@ -258,6 +258,7 @@ dependencies = [
  "larp-game",
  "larp-gpu",
  "larp-hle",
+ "larp-kerosene",
  "larp-loader",
  "larp-pe",
  "larp-pipeline",
@@ -333,6 +334,17 @@ dependencies = [
  "truekeys",
  "windows-sys",
  "zlib-rs",
+]
+
+[[package]]
+name = "larp-kerosene"
+version = "2.2.3"
+dependencies = [
+ "cc",
+ "larp-gpu",
+ "larp-hle",
+ "larp-loader",
+ "tracing",
 ]
 
 [[package]]

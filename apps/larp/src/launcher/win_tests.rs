@@ -781,6 +781,14 @@ fn the_mods_page_switches_a_mod_for_the_profile_only() {
         modlist::set_on(env, &MODS[0], true);
         env.insert("VIGILANTE_TRUEKEYS_SENS".into(), "1.5".into());
         shoot(&mut ui, &format!("mods-on-{pct}"));
+        // Every other mod's page has its switch and its link; one without a settings file offers none.
+        for (n, m) in MODS.iter().enumerate().skip(1) {
+            ui.msel = n;
+            shoot(&mut ui, &format!("mods-{}-{pct}", m.name.to_lowercase()));
+            assert!(rect_for(&ui, Action::ModSwitch(n, true)).is_some(), "{}", m.name);
+            assert!(rect_for(&ui, Action::ModLink(n)).is_some(), "{}", m.name);
+            assert_eq!(rect_for(&ui, Action::ModFile(n)).is_some(), m.file.is_some(), "{}", m.name);
+        }
     }
     // With no profile there is nothing to switch.
     let mut ui = list_ui(1.0, Page::Mods);

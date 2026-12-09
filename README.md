@@ -321,6 +321,8 @@ cargo build --release -p larp
 - **[Darner](https://github.com/tyr0nsur/Darner)** and contributors (`GPL-3.0-or-later`) for DualSense HID, button prompts, `nv-profile`, HDR10, exposure, AMD `amdxc64` fixes, and Z-ROX controller hold.
 - **GIMZZY larp 2.0.0** (`GPL-3.0-or-later`): the `bindings.ini` mouse and keyboard pad, the native 1:1 mouse look and the menu and map pointer behind `LARP_KBM_EXPERIMENTAL=1` (`mnk.rs`, `menumouse.rs`, `mouselook.rs`) are taken from it; they are Darner's code (v2026.12.04.01) carried further, see their headers.
 - **[AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher)** by isaac-btw and contributors (`GPL-2.0-only`): the save archives in [`saves-library/`](saves-library/README.md) are copied from its `saves` folder, and the SAVES page follows its Auto Save idea. Thank you.
+- **[Kerosene](https://github.com/ACDevkit/Kerosene)** by ACDevkit and contributors (MIT) and **[ViceHook](https://github.com/0x000NULL/vicehook)** by Ethan Aldrich (MIT): the Kerosene mod on the MODS tab, notices in [`crates/larp-kerosene/vendor/`](crates/larp-kerosene/vendor/). Body Shape: Modmee, after the research of KLVS and Z-ROX.
+- **[TrueKeys](https://github.com/FiveNine/truekeys)** by FiveNine and contributors (MIT): the TrueKeys mod on the MODS tab.
 - **[XCL](https://github.com/ivall/xcl)** by ivall and contributors (`GPL-2.0-only`) as behavioral reference.
 
 Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE).

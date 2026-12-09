@@ -23,6 +23,7 @@ larp-gpu.workspace = true
 larp-shader = { workspace = true, features = ["host"] }
 larp-pipeline.workspace = true
 larp-game.workspace = true
+larp-kerosene.workspace = true
 anyhow.workspace = true
 blake3.workspace = true
 iced-x86.workspace = true

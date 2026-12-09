@@ -1,0 +1,16 @@
+[package]
+name = "larp-kerosene"
+description = "Kerosene (MIT), the story-mode menu, built in: off unless VIGILANTE_KEROSENE=1."
+version.workspace = true
+edition = "2021"
+license = "MIT"
+publish.workspace = true
+
+[dependencies]
+larp-gpu.workspace = true
+larp-hle.workspace = true
+larp-loader.workspace = true
+tracing.workspace = true
+
+[build-dependencies]
+cc = "1"

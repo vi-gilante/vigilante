@@ -89,6 +89,16 @@ pub const MODS: &[Mod] = &[Mod {
     ],
     file: Some(("truekeys.ini", include_str!("../../../../crates/truekeys/config/truekeys.ini"))),
     takes_over: "While on, it replaces VIgilante's own mouse and keyboard (mouse look, map and menu mouse, keyboard driving, controls.ini and bindings.ini). A real controller keeps working. Shift+F10 switches it off and on in the game.",
+}, Mod {
+    name: "Kerosene",
+    env: "VIGILANTE_KEROSENE",
+    about: "A story-mode menu in the game: player, weapons, vehicle and ped spawner, wardrobe, animations, bodyguards, freecam, noclip, teleports, world, time and weather. Drawn in the look of the performance panel. For game build 1.0.2.1, offline only. Many options change your save or can crash the game: keep a backup of your saves.",
+    author: "ACDevkit and contributors; ViceHook: Ethan Aldrich; KLVS and Z-ROX",
+    licence: "MIT",
+    link: "https://github.com/ACDevkit/Kerosene",
+    settings: &[],
+    file: None,
+    takes_over: "F9 opens its menu (pad: RB + d-pad left), F11 noclip, F12 ghost camera. While its menu is open the keyboard, the d-pad, A and B do not reach the game. Left out of the original: addons, the Visuals page, the speedometer and on-screen markers.",
 }];
 
 /// Whether the profile with this `[env]` has the mod on.

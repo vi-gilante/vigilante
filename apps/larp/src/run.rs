@@ -259,6 +259,16 @@ pub fn run(
     // SAFETY: the mapped title image; no title thread runs yet.
     unsafe { larp_hle::modules::gameinput::truekeys_mod::install(&hash, image.base()) };
     let truekeys = larp_hle::modules::gameinput::truekeys_mod::installed();
+    // The Kerosene mod (`LARP_KEROSENE=1`): its files go in a folder beside the program.
+    if larp_kerosene::wanted() {
+        match std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("kerosene"))) {
+            // SAFETY: the mapped title image; no title thread runs yet.
+            Some(dir) => {
+                unsafe { larp_kerosene::install(image.base(), &dir) };
+            }
+            None => tracing::warn!("Kerosene is off: no folder beside the program for its files"),
+        }
+    }
     // The mouse on the world map (build 1.0.2.1 only), before the title runs.
     // SAFETY: the mapped title image; no title thread runs yet.
     if truekeys {

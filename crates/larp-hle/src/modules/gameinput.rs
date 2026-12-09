@@ -358,6 +358,23 @@ fn with_keys(pad: PadState, keys: &PadState) -> PadState {
     }
 }
 
+/// What a built-in mod's open menu keeps from the title ([`crate::modinput`]).
+fn held_by_mod(
+    holds: u32,
+    mut pads: [Option<PadState>; PADS],
+    mut keys: Vec<KeyState>,
+) -> ([Option<PadState>; PADS], Vec<KeyState>) {
+    if holds & crate::modinput::KEYBOARD != 0 {
+        keys.clear();
+    }
+    if holds & crate::modinput::PAD_NAV != 0 {
+        for pad in pads.iter_mut().flatten() {
+            pad.buttons &= !(UP | DOWN | LEFT | RIGHT | A | B);
+        }
+    }
+    (pads, keys)
+}
+
 /// The performance panel's key, F3 (`larp_gpu::overlay::perf`): each
 /// press shows the panel, then goes round its levels (the rate; the rate with the lows and basic
 /// figures; everything), then hides it and starts again. The title is not given the key.
@@ -817,10 +834,12 @@ impl Hub {
         #[cfg(feature = "diagnostics")]
         let keys = record_keys(keys);
         let keys = perf_key(wordmark_key(keys));
+        let mod_holds = crate::modinput::blocked();
+        let (pads, keys) = held_by_mod(mod_holds, pads, keys);
         // Neutralise mapped mouse buttons as well as host keys/pads while
         // the settings overlay or pipeline prewarm owns input.
         let blocked = menu_input(&pads, &keys) || larp_gpu::pipeline::holding_input();
-        truekeys_mod::set_blocked(blocked);
+        truekeys_mod::set_blocked(blocked || mod_holds & crate::modinput::KEYBOARD != 0);
         let events = self.state().poll(&self.devices, pads, keys, blocked);
         stats::polled();
         self.deliver(events);
