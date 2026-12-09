@@ -37,6 +37,36 @@ mod worldmap;
 #[cfg(not(test))]
 static LOOK_HOOKED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
+/// The navigation key a numpad key doubles as with NumLock off (Num6 = Right, Num0 = Insert, ...).
+/// Some hosts put an arrow / navigation press in the game's keyboard table as this numpad key too.
+pub(crate) fn numpad_twin(numpad: u16) -> Option<u16> {
+    Some(match numpad {
+        0x60 => 0x2D, // Num0: Insert
+        0x61 => 0x23, // Num1: End
+        0x62 => 0x28, // Num2: Down
+        0x63 => 0x22, // Num3: Page Down
+        0x64 => 0x25, // Num4: Left
+        0x66 => 0x27, // Num6: Right
+        0x67 => 0x24, // Num7: Home
+        0x68 => 0x26, // Num8: Up
+        0x69 => 0x21, // Num9: Page Up
+        0x6E => 0x2E, // Decimal: Delete
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod numpad_tests {
+    #[test]
+    fn arrows_have_numpad_twins() {
+        assert_eq!(super::numpad_twin(0x66), Some(0x27));
+        assert_eq!(super::numpad_twin(0x68), Some(0x26));
+        assert_eq!(super::numpad_twin(0x64), Some(0x25));
+        assert_eq!(super::numpad_twin(0x62), Some(0x28));
+        assert_eq!(super::numpad_twin(0x65), None); // Num5 has no twin
+    }
+}
+
 #[cfg(not(test))]
 pub use game::*;
 
@@ -479,9 +509,17 @@ mod game {
                 let l = alloc::format!("CONFIG {INI} not found: wrote the default ({})", if ok { "ok" } else { "FAILED" });
                 self.log.line(&l);
             }
-            let stamp = sys::file_stamp(&path);
+            let mut stamp = sys::file_stamp(&path);
             if !force && stamp == self.cfg_stamp {
                 return;
+            }
+            // A file that is exactly an earlier default was never edited: it moves to the new
+            // default. A file with any change of the player's stays untouched.
+            if sys::read_file(&path, 1 << 20).is_some_and(|b| config::is_previous_default(&String::from_utf8_lossy(&b))) {
+                let ok = sys::write_file_atomic(&path, DEFAULT_INI.as_bytes());
+                let l = alloc::format!("CONFIG {INI} was an earlier default: replaced by the new one ({})", if ok { "ok" } else { "FAILED" });
+                self.log.line(&l);
+                stamp = sys::file_stamp(&path);
             }
             self.cfg_stamp = stamp;
             let text = match sys::read_file(&path, 1 << 20) {
@@ -492,6 +530,9 @@ mod game {
                 }
             };
             let (mut cfg, notes) = Config::parse(&text);
+            if !text.contains("vehicle_auto_center") {
+                self.log.line(&alloc::format!("CONFIG {INI} predates the TrueKeys 0.1.9 defaults: your own settings are kept as they are; delete the file to get the new ones (Backspace rest, G horn, the pressure meter)"));
+            }
             apply_overrides(&mut cfg.mouse);
             for n in &notes {
                 let l = alloc::format!("CONFIG {INI} {n}");
@@ -666,6 +707,14 @@ mod game {
         (0x200A1, "REVEAL_HUD"),
     ];
 
+    /// The door / safe keypad's buttons: hidden mappings on one D-pad direction each, made when a
+    /// keypad opens (binding ids as above). They go to W / S / A / D instead of the arrows: the
+    /// player can't walk while a keypad is open, and Space presses the digit. Its left (0x2014A)
+    /// would otherwise go with the other D-pad-left-only mappings to the radio menu's key (F15).
+    /// Upstream TrueKeys 0.1.8 (#16). The vk codes are the game's: layout translation (layouts.rs)
+    /// turns the key the player presses into these, so they stay under the same fingers.
+    const KEYPAD_BY_BINDING: [(u32, u16); 4] = [(0x201F6, 0x57), (0x2010E, 0x53), (0x2014A, 0x41), (0x20269, 0x44)];
+
     /// Slow jobs, a few times a second: bindings file, field of view, log.
     /// The slow work (settings reload, caught mappings, scans, reports), a few times a second.
     /// `fov`: the gameplay camera's field of view (0 = unknown).
@@ -722,8 +771,11 @@ mod game {
                         // action it belongs with (when that action has one), before the
                         // by-source rules below.
                         let by_binding = HIDDEN_BY_BINDING.iter().find(|&&(b, _)| b == binding).and_then(|&(_, a)| key_of(a));
+                        let keypad = KEYPAD_BY_BINDING.iter().find(|&&(b, _)| b == binding).map(|&(_, vk)| vk);
                         let (tag, key) = if by_binding.is_some() {
                             ("DPADMAP", by_binding)
+                        } else if keypad.is_some() {
+                            ("KEYPADMAP", keypad)
                         } else if only_lb {
                             ("WHEELMAP", wheel_key)
                         } else if focus {
@@ -1142,6 +1194,12 @@ mod game {
                 c @ (0x21..=0x28 | 0x2D | 0x2E) => {
                     table.0[usize::from(c)] & KEY_DOWN != 0 || (focus.is_some() && host::os::async_key_down(i32::from(c)))
                 }
+                // The same hosts put an arrow / navigation key in the game's table as its numpad
+                // twin too (Right arrow = Num6): a numpad key counts only when the OS doesn't have
+                // its twin down, or has the numpad key itself down.
+                c @ (0x60..=0x69 | 0x6E) if focus.is_some() && crate::numpad_twin(c).is_some_and(|t| host::os::async_key_down(i32::from(t))) => {
+                    table.0[usize::from(c)] & KEY_DOWN != 0 && host::os::async_key_down(i32::from(c))
+                }
                 c => table.0[usize::from(c)] & KEY_DOWN != 0,
             };
             if down {
@@ -1443,30 +1501,28 @@ mod game {
         k.taps.retain(|&(_, _, _, until)| now < until);
         k.pad_taps.retain(|&(_, _, until)| now < until);
         k.key_taps.retain(|&(_, _, until)| now < until);
-        if enabled {
-            virt.extend(k.key_taps.iter().filter(|&&(_, on, _)| now >= on).map(|&(c, _, _)| c));
-            // Native mouse buttons: the game's keyboard device doesn't see them, so the mod
-            // presses their codes for it.
-            // Extended keys (arrows, Page Up / Down, Home, End, Insert, Delete) with a native
-            // binding: pressed in the game's queue too. Some hosts give the game their scan codes
-            // without the 0xE0 (Wine's MapVirtualKeyW), so the game reads them as numpad keys;
-            // where the host's code is right this is the same key down twice, which changes
-            // nothing.
-            for &c in &held {
-                if matches!(c, 0x21..=0x28 | 0x2D | 0x2E) && k.cfg.keybind.iter().any(|(_, kc)| *kc == c) {
-                    virt.push(c);
-                }
+        virt.extend(k.key_taps.iter().filter(|&&(_, on, _)| now >= on).map(|&(c, _, _)| c));
+        // Native mouse buttons: the game's keyboard device doesn't see them, so the mod
+        // presses their codes for it.
+        // Extended keys (arrows, Page Up / Down, Home, End, Insert, Delete) with a native
+        // binding: pressed in the game's queue too. Some hosts give the game their scan codes
+        // without the 0xE0 (Wine's MapVirtualKeyW), so the game reads them as numpad keys;
+        // where the host's code is right this is the same key down twice, which changes
+        // nothing.
+        for &c in &held {
+            if matches!(c, 0x21..=0x28 | 0x2D | 0x2E) && k.cfg.keybind.iter().any(|(_, kc)| *kc == c) {
+                virt.push(c);
             }
-            // Not while a layer that is on binds the button itself (the radio menu's clicks don't
-            // also shoot or aim).
-            // Nor while the weapon wheel is open (and a moment after its key is let go): its clicks
-            // pick items, they don't also shoot or aim behind it.
-            let wheel_open = wheel_key || now.saturating_sub(k.wheel_key_ms) < 300;
-            let layer_binds = |c: u16| layers.iter().any(|n| k.cfg.binds_in(n, c)) || (wheel_open && k.cfg.binds_in("wheel", c));
-            for &c in &held {
-                if config::is_mouse_button(c) && k.cfg.keybind.iter().any(|(_, kc)| *kc == c) && !layer_binds(c) {
-                    virt.push(c);
-                }
+        }
+        // Not while a layer that is on binds the button itself (the radio menu's clicks don't
+        // also shoot or aim).
+        // Nor while the weapon wheel is open (and a moment after its key is let go): its clicks
+        // pick items, they don't also shoot or aim behind it.
+        let wheel_open = wheel_key || now.saturating_sub(k.wheel_key_ms) < 300;
+        let layer_binds = |c: u16| layers.iter().any(|n| k.cfg.binds_in(n, c)) || (wheel_open && k.cfg.binds_in("wheel", c));
+        for &c in &held {
+            if config::is_mouse_button(c) && k.cfg.keybind.iter().any(|(_, kc)| *kc == c) && !layer_binds(c) {
+                virt.push(c);
             }
         }
         virt.sort_unstable();
@@ -1507,6 +1563,8 @@ mod game {
         camera::NATIVE_Y_FACTOR.store(k.cfg.mouse.vertical_sensitivity.to_bits(), Ordering::Relaxed);
         camera::NO_COAST.store(k.enabled && k.cfg.mouse.no_coast, Ordering::Relaxed);
         camera::BYPASS_ON.store(native && k.enabled, Ordering::Relaxed);
+        camera::IN_VEHICLE.store(in_vehicle, Ordering::Relaxed);
+        camera::AUTO_CENTER_MODE.store(k.cfg.mouse.vehicle_auto_center, Ordering::Relaxed);
         crate::worldmap::DRAG_INVERT.store(k.cfg.map_drag_invert, Ordering::Relaxed);
         if minigame && live {
             camera::NATIVE_ON.store(false, Ordering::Release);
@@ -1921,6 +1979,14 @@ mod game {
                 }
                 Err(e) => {
                     let l = alloc::format!("MOUSE native look not hooked ({e}): camera = native falls back to direct");
+                    log.line(&l);
+                }
+            }
+            match hooks::install_auto_center(base, host::hooks::game_size()) {
+                Ok(0) => log.line("MOUSE vehicle camera auto-center hooked ([mouse] vehicle_auto_center)"),
+                Ok(_) => log.line("MOUSE vehicle camera auto-center hooked; another mod's hook on it taken over ([mouse] vehicle_auto_center)"),
+                Err(e) => {
+                    let l = alloc::format!("MOUSE vehicle camera auto-center not hooked ({e}): the game's auto-center stays");
                     log.line(&l);
                 }
             }

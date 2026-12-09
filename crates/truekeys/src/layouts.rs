@@ -278,7 +278,7 @@ mod tests {
     fn the_default_ini_binds_what_the_tests_below_look_at() {
         let keys = bound_keys();
         for name in [
-            "W", "A", "S", "D", "Q", "E", "R", "F", "C", "M", "Z", "Y", "1", "9", "Comma",
+            "W", "A", "S", "D", "Q", "E", "R", "F", "G", "H", "N", "C", "M", "Z", "Y", "1", "9", "Comma",
             "Period", "Space", "Mouse1",
         ] {
             assert!(
