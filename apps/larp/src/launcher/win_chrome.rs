@@ -55,15 +55,8 @@ fn top_bar(g: &mut G, ui: &Ui) {
     g.line(g.r(26 + name_w + 10, 14, 150, TOP - 14), g.f.small, &format!("v{}", env!("CARGO_PKG_VERSION")), theme::DIM, 0);
     // The tabs follow each other by their ink, so the space between two words is the same
     // for every pair, and the line under the open one is as wide as its word.
-    // A language with longer words closes the gaps up (down to 12) so the tabs stay left of the GPU chip.
-    let chip_w = {
-        let shown = match ui.card().and_then(|c| ui.adapters.iter().position(|a| std::ptr::eq(a, c))) {
-            Some(i) => ui.label(i),
-            None => ui.gpu.clone(),
-        };
-        (g.width(g.f.small, &shown) + 60).min(340)
-    };
-    let room = g.s(W - 100 - chip_w - 12 - 20 - 24 - TAB_FIRST);
+    // A language with longer words closes the gaps up (down to 12) so the tabs stay left of the window buttons.
+    let room = g.s(W - 100 - 20 - 24 - TAB_FIRST);
     let inks: i32 = PAGES.iter().map(|(_, n)| g.ink(g.f.tab, n).1).sum();
     let gap = g.s(TAB_GAP).min(((room - inks) / (PAGES.len() as i32 - 1)).max(g.s(12)));
     let mut x = g.s(TAB_FIRST);
@@ -82,22 +75,7 @@ fn top_bar(g: &mut G, ui: &Ui) {
         g.hit(RECT { left: x - gap / 2, right: x + width + gap - gap / 2, top, bottom }, Action::Tab(*page));
         x += width + gap;
     }
-    // The GPU chip, then minimise and close.
-    let shown = match ui.card().and_then(|c| ui.adapters.iter().position(|a| std::ptr::eq(a, c))) {
-        Some(i) => ui.label(i),
-        None => ui.gpu.clone(),
-    };
-    let cw = (g.width(g.f.small, &shown) + 60).min(340);
-    let chip = g.r(W - 100 - cw - 12, 14, cw, 30);
-    g.round(chip, 15, Some(theme::BACKGROUND), Some(theme::BORDER));
-    let dot = RECT { left: chip.left + g.s(12), top: chip.top + g.s(11), right: chip.left + g.s(20), bottom: chip.top + g.s(19) };
-    g.round(dot, 4, Some(theme::NOW), None);
-    // The font sits a little low in its line: lift the text so it is centred beside the dot.
-    let label = RECT { left: chip.left + g.s(28), top: chip.top + g.s(1), right: chip.right - g.s(26), bottom: chip.bottom + g.s(1) };
-    g.line(label, g.f.small, &shown, theme::TEXT, 0);
-    let caret = RECT { left: chip.right - g.s(24), top: chip.top + g.s(1), right: chip.right - g.s(8), bottom: chip.bottom + g.s(1) };
-    g.line(caret, g.f.small, "\u{25be}", theme::DIM, DT_CENTER);
-    g.hit(chip, Action::GpuChip);
+    // Minimise and close.
     for (n, (label, a)) in [("\u{2013}", Action::Minimize), ("\u{d7}", Action::Close)].iter().enumerate() {
         let r = g.r(W - 100 + n as i32 * 50, 3, 50, TOP - 3);
         if g.hovered(*a) {

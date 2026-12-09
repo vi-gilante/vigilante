@@ -2,6 +2,20 @@
 
 use super::*;
 
+/// The space around the two pills in the banner's bottom left corner, and their height (window units).
+pub(super) const PILL_MARGIN: i32 = 26;
+pub(super) const PILL_H: i32 = 36;
+
+/// The graphics card chosen, as a pill on the banner (it opens the list of cards).
+fn gpu_pill(g: &mut G, shown: &str, at: RECT) {
+    g.round(at, 18, Some(theme::BACKGROUND), Some(if g.hovered(Action::GpuChip) { theme::ACCENT_FROM } else { theme::BORDER }));
+    let dot = RECT { left: at.left + g.s(18), top: at.top + g.s(14), right: at.left + g.s(26), bottom: at.top + g.s(22) };
+    g.round(dot, 4, Some(theme::NOW), None);
+    g.line(RECT { left: at.left + g.s(38), right: at.right - g.s(40), ..at }, g.f.body, shown, theme::TEXT, 0);
+    g.line(RECT { right: at.right - g.s(16), ..at }, g.f.small, "\u{25be}", theme::DIM, DT_RIGHT);
+    g.hit(at, Action::GpuChip);
+}
+
 fn cell(g: &mut G, x: i32, y: i32, w: i32, h: i32, label: &str, value: &str, sub: &str, a: Action) {
     let r = g.r(x, y, w, h);
     let hot = g.hovered(a);
@@ -65,9 +79,17 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
         g.button(g.r(W - 28 - 20 - 120, by + 10, 120, 32), "Show log", Action::LogShow, false, true);
     }
     let name = ui.current().map_or("no profile".to_owned(), |s| s.profile.name.clone());
-    let chip = g.r(bx + 60, by + bh - 62, 360, 36);
+    // The two pills on the banner stack in its bottom left corner: the space to the left edge, to the
+    // bottom edge and between them is the same (PILL_MARGIN).
+    let shown_gpu = match ui.card().and_then(|c| ui.adapters.iter().position(|a| std::ptr::eq(a, c))) {
+        Some(i) => ui.label(i),
+        None => ui.gpu.clone(),
+    };
+    let pill_w = (g.width(g.f.small, &shown_gpu) + 60).clamp(360, 560).min(bw - 2 * PILL_MARGIN);
+    let chip = g.r(bx + PILL_MARGIN, by + bh - PILL_MARGIN - PILL_H, pill_w, PILL_H);
     let hot = g.hovered(Action::ProfileChip);
     if !ui.show_log {
+        gpu_pill(g, &shown_gpu, g.r(bx + PILL_MARGIN, by + bh - 2 * PILL_MARGIN - 2 * PILL_H, pill_w, PILL_H));
         g.round(chip, 18, Some(if hot { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if hot { theme::MARK } else { theme::ACCENT_FROM }));
         g.line(RECT { left: chip.left + g.s(18), right: chip.right - g.s(40), ..chip }, g.f.body, &format!("Profile  {name}"), theme::MARK, 0);
         g.line(RECT { right: chip.right - g.s(16), ..chip }, g.f.small, "\u{25be}", theme::MARK, DT_RIGHT);
