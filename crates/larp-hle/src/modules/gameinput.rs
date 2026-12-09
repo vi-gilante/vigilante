@@ -833,7 +833,7 @@ impl Hub {
         };
         #[cfg(feature = "diagnostics")]
         let keys = record_keys(keys);
-        let keys = perf_key(wordmark_key(keys));
+        let keys = truekeys_mod::map_layout(perf_key(wordmark_key(keys)));
         let mod_holds = crate::modinput::blocked();
         let (pads, keys) = held_by_mod(mod_holds, pads, keys);
         // Neutralise mapped mouse buttons as well as host keys/pads while

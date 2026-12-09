@@ -126,7 +126,12 @@ fn keycap_codes() -> Vec<u16> {
             let at = 8 + i * each;
             let name = &g[at..at + 16];
             let len = name.iter().position(|&b| b == 0).unwrap_or(16);
-            crate::config::key_code(core::str::from_utf8(&name[..len]).unwrap_or("")).unwrap_or(0)
+            // The keyboard layout in use: the game key whose cap shows this picture (the same key
+            // on English, where nothing is changed).
+            match crate::config::key_code(core::str::from_utf8(&name[..len]).unwrap_or("")).unwrap_or(0) {
+                c @ 0..=0xFF => u16::from(crate::layouts::game_key_for(c as u8)),
+                c => c,
+            }
         })
         .collect()
 }

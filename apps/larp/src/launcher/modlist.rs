@@ -13,6 +13,19 @@ pub enum Kind {
     Switch { default: bool },
     /// One of these values, or unset (shown as the first words).
     Choice { unset: &'static str, values: &'static [&'static str] },
+    /// The same, with a name to show for each value: (value, name).
+    Named { unset: &'static str, values: &'static [(&'static str, &'static str)] },
+}
+
+impl Kind {
+    /// What a choice setting offers: the words for "not set", then (value, words) for each value.
+    pub fn options(&self) -> Option<(&'static str, Vec<(&'static str, &'static str)>)> {
+        match *self {
+            Kind::Switch { .. } => None,
+            Kind::Choice { unset, values } => Some((unset, values.iter().map(|v| (*v, *v)).collect())),
+            Kind::Named { unset, values } => Some((unset, values.to_vec())),
+        }
+    }
 }
 
 pub struct ModSetting {
@@ -36,6 +49,24 @@ pub struct Mod {
     /// What changes elsewhere while it is on.
     pub takes_over: &'static str,
 }
+
+/// The keyboard layouts of TrueKeys (`crates/truekeys/data/layouts`): value, name.
+const LAYOUTS: Kind = Kind::Named {
+    unset: "English (QWERTY)",
+    values: &[
+        ("fr", "French (AZERTY)"),
+        ("be", "Belgian (AZERTY)"),
+        ("de", "German (QWERTZ)"),
+        ("ch", "Swiss (QWERTZ)"),
+        ("es", "Spanish"),
+        ("it", "Italian"),
+        ("pt", "Portuguese"),
+        ("uk", "British (UK)"),
+        ("nordic", "Nordic (SV FI DA NO)"),
+        ("usi", "US International"),
+        ("auto", "Detect from Windows"),
+    ],
+};
 
 const SENSITIVITY: Kind = Kind::Choice {
     unset: "As truekeys.ini",
@@ -79,6 +110,12 @@ pub const MODS: &[Mod] = &[Mod {
             label: "Mouse in menus",
             about: "A pointer in menus; the item under it gets the focus.",
             kind: Kind::Switch { default: true },
+        },
+        ModSetting {
+            env: "VIGILANTE_TRUEKEYS_LAYOUT",
+            label: "Keyboard layout",
+            about: "AZERTY: ZQSD walk, the keys of WASD. Key caps show what your keys print. Detect reads Windows at start.",
+            kind: LAYOUTS,
         },
         ModSetting {
             env: "VIGILANTE_TRUEKEYS_KEYCAPS",
@@ -156,6 +193,20 @@ mod tests {
                 assert!(env.is_empty() && switched(&env, s) == default);
             }
         }
+    }
+
+    #[test]
+    fn the_layout_choice_offers_every_layout_the_program_has() {
+        let s = MODS[0].settings.iter().find(|s| s.env == "VIGILANTE_TRUEKEYS_LAYOUT").unwrap();
+        let (unset, values) = s.kind.options().unwrap();
+        // English is "not set": the profile is the same as before the choice existed.
+        assert_eq!(unset, "English (QWERTY)");
+        let mut offered: Vec<&str> = values.iter().map(|v| v.0).collect();
+        assert_eq!(offered.pop(), Some("auto"));
+        let mut known: Vec<&str> = truekeys::layouts::LAYOUTS.iter().map(|l| l.id).filter(|id| *id != "en").collect();
+        offered.sort_unstable();
+        known.sort_unstable();
+        assert_eq!(offered, known);
     }
 
     #[test]

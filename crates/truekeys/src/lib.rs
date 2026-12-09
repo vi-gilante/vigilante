@@ -21,6 +21,7 @@ extern crate alloc;
 mod config;
 mod glyphs;
 mod icons;
+pub mod layouts;
 
 use truekeys_host::{fs, hook, hooks, lock, log, sys, win};
 

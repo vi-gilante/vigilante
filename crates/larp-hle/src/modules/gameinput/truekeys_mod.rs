@@ -47,6 +47,45 @@ pub fn keycaps() -> bool {
     flag("LARP_TRUEKEYS_KEYCAPS").unwrap_or(true)
 }
 
+/// The keyboard layout asked for (`LARP_TRUEKEYS_LAYOUT`, the launcher's "Keyboard layout"): a
+/// layout's id, or `auto` for the one Windows has now. Unset, empty, `en` or anything not known:
+/// English, which changes nothing.
+fn layout() -> &'static truekeys::layouts::Layout {
+    use truekeys::layouts as l;
+    let asked = std::env::var("LARP_TRUEKEYS_LAYOUT").unwrap_or_default();
+    if asked.trim().eq_ignore_ascii_case("auto") {
+        return l::from_language(windows_language());
+    }
+    match l::by_id(&asked) {
+        Some(found) => found,
+        None => {
+            if !asked.trim().is_empty() {
+                tracing::warn!("TrueKeys: the keyboard layout is not one of ours, English keys are used");
+            }
+            l::english()
+        }
+    }
+}
+
+/// The input language of the layout Windows has for this thread now (the low word of its handle).
+fn windows_language() -> u16 {
+    // SAFETY: no arguments but the thread (0: this one).
+    let handle = unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout(0) };
+    (handle as usize & 0xFFFF) as u16
+}
+
+/// What the keyboard layout asked for does to the keys the game is given: while TrueKeys runs, the
+/// keys read by their place (the walking keys on AZERTY) become the English key of that place,
+/// which is what `truekeys.ini` names. The scan codes stay as they were. English: the same list.
+pub(super) fn map_layout(mut keys: Vec<super::KeyState>) -> Vec<super::KeyState> {
+    if truekeys::layouts::translating() && running() {
+        for key in &mut keys {
+            key.virtual_key = truekeys::layouts::to_game(key.virtual_key);
+        }
+    }
+    keys
+}
+
 /// Whether the hooks are in.
 pub fn installed() -> bool {
     INSTALLED.load(Ordering::Relaxed)
@@ -113,10 +152,16 @@ pub unsafe fn install(blake3_hex: &str, base: usize) {
         invert_y: flag("LARP_TRUEKEYS_INVERT_Y"),
         menus: flag("LARP_TRUEKEYS_MENUS"),
     };
+    // The keyboard layout (before the key caps are made from it).
+    let layout = layout();
+    truekeys::layouts::set_active(layout);
     // SAFETY: the caller's promise; every site's bytes are checked before it is written.
     if unsafe { truekeys::install(base, &dir, keycaps(), overrides) } {
         INSTALLED.store(true, Ordering::Relaxed);
         tracing::info!("TrueKeys: on (keyboard and mouse drive the game's own controls; Shift+F10 switches)");
+        if truekeys::layouts::translating() {
+            tracing::info!("TrueKeys: keyboard layout {} (the keys in the places of W A S D and the left hand stay there)", layout.name());
+        }
     } else {
         tracing::warn!("TrueKeys: the game's code is not as expected, it stays off");
     }
@@ -216,6 +261,14 @@ mod tests {
         assert!(!installed() && !running());
         assert!(keycaps());
         assert_eq!(window_message(std::ptr::null_mut(), wm::WM_LBUTTONDOWN, 0, 0), None);
+    }
+
+    #[test]
+    fn no_layout_asked_is_english_and_changes_no_key() {
+        // The test process has no LARP_TRUEKEYS_LAYOUT.
+        assert_eq!(layout().id, "en");
+        let held = vec![super::super::KeyState { virtual_key: b'Z', scan_code: 0x2C, ..Default::default() }];
+        assert_eq!(map_layout(held.clone()), held);
     }
 
     #[test]

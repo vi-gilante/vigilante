@@ -772,7 +772,7 @@ fn the_mods_page_switches_a_mod_for_the_profile_only() {
         for (i, s) in MODS[0].settings.iter().enumerate() {
             let a = match s.kind {
                 modlist::Kind::Switch { default } => Action::ModSet(0, i, !default),
-                modlist::Kind::Choice { .. } => Action::ModDrop(0, i),
+                modlist::Kind::Choice { .. } | modlist::Kind::Named { .. } => Action::ModDrop(0, i),
             };
             let r = rect_for(&ui, a).unwrap();
             assert!(r.bottom < rect_for(&ui, Action::ModFile(0)).unwrap().top, "{}", s.label);

@@ -7,8 +7,15 @@ use super::super::modlist::{self, Kind, MODS};
 use super::chrome::PINK2;
 use super::*;
 
+/// A setting's row at most this high; with more settings than fit above the note, lower.
 const ROW: i32 = 62;
 const ROWS_Y: i32 = 236;
+
+/// The row height for a mod with `n` settings (and its file row), so all stay above the note.
+fn row_height(n: usize) -> i32 {
+    let room = H - FOOT - 86 - 8 - ROWS_Y;
+    (room / (n as i32 + 1)).min(ROW)
+}
 
 /// An OFF / ON switch of 150 by 36 at (x, y).
 fn switch(g: &mut G, x: i32, y: i32, on: bool, enabled: bool, action: impl Fn(bool) -> Action) {
@@ -66,24 +73,30 @@ pub(super) fn page_mods(g: &mut G, ui: &mut Ui) {
     g.hit(link, a);
     g.fill(g.r(cx, ROWS_Y - 8, cwid, 1), theme::RULE);
 
+    let row = row_height(m.settings.len());
+    // The text and controls sit a little higher in a lower row.
+    let d = ROW - row;
     for (i, s) in m.settings.iter().enumerate() {
-        let y = ROWS_Y + i as i32 * ROW;
-        g.line(g.r(cx + 14, y + 8, cwid - 280, 24), g.f.bold, s.label, theme::MARK, 0);
-        g.line(g.r(cx + 14, y + 34, cwid - 280, 22), g.f.small, s.about, theme::DIM, DT_END_ELLIPSIS);
-        g.fill(g.r(cx, y + ROW - 1, cwid, 1), theme::RULE);
+        let y = ROWS_Y + i as i32 * row;
+        g.line(g.r(cx + 14, y + 8 - d * 2 / 3, cwid - 280, 24), g.f.bold, s.label, theme::MARK, 0);
+        g.line(g.r(cx + 14, y + 34 - d * 5 / 6, cwid - 280, 22), g.f.small, s.about, theme::DIM, DT_END_ELLIPSIS);
+        g.fill(g.r(cx, y + row - 1, cwid, 1), theme::RULE);
+        let y = y - d / 2;
         let right = cx + cwid - 14;
         match s.kind {
             Kind::Switch { default } => {
                 let on = env.as_ref().map_or(default, |e| modlist::switched(e, s));
                 switch(g, right - 150, y + 13, on, env.is_some(), |to| Action::ModSet(chosen, i, to));
             }
-            Kind::Choice { unset, .. } => {
+            Kind::Choice { .. } | Kind::Named { .. } => {
+                let (unset, options) = s.kind.options().unwrap_or(("", Vec::new()));
                 let dr = g.r(right - 230, y + 13, 230, 36);
                 let a = Action::ModDrop(chosen, i);
                 g.round(dr, 8, Some(theme::BACKGROUND), Some(if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
                 let value = env.as_ref().and_then(|e| e.get(s.env));
                 let text = RECT { left: dr.left + g.s(14), right: dr.right - g.s(34), ..dr };
-                g.line(text, g.f.body, value.map_or(unset, String::as_str), if value.is_some() { theme::VALUE } else { theme::DIM }, 0);
+                let shown = value.map_or(unset, |v| options.iter().find(|o| o.0 == v.as_str()).map_or(v.as_str(), |o| o.1));
+                g.line(text, g.f.body, shown, if value.is_some() { theme::VALUE } else { theme::DIM }, 0);
                 g.line(RECT { right: dr.right - g.s(12), ..dr }, g.f.small, "\u{25be}", theme::DIM, DT_RIGHT);
                 if env.is_some() {
                     g.hit(dr, a);
@@ -92,10 +105,10 @@ pub(super) fn page_mods(g: &mut G, ui: &mut Ui) {
         }
     }
     if let Some((name, _)) = m.file {
-        let y = ROWS_Y + m.settings.len() as i32 * ROW;
-        g.line(g.r(cx + 14, y + 8, cwid - 280, 24), g.f.bold, "Keys and the rest", theme::MARK, 0);
-        g.line(g.r(cx + 14, y + 34, cwid - 280, 22), g.f.small, &format!("{name}, beside vigilante.exe, shared by all profiles. Saved changes apply in the running game."), theme::DIM, DT_END_ELLIPSIS);
-        g.button(g.r(cx + cwid - 244, y + 13, 230, 36), &format!("Open {name}"), Action::ModFile(chosen), false, true);
+        let y = ROWS_Y + m.settings.len() as i32 * row;
+        g.line(g.r(cx + 14, y + 8 - d * 2 / 3, cwid - 280, 24), g.f.bold, "Keys and the rest", theme::MARK, 0);
+        g.line(g.r(cx + 14, y + 34 - d * 5 / 6, cwid - 280, 22), g.f.small, &format!("{name}, beside vigilante.exe, shared by all profiles. Saved changes apply in the running game."), theme::DIM, DT_END_ELLIPSIS);
+        g.button(g.r(cx + cwid - 244, y + 13 - d / 2, 230, 36), &format!("Open {name}"), Action::ModFile(chosen), false, true);
     }
 
     let sy = H - FOOT - 86;
@@ -127,7 +140,10 @@ pub(super) fn switch_setting(n: usize, i: usize, on: bool) {
 
 pub(super) fn choose(hwnd: HWND, n: usize, i: usize) {
     let Some(s) = MODS.get(n).and_then(|m| m.settings.get(i)) else { return };
-    let Kind::Choice { unset, values } = s.kind else { return };
+    let Some((unset, values)) = s.kind.options() else { return };
+    if matches!(s.kind, Kind::Switch { .. }) {
+        return;
+    }
     let Some(Some((r, now))) = with_ui(|ui| {
         let r = ui.hits.iter().rev().find(|(_, a)| *a == Action::ModDrop(n, i)).map(|(r, _)| *r);
         r.map(|r| (r, ui.current().and_then(|s2| s2.profile.env.get(s.env).cloned())))
@@ -135,12 +151,12 @@ pub(super) fn choose(hwnd: HWND, n: usize, i: usize) {
         return;
     };
     let mut items = vec![unset.to_owned()];
-    items.extend(values.iter().map(|v| (*v).to_owned()));
-    let checked = now.map_or(Some(0), |v| values.iter().position(|x| *x == v).map(|p| p + 1));
+    items.extend(values.iter().map(|v| v.1.to_owned()));
+    let checked = now.map_or(Some(0), |v| values.iter().position(|x| x.0 == v).map(|p| p + 1));
     let Some(picked) = drop_down(hwnd, r, &items, checked) else { return };
     change(|env| match picked.checked_sub(1).and_then(|p| values.get(p)) {
         Some(v) => {
-            env.insert(s.env.to_owned(), (*v).to_owned());
+            env.insert(s.env.to_owned(), v.0.to_owned());
         }
         None => {
             env.remove(s.env);

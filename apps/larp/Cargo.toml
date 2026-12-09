@@ -24,6 +24,8 @@ larp-shader = { workspace = true, features = ["host"] }
 larp-pipeline.workspace = true
 larp-game.workspace = true
 larp-kerosene.workspace = true
+# The keyboard layouts the MODS tab offers are the ones this crate has.
+truekeys = { path = "../../crates/truekeys" }
 anyhow.workspace = true
 blake3.workspace = true
 iced-x86.workspace = true

@@ -1,0 +1,61 @@
+# Nordic (Swedish, Finnish, Danish, Norwegian). Windows layout 0000041D, read with MapVirtualKeyExW and ToUnicodeEx by tools/keyboard-layouts/dump.ps1.
+# A layout is this table: add one here, list it in crates/truekeys/src/layouts.rs, and the tests cover it.
+# positional: scan codes whose key is read by its place (the English layout's letter is what the ini
+#   names), so the keys under the fingers on WASD stay there. Every other key is read as printed.
+name	Nordic (Swedish, Finnish, Danish, Norwegian)
+klid	0000041D
+positional	
+# scan (hex)	virtual key (hex)	printed character (hex code point, 0 = none or a dead key)
+02	31	0031
+03	32	0032
+04	33	0033
+05	34	0034
+06	35	0035
+07	36	0036
+08	37	0037
+09	38	0038
+0A	39	0039
+0B	30	0030
+0C	BB	002B
+0D	DB	0000
+0E	08	0008
+0F	09	0009
+10	51	0071
+11	57	0077
+12	45	0065
+13	52	0072
+14	54	0074
+15	59	0079
+16	55	0075
+17	49	0069
+18	4F	006F
+19	50	0070
+1A	DD	00E5
+1B	BA	0000
+1C	0D	000D
+1D	A2	0000
+1E	41	0061
+1F	53	0073
+20	44	0064
+21	46	0066
+22	47	0067
+23	48	0068
+24	4A	006A
+25	4B	006B
+26	4C	006C
+27	C0	00F6
+28	DE	00E4
+29	DC	00A7
+2A	A0	0000
+2B	BF	0027
+2C	5A	007A
+2D	58	0078
+2E	43	0063
+2F	56	0076
+30	42	0062
+31	4E	006E
+32	4D	006D
+33	BC	002C
+34	BE	002E
+35	BD	002D
+56	E2	003C

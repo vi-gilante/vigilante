@@ -1,0 +1,61 @@
+# Belgian (AZERTY). Windows layout 0000080C, read with MapVirtualKeyExW and ToUnicodeEx by tools/keyboard-layouts/dump.ps1.
+# A layout is this table: add one here, list it in crates/truekeys/src/layouts.rs, and the tests cover it.
+# positional: scan codes whose key is read by its place (the English layout's letter is what the ini
+#   names), so the keys under the fingers on WASD stay there. Every other key is read as printed.
+name	Belgian (AZERTY)
+klid	0000080C
+positional	10 11 1E 2C
+# scan (hex)	virtual key (hex)	printed character (hex code point, 0 = none or a dead key)
+02	31	0026
+03	32	00E9
+04	33	0022
+05	34	0027
+06	35	0028
+07	36	00A7
+08	37	00E8
+09	38	0021
+0A	39	00E7
+0B	30	00E0
+0C	DB	0029
+0D	BD	002D
+0E	08	0008
+0F	09	0009
+10	41	0061
+11	5A	007A
+12	45	0065
+13	52	0072
+14	54	0074
+15	59	0079
+16	55	0075
+17	49	0069
+18	4F	006F
+19	50	0070
+1A	DD	0000
+1B	BA	0024
+1C	0D	000D
+1D	A2	0000
+1E	51	0071
+1F	53	0073
+20	44	0064
+21	46	0066
+22	47	0067
+23	48	0068
+24	4A	006A
+25	4B	006B
+26	4C	006C
+27	4D	006D
+28	C0	00F9
+29	DE	00B2
+2A	A0	0000
+2B	DC	00B5
+2C	57	0077
+2D	58	0078
+2E	43	0063
+2F	56	0076
+30	42	0062
+31	4E	006E
+32	BC	002C
+33	BE	003B
+34	BF	003A
+35	BB	003D
+56	E2	003C

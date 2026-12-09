@@ -91,6 +91,47 @@ mouse: the run log, key learning, action trace and the F7 / F8 dump and recordin
 out. The only file it writes is `truekeys.ini`. The run log gets a few status lines (hooks placed,
 the game running TrueKeys' step, keyboard seen, controls read), never which key.
 
+#### Keyboard layout (TrueKeys, `VIGILANTE_TRUEKEYS_LAYOUT`)
+
+`truekeys.ini` names keys as an English (US) keyboard has them, and the game's keyboard table is
+indexed by *virtual key*, which follows what your layout prints. On a French AZERTY keyboard the key
+in the place of `W` prints `Z`, so `W` in the ini was a key at the bottom left and the walking keys
+were not under the fingers. **Keyboard layout** on the MODS tab (TrueKeys, saved per profile) fixes
+that:
+
+| Choice | Value | What it does |
+| --- | --- | --- |
+| English (QWERTY) | unset, `en` | **The default, and exactly what TrueKeys did before.** Nothing is changed. |
+| French (AZERTY), Belgian (AZERTY) | `fr`, `be` | The keys printed **Z Q S D** walk (the places of W A S D); the printed **A** and **W** are cover and radar (the places of Q and Z); E, R, F, C, V, X stay. Key caps show what your keys print (forward shows Z). |
+| German, Swiss (QWERTZ), Spanish, Italian, Portuguese, British, Nordic, US International | `de` `ch` `es` `it` `pt` `uk` `nordic` `usi` | Windows gives these layouts the same virtual keys for every key TrueKeys binds, so WASD and the rest are where they are on an English keyboard and the caps show what the ini names. They are choices for completeness, tested to bind every key once, and for "Detect"; they change nothing in play today. |
+| Detect from Windows | `auto` | Reads the layout Windows has when the game starts (its input language) and uses the one above that fits; a language with no table here, and Canadian French, get English. |
+
+Details:
+
+- The keys that are read **by their place** are the left hand's Q W E R, A S D F, Z X C V places, but
+  only where the layout puts a different letter there (AZERTY: A/Q and Z/W). Every other key is
+  read as printed, so mnemonic keys keep their letter: M is the key printed M, and `Comma` and
+  `Period` of the ini are the keys printed that way (on AZERTY `Period` is the `;` key, the key
+  Windows calls OEM period).
+- Digits: the top-row keys are the same virtual keys on every layout, so the weapon slots
+  `1` to `9` are the same keys. On AZERTY they print `& é " ' ( - è _ ç` unshifted, but the game's
+  key caps only have pictures for the digits, so a prompt shows `1`. The place is right; the
+  picture says the digit. The same holds for a key with no picture (accented letters, `§`, `ñ`).
+- What you write in `truekeys.ini` is still the English name of the place: `W` there is "the key
+  where an English keyboard has W" (with AZERTY chosen, the key printed Z). Pick a layout that
+  matches the one Windows has: the table tells the keys apart by Windows' virtual keys, so an
+  AZERTY choice on a Windows set to English would read the wrong keys. Use *Detect from Windows*
+  if you switch layouts.
+- The layout is read at start; changing Windows' input language while playing does not follow.
+- Text entry: VIgilante gives the game no typed characters (only scan codes and virtual keys), so
+  names and search boxes are not helped or harmed by a layout; this is unchanged.
+- AltGr (Right Alt) also reports Left Ctrl on layouts that have it (everything but English and
+  British), which can crouch (`LCtrl`) when AltGr is pressed. Not changed.
+- The tables are `crates/truekeys/data/layouts/<id>.tsv`, read from Windows by
+  `tools/keyboard-layouts/dump.ps1` and written by `gen.mjs`. A layout is added by adding a table
+  and a line in `crates/truekeys/src/layouts.rs`; the tests check that every key the default
+  `truekeys.ini` binds can be pressed on it and no two keys give the game the same key.
+
 ### Kerosene mod (MODS tab, off by default)
 
 A story-mode menu (player, weapons, spawners, wardrobe, freecam, teleports, world, weather) from
