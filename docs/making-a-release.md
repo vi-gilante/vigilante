@@ -10,7 +10,7 @@ Publishing needs the owner's own word, each time.
 3. `node tools/release.mjs`. It builds with this PC's folders rewritten,
    **stops if the program holds a user name, a folder of this PC, its name or an email**, packs `vigilante.exe`
    alone into the zip, signs it, checks the signature with the key built into the program, and writes
-   `RELEASE-NOTES.md` with the SHA-256 values into `D:\VIgilante-release\<version>`, with
+   `RELEASE-NOTES.md` with the SHA-256 values into `<release folder>\<version>` (`--out`, or the `VIGILANTE_RELEASE_OUT` environment variable), with
    `shader-replace-amd.zip` (the replacement shaders for AMD cards). It publishes nothing.
 4. `node tools/publish.mjs "<short title>"` checks the package and the branch and sends nothing. With
    `--publish` it pushes `main` (fast-forward only), makes the release and its tag `v<version>` (do not push the tag

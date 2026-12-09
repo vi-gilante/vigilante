@@ -34,7 +34,7 @@ If the removed waits per frame are few (the count is the fast answer), stop ther
 - The launcher's language tables are `lang/*.tsv`; `tools/launcher-lang.mjs` no longer regenerates them faithfully (it
   drops about 25 later rows), so rows were added to the tsv by hand and to `launcher-lang-more.mjs` for the record.
   The launcher has no pt-BR table and no `.po` catalogue (`p__` is game-side).
-- Not played, not run in the game. Test exe: `D:\VIgilante-release\test-mfg-unlocker\`.
+- Not played, not run in the game. Test exe: the `test-mfg-unlocker` folder beside the release folders.
 ## 2026-12-09 VISE as a built-in optional mod (feat/vise-mod)
 
 - MODS entry "VISE" (off by default, per profile), Get/Update button (click + question, pinned size and SHA-256 of

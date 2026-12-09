@@ -1,6 +1,6 @@
 // Builds, checks, packs and signs a release. Publishes nothing. docs/making-a-release.md says the rest.
 //
-//   node tools/release.mjs [--out D:\VIgilante-release]    the release of the version in Cargo.toml
+//   node tools/release.mjs [--out <release folder>]    the release of the version in Cargo.toml
 //   node tools/release.mjs check <exe>                     only the checks on a built program
 import { execFileSync } from 'node:child_process';
 import { createHash, createPrivateKey, sign } from 'node:crypto';
@@ -149,5 +149,5 @@ if (args[0] === 'check') {
   must(resolve(args[1]));
 } else {
   const at = args.indexOf('--out');
-  release(at >= 0 ? resolve(args[at + 1]) : 'D:\\VIgilante-release');
+  release(at >= 0 ? resolve(args[at + 1]) : process.env.VIGILANTE_RELEASE_OUT ? resolve(process.env.VIGILANTE_RELEASE_OUT) : (console.error('give --out <release folder> or set VIGILANTE_RELEASE_OUT'), process.exit(1)));
 }

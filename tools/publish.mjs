@@ -85,7 +85,7 @@ async function main() {
   const publish = args.includes('--publish');
   const push = publish || args.includes('--push-only');
   const at = args.indexOf('--out');
-  const outRoot = at >= 0 ? resolve(args[at + 1]) : 'D:\\VIgilante-release';
+  const outRoot = at >= 0 ? resolve(args[at + 1]) : process.env.VIGILANTE_RELEASE_OUT ? resolve(process.env.VIGILANTE_RELEASE_OUT) : stop('give --out <release folder> or set VIGILANTE_RELEASE_OUT');
   const title = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--out');
   if (!title) stop('give a short title, e.g. node tools/publish.mjs "water squares fixed"');
 
