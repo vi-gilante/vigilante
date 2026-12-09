@@ -52,6 +52,7 @@ mod game {
     use crate::camera;
     use crate::config::{self, CameraMode, Config, Pad, Target, What};
     use crate::hooks;
+    use crate::peek;
 
 
     const ACTION_HASH_TABLE: usize = 0x0619_1240;
@@ -150,6 +151,9 @@ mod game {
         }
         alloc::format!("#{id:03x}")
     }
+
+    /// Set once a mapping of the lookup walk was skipped as unreadable (one log line per run).
+    static MAPPING_SKIP_LOGGED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
     /// A plausible user-space pointer (not null, not -1, 8-byte aligned).
     fn ptr_ok(p: usize) -> bool {
@@ -690,25 +694,23 @@ mod game {
                     // its source list checked before use; the new list comes from the game's
                     // allocator, as for the action mappings.
                     let line = unsafe {
-                        let binding = ((m + 0x18) as *const u32).read_unaligned();
-                        let cur = ((m + 0x10) as *const usize).read_unaligned();
+                        // Read through copies that cannot fault: a mapping the game freed or never
+                        // filled has a list pointer such as 0x17470 that passes a plausibility test
+                        // (crash of 2026-12-09, read 0x17474). Such a mapping is skipped, logged once.
+                        let peek::Mapping { binding, cur, count, entries, srcs } = match peek::mapping(m) {
+                            Ok(read) => read,
+                            Err(bad) => {
+                                if !MAPPING_SKIP_LOGGED.swap(true, Ordering::Relaxed) {
+                                    k.log.line(&alloc::format!("LOOKUP mapping {m:#x} skipped: {bad:?} not readable (logged once)"));
+                                }
+                                continue;
+                            }
+                        };
                         if k.lookup_seen.contains(&(m, cur)) || k.lbmaps.iter().any(|&(mm, mine, _)| mm == m && mine == cur) {
                             continue;
                         }
                         if k.lookup_seen.len() < 512 {
                             k.lookup_seen.push((m, cur));
-                        }
-                        let mut srcs = Vec::new();
-                        let mut count = 0usize;
-                        let mut entries = 0usize;
-                        if ptr_ok(cur) {
-                            count = ((cur + 4) as *const u32).read_unaligned() as usize;
-                            entries = ((cur + 8) as *const usize).read_unaligned();
-                            if count <= 8 && ptr_ok(entries) {
-                                for i in 0..count {
-                                    srcs.push(((entries + 12 * i) as *const u32).read_unaligned());
-                                }
-                            }
                         }
                         let only_lb = !srcs.is_empty() && srcs.iter().all(|&v| v == 0x3008);
                         let focus = srcs.contains(&0x300A) && srcs.contains(&0x300D) && srcs.iter().all(|&v| v == 0x300A || v == 0x300D);
