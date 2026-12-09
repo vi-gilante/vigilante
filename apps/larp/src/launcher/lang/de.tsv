@@ -307,3 +307,40 @@ By {} · {} licence	Von {} · Lizenz {}
 Not started	Nicht gestartet
 Scoped copy barrier	Gezielte Kopierbarriere
 Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	Optional, standardmäßig aus. Die Wartepunkte der Ebene um Puffer-Kopien nennen nur die Puffer-Stufen statt der ganzen GPU. Auf einer RTX 4070 kein signifikanter Gewinn gemessen (innerhalb des Messrauschens); auf anderen Karten kann es helfen. Bei veralteten Daten oder Flackern ausschalten.
+SESSIONS	SITZUNGEN
+Sessions	Sitzungen
+Average fps	Durchschnittliche fps
+Minimum fps	Minimale fps
+Maximum fps	Maximale fps
+Time in play	Spielzeit
+Median frame time	Mittlere Bildzeit
+99th percentile	99. Perzentil
+Worst frame	Schlechtestes Bild
+Median draws per frame	Draws pro Bild (Median)
+FPS OVER TIME	FPS ÜBER DIE ZEIT
+FRAME TIME	BILDZEIT
+Median	Median
+95th percentile	95. Perzentil
+No frame lines in this log.	Dieses Protokoll hat keine Bildzeilen.
+No play in this session.	Kein Spiel in dieser Sitzung.
+Choose a session on the left.	Wähle links eine Sitzung.
+profile not recorded	Profil nicht aufgezeichnet
+no play	kein Spiel
+Reading the logs…	Protokolle werden gelesen…
+No sessions yet	Noch keine Sitzungen
+Every run of the game writes a log in the logs folder; the sessions you play appear here.	Jeder Spielstart schreibt ein Protokoll in den Protokollordner; die gespielten Sitzungen erscheinen hier.
+Open this session's log	Protokoll dieser Sitzung öffnen
+Copy the summary	Zusammenfassung kopieren
+Summary copied	Zusammenfassung kopiert
+The summary could not be copied	Die Zusammenfassung konnte nicht kopiert werden
+Shader & pipeline	Shader und Pipeline
+Memory	Speicher
+Options on	Aktive Optionen
+Mods	Mods
+None	Keine
+Pre-warm on	Vorwärmen an
+what the log says is shown	angezeigt wird, was das Protokoll sagt
+Build {}	Build {}
+Streaming {}	Streaming: {}
+Card {}	Karte: {}
+{} custom option{}	{} eigene Option(en)

@@ -307,3 +307,40 @@ By {} · {} licence	Автор: {} · лицензия {}
 Not started	Не запущено
 Scoped copy barrier	Узкий барьер копирования
 Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	Необязательно, по умолчанию выключено. Ожидания слоя вокруг копирования буферов называют только стадии буферов вместо всего GPU. На RTX 4070 значимого выигрыша не измерено (в пределах разброса между замерами); на других картах может помочь. При устаревших данных или мерцании выключите.
+SESSIONS	СЕАНСЫ
+Sessions	Сеансы
+Average fps	Средний fps
+Minimum fps	Минимальный fps
+Maximum fps	Максимальный fps
+Time in play	Время игры
+Median frame time	Медиана времени кадра
+99th percentile	99-й перцентиль
+Worst frame	Худший кадр
+Median draws per frame	Draws на кадр (медиана)
+FPS OVER TIME	FPS ВО ВРЕМЕНИ
+FRAME TIME	ВРЕМЯ КАДРА
+Median	Медиана
+95th percentile	95-й перцентиль
+No frame lines in this log.	В этом журнале нет строк кадров.
+No play in this session.	В этом сеансе не было игры.
+Choose a session on the left.	Выберите сеанс слева.
+profile not recorded	профиль не записан
+no play	без игры
+Reading the logs…	Чтение журналов…
+No sessions yet	Сеансов пока нет
+Every run of the game writes a log in the logs folder; the sessions you play appear here.	Каждый запуск игры пишет журнал в папку журналов; сыгранные сеансы появляются здесь.
+Open this session's log	Открыть журнал этого сеанса
+Copy the summary	Копировать сводку
+Summary copied	Сводка скопирована
+The summary could not be copied	Не удалось скопировать сводку
+Shader & pipeline	Shader и pipeline
+Memory	Память
+Options on	Включённые опции
+Mods	Моды
+None	Нет
+Pre-warm on	Прогрев включён
+what the log says is shown	показано то, что сказано в журнале
+Build {}	Сборка {}
+Streaming {}	Streaming: {}
+Card {}	Карта: {}
+{} custom option{}	Настроек профиля: {}

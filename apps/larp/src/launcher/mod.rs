@@ -27,6 +27,7 @@ mod trust;
 pub mod profile;
 pub mod http;
 pub mod saves;
+pub mod sessions;
 mod theme;
 pub mod update;
 mod signature;
@@ -376,6 +377,18 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
         }
         if std::env::var_os("LARP_LIVE_FRAME_FILE").is_none() {
             cmd.env("LARP_LIVE_FRAME_FILE", logs.join("frames-live.csv"));
+        }
+        // The run's log gets a name the launcher knows, and the profile as it is now is kept under it
+        // (`sessions\<log>.profile.ini`, for the SESSIONS page), so a later edit of the profile does
+        // not change what a past session used. A start does not wait for the record.
+        if !prewarm
+            && std::env::var_os("LARP_PROFILE_LOG_NAME").is_none()
+            && !profile.env.get("VIGILANTE_PROFILE_LOG").is_some_and(|v| v.trim() == "0")
+            && let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        {
+            let name = sessions::log_name_at(now.as_secs() as i64);
+            cmd.env("LARP_PROFILE_LOG_NAME", &name);
+            let _ = sessions::write_record(&root.join("sessions"), &name, profile, env!("CARGO_PKG_VERSION"));
         }
         if !prewarm
             && std::fs::create_dir_all(&logs).is_ok()

@@ -33,6 +33,7 @@ pub(super) fn paint(ui: &mut Ui, target: HDC) {
                 Page::Saves => page_saves(&mut g, ui),
                 Page::Setup => page_setup(&mut g, ui),
                 Page::Advanced => page_advanced(&mut g, ui),
+                Page::Sessions => wsessions::page_sessions(&mut g, ui),
             }
             footer(&mut g, ui);
             top_bar(&mut g, ui);

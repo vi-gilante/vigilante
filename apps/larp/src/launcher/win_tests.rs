@@ -894,3 +894,85 @@ fn the_two_pills_sit_in_the_banner_corner_with_one_margin() {
     }
     i18n::set(Lang::En);
 }
+
+/// Sessions made by hand for the page (never real logs).
+fn fake_sessions(ui: &mut Ui, n: usize) {
+    use super::super::sessions::{Point, Session, Summary};
+    for i in 0..n {
+        let series: Vec<Point> = (0..120).map(|k| Point { t: k as f32 * 5.0, fps: if k < 6 { 60.0 } else { 38.0 + 12.0 * ((k as f32 / 9.0).sin()) + (i % 5) as f32 }, draws: if k < 6 { 3.0 } else { 6500.0 }, play: k >= 6 }).collect();
+        let summary = Summary {
+            name: format!("vigilante-profile-20261209-{:02}{:02}00.log", 23 - (i / 60) % 24, 59 - i % 60),
+            start: 1_796_833_000 - i as i64 * 3600,
+            duration: 600.0 + i as f64 * 37.0,
+            play: 570.0,
+            frames: 22_000,
+            avg_fps: Some(38.4 + i as f64 * 0.1),
+            min_fps: Some(25.5),
+            max_fps: Some(50.9),
+            median_ms: Some(25.9),
+            p95_ms: Some(31.2),
+            p99_ms: Some(48.7),
+            worst_ms: Some(212.4),
+            draws_median: Some(6500.0),
+            build: "2.2.6".to_owned(),
+            width: 2560,
+            height: 1440,
+            upscaler: "DLSS".to_owned(),
+            card_budget_mb: 10240,
+            adapter: "NVIDIA GeForce RTX 4070".to_owned(),
+            truekeys: true,
+            series,
+        };
+        ui.sess.push(Session { summary, profile: (i % 3 != 2).then(|| "T91 scoped DropIt-match".to_owned()) });
+    }
+}
+
+/// The SESSIONS page painted in English and French at two scales: the buttons and the list are where
+/// the layout says, the graph is as tall as the panel allows, a long list scrolls with the bar, and
+/// the page with no sessions says so.
+#[test]
+fn the_sessions_page_paints_in_english_and_french() {
+    use super::super::i18n::{self, Lang};
+    let _turn = i18n::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let lay = wsessions::layout();
+    for lang in [Lang::En, Lang::Fr] {
+        i18n::set(lang);
+        for scale in [1.0f32, 1.5] {
+            let pct = (scale * 100.0) as i32;
+            let mut ui = test_ui(scale);
+            ui.page = Page::Sessions;
+            shoot(&mut ui, &format!("sessions-{lang:?}-{pct}-empty"));
+            assert!(rect_for(&ui, Action::SessRow(0)).is_none() && rect_for(&ui, Action::SessOpenLog).is_none());
+            fake_sessions(&mut ui, 40);
+            shoot(&mut ui, &format!("sessions-{lang:?}-{pct}"));
+            let row = rect_for(&ui, Action::SessRow(0)).expect("the first row");
+            assert_eq!(row.left, (lay.list.x as f32 * scale).round() as i32);
+            // The log button is off (no hit) while the log file is not there; the copy button is on.
+            assert!(rect_for(&ui, Action::SessOpenLog).is_none());
+            let copy = rect_for(&ui, Action::SessCopy).expect("the copy button");
+            assert_eq!(copy.left, ((lay.buttons[1].x as f32) * scale).round() as i32);
+            assert!(ui.bar.is_some(), "a long list has the launcher's scrollbar");
+            // Scrolled to the end: the last row is on show, and a row in the middle can be chosen.
+            ui.sess_scroll = 1_000_000;
+            shoot(&mut ui, &format!("sessions-{lang:?}-{pct}-end"));
+            assert!(rect_for(&ui, Action::SessRow(39)).is_some() && rect_for(&ui, Action::SessRow(0)).is_none());
+            wsessions::choose(&mut ui, 39);
+            shoot(&mut ui, &format!("sessions-{lang:?}-{pct}-chosen"));
+            assert_eq!(ui.sess_sel.as_deref(), Some(ui.sess[39].summary.name.as_str()));
+        }
+    }
+    i18n::set(Lang::En);
+}
+
+#[test]
+fn the_sessions_tab_is_in_the_bar_and_the_tabs_still_fit() {
+    assert_eq!(PAGES.last().map(|p| p.0), Some(Page::Sessions));
+    for scale in SCALES {
+        let mut ui = test_ui(scale);
+        ui.page = Page::Sessions;
+        shoot(&mut ui, "sessions-tabs");
+        let last = rect_for(&ui, Action::Tab(Page::Sessions)).expect("the tab");
+        let close = rect_for(&ui, Action::Minimize).unwrap();
+        assert!(last.right <= close.left, "{scale}: the tabs reach the window buttons");
+    }
+}

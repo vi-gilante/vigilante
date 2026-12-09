@@ -51,6 +51,7 @@ fn offset(ui: &mut Ui) -> Option<&mut i32> {
             Some(&mut ui.scroll[g])
         }
         Page::Advanced => Some(&mut ui.escroll),
+        Page::Sessions => Some(&mut ui.sess_scroll),
         _ => None,
     }
 }

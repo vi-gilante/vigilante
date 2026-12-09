@@ -307,3 +307,40 @@ By {} · {} licence	Por {} · licencia {}
 Not started	No iniciado
 Scoped copy barrier	Barrera de copia acotada
 Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	Opcional, desactivada por defecto. Las esperas de la capa alrededor de las copias de búferes nombran solo las etapas de búfer en lugar de toda la GPU. Sin mejora significativa medida en una RTX 4070 (dentro del ruido entre mediciones); puede ayudar en otras tarjetas. Si ves datos obsoletos o parpadeos, desactívala.
+SESSIONS	SESIONES
+Sessions	Sesiones
+Average fps	Fps medio
+Minimum fps	Fps mínimo
+Maximum fps	Fps máximo
+Time in play	Tiempo de juego
+Median frame time	Tiempo de fotograma mediano
+99th percentile	Percentil 99
+Worst frame	Peor fotograma
+Median draws per frame	Draws por fotograma (mediana)
+FPS OVER TIME	FPS A LO LARGO DEL TIEMPO
+FRAME TIME	TIEMPO DE FOTOGRAMA
+Median	Mediana
+95th percentile	Percentil 95
+No frame lines in this log.	Este registro no tiene líneas de fotogramas.
+No play in this session.	Sin juego en esta sesión.
+Choose a session on the left.	Elige una sesión a la izquierda.
+profile not recorded	perfil no registrado
+no play	sin juego
+Reading the logs…	Leyendo los registros…
+No sessions yet	Todavía no hay sesiones
+Every run of the game writes a log in the logs folder; the sessions you play appear here.	Cada ejecución del juego escribe un registro en la carpeta de registros; las sesiones que juegues aparecen aquí.
+Open this session's log	Abrir el registro de esta sesión
+Copy the summary	Copiar el resumen
+Summary copied	Resumen copiado
+The summary could not be copied	No se pudo copiar el resumen
+Shader & pipeline	Shader y pipeline
+Memory	Memoria
+Options on	Opciones activas
+Mods	Mods
+None	Ninguno
+Pre-warm on	Precalentamiento activado
+what the log says is shown	se muestra lo que dice el registro
+Build {}	Versión {}
+Streaming {}	Streaming: {}
+Card {}	Tarjeta: {}
+{} custom option{}	{} opción(es) personalizada(s)

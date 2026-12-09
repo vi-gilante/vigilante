@@ -122,7 +122,9 @@ pub fn start_profile_file() -> Option<std::path::PathBuf> {
     if std::env::var("LARP_PROFILE_LOG").is_ok_and(|v| v.trim() == "0") {
         return None;
     }
-    let name = format!("vigilante-profile-{}.log", utc_stamp(std::time::SystemTime::now()));
+    // The launcher names the log itself (`LARP_PROFILE_LOG_NAME`) so the record of the profile it
+    // started with is kept under the same name; anything but a plain log name is ignored.
+    let name = std::env::var("LARP_PROFILE_LOG_NAME").ok().filter(|n| is_log_name(n)).unwrap_or_else(|| format!("vigilante-profile-{}.log", utc_stamp(std::time::SystemTime::now())));
     let exe_dir = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf));
     let wanted = std::env::var_os("LARP_LOGS_DIR").filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
     let (path, file) = profile_dirs(wanted, exe_dir, std::env::current_dir().ok())
@@ -203,6 +205,13 @@ fn profile_dirs(wanted: Option<std::path::PathBuf>, exe_dir: Option<std::path::P
 }
 
 /// `YYYYMMDD-HHMMSS` in UTC.
+/// A name the launcher may give the profile log: `vigilante-profile-`, digits and dashes, `.log`.
+fn is_log_name(n: &str) -> bool {
+    n.strip_prefix("vigilante-profile-")
+        .and_then(|r| r.strip_suffix(".log"))
+        .is_some_and(|stamp| !stamp.is_empty() && stamp.len() <= 24 && stamp.bytes().all(|b| b.is_ascii_digit() || b == b'-'))
+}
+
 fn utc_stamp(at: std::time::SystemTime) -> String {
     let secs = at.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let (days, rest) = ((secs / 86_400) as i64, secs % 86_400);
@@ -221,7 +230,15 @@ fn utc_stamp(at: std::time::SystemTime) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{migrate_old_logs, new_log_name, profile_dirs, utc_stamp, Migrated};
+    use super::{is_log_name, migrate_old_logs, new_log_name, profile_dirs, utc_stamp, Migrated};
+
+    #[test]
+    fn only_a_plain_profile_log_name_is_taken_from_the_launcher() {
+        assert!(is_log_name("vigilante-profile-20261209-171514.log"));
+        for bad in ["", "vigilante-profile-.log", "..\\x.log", "vigilante-profile-1/2.log", "other-20261209.log", "vigilante-profile-2026.txt", "vigilante-profile-12345678901234567890123456.log"] {
+            assert!(!is_log_name(bad), "{bad}");
+        }
+    }
 
     #[test]
     fn old_log_names_become_vigilante_names() {

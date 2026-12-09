@@ -38,6 +38,10 @@ pub(super) fn click(hwnd: HWND, a: Action) {
                 p == Page::Saves && ui.lib.is_empty()
             })
             .unwrap_or(false);
+            // The SESSIONS page reads the logs on a thread (kept summaries come at once).
+            if p == Page::Sessions {
+                with_ui(|ui| super::wsessions::start_scan(hwnd, ui));
+            }
             // A release holds only the program, so the save library may not be there: the first time the
             // SAVES page is opened with an empty one, the same download as "Update the list" runs.
             static TRIED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -92,6 +96,18 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         }
         Action::LogHide => {
             with_ui(|ui| ui.show_log = false);
+        }
+        Action::SessRow(i) => {
+            with_ui(|ui| super::wsessions::choose(ui, i));
+        }
+        Action::SessOpenLog => {
+            with_ui(|ui| super::wsessions::open_log(ui));
+        }
+        Action::SessCopy => {
+            if let Some(Some(text)) = with_ui(|ui| super::wsessions::summary_text(ui)) {
+                let ok = super::clip::set_text(hwnd.cast(), &text);
+                with_ui(|ui| ui.say(if ok { "Summary copied" } else { "The summary could not be copied" }, ok));
+            }
         }
         Action::LogShow => {
             with_ui(|ui| ui.show_log = true);

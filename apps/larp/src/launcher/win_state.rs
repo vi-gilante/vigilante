@@ -22,6 +22,15 @@ pub(super) struct Ui {
     pub(super) msel: usize,
     pub(super) scroll: Vec<i32>,
     pub(super) pscroll: i32,
+    /// The SESSIONS page: the sessions read so far (newest first), the chosen one by its log name, the
+    /// list's scroll, whether a read is going on / has not delivered yet, and the chosen session's
+    /// recorded profile (read once).
+    pub(super) sess: Vec<super::super::sessions::Session>,
+    pub(super) sess_sel: Option<String>,
+    pub(super) sess_scroll: i32,
+    pub(super) sess_loading: bool,
+    pub(super) sess_fresh: bool,
+    pub(super) sess_rec: Option<(String, Option<Profile>)>,
     pub(super) focus: Option<(usize, usize)>,
     /// A derived profile's settings page shows only what it overrides.
     pub(super) only_over: bool,

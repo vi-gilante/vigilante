@@ -307,3 +307,40 @@ By {} · {} licence	Par {} · licence {}
 Not started	Non démarré
 Scoped copy barrier	Barrière de copie ciblée
 Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	Optionnel, désactivé par défaut. Les attentes de la couche autour des copies de tampons ne nomment que les étapes de tampon au lieu de tout le GPU. Aucun gain significatif mesuré sur une RTX 4070 (dans le bruit d'une mesure à l'autre) ; peut aider d'autres cartes. En cas de données périmées ou de scintillement, désactivez-la.
+SESSIONS	SESSIONS
+Sessions	Sessions
+Average fps	Fps moyen
+Minimum fps	Fps minimum
+Maximum fps	Fps maximum
+Time in play	Temps de jeu
+Median frame time	Temps d'image médian
+99th percentile	99e centile
+Worst frame	Pire image
+Median draws per frame	Draws par image (médiane)
+FPS OVER TIME	FPS DANS LE TEMPS
+FRAME TIME	TEMPS D'IMAGE
+Median	Médiane
+95th percentile	95e centile
+No frame lines in this log.	Aucune ligne d'images dans ce journal.
+No play in this session.	Pas de jeu dans cette session.
+Choose a session on the left.	Choisissez une session à gauche.
+profile not recorded	profil non enregistré
+no play	pas de jeu
+Reading the logs…	Lecture des journaux…
+No sessions yet	Aucune session pour l'instant
+Every run of the game writes a log in the logs folder; the sessions you play appear here.	Chaque lancement du jeu écrit un journal dans le dossier des journaux ; les sessions jouées apparaissent ici.
+Open this session's log	Ouvrir le journal de cette session
+Copy the summary	Copier le résumé
+Summary copied	Résumé copié
+The summary could not be copied	Le résumé n'a pas pu être copié
+Shader & pipeline	Shader et pipeline
+Memory	Mémoire
+Options on	Options actives
+Mods	Mods
+None	Aucun
+Pre-warm on	Préchauffage activé
+what the log says is shown	ce que dit le journal est affiché
+Build {}	Version {}
+Streaming {}	Streaming : {}
+Card {}	Carte : {}
+{} custom option{}	{} option(s) personnalisée(s)

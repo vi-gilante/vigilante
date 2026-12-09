@@ -90,6 +90,8 @@ mod wscroll;
 mod settings;
 #[path = "win_setup.rs"]
 mod wsetup;
+#[path = "win_sessions.rs"]
+mod wsessions;
 #[path = "win_start.rs"]
 mod startup;
 #[path = "win_state.rs"]
@@ -103,6 +105,7 @@ use advanced::*;
 use chrome::*;
 use gfx::*;
 use wheap::*;
+use wsessions::WM_SESSIONS;
 use wsetup::{WM_SETUP, page_setup};
 use play::*;
 use popup::*;
@@ -153,8 +156,9 @@ enum Page {
     Saves,
     Setup,
     Advanced,
+    Sessions,
 }
-const PAGES: [(Page, &str); 7] = [
+const PAGES: [(Page, &str); 8] = [
     (Page::Play, "PLAY"),
     (Page::Settings, "SETTINGS"),
     (Page::Mods, "MODS"),
@@ -162,6 +166,7 @@ const PAGES: [(Page, &str); 7] = [
     (Page::Saves, "SAVES"),
     (Page::Setup, "SETUP"),
     (Page::Advanced, "ADVANCED"),
+    (Page::Sessions, "SESSIONS"),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -192,6 +197,10 @@ enum Action {
     Seg(usize, usize, bool),
     Bindings(usize, usize),
     ProfSel(usize),
+    /// SESSIONS page: a row of the list, the chosen session's log, its summary to the clipboard.
+    SessRow(usize),
+    SessOpenLog,
+    SessCopy,
     /// Settings page: put one option back to the base's value; show only the overrides.
     ResetRow(usize, usize),
     OverrideFilter,

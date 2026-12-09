@@ -30,3 +30,10 @@ are not boxes. No system dialog look (`MessageBoxW`, common file dialogs).
 No window is shown by a test: pages and boxes are painted into bitmaps
 (`VIGILANTE_TEST_SHOTS=<folder>` keeps them) and input is sent to hidden
 windows.
+
+## The SESSIONS page
+
+`win_sessions.rs` draws it; the reading of the logs, the cache (`sessions\index.json`), the record of the profile
+a start used (`sessions\<log>.profile.ini`) and the recap are in `sessions.rs` (no window code, tested).
+The page's places are `wsessions::layout()`, tested for fit and overlap. Logs are read on a thread, never on the
+window's.

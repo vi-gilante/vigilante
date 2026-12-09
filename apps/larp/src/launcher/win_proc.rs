@@ -123,6 +123,7 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                         }
                         Page::Profiles => ui.pscroll += by,
                         Page::Advanced => ui.escroll += by,
+                        Page::Sessions => ui.sess_scroll += by,
                         Page::Setup => ui.sscroll += by,
                         Page::Play if ui.show_log => ui.log.wheel(delta),
                         Page::Play | Page::Saves | Page::Mods => {}
@@ -214,6 +215,11 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
             }
             WM_HEAP => {
                 arrived();
+                invalidate(hwnd);
+                0
+            }
+            WM_SESSIONS => {
+                with_ui(wsessions::arrived);
                 invalidate(hwnd);
                 0
             }
