@@ -31,6 +31,17 @@ No window is shown by a test: pages and boxes are painted into bitmaps
 (`VIGILANTE_TEST_SHOTS=<folder>` keeps them) and input is sent to hidden
 windows.
 
+## Downloads and third-party files
+
+Every download is a row of the SETUP page and starts only on its button. The launcher asks first in its own box
+(what, from where, how big, which licence), shows the progress in the footer, and tells a failure in a box of its
+own as well as in the footer. A download of a file that is run by the game (a DLL) is pinned: one exact address,
+the SHA-256 of what is fetched and of what is unpacked, checked before the file is put in place; a mismatch or a cut
+file is refused with nothing written (`mfg.rs` is the pattern). A file the person already has is never replaced
+without asking. Texts of these boxes are fixed sentences in the language tables, translated whole.
+MFG Unlocker's row also has a hint on the option's row on the SETTINGS page when the option is on and no file is
+there.
+
 ## The SESSIONS page
 
 `win_sessions.rs` draws it; the reading of the logs, the cache (`sessions\index.json`), the record of the profile

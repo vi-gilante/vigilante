@@ -976,3 +976,121 @@ fn the_sessions_tab_is_in_the_bar_and_the_tabs_still_fit() {
         assert!(last.right <= close.left, "{scale}: the tabs reach the window buttons");
     }
 }
+
+/// A profile with the unlocker option on; the group and row it is in (and that group is shown).
+fn mfg_on(ui: &mut Ui) -> (usize, usize) {
+    let s = start("mfg_unlocker").unwrap();
+    ui.profiles[0].profile.set_start(s, s.values[1].0);
+    let gi = ui.groups.iter().position(|g| g.items.iter().any(|i| i.is_mfg())).expect("the option is in a group");
+    ui.group = gi;
+    (gi, ui.groups[gi].items.iter().position(|i| i.is_mfg()).unwrap())
+}
+
+#[test]
+fn the_mfg_unlocker_row_shows_each_state_on_the_setup_page_in_english_and_french() {
+    use super::super::i18n::{self, Lang};
+    use super::super::mfg::Status;
+    let _turn = i18n::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let n = super::super::setup::COMPONENTS.iter().position(|c| c.id == "mfg").expect("the row");
+    for lang in [Lang::En, Lang::Fr] {
+        i18n::set(lang);
+        for scale in [1.0, 1.5] {
+            let pct = (scale * 100.0) as i32;
+            for (state, name) in [(Status::NotInstalled, "none"), (Status::Pinned("C:/x/winmm.dll".into()), "pinned"), (Status::Other("C:/x/winmm.dll".into()), "other")] {
+                let mut ui = list_ui(scale, Page::Setup);
+                ui.sscroll = 10_000;
+                ui.mfg = state;
+                shoot(&mut ui, &format!("setup-mfg-{lang:?}-{pct}-{name}"));
+                let button = rect_for(&ui, Action::Install(n)).unwrap_or_else(|| panic!("{lang:?} {scale} {name}: no button on the row"));
+                let (w, h) = ((W as f32 * scale).round() as i32, (H as f32 * scale).round() as i32);
+                assert!(button.left >= 0 && button.right <= w && button.bottom <= h - (FOOT as f32 * scale) as i32, "{lang:?} {scale} {name}: the button is off the window");
+                // The row is the last: none of the others is on it.
+                for other in 0..n {
+                    if let Some(r) = rect_for(&ui, Action::Install(other)) {
+                        assert!(!overlap(r, button), "{lang:?} {scale} {name}: row {other} on the MFG row");
+                    }
+                }
+            }
+        }
+    }
+    i18n::set(Lang::En);
+}
+
+#[test]
+fn turning_the_unlocker_on_without_its_file_shows_the_hint_and_only_then() {
+    use super::super::i18n::{self, Lang};
+    use super::super::mfg::Status;
+    let _turn = i18n::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    for lang in [Lang::En, Lang::Fr] {
+        i18n::set(lang);
+        for scale in [1.0, 1.5] {
+            let pct = (scale * 100.0) as i32;
+            let mut ui = list_ui(scale, Page::Settings);
+            let item = ui.groups.iter().flat_map(|g| g.items.iter()).copied().find(|i| i.is_mfg()).unwrap();
+            // Off: no hint.
+            assert!(!ui.mfg_hint(item, &ui.profiles[0].profile.clone()));
+            let (gi, i) = mfg_on(&mut ui);
+            let profile = ui.profiles[0].profile.clone();
+            assert!(ui.mfg_hint(item, &profile), "on, nothing installed");
+            shoot(&mut ui, &format!("settings-mfg-{lang:?}-{pct}-hint"));
+            assert!(rect_for(&ui, Action::Seg(gi, i, true)).is_some(), "the switch is still there");
+            // A file in place, whichever it is: nothing to say.
+            ui.mfg = Status::Pinned("C:/x/winmm.dll".into());
+            assert!(!ui.mfg_hint(item, &profile));
+            shoot(&mut ui, &format!("settings-mfg-{lang:?}-{pct}-installed"));
+            ui.mfg = Status::Other("C:/x/winmm.dll".into());
+            assert!(!ui.mfg_hint(item, &profile));
+            // Its own DLL named in the profile: the layer loads that one.
+            ui.mfg = Status::NotInstalled;
+            ui.profiles[0].profile.env.insert("VIGILANTE_MFG_UNLOCKER_DLL".to_owned(), "D:/mine/winmm.dll".to_owned());
+            assert!(!ui.mfg_hint(item, &ui.profiles[0].profile.clone()));
+        }
+    }
+    i18n::set(Lang::En);
+}
+
+#[test]
+fn the_unlocker_texts_are_translated_whole_and_say_what_they_must() {
+    use super::super::i18n::{self, Lang};
+    use super::super::mfg::{self, PIN};
+    let _turn = i18n::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    // The question names what is fetched, from where, how big, and that it is checked; in step with the pin.
+    for text in [wsetup::ASK_FRESH, wsetup::ASK_HINT, wsetup::ASK_REPLACE, wsetup::THERE] {
+        assert!(text.contains(&format!("v{}", mfg::VERSION)), "{text}");
+    }
+    assert!(wsetup::ASK_FRESH.contains(PIN.url) && wsetup::ASK_FRESH.contains("SHA-256") && wsetup::ASK_FRESH.contains("MIT") && wsetup::ASK_FRESH.contains("Intel"));
+    assert!(wsetup::ASK_FRESH.contains(&format!("about {} MB", mfg::MB)) && wsetup::ASK_HINT.contains(&format!("about {} MB", mfg::MB)));
+    assert!(wsetup::ASK_FRESH.contains("%LOCALAPPDATA%\\VIgilante\\mfg\\winmm.dll"));
+    let refusals = [
+        mfg::Refused::Size { what: "x", got: 100, expected: 5_365_303 }.to_string(),
+        mfg::Refused::Hash { what: "x", got: "ab".repeat(32), expected: PIN.zip_sha256.to_owned() }.to_string(),
+    ];
+    let about = start("mfg_unlocker").unwrap().about;
+    let component = super::super::setup::COMPONENTS.iter().find(|c| c.id == "mfg").unwrap();
+    let english: Vec<&str> = [wsetup::ASK_FRESH, wsetup::ASK_REPLACE, wsetup::BLOCKED, wsetup::THERE, wsetup::ASK_HINT, about, component.name, component.about, "Not installed yet: the SETUP page downloads MFG Unlocker.", "Not installed", "Another file in use", "Download", "Replace"]
+        .into_iter()
+        .chain(refusals.iter().map(String::as_str))
+        .collect();
+    for lang in [Lang::Fr, Lang::Es, Lang::De, Lang::Ru] {
+        i18n::set(lang);
+        for text in &english {
+            let shown = i18n::tr(text);
+            assert_ne!(shown, *text, "{lang:?}: not translated: {text}");
+        }
+        let ask = i18n::tr(wsetup::ASK_FRESH);
+        assert!(ask.contains(PIN.url) && ask.contains("v1.7.3") && ask.contains("%LOCALAPPDATA%\\VIgilante\\mfg\\winmm.dll"), "{lang:?}");
+        // The numbers of a refusal come through.
+        assert!(i18n::tr(&refusals[0]).contains("5365303") && i18n::tr(&refusals[0]).contains("100"), "{lang:?}");
+        assert!(i18n::tr(&refusals[1]).contains(&"ab".repeat(8)), "{lang:?}");
+    }
+    i18n::set(Lang::En);
+}
+
+#[test]
+fn the_option_text_tells_what_it_is_and_claims_no_benefit_it_cannot_back() {
+    let s = start("mfg_unlocker").unwrap();
+    for word in ["third-party", "MIT", "dashdogy", "RTX 20 and 30", "Not needed where the game already lists DLSS frame generation", "SETUP page", "Not tested with VIgilante", "VIGILANTE_MFG_UNLOCKER=1"] {
+        assert!(s.about.contains(word), "{word}: {}", s.about);
+    }
+    assert!(!s.about.contains("LARP_"), "visible text uses VIGILANTE_ names");
+}

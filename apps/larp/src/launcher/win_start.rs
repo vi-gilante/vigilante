@@ -206,6 +206,7 @@ pub(super) fn blank_ui(scale: f32, fonts: Fonts, brush_bg: HBRUSH, store: Profil
         heap_note: None,
         runtime: Vec::new(),
         runtime_note: None,
+        mfg: super::super::mfg::Status::NotInstalled,
         adapters: Vec::new(),
         orig: None,
         skip: false,
@@ -295,6 +296,7 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
             ui.heap = Heap::NotNvidia;
         }
         ui.runtime = super::wruntime::read_now();
+        ui.mfg = super::super::mfg::status_now(&super::super::bin_dir());
         let read_heap = ui.heap == Heap::Unknown;
         let from_game = super::super::game_dir().and_then(|d| super::super::title_in(&d)).map(|p| p.to_string_lossy().into_owned());
         ui.title = [Some(last.title.clone()), from_game].into_iter().flatten().find(|t| !t.is_empty() && std::path::Path::new(t).is_file()).unwrap_or_default();

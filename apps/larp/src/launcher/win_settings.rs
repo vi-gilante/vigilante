@@ -114,7 +114,11 @@ pub(super) fn page_settings(g: &mut G, ui: &mut Ui) {
         g.fill(RECT { top: row.bottom - 1, ..row }, theme::RULE);
         let label_w = if base.is_some() { cwid - 500 } else { cwid - 330 };
         g.line(g.r(cx + 14, y + 12, label_w, 24), g.f.bold, item.label(), theme::MARK, 0);
-        g.line(g.r(cx + 14, y + 38, label_w, 22), g.f.small, item.about(), theme::DIM, DT_END_ELLIPSIS);
+        match profile.as_ref().filter(|p| ui.mfg_hint(*item, p)) {
+            // On, and nothing for it to load: say where the file comes from, in the row itself.
+            Some(_) => g.line(g.r(cx + 14, y + 38, label_w, 22), g.f.small, "Not installed yet: the SETUP page downloads MFG Unlocker.", theme::FIXED, DT_END_ELLIPSIS),
+            None => g.line(g.r(cx + 14, y + 38, label_w, 22), g.f.small, item.about(), theme::DIM, DT_END_ELLIPSIS),
+        }
         if let Some(p) = &profile {
             control(g, *item, p, (gi, i), y, cx + cwid - 30, area);
             if let Some(b) = &base {

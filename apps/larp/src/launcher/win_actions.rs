@@ -29,6 +29,11 @@ fn apply_choice(ui: &mut Ui, g: usize, i: usize, n: usize) {
     ui.save_current();
 }
 
+/// The option of row `i` in group `g` is the unlocker, on, with no file for the game to load.
+fn mfg_hint(ui: &Ui, g: usize, i: usize) -> bool {
+    ui.current().is_some_and(|s| ui.mfg_hint(ui.groups[g].items[i], &s.profile))
+}
+
 pub(super) fn click(hwnd: HWND, a: Action) {
     match a {
         Action::Tab(p) => {
@@ -161,15 +166,26 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::Drop(g, i) => {
             let Some(Some((r, item, cur))) = with_ui(|ui| ui.current().map(|s| (rect_of(ui, a), ui.groups[g].items[i], ui.groups[g].items[i].current(&s.profile)))) else { return };
             if let Some(n) = popup(hwnd, r, &item.options(), Some(cur)) {
-                with_ui(|ui| apply_choice(ui, g, i, n));
+                let hint = with_ui(|ui| {
+                    apply_choice(ui, g, i, n);
+                    mfg_hint(ui, g, i)
+                });
+                if hint == Some(true) {
+                    super::wsetup::offer_mfg(hwnd);
+                }
             }
         }
         Action::Seg(g, i, on) => {
-            with_ui(|ui| {
+            let hint = with_ui(|ui| {
                 if let Some((off_i, on_i)) = ui.groups[g].items[i].switch() {
                     apply_choice(ui, g, i, if on { on_i } else { off_i });
                 }
+                on && mfg_hint(ui, g, i)
             });
+            // The unlocker was just turned on and there is no file for it: offer the download.
+            if hint == Some(true) {
+                super::wsetup::offer_mfg(hwnd);
+            }
         }
         Action::Bindings(..) => edit_bindings(hwnd),
         Action::ModPick(n) => {

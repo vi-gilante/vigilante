@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicIsize, Ordering};
 
 
+use super::super::mfg::{self, Plan, Status};
 use super::super::setup::{self, COMPONENTS, DIRS};
 use super::super::update;
 use super::*;
@@ -50,6 +51,8 @@ pub(super) fn start_install(hwnd: HWND, ids: Vec<&'static str>) {
             };
             match setup::install(c, &bin, &say) {
                 Ok(()) => PROGRESS.lock().unwrap_or_else(|e| e.into_inner()).done.push(c.name),
+                // MFG Unlocker's errors name it themselves (and are translated as whole sentences).
+                Err(e) if c.id == "mfg" => PROGRESS.lock().unwrap_or_else(|e| e.into_inner()).errors.push(format!("{e:#}")),
                 Err(e) => PROGRESS.lock().unwrap_or_else(|e| e.into_inner()).errors.push(format!("{}: {e:#}", c.name)),
             }
             post();
@@ -169,7 +172,16 @@ pub(super) fn arrived(hwnd: HWND) {
         with_ui(|ui| ui.installing = Some(text));
         return;
     }
+    // MFG Unlocker: what is in place now, and a refusal told in a box of its own (a footer line is easily missed).
+    let mfg_now = done.iter().any(|d| d.starts_with(mfg::NAME)).then(|| mfg::status_now(&super::super::bin_dir()));
+    if let Some(e) = errors.iter().find(|e| e.starts_with(mfg::NAME)) {
+        // The box is titled with the name; the sentence is in the tables without it.
+        say_box(hwnd, e.strip_prefix(&format!("{}: ", mfg::NAME)).unwrap_or(e), 0x30);
+    }
     let again = with_ui(|ui| {
+        if let Some(s) = mfg_now {
+            ui.mfg = s;
+        }
         ui.installing = None;
         if errors.is_empty() {
             ui.say(&format!("Installed: {}", if done.is_empty() { "nothing to do".to_owned() } else { done.join(", ") }), true);
@@ -293,6 +305,10 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             if with_ui(|ui| ui.installing.is_some()) == Some(true) {
                 return;
             }
+            if c.id == "mfg" {
+                download_mfg(hwnd);
+                return;
+            }
             // MB_OKCANCEL | MB_ICONQUESTION
             if ask_yes_no(hwnd, &format!("Download {} (about {} MB)?\n\n{}", c.name, c.mb, c.about), "Install component", 0x1 | 0x20) == 1 {
                 start_install(hwnd, vec![c.id]);
@@ -316,6 +332,63 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             }
         }
         _ => {}
+    }
+}
+
+/// What is asked before MFG Unlocker is downloaded. Fixed texts (each is translated whole); a test keeps them in step with the pin.
+pub(super) const ASK_FRESH: &str = "Download MFG Unlocker v1.7.3 (about 6 MB)?\n\nA third-party DLL by dashdogy (github.com/dashdogy/MFG-Unlocker), MIT licence; it also holds Intel XeSS frame generation data under Intel's own licence terms. It is only needed where DLSS frame generation is otherwise hidden (RTX 20/30 cards, some 40-series setups).\n\nFrom https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nIts SHA-256 is checked against the pinned value first; if it does not match, nothing is installed. It goes to %LOCALAPPDATA%\\VIgilante\\mfg\\winmm.dll (no administrator rights) and is loaded only when the option Frame-generation unlocker is on.";
+pub(super) const ASK_REPLACE: &str = "A different winmm.dll is already in %LOCALAPPDATA%\\VIgilante\\mfg.\n\nReplace it with MFG Unlocker v1.7.3? Your file is not deleted: it is kept beside the new one as winmm.dll.old-<number>.";
+pub(super) const BLOCKED: &str = "A different winmm.dll is already in {}.\n\nThe game loads that one first, so a downloaded copy would not be used. Nothing was changed. Move or rename that file, then press Download again.";
+pub(super) const THERE: &str = "MFG Unlocker v1.7.3 is already in place in {}.";
+pub(super) const ASK_HINT: &str = "MFG Unlocker is not installed, so this option has nothing to load yet.\n\nDownload MFG Unlocker v1.7.3 now (about 6 MB, from github.com/dashdogy/MFG-Unlocker, SHA-256 checked)? You can also do it later on the SETUP page.";
+
+/// A themed box with the text translated (the box measures the text it is given, so it is translated first).
+fn say_box(hwnd: HWND, text: &str, flags: u32) -> i32 {
+    ask_yes_no(hwnd, &super::super::i18n::tr(text), mfg::NAME, flags)
+}
+
+/// A template text with its one `{}` filled.
+fn filled(template: &str, with: &std::path::Path) -> String {
+    super::super::i18n::tr(template).replacen("{}", &with.display().to_string(), 1)
+}
+
+/// The Download button of the MFG Unlocker row: says what is there, asks, then downloads on a thread of its own.
+fn download_mfg(hwnd: HWND) {
+    let (bin, local) = (super::super::bin_dir(), mfg::local_dir());
+    mfg::allow_replace(false);
+    match mfg::plan(Some(&bin), local.as_deref()) {
+        Plan::AlreadyThere(p) => {
+            with_ui(|ui| ui.mfg = Status::Pinned(p.clone()));
+            ask_yes_no(hwnd, &filled(THERE, &p), mfg::NAME, 0x40);
+            return;
+        }
+        Plan::Blocked(p) => {
+            ask_yes_no(hwnd, &filled(BLOCKED, &p), mfg::NAME, 0x30);
+            return;
+        }
+        // MB_OKCANCEL | MB_ICONQUESTION
+        Plan::AskReplace(_) => {
+            if say_box(hwnd, ASK_REPLACE, 0x1 | 0x20) != 1 {
+                return;
+            }
+            mfg::allow_replace(true);
+        }
+        Plan::Fresh => {
+            if say_box(hwnd, ASK_FRESH, 0x1 | 0x20) != 1 {
+                return;
+            }
+        }
+    }
+    start_install(hwnd, vec!["mfg"]);
+}
+
+/// Asked when the option is turned on and the file is not there (Yes / No).
+pub(super) fn offer_mfg(hwnd: HWND) {
+    if with_ui(|ui| ui.installing.is_some()) == Some(true) {
+        return;
+    }
+    if say_box(hwnd, ASK_HINT, 0x4 | 0x20) == 6 {
+        download_mfg(hwnd);
     }
 }
 
@@ -378,7 +451,14 @@ pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
         let ok = c.installed(&bin);
         g.line(g.r(44, y + 6, 560, 22), g.f.bold, c.name, theme::MARK, 0);
         g.line(g.r(44, y + 28, 640, 18), g.f.small, c.about, theme::DIM, DT_END_ELLIPSIS);
-        let (text, col) = if ok {
+        let tr = |s: &str| super::super::i18n::tr(s).into_owned();
+        let (text, col) = if c.id == "mfg" {
+            match &ui.mfg {
+                Status::Pinned(_) => (format!("{} v{}", tr("Installed"), mfg::VERSION), theme::NOW),
+                Status::Other(_) => (tr("Another file in use"), theme::FIXED),
+                Status::NotInstalled => (format!("{} \u{b7} {} MB", tr("Not installed"), c.mb), theme::DIM),
+            }
+        } else if ok {
             ("Installed".to_owned(), theme::NOW)
         } else if !c.wanted_for(&gpu) {
             (format!("Optional \u{b7} {} MB", c.mb), theme::DIM)
@@ -387,7 +467,13 @@ pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
             (format!("{left} of {} files missing \u{b7} {} MB", c.files.len(), c.mb), theme::LATER)
         };
         g.line(g.r(700, y + 14, 200, 22), g.f.body, &text, col, DT_RIGHT);
-        g.button(g.r(W - 28 - 130 - 8, y + 8, 130, 34), if ok { "Reinstall" } else { "Install" }, Action::Install(n), !ok, !busy && live);
+        let label = match (c.id, &ui.mfg) {
+            ("mfg", Status::NotInstalled) => "Download",
+            ("mfg", Status::Other(_)) => "Replace",
+            _ if ok => "Reinstall",
+            _ => "Install",
+        };
+        g.button(g.r(W - 28 - 130 - 8, y + 8, 130, 34), label, Action::Install(n), !ok, !busy && live);
         let _ = r;
         y += 54;
     }
