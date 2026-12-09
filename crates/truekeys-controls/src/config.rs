@@ -74,9 +74,9 @@ pub enum WeaponOp {
     Prev,
 }
 
-/// An action value of `*level` (e.g. `VEH_ACCELERATE*level`): the action gets the throttle level
-/// (0.05 to 1, 1 to begin with) instead of a fixed value; `level:` targets change it, and it goes
-/// back to 1 when no key using it has been held for `throttle_reset_ms`.
+/// An action value of `*level` (e.g. `VEH_ACCELERATE*level`): the action gets the trigger pressure
+/// meter's level (0 to 1, 1 to begin with) instead of a fixed value. The pressure key + the mouse
+/// set it, `level:` targets step it; it stays where it is set.
 pub const LEVEL: f32 = f32::INFINITY;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -144,6 +144,9 @@ pub struct Mouse {
     /// The plug-in's own menu pointer (when the host hides the cursor): share of the window per
     /// mouse count, x 1920.
     pub menu_pointer_speed: f32,
+    /// Vehicles: the follow camera's auto-center (camera.rs): 0 on (the game's), 1 off, 2 auto
+    /// (held for a moment after the mouse moves).
+    pub vehicle_auto_center: u8,
 }
 
 impl Default for Mouse {
@@ -162,6 +165,7 @@ impl Default for Mouse {
             menu_click_on_item: true,
             menu_cursor: true,
             menu_pointer_speed: 1.0,
+            vehicle_auto_center: 0, // a file without the key keeps the game's own camera
         }
     }
 }
@@ -180,8 +184,16 @@ pub struct Config {
     /// `log_reads = on`: the run log says which actions the game starts / stops reading (finding
     /// what a new screen or minigame listens to).
     pub log_reads: bool,
-    /// The throttle level (`*level`) goes back to 1 after this long with no key using it held.
-    pub throttle_reset_ms: u64,
+    /// The trigger pressure meter's key: while held, the mouse's up / down sets the meter (and
+    /// doesn't turn the camera). None: no meter (`*level` stays at full).
+    pub pressure_key: Option<u16>,
+    /// Mouse counts for the meter to go from empty to full.
+    pub pressure_counts: f32,
+    /// Show the game's toast about the pressure key on each load into the world (toast.rs).
+    pub pressure_note: bool,
+    /// Actions whose analog value the meter scales whatever presses them (native keys too).
+    /// `*level` targets use the meter as their value already.
+    pub pressure_actions: Vec<String>,
     /// The world map: W A S D pan speed (screen pixels per second).
     pub map_pan_speed: f32,
     /// The world map's cursor: screen pixels per mouse count (at 1920 x 1080).
@@ -221,7 +233,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { sections: Vec::new(), aim_key: None, tap_ms: 120, wheel_ms: 120, wheel_gap_ms: 130, host_pad_ignored: true, log_reads: false, throttle_reset_ms: 2000, map_pan_speed: 600.0, map_cursor_speed: 1.0, map_click_slop: 30, write_watch: false, map_drag_invert: false, map_wheel_invert: false, write_actions: Vec::new(), snap_action: None, caller_action: None, watch_action: None, scan_action: None, rebind: Vec::new(), memscan_action: None, rebind_copy: Vec::new(), native_actions: Vec::new(), keybind: Vec::new(), kinds: Vec::new(), mouse: Mouse::default() }
+        Config { sections: Vec::new(), aim_key: None, tap_ms: 120, wheel_ms: 120, wheel_gap_ms: 130, host_pad_ignored: true, log_reads: false, pressure_key: None, pressure_counts: 500.0, pressure_note: false, pressure_actions: Vec::new(), map_pan_speed: 600.0, map_cursor_speed: 1.0, map_click_slop: 30, write_watch: false, map_drag_invert: false, map_wheel_invert: false, write_actions: Vec::new(), snap_action: None, caller_action: None, watch_action: None, scan_action: None, rebind: Vec::new(), memscan_action: None, rebind_copy: Vec::new(), native_actions: Vec::new(), keybind: Vec::new(), kinds: Vec::new(), mouse: Mouse::default() }
     }
 }
 
@@ -578,7 +590,30 @@ impl Config {
             "tap_ms" => self.tap_ms = ms()?,
             "wheel_ms" => self.wheel_ms = ms()?,
             "wheel_gap_ms" => self.wheel_gap_ms = ms()?,
-            "throttle_reset_ms" => self.throttle_reset_ms = ms()?,
+            // Gone (the throttle level is the pressure meter now, which stays where it is set);
+            // still read so older files load without a note.
+            "throttle_reset_ms" => {
+                ms()?;
+            }
+            "pressure_key" if value.is_empty() => self.pressure_key = None,
+            "pressure_key" => self.pressure_key = Some(key_code(value).ok_or_else(|| alloc::format!("unknown key {value}"))?),
+            "pressure_counts" => {
+                self.pressure_counts = value.parse::<f32>().ok().filter(|v| v.is_finite() && (20.0..=20_000.0).contains(v)).ok_or_else(|| alloc::format!("{key}: expected 20-20000 mouse counts"))?
+            }
+            "pressure_note" => {
+                self.pressure_note = match value.to_ascii_lowercase().as_str() {
+                    "on" => true,
+                    "off" => false,
+                    _ => return Err(alloc::format!("pressure_note: expected on or off, not {value}")),
+                }
+            }
+            "pressure_actions" => {
+                self.pressure_actions = value
+                    .split(|c: char| c.is_whitespace() || c == ',')
+                    .filter(|w| !w.is_empty())
+                    .map(|w| w.trim_start_matches("INPUT_").to_uppercase())
+                    .collect()
+            }
             "map_pan_speed" | "map_cursor_speed" => {
                 let v = value.parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0).ok_or_else(|| alloc::format!("{key}: expected a number above 0"))?;
                 match key {
@@ -709,6 +744,14 @@ impl Config {
             "menu_cursor" => m.menu_cursor = flag()?,
             "menu_pointer_speed" => m.menu_pointer_speed = num(0.05, 10.0)?,
             "zoom_scale" => m.zoom_scale = flag()?,
+            "vehicle_auto_center" => {
+                m.vehicle_auto_center = match value.to_ascii_lowercase().as_str() {
+                    "on" | "true" | "1" | "yes" => 0,
+                    "off" | "false" | "0" | "no" => 1,
+                    "auto" => 2,
+                    _ => return Err(alloc::format!("{key}: expected on, off or auto")),
+                }
+            }
             _ => return Err(alloc::format!("unknown mouse setting {key}")),
         }
         Ok(())
@@ -767,15 +810,6 @@ impl Config {
         self.index(name).is_some_and(|i| self.sections[i].binds.iter().any(|(c, _)| *c == key))
     }
 
-    /// The section whose wheel steps the throttle level (`WheelUp = level:+0.05`): the layer a rev
-    /// prompt turns on by itself.
-    pub fn level_layer(&self) -> Option<&str> {
-        self.sections
-            .iter()
-            .find(|s| s.binds.iter().any(|(k, ts)| (*k == WHEEL_UP || *k == WHEEL_DOWN) && ts.iter().any(|t| matches!(t.what, What::Level(_)))))
-            .map(|s| s.name.as_str())
-    }
-
     /// `chain` with the section `name` in front (a `layer:` that is on), if the file has one.
     pub fn with_layer(&self, mut chain: Vec<usize>, name: &str) -> Vec<usize> {
         if let Some(i) = self.index(name) {
@@ -812,6 +846,9 @@ impl Config {
         let mut v: Vec<u16> = self.sections.iter().flat_map(|s| s.binds.iter().map(|(c, _)| *c)).collect();
         if let Some(a) = self.aim_key {
             v.push(a);
+        }
+        if let Some(p) = self.pressure_key {
+            v.push(p);
         }
         v.extend(self.keybind.iter().map(|(_, c)| *c));
         v.sort_unstable();
@@ -860,6 +897,31 @@ impl Config {
     }
 }
 
+/// Every `truekeys.ini` this build or an earlier one wrote as the default, oldest first
+/// (`crates/truekeys/config/previous/`). A file that is exactly one of them was never edited, so
+/// it is moved to the new default; any other file is the player's and stays as it is (upstream
+/// TrueKeys 0.1.9's installer does this per binding; here the whole file, as the file is written
+/// by the game itself and has no installer to merge it).
+pub static PREVIOUS_DEFAULTS: &[&str] = &[include_str!("../../truekeys/config/previous/001-vigilante-2.2.6-truekeys-0.1.6.ini")];
+
+/// A text as the comparison with the defaults sees it: line endings, trailing blanks and
+/// trailing empty lines do not count.
+fn normalized(text: &str) -> alloc::string::String {
+    let mut out = alloc::string::String::new();
+    for line in text.trim_start_matches('\u{feff}').lines() {
+        out.push_str(line.trim_end());
+        out.push('\n');
+    }
+    out.truncate(out.trim_end().len());
+    out
+}
+
+/// Whether `text` is, but for line endings and blanks at line ends, a default of an earlier build.
+pub fn is_previous_default(text: &str) -> bool {
+    let t = normalized(text);
+    PREVIOUS_DEFAULTS.iter().any(|p| normalized(p) == t)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -893,6 +955,30 @@ Space = VEH_HANDBRAKE
 [aim : -]
 WheelUp = SNIPER_ZOOM_IN_SECONDARY
 "#;
+
+    #[test]
+    fn pressure_options() {
+        let (c, notes) = Config::parse("[options]\nthrottle_reset_ms = 2000\n");
+        assert!(notes.is_empty(), "{notes:?}");
+        // A file with no pressure_key keeps today's behaviour: no meter, Alt unbound (VIgilante;
+        // upstream defaults to LAlt). The shipped file says LAlt.
+        assert_eq!(c.pressure_key, None);
+        assert!(!c.keys().contains(&0xA4));
+        let (shipped, _) = Config::parse(include_str!("../../truekeys/config/truekeys.ini"));
+        assert_eq!(shipped.pressure_key, Some(0xA4), "LAlt in the shipped file");
+        assert!(shipped.pressure_note && shipped.keys().contains(&0xA4));
+        let (c, notes) = Config::parse("[options]\npressure_key = RAlt\npressure_counts = 800\npressure_actions = INPUT_SCRIPT_RT, script_lt\n");
+        assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(c.pressure_key, Some(0xA5));
+        assert_eq!(c.pressure_counts, 800.0);
+        assert_eq!(c.pressure_actions, ["SCRIPT_RT", "SCRIPT_LT"]);
+        assert!(!c.pressure_note, "off unless the file says on");
+        assert!(Config::parse("[options]\npressure_note = on\n").0.pressure_note);
+        let (c, _) = Config::parse("[options]\npressure_key =\n");
+        assert_eq!(c.pressure_key, None);
+        let (_, notes) = Config::parse("[options]\npressure_counts = 0\n");
+        assert_eq!(notes.len(), 1);
+    }
 
     #[test]
     fn parses_sections_groups_and_options() {
@@ -999,9 +1085,37 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
                 assert!(!presses, "{state}: {k} presses no other key");
             }
         }
-        // Flying keeps the arrows as pitch / roll.
-        let heli = c.chain("heli", false);
-        assert!(!c.lookup(&heli, key_code("Down").unwrap()).unwrap().iter().any(|t| matches!(t.what, What::Key(_))));
+        // Flying: pitch / roll on the numpad only; the arrows keep their D-pad jobs.
+        for state in ["heli", "plane"] {
+            let chain = c.chain(state, false);
+            for k in ["Up", "Down", "Left", "Right"] {
+                assert!(c.lookup(&chain, key_code(k).unwrap()).is_none(), "{state}: {k} doesn't fly");
+            }
+            assert!(c.lookup(&chain, key_code("Num8").unwrap()).is_some(), "{state}: Num8 pitches");
+        }
+    }
+
+    #[test]
+    fn vehicle_e_talks_and_g_honks() {
+        // In vehicles E locks on to a person (natively) and, held, makes the mouse buttons the
+        // replies; the horn is on G. One key each: the lock-on is off the Up arrow.
+        let (c, _) = Config::parse(include_str!("../../truekeys/config/truekeys.ini"));
+        let on = |a: &str, k: &str| c.keybind.iter().any(|(n, kk)| n == a && *kk == key_code(k).unwrap());
+        assert!(on("INTERACT_LOCKON_VEH", "E") && !on("INTERACT_LOCKON_VEH", "Up"));
+        assert!(on("VEH_HORN", "G") && !on("VEH_HORN", "E"));
+        let e = key_code("E").unwrap();
+        for state in ["car", "boat", "passenger"] {
+            let t = c.lookup(&c.chain(state, false), e).expect("E in a vehicle");
+            assert!(t.iter().any(|t| matches!(&t.what, What::Layer(n) if n == "talk")), "{state}");
+        }
+        for state in ["heli", "plane"] {
+            assert!(c.lookup(&c.chain(state, false), e).is_none_or(|t| t.is_empty()), "{state}: no talk layer");
+        }
+        let talk = c.with_layer(c.chain("car", false), "talk");
+        for k in ["Mouse1", "Mouse2"] {
+            assert!(c.binds_in("talk", key_code(k).unwrap()), "{k} replies");
+            assert!(c.lookup(&talk, key_code(k).unwrap()).is_some());
+        }
     }
 
     #[test]
@@ -1051,6 +1165,27 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
     fn key_names_round_trip() {
         for n in ["W", "7", "F10", "Mouse2", "WheelUp", "LShift", "Num8", "Period"] {
             assert_eq!(key_name(key_code(n).unwrap()), n);
+        }
+    }
+}
+
+#[cfg(test)]
+mod previous_default_tests {
+    use super::*;
+
+    #[test]
+    fn an_untouched_old_default_is_replaced_and_an_edited_one_is_kept() {
+        let old = PREVIOUS_DEFAULTS[0];
+        assert!(is_previous_default(old));
+        // Line endings and blanks at line ends do not make it the player's.
+        assert!(is_previous_default(&old.replace('\n', "\r\n")));
+        assert!(is_previous_default(&alloc::format!("{old}\n\n")));
+        // One changed binding does.
+        assert!(!is_previous_default(&old.replacen("Space = JUMP", "Space = JUMP ATTACK", 1)));
+        // The new default is no previous one, and every previous one still parses cleanly.
+        assert!(!is_previous_default(include_str!("../../truekeys/config/truekeys.ini")));
+        for p in PREVIOUS_DEFAULTS {
+            assert!(Config::parse(p).1.is_empty());
         }
     }
 }

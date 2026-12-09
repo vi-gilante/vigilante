@@ -132,6 +132,54 @@ Details:
   and a line in `crates/truekeys/src/layouts.rs`; the tests check that every key the default
   `truekeys.ini` binds can be pressed on it and no two keys give the game the same key.
 
+#### Ported from TrueKeys 0.1.7 to 0.1.9 (what changed for players)
+
+The built-in copy follows upstream TrueKeys 0.1.9 (MIT): the same keys, with VIgilante's keyboard
+layouts on top (the key names below are the English-keyboard places; on AZERTY the walking keys and
+the key printed `W` for Z move with the layout as described above, nothing else does).
+
+- **World map** (0.1.7): W A S D, drag and wheel reach the map again on PCs where two Windows clocks
+  drift apart. Our 0.1.6 port had the same mix-up in two places (`worldmap::camera_fetched`, which
+  stamped when the map was seen, and the rev prompt note); both now use one clock.
+- **Vehicle camera** (0.1.8, behaviour change): in a vehicle the camera **stays where you look**; it
+  no longer swings back behind the vehicle. `[mouse] vehicle_auto_center = off | on | auto` in
+  `truekeys.ini` (`on` is the game's own, `auto` holds it for 1.5 s after the last mouse move).
+- **Vehicles** (0.1.8, behaviour change): **horn on G** (it was E); hold **E** to lock on to a person
+  from a vehicle, then left click greets and right click taunts. Helicopter and plane pitch and
+  roll are on the numpad only (the arrows keep their D-pad jobs).
+- **On foot** (0.1.8): **H** answers "no": the wardrobe's "get dressed", the taunt while locked on
+  (right mouse held). G still greets. On-screen W A S D prompts (moving an object, inspecting, the
+  control lift) now work; a keypad (doors, safes) is on W A S D, Space presses the digit.
+- **Rest moves to Backspace** (0.1.9, behaviour change): crouching on Ctrl no longer starts the timed
+  rest prompt. Backspace is also the menu's "back" key; in the game world it only rests.
+- **Trigger pressure meter** (0.1.9, new): tap **Alt** (left) to open the meter, move the mouse
+  up and down to set 0 to 100% (up = more), tap Alt again or open a menu to close it. While it is
+  open the camera stays still and the level shows on screen. It scales the throttle of a vehicle
+  (revving, slow driving, a rev prompt's ring) and the analog value of the actions in
+  `pressure_actions` (the gym's lift reads `SCRIPT_LT` / `SCRIPT_RT`; lifting is both mouse
+  buttons). At 0% the triggers count as let go, so raising the meter again is a new press. The old
+  "W held + wheel" throttle steps are gone from the default file (a file of your own that has them
+  keeps them); the level now stays where you leave it. `pressure_key` empty switches the meter off.
+- **Settings with the mouse** (0.1.9): click the `<` `>` arrows (held: repeats), drag the 1-10
+  bars, drag or press the scrollbar strip. **Binoculars and scopes zoom with the wheel** while
+  aiming (#22).
+
+How an existing `truekeys.ini` is treated: the file is only written when it is missing. A file that
+is **exactly** an earlier shipped default (`crates/truekeys/config/previous/`, compared without line
+endings and trailing blanks) is replaced by the new default the next time the game reads it. A file
+you changed is **never** touched; its keys keep working as before, and a setting it does not have
+falls back to the old behaviour, not to the new one: no meter (no `pressure_key`), the game's own
+vehicle camera (no `vehicle_auto_center`). The log says when a file predates these defaults. To get
+the new bindings into an edited file, delete it (keep a copy) and a fresh one is written, or copy
+the lines you want from the new default.
+
+Left out of the port (upstream parts that need what this copy does without): the run log's extra
+lines, key learning, action trace, memory scans and the F7 / F8 dump tools; the installer's own ini
+merge (replaced by the whole-file rule above); the two new key cap pictures of 0.1.8 / 0.1.9
+(Left + Right arrows for the phone photos' "next", both mouse buttons for the gym's lift: they need
+upstream's picture builder, so those prompts show the plain pictures as before); and upstream's
+removal of Shift+F10 (the host depends on it, so it stays).
+
 ### Launcher language
 
 The launcher speaks English, French, Spanish, German and Russian. The **Language** dropdown on the PLAY page (after

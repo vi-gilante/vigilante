@@ -494,7 +494,6 @@ unsafe extern "system" fn button_icon(input: u32, a: u8, b: u8) -> i32 {
     let key = to.checked_sub(icons::KEYCAP_BASE).and_then(|i| st.keycaps.get(i as usize).copied());
     if key == Some(0x57) && icons::wheel_level_key(&st.cfg, state) == Some(0x57) {
         to = W_SCROLL_ICON;
-        truekeys_controls::runtime::note_rev_prompt();
     }
     drop(guard);
     // How often prompts are built here (once, or every frame while shown): the first calls, timed.

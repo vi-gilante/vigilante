@@ -269,6 +269,7 @@ mod tests {
             }
         }
         keys.extend(c.aim_key);
+        keys.extend(c.pressure_key);
         keys.sort_unstable();
         keys.dedup();
         keys
@@ -278,7 +279,7 @@ mod tests {
     fn the_default_ini_binds_what_the_tests_below_look_at() {
         let keys = bound_keys();
         for name in [
-            "W", "A", "S", "D", "Q", "E", "R", "F", "C", "M", "Z", "Y", "1", "9", "Comma",
+            "W", "A", "S", "D", "Q", "E", "R", "F", "G", "H", "N", "C", "M", "Z", "Y", "1", "9", "Comma", "Backspace", "LAlt",
             "Period", "Space", "Mouse1",
         ] {
             assert!(
@@ -515,5 +516,37 @@ mod tests {
         assert_eq!(id(0x041D), "nordic");
         assert_eq!(id(0x0414), "nordic");
         assert_eq!(id(0x0411), "en"); // no table: nothing changes
+    }
+}
+
+#[cfg(test)]
+mod upstream_0_1_9_keys {
+    use super::*;
+    use crate::config::key_code;
+
+    /// The keys TrueKeys 0.1.7 - 0.1.9 added or moved (the pressure meter's Alt, Rest on
+    /// Backspace, the horn on G, H for the wardrobe and the taunt, E to lock on from a vehicle) are
+    /// not on a place a layout moves, so every layout gives the game exactly the key the ini names
+    /// and shows the same cap. Only Z (radar) and the walking keys are positional, on AZERTY.
+    #[test]
+    fn the_new_keys_are_the_same_key_on_every_layout() {
+        for l in LAYOUTS {
+            for name in ["Backspace", "LAlt", "G", "H", "N", "E"] {
+                let vk = key_code(name).unwrap() as u8;
+                assert_eq!(l.to_game(vk), vk, "{} {name}", l.id);
+                assert_eq!(l.shown(vk), vk, "{} {name}", l.id);
+            }
+        }
+    }
+
+    /// Z is where the English layout has it: on AZERTY the key printed W, and its cap shows W.
+    #[test]
+    fn the_radar_key_follows_its_place_on_azerty() {
+        let z = key_code("Z").unwrap() as u8;
+        for id in ["fr", "be"] {
+            let l = by_id(id).unwrap();
+            assert_eq!(l.to_game(b'W'), z, "{id}");
+            assert_eq!(l.shown(z), b'W', "{id}");
+        }
     }
 }
