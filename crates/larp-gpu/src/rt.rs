@@ -212,6 +212,11 @@ fn ready() -> Option<&'static Ready> {
         .as_ref()
 }
 
+/// Whether host ray tracing is set up (`crate::barriers`' scoped copy waits take its stages then).
+pub(crate) fn active() -> bool {
+    made().is_some()
+}
+
 /// [`Ready`] if it is made, without making it.
 fn made() -> Option<&'static Ready> {
     READY.get().and_then(Option::as_ref)
