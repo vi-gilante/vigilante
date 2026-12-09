@@ -4,7 +4,7 @@ A fork of larp that also takes in anything found in other forks and upstreams th
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from). The upstreams it follows are listed at the end.
 
-> **Tested status:** VIgilante 2.2.1 is **tested on NVIDIA** (Windows, DX12 GPU with DLSS); **2.2.4 has not
+> **Tested status:** VIgilante 2.2.1 is **tested on NVIDIA** (Windows, DX12 GPU with DLSS); **2.2.5 has not
 > been played yet**. **AMD is
 > experimental**: one RX 6750 XT test ran for about 5 minutes without a crash, at about 18 fps with freezes,
 > and the picture has not been confirmed. Intel is untested. Send logs (see below).
@@ -136,11 +136,11 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (2.2.4)
+## Install (2.2.5)
 
 1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `vigilante.exe`.
-2. Download `VIgilante-2.2.4.zip` from the
-   [2.2.4 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.2.4) and replace
+2. Download `VIgilante-2.2.5.zip` from the
+   [2.2.5 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.2.5) and replace
    `VIgilante\bin\vigilante.exe` with the one inside. Keep it in `bin` beside the shader folder.
 3. NVIDIA only: run `vigilante.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
@@ -255,6 +255,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v2.2.5** — TrueKeys keyboard layouts (AZERTY, QWERTZ, Spanish, Italian, Portuguese, UK, Nordic, US International, detect from Windows; English unchanged, never played). The launcher in French, Spanish, German and Russian, chosen from the language of Windows or a dropdown on the PLAY page. No Default profile value changed. Not played yet.
 - **v2.2.4** — Kerosene, a story-mode menu (F9, F11 noclip, F12 ghost camera), as the second mod on the MODS tab, off by default. Never played. The banner picture in the launcher is clipped to its rounded corners. No Default profile value changed. Not played yet.
 - **v2.2.3** — A VIgilante label over the game, above the performance panel (F2 hides it, on by default). A MODS tab, with TrueKeys keyboard and mouse as the first mod (off by default). Three 3840x2160 Default profiles, new memory budgets in the Default profiles. Three changes from larpcity/larp as options, off by default (VIGILANTE_READ_HANDLES, VIGILANTE_SAMPLER_ORDER, VIGILANTE_UPLOAD_AHEAD). Not played yet.
 - **v2.2.2** — Squares on water fixed (new NVIDIA replacement-shader pack). The program carries its own C++ runtime, so an old Visual C++ runtime no longer crashes it at start. The launcher warns about an old runtime or NVIDIA driver and marks cards as hardware or virtual. Optional depth of field setting. Experimental ultra-wide output. Not played yet.

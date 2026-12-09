@@ -198,6 +198,9 @@ pub fn tr(english: &str) -> Cow<'_, str> {
 
 #[cfg(test)]
 mod tests {
+    /// The language is one global: the tests that change it take turns.
+    static LANG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     use super::*;
 
     #[test]
@@ -233,6 +236,7 @@ mod tests {
 
     #[test]
     fn a_text_with_a_name_or_a_number_in_it_is_matched_by_its_pieces() {
+        let _turn = LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         set(Lang::Fr);
         assert_eq!(tr("Target: Series S · windowed"), "Cible : Series S · fenêtré");
         assert_eq!(tr("Renamed to \"X\""), "Renommé en « X »");
@@ -250,6 +254,7 @@ mod tests {
 
     #[test]
     fn a_text_without_a_translation_stays_english() {
+        let _turn = LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         set(Lang::Fr);
         assert_eq!(tr("PLAY"), "JOUER");
         assert_eq!(tr("A text nobody translated"), "A text nobody translated");
