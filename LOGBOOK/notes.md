@@ -35,3 +35,12 @@ If the removed waits per frame are few (the count is the fast answer), stop ther
   drops about 25 later rows), so rows were added to the tsv by hand and to `launcher-lang-more.mjs` for the record.
   The launcher has no pt-BR table and no `.po` catalogue (`p__` is game-side).
 - Not played, not run in the game. Test exe: `D:\VIgilante-release\test-mfg-unlocker\`.
+## 2026-12-09 VISE as a built-in optional mod (feat/vise-mod)
+
+- MODS entry "VISE" (off by default, per profile), Get/Update button (click + question, pinned size and SHA-256 of
+  v0.3.2), install under %LOCALAPPDATA%\VIgilante\vise (launcher/vise_install.rs), layer side in apps/larp/src/vise.rs
+  (called at the end of mods::load_all: LoadLibrary vise_core.dll, vise_core_bootstrap(root), watcher logs status).
+- Audit: vise-source-audit-2026-12-09.md in the vigilante-compare folder. The zip was never opened.
+- fragile: VISE reads the game TLS at gs:[0x58][0]; in our process that is vigilante.exe's block. Unverified. The log
+  line "VISE script ticks" one minute after the build match tells. Game never run.
+- No vise-mnk, no xinput proxy installed. No pt-BR table in the launcher (fr/es/de/ru only).

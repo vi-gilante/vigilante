@@ -196,6 +196,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::ModDrop(n, i) => super::wmods::choose(hwnd, n, i),
         Action::ModLink(n) => super::wmods::open_link(hwnd, n),
         Action::ModFile(n) => super::wmods::open_file(hwnd, n),
+        Action::ModGet(n) => super::wmods::get(hwnd, n),
         Action::SkipLauncher => {
             let want = with_ui(|ui| !ui.skip).unwrap_or(false);
             match super::super::set_skipped(want) {

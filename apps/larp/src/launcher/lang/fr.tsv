@@ -358,3 +358,31 @@ MFG Unlocker (third-party)	MFG Unlocker (tiers)
 Optional: only where DLSS frame generation is hidden (RTX 20/30). v1.7.3 by dashdogy, MIT licence.	Facultatif : seulement là où la génération d'images DLSS est masquée (RTX 20/30). v1.7.3 de dashdogy, licence MIT.
 The downloaded file is {} bytes, not the {} of the v1.7.3 release (cut short, or another file). It was refused; nothing was installed.	Le fichier téléchargé fait {} octets, et non les {} de la version v1.7.3 (tronqué, ou autre fichier). Il a été refusé ; rien n'a été installé.
 The downloaded file does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	Le fichier téléchargé ne correspond pas au SHA-256 épinglé (obtenu {}, attendu {}). Il a été refusé ; rien n'a été installé.
+VISE files	Fichiers VISE
+Get VISE	Obtenir VISE
+Update VISE	Mettre à jour VISE
+VISE installed	VISE installé
+Not installed. Get VISE downloads v{} (about {} MB, SHA-256 checked).	Pas installé. « Obtenir VISE » télécharge la v{} (environ {} Mo, SHA-256 vérifié).
+Installed: v{}. Update VISE downloads v{} and keeps the old files.	Installé : v{}. « Mettre à jour VISE » télécharge la v{} et garde les anciens fichiers.
+A VISE that VIgilante did not install is in {}. It is used as it is and never replaced.	Un VISE que VIgilante n'a pas installé se trouve dans {}. Il est utilisé tel quel et jamais remplacé.
+VISE: downloading v{}	VISE : téléchargement de la v{}
+VISE: downloading v{}   {} MB	VISE : téléchargement de la v{}   {} Mo
+VISE: checking the SHA-256	VISE : vérification du SHA-256
+VISE is on, but not downloaded yet: press Get VISE below. Until then the game starts without it.	VISE est activé, mais pas encore téléchargé : appuyez sur « Obtenir VISE » ci-dessous. D'ici là, le jeu démarre sans lui.
+VISE and Kerosene both hook the game's script thread: use one at a time.	VISE et Kerosene se branchent tous deux sur le fil de scripts du jeu : n'en utilisez qu'un à la fois.
+Download VISE v{} (about {} MB)?\n\nA third-party mod loader, Luau scripting and trainer menu by letilav0 (github.com/letilav0/VISE), MIT licence. It runs inside the game and can edit the game and your save. It is not made by VIgilante, and VIgilante has not played with it. The file is checked against a pinned SHA-256 before anything is put in {}. Nothing is put beside vigilante.exe.\n\nDownload now?	Télécharger VISE v{} (environ {} Mo) ?\n\nUn chargeur de mods, moteur de scripts Luau et menu d'entraînement tiers de letilav0 (github.com/letilav0/VISE), licence MIT. Il s'exécute dans le jeu et peut modifier le jeu et votre sauvegarde. Il n'est pas fait par VIgilante, et VIgilante n'a pas joué avec. Le fichier est comparé à un SHA-256 épinglé avant que quoi que ce soit soit placé dans {}. Rien n'est placé à côté de vigilante.exe.\n\nTélécharger maintenant ?
+The VISE download is {} bytes, not the {} of the v0.3.2 release (cut short, or another file). It was refused; nothing was installed.	Le téléchargement de VISE fait {} octets, et non les {} de la version v0.3.2 (tronqué, ou autre fichier). Il a été refusé ; rien n'a été installé.
+The VISE download does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	Le téléchargement de VISE ne correspond pas au SHA-256 épinglé (obtenu {}, attendu {}). Il a été refusé ; rien n'a été installé.
+A file in the VISE download ({}) does not match the checksum list inside it. It was refused; nothing was installed.	Un fichier du téléchargement de VISE ({}) ne correspond pas à la liste de sommes de contrôle qu'il contient. Il a été refusé ; rien n'a été installé.
+The VISE download does not hold {}. It was refused; nothing was installed.	Le téléchargement de VISE ne contient pas {}. Il a été refusé ; rien n'a été installé.
+A VISE file that VIgilante did not install is already in {}: {}. Nothing was replaced or changed. Move that folder away, then press the button again.	Un fichier VISE que VIgilante n'a pas installé se trouve déjà dans {} : {}. Rien n'a été remplacé ni modifié. Déplacez ce dossier, puis appuyez de nouveau sur le bouton.
+VISE (VI Script Extender): a third-party mod loader with hot-reloading Luau scripts and a trainer menu (F4 or Insert) that runs inside the game. Not part of VIgilante: the button below downloads one pinned release from its GitHub page, checks its SHA-256 and keeps it in %LOCALAPPDATA%\VIgilante\vise. Game build 1.0.2.1, offline only.	VISE (VI Script Extender) : un chargeur de mods tiers avec scripts Luau rechargés à chaud et un menu d'entraînement (F4 ou Inser) qui s'exécute dans le jeu. Ne fait pas partie de VIgilante : le bouton ci-dessous télécharge une version épinglée depuis sa page GitHub, vérifie son SHA-256 et la garde dans %LOCALAPPDATA%\VIgilante\vise. Jeu en version 1.0.2.1, hors ligne seulement.
+Trainer menu	Menu d'entraînement
+Luau scripts	Scripts Luau
+vise-luau: runs the .luau files in the VISE folder's scripts folder, reloaded when they change.	vise-luau : exécute les fichiers .luau du dossier scripts de VISE, rechargés quand ils changent.
+Loose-file overrides	Remplacement par fichiers libres
+vise-vfs: the game reads files from the VISE folder's mods folder instead of its archives. Changes game data.	vise-vfs : le jeu lit des fichiers du dossier mods de VISE à la place de ses archives. Modifie les données du jeu.
+Installed: v{} in {}	Installé : v{} dans {}
+{} was changed after the install. Nothing is replaced; remove the folder {} to install again.	{} a été modifié après l'installation. Rien n'est remplacé ; supprimez le dossier {} pour réinstaller.
+vise-menu: vehicles, peds, weapons, world, teleports (F4 or Insert).	vise-menu : véhicules, piétons, armes, monde, téléportations (F4 ou Inser).
+It hooks the game's script thread, as Kerosene does: use one of them at a time. While its menu is open the keys still reach the game too. Its mouse and keyboard plugin is not installed: TrueKeys does that. Not played here; many options change your save: keep a backup.	Il se branche sur le fil de scripts du jeu, comme Kerosene : n'utilisez qu'un des deux à la fois. Quand son menu est ouvert, les touches atteignent aussi le jeu. Son module souris-clavier n'est pas installé : TrueKeys s'en charge. Pas joué ici ; beaucoup d'options modifient votre sauvegarde : faites une copie.

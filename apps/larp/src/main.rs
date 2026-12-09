@@ -14,6 +14,7 @@ mod hud_virtual;
 mod inspect;
 mod mips;
 mod mods;
+mod vise;
 #[cfg(windows)]
 mod nvprofile;
 mod pieces;

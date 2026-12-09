@@ -48,6 +48,8 @@ pub struct Mod {
     pub file: Option<(&'static str, &'static str)>,
     /// What changes elsewhere while it is on.
     pub takes_over: &'static str,
+    /// A third-party download the page offers a button for (`vise_install.rs`): not built in, fetched on a click.
+    pub download: bool,
 }
 
 /// The keyboard layouts of TrueKeys (`crates/truekeys/data/layouts`): value, name.
@@ -126,6 +128,7 @@ pub const MODS: &[Mod] = &[Mod {
     ],
     file: Some(("truekeys.ini", include_str!("../../../../crates/truekeys/config/truekeys.ini"))),
     takes_over: "While on, it replaces VIgilante's own mouse and keyboard (mouse look, map and menu mouse, keyboard driving, controls.ini and bindings.ini). A real controller keeps working. Shift+F10 switches it off and on in the game.",
+    download: false,
 }, Mod {
     name: "Kerosene",
     env: "VIGILANTE_KEROSENE",
@@ -136,6 +139,37 @@ pub const MODS: &[Mod] = &[Mod {
     settings: &[],
     file: None,
     takes_over: "F9 opens its menu (pad: RB + d-pad left), F11 noclip, F12 ghost camera. While its menu is open the keyboard, the d-pad, A and B do not reach the game. Left out of the original: addons, the Visuals page, the speedometer and on-screen markers.",
+    download: false,
+}, Mod {
+    name: "VISE",
+    env: "VIGILANTE_VISE",
+    about: "VISE (VI Script Extender): a third-party mod loader with hot-reloading Luau scripts and a trainer menu (F4 or Insert) that runs inside the game. Not part of VIgilante: the button below downloads one pinned release from its GitHub page, checks its SHA-256 and keeps it in %LOCALAPPDATA%\\VIgilante\\vise. Game build 1.0.2.1, offline only.",
+    author: "letilav0 and contributors",
+    licence: "MIT",
+    link: "https://github.com/letilav0/VISE",
+    settings: &[
+        ModSetting {
+            env: "VIGILANTE_VISE_MENU",
+            label: "Trainer menu",
+            about: "vise-menu: vehicles, peds, weapons, world, teleports (F4 or Insert).",
+            kind: Kind::Switch { default: true },
+        },
+        ModSetting {
+            env: "VIGILANTE_VISE_LUAU",
+            label: "Luau scripts",
+            about: "vise-luau: runs the .luau files in the VISE folder's scripts folder, reloaded when they change.",
+            kind: Kind::Switch { default: true },
+        },
+        ModSetting {
+            env: "VIGILANTE_VISE_VFS",
+            label: "Loose-file overrides",
+            about: "vise-vfs: the game reads files from the VISE folder's mods folder instead of its archives. Changes game data.",
+            kind: Kind::Switch { default: false },
+        },
+    ],
+    file: None,
+    takes_over: "It hooks the game's script thread, as Kerosene does: use one of them at a time. While its menu is open the keys still reach the game too. Its mouse and keyboard plugin is not installed: TrueKeys does that. Not played here; many options change your save: keep a backup.",
+    download: true,
 }];
 
 /// Whether the profile with this `[env]` has the mod on.
@@ -219,4 +253,46 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn vise_is_off_until_switched_on_and_reaches_the_layer_by_its_read_names() {
+        use crate::launcher::profile::Profile;
+        let m = MODS.iter().find(|m| m.name == "VISE").unwrap();
+        assert!(m.download && m.env == "VIGILANTE_VISE" && m.licence == "MIT" && m.link == "https://github.com/letilav0/VISE");
+        // The other mods have no download row.
+        assert!(MODS.iter().filter(|x| x.download).count() == 1);
+        let mut p = Profile::new("v");
+        assert!(!is_on(&p.env, m));
+        // Defaults are what the layer assumes: menu and scripts on, loose-file overrides off.
+        let defaults: Vec<bool> = m.settings.iter().map(|s| switched(&p.env, s)).collect();
+        assert_eq!(defaults, [true, true, false]);
+        set_on(&mut p.env, m, true);
+        let (menu, luau, vfs) = (&m.settings[0], &m.settings[1], &m.settings[2]);
+        set_switch(&mut p.env, menu, false);
+        set_switch(&mut p.env, luau, true);
+        set_switch(&mut p.env, vfs, true);
+        // Only what differs is written, in the profile's text, and it comes back whole.
+        assert_eq!(p.env.keys().map(String::as_str).collect::<Vec<_>>(), ["VIGILANTE_VISE", "VIGILANTE_VISE_MENU", "VIGILANTE_VISE_VFS"]);
+        let back = Profile::from_text(&p.to_text(), "x");
+        assert_eq!(back.env, p.env);
+        // The layer reads the older names, copied from these at start.
+        let pairs = larp_core::envnames::legacy_pairs(back.env.clone());
+        let get = |n: &str| pairs.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone());
+        assert_eq!(get("LARP_VISE").as_deref(), Some("1"));
+        assert!(crate::vise::enabled_in(&get));
+        assert_eq!(crate::vise::wanted(&get), ["vise-luau.asi", "vise-vfs.asi"]);
+        // Switched off again, the profile is as it was before.
+        set_on(&mut p.env, m, false);
+        for s in m.settings {
+            if let Kind::Switch { default } = s.kind {
+                set_switch(&mut p.env, s, default);
+            }
+        }
+        assert!(p.env.is_empty());
+        assert!(!crate::vise::enabled_in(&|_: &str| None));
+        // Every setting maps to one of the layer's plugins, by name.
+        for s in m.settings {
+            assert!(crate::vise::PLUGINS.iter().any(|pl| larp_core::envnames::legacy_name(s.env) == pl.env), "{}", s.env);
+        }
+    }
+
 }

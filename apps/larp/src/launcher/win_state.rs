@@ -59,6 +59,8 @@ pub(super) struct Ui {
     pub(super) runtime_note: Option<String>,
     /// MFG Unlocker's `winmm.dll` as the game's loader would find it (read at start and after an install).
     pub(super) mfg: super::super::mfg::Status,
+    /// What is in the VISE folder (read at start and after an install).
+    pub(super) vise: super::super::vise_install::Status,
     /// The graphics adapters as the run lists them; `gpus` holds their saved names.
     pub(super) adapters: Vec<larp_gpu::adapters::Adapter>,
     /// The run command's arguments when the launcher opened in its place.

@@ -8,6 +8,8 @@
 //! - A `winmm.dll` proxy beside `larp.exe`: `winmm.dll` is delay-loaded (`build.rs`), so it is
 //!   loaded here, first, by its full path, instead of while Windows starts the process (the
 //!   log and the run summary say which `winmm.dll` was loaded and from where).
+//! - VISE (`crate::vise`, MODS tab, `VIGILANTE_VISE=1`): after the mods above, loads the downloaded `vise_core.dll`
+//!   from `%LOCALAPPDATA%\VIgilante\vise` and starts it with that folder as its root.
 //! - `LARP_HOST_NAME=<file name>` (`host_name`): the main module goes by that name while all of
 //!   the above load, for mods that only start in a host program they know.
 
@@ -178,6 +180,7 @@ pub fn load_all(host: crate::host_name::Guard) {
     load_winmm(host.shown_as());
     load_mfg();
     load_mods();
+    crate::vise::load();
     drop(host);
 }
 

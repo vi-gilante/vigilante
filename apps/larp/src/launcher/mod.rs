@@ -33,6 +33,7 @@ mod theme;
 pub mod update;
 mod signature;
 mod unzip;
+pub(crate) mod vise_install;
 #[cfg(windows)]
 mod window;
 

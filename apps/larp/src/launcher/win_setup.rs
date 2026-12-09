@@ -62,6 +62,29 @@ pub(super) fn start_install(hwnd: HWND, ids: Vec<&'static str>) {
     });
 }
 
+/// Downloads and installs VISE (the MODS page's button) on a thread of its own; what it has to say and its
+/// end come back as the installer's do.
+pub(super) fn start_vise(hwnd: HWND) {
+    MAIN.store(hwnd as isize, Ordering::SeqCst);
+    {
+        let mut p = PROGRESS.lock().unwrap_or_else(|e| e.into_inner());
+        *p = Progress { text: "Starting...".to_owned(), finished: false, errors: Vec::new(), done: Vec::new() };
+    }
+    with_ui(|ui| ui.installing = Some("Starting...".to_owned()));
+    std::thread::spawn(|| {
+        let say = |t: &str| {
+            PROGRESS.lock().unwrap_or_else(|e| e.into_inner()).text = t.to_owned();
+            post();
+        };
+        match super::super::vise_install::install(&say) {
+            Ok(_) => PROGRESS.lock().unwrap_or_else(|e| e.into_inner()).done.push(super::super::vise_install::NAME),
+            Err(e) => PROGRESS.lock().unwrap_or_else(|e| e.into_inner()).errors.push(format!("{e:#}")),
+        }
+        PROGRESS.lock().unwrap_or_else(|e| e.into_inner()).finished = true;
+        post();
+    });
+}
+
 /// What the update thread has to say: the newest release, or the end of the install.
 enum Update {
     Latest(Result<update::Release, String>),
@@ -183,6 +206,7 @@ pub(super) fn arrived(hwnd: HWND) {
             ui.mfg = s;
         }
         ui.installing = None;
+        ui.vise = super::super::vise_install::status_now();
         if errors.is_empty() {
             ui.say(&format!("Installed: {}", if done.is_empty() { "nothing to do".to_owned() } else { done.join(", ") }), true);
         } else {

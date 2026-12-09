@@ -191,6 +191,8 @@ enum Action {
     ModDrop(usize, usize),
     ModLink(usize),
     ModFile(usize),
+    /// The download button of a mod that has one (VISE).
+    ModGet(usize),
     /// A settings row (hovering it sets the help panel).
     Row(usize, usize),
     Drop(usize, usize),
