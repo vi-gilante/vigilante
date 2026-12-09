@@ -285,5 +285,6 @@ fn inside(r: &RECT, x: i32, y: i32) -> bool {
 }
 
 pub fn run(start: Option<super::Start>) -> Result<()> {
+    super::i18n::init();
     startup::run(start)
 }

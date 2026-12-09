@@ -87,7 +87,7 @@ impl G<'_> {
     }
 
     pub(super) fn text(&self, r: RECT, s: &str, font: HFONT, c: Rgb, flags: u32) {
-        let w = wide(s);
+        let w = wide(&crate::launcher::i18n::tr(s));
         let mut r = r;
         // SAFETY: a zero-ended string that lives through the call.
         unsafe {
@@ -110,7 +110,7 @@ impl G<'_> {
 
     /// The width of `s` in pixels.
     pub(super) fn pixels(&self, font: HFONT, s: &str) -> i32 {
-        let w = wide(s);
+        let w = wide(&crate::launcher::i18n::tr(s));
         let mut size = windows_sys::Win32::Foundation::SIZE { cx: 0, cy: 0 };
         // SAFETY: a zero-ended string that lives through the call.
         unsafe {

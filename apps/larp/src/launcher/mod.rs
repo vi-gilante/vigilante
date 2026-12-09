@@ -9,6 +9,7 @@
 //! `controls.ini`, and `window.rs` for the window.
 
 mod envvars;
+mod i18n;
 mod layout;
 pub mod setup;
 #[cfg(windows)]

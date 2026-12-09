@@ -132,6 +132,15 @@ Details:
   and a line in `crates/truekeys/src/layouts.rs`; the tests check that every key the default
   `truekeys.ini` binds can be pressed on it and no two keys give the game the same key.
 
+### Launcher language
+
+The launcher speaks English, French, Spanish, German and Russian. At start it uses the Windows display
+language when it is one of these, else English; `VIGILANTE_LAUNCHER_LANG=fr` (or `en`, `es`, `de`, `ru`,
+`auto`) in the environment of `vigilante.exe` overrides it. Tables: `apps/larp/src/launcher/lang/<code>.tsv`
+(English text, tab, translation; made by `tools/launcher-lang.mjs`). A text with no entry, and every
+text the launcher builds with `format!` (names, counts, paths), shows in English. The MODS tab, the page
+names, the common buttons and the Profiles, Saves and Advanced headings are covered; the rest is not yet.
+
 ### Kerosene mod (MODS tab, off by default)
 
 A story-mode menu (player, weapons, spawners, wardrobe, freecam, teleports, world, weather) from
