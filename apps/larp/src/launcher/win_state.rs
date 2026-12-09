@@ -57,6 +57,8 @@ pub(super) struct Ui {
     /// The Visual C++ runtime files the game would load, and why an install did not work.
     pub(super) runtime: Vec<super::super::vcredist::Found>,
     pub(super) runtime_note: Option<String>,
+    /// What is in the VISE folder (read at start and after an install).
+    pub(super) vise: super::super::vise_install::Status,
     /// The graphics adapters as the run lists them; `gpus` holds their saved names.
     pub(super) adapters: Vec<larp_gpu::adapters::Adapter>,
     /// The run command's arguments when the launcher opened in its place.

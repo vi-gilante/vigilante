@@ -73,11 +73,15 @@ pub(super) fn page_mods(g: &mut G, ui: &mut Ui) {
     g.hit(link, a);
     g.fill(g.r(cx, ROWS_Y - 8, cwid, 1), theme::RULE);
 
-    let row = row_height(m.settings.len());
+    let extra = usize::from(m.download);
+    let row = row_height(m.settings.len() + extra);
     // The text and controls sit a little higher in a lower row.
     let d = ROW - row;
+    if m.download {
+        download_row(g, ui, chosen, cx, cwid, row, d);
+    }
     for (i, s) in m.settings.iter().enumerate() {
-        let y = ROWS_Y + i as i32 * row;
+        let y = ROWS_Y + (i + extra) as i32 * row;
         g.line(g.r(cx + 14, y + 8 - d * 2 / 3, cwid - 280, 24), g.f.bold, s.label, theme::MARK, 0);
         g.line(g.r(cx + 14, y + 34 - d * 5 / 6, cwid - 280, 22), g.f.small, s.about, theme::DIM, DT_END_ELLIPSIS);
         g.fill(g.r(cx, y + row - 1, cwid, 1), theme::RULE);
@@ -105,7 +109,7 @@ pub(super) fn page_mods(g: &mut G, ui: &mut Ui) {
         }
     }
     if let Some((name, _)) = m.file {
-        let y = ROWS_Y + m.settings.len() as i32 * row;
+        let y = ROWS_Y + (m.settings.len() + extra) as i32 * row;
         g.line(g.r(cx + 14, y + 8 - d * 2 / 3, cwid - 280, 24), g.f.bold, "Keys and the rest", theme::MARK, 0);
         g.line(g.r(cx + 14, y + 34 - d * 5 / 6, cwid - 280, 22), g.f.small, &format!("{name}, beside vigilante.exe, shared by all profiles. Saved changes apply in the running game."), theme::DIM, DT_END_ELLIPSIS);
         g.button(g.r(cx + cwid - 244, y + 13 - d / 2, 230, 36), &format!("Open {name}"), Action::ModFile(chosen), false, true);
@@ -129,8 +133,61 @@ fn change(f: impl FnOnce(&mut std::collections::BTreeMap<String, String>)) {
 pub(super) fn switch_mod(n: usize, on: bool) {
     if let Some(m) = MODS.get(n) {
         change(|env| modlist::set_on(env, m, on));
+        if on {
+            hint_after_switch(m);
+        }
     }
 }
+
+/// What to say when a mod is switched on: VISE with no files yet (the game would start without it), and the
+/// two mods that both hook the script thread.
+fn hint_after_switch(m: &modlist::Mod) {
+    use super::super::vise_install::Status;
+    with_ui(|ui| {
+        if m.download && ui.vise == Status::NotInstalled {
+            ui.say("VISE is on, but not downloaded yet: press Get VISE below. Until then the game starts without it.", false);
+        } else if let Some(env) = ui.current().map(|s| s.profile.env.clone()) {
+            let on = |name: &str| MODS.iter().find(|x| x.name == name).is_some_and(|x| modlist::is_on(&env, x));
+            if (m.name == "VISE" && on("Kerosene")) || (m.name == "Kerosene" && on("VISE")) {
+                ui.say("VISE and Kerosene both hook the game's script thread: use one at a time.", false);
+            }
+        }
+    });
+}
+
+/// The download row of a mod with a third-party download: what is in place, and the button.
+fn download_row(g: &mut G, ui: &Ui, n: usize, cx: i32, cwid: i32, row: i32, d: i32) {
+    use super::super::vise_install as vise;
+    let y = ROWS_Y;
+    g.line(g.r(cx + 14, y + 8 - d * 2 / 3, cwid - 280, 24), g.f.bold, "VISE files", theme::MARK, 0);
+    let busy = ui.installing.is_some();
+    let r = vise::row(&ui.vise, &vise_dir_text());
+    let shown = if busy { ui.installing.clone().unwrap_or_default() } else { r.text };
+    g.line(g.r(cx + 14, y + 34 - d * 5 / 6, cwid - 280, 22), g.f.small, &shown, if busy { theme::VALUE } else { theme::DIM }, DT_END_ELLIPSIS);
+    g.fill(g.r(cx, y + row - 1, cwid, 1), theme::RULE);
+    g.button(g.r(cx + cwid - 244, y + 13 - d / 2, 230, 36), r.label, Action::ModGet(n), r.accent, r.enabled && !busy);
+}
+
+fn vise_dir_text() -> String {
+    crate::vise::root(crate::vise::local_dir().as_deref()).map_or_else(|| r"%LOCALAPPDATA%\VIgilante\vise".to_owned(), |p| p.display().to_string())
+}
+
+/// The button of a download row: ask first, then fetch on a thread of its own.
+pub(super) fn get(hwnd: HWND, n: usize) {
+    use super::super::vise_install as vise;
+    if !MODS.get(n).is_some_and(|m| m.download) {
+        return;
+    }
+    if with_ui(|ui| ui.installing.is_some()) != Some(false) {
+        return;
+    }
+    let text = super::super::i18n::tr(&vise::confirm_text(&vise_dir_text())).into_owned();
+    if super::msgbox::show(hwnd, &text, "VISE", 0x4 | 0x20) != 6 {
+        return;
+    }
+    super::wsetup::start_vise(hwnd);
+}
+
 
 pub(super) fn switch_setting(n: usize, i: usize, on: bool) {
     if let Some(s) = MODS.get(n).and_then(|m| m.settings.get(i)) {

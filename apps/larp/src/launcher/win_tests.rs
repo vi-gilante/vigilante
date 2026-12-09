@@ -798,6 +798,46 @@ fn the_mods_page_switches_a_mod_for_the_profile_only() {
     assert!(rect_for(&ui, Action::ModSwitch(0, true)).is_none());
 }
 
+/// The VISE entry painted in English and French at two scales, in every state of its files: the
+/// switch, the Get button (only when there is something to get), the link and the settings are
+/// there, and the settings stay above the note at the foot of the page.
+#[test]
+fn the_vise_row_paints_in_every_state_in_english_and_french() {
+    use super::super::i18n::{self, Lang};
+    use super::super::modlist::MODS;
+    use super::super::vise_install::Status;
+    let _turn = i18n::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let n = MODS.iter().position(|m| m.name == "VISE").expect("VISE is listed");
+    for lang in [Lang::En, Lang::Fr] {
+        i18n::set(lang);
+        for scale in [1.0f32, 1.5] {
+            let pct = (scale * 100.0) as i32;
+            for (tag, st) in [("none", Status::NotInstalled), ("in", Status::Installed("0.3.2".into())), ("upd", Status::Update("0.3.1".into())), ("foreign", Status::Foreign), ("changed", Status::Changed("vise_core.dll".into()))] {
+                let mut ui = list_ui(scale, Page::Mods);
+                ui.msel = n;
+                ui.vise = st.clone();
+                shoot(&mut ui, &format!("vise-{lang:?}-{pct}-{tag}"));
+                assert!(rect_for(&ui, Action::ModSwitch(n, true)).is_some() && rect_for(&ui, Action::ModLink(n)).is_some(), "{tag}");
+                // A button that is off is drawn but takes no click: it has no hit rect.
+                let get = rect_for(&ui, Action::ModGet(n));
+                assert_eq!(get.is_some(), matches!(st, Status::NotInstalled | Status::Update(_)), "{tag}");
+                let get = get.unwrap_or(RECT { left: -9, top: -9, right: -8, bottom: -8 });
+                let sw = rect_for(&ui, Action::ModSwitch(n, true)).unwrap();
+                assert!(!overlap(get, sw), "{lang:?} {pct} {tag}: Get over the switch");
+                for (i, s) in MODS[n].settings.iter().enumerate() {
+                    let a = match s.kind {
+                        super::super::modlist::Kind::Switch { default } => Action::ModSet(n, i, !default),
+                        _ => Action::ModDrop(n, i),
+                    };
+                    let r = rect_for(&ui, a).unwrap_or_else(|| panic!("{} has no control", s.label));
+                    assert!(!overlap(r, get), "{}: setting over Get", s.label);
+                }
+            }
+        }
+    }
+    i18n::set(Lang::En);
+}
+
 /// Nothing of the banner's picture shows outside the rounded border, in any corner, and inside
 /// it the picture is drawn pixel for pixel.
 #[test]

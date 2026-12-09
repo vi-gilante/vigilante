@@ -47,6 +47,10 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `vigilante.e
 | `VIGILANTE_TRUEKEYS_INVERT_Y` | `0`, `1` | `truekeys.ini` | TrueKeys: inverted vertical mouse look. |
 | `VIGILANTE_TRUEKEYS_LAYOUT` | `en`, `fr`, `be`, `de`, `ch`, `es`, `it`, `pt`, `uk`, `nordic`, `usi`, `auto` | `en` | TrueKeys keyboard layout (MODS tab, Keyboard layout). `en` is today's behaviour. `fr` and `be` (AZERTY) put the walking keys on ZQSD; `auto` reads the layout Windows has at start. See [controls-and-input.md](controls-and-input.md). |
 | `VIGILANTE_TRUEKEYS_MENUS` | `0`, `1` | `truekeys.ini` | TrueKeys: pointer and hover in menus. |
+| `VIGILANTE_VISE` | `0`, `1` | `0` | The VISE mod (MODS tab; third party, MIT, by letilav0): loads vise_core.dll from %LOCALAPPDATA%\VIgilante\vise before the title starts (build 1.0.2.1, offline). The MODS page downloads it on a click, SHA-256 pinned. Not played by us. The log says VISE loaded and whether its build check matched. |
+| `VIGILANTE_VISE_LUAU` | `0`, `1` | `1` | VISE: 0 keeps vise-luau (the Luau script runtime) switched off. Only with VIGILANTE_VISE=1. |
+| `VIGILANTE_VISE_MENU` | `0`, `1` | `1` | VISE: 0 keeps vise-menu (the trainer menu, F4 or Insert) switched off. Only with VIGILANTE_VISE=1. |
+| `VIGILANTE_VISE_VFS` | `0`, `1` | `0` | VISE: 1 switches on vise-vfs, which serves loose files from the VISE folder's mods folder to the game in place of its archives. Changes game data. Only with VIGILANTE_VISE=1. |
 | `VIGILANTE_TRUEKEYS_KEYCAPS` | `0`, `1` | `1` | TrueKeys: key caps in button prompts. |
 
 ### Display, HDR, Upscaling & Frame Generation

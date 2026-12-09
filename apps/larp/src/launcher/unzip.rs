@@ -168,6 +168,22 @@ fn write_entry(file: &mut File, entry: &Entry, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Every file's path in the zip (lower case, `/` between folders), folders left out. Nothing is read
+/// but the zip's directory.
+pub fn list(zip: &Path) -> Result<Vec<String>> {
+    let mut file = File::open(zip).with_context(|| format!("{} not opened", zip.display()))?;
+    Ok(entries(&mut file)?.into_iter().map(|e| e.path).filter(|p| !p.ends_with('/')).collect())
+}
+
+/// Writes the entry whose whole path (lower case) is `path` to the file `to`, checking its length and CRC-32.
+/// The path in the zip only picks the entry: it is never used as a place to write.
+pub fn extract_path(zip: &Path, path: &str, to: &Path) -> Result<()> {
+    let mut file = File::open(zip).with_context(|| format!("{} not opened", zip.display()))?;
+    let entries = entries(&mut file)?;
+    let entry = entries.iter().find(|e| e.path == path).with_context(|| format!("{path} is not in the download"))?;
+    write_entry(&mut file, entry, to)
+}
+
 /// Writes `<dest>\<name>.part` for each of `files`: the first entry of that name whose path has `need`
 /// in it and none of `avoid`, whatever the case.
 pub fn extract(zip: &Path, dest: &Path, need: &str, avoid: &[&str], files: &[&str]) -> Result<()> {

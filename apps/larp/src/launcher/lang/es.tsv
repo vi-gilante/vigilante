@@ -344,3 +344,31 @@ Build {}	Versión {}
 Streaming {}	Streaming: {}
 Card {}	Tarjeta: {}
 {} custom option{}	{} opción(es) personalizada(s)
+VISE files	Archivos de VISE
+Get VISE	Obtener VISE
+Update VISE	Actualizar VISE
+VISE installed	VISE instalado
+Not installed. Get VISE downloads v{} (about {} MB, SHA-256 checked).	No instalado. «Obtener VISE» descarga la v{} (unos {} MB, SHA-256 comprobado).
+Installed: v{}. Update VISE downloads v{} and keeps the old files.	Instalado: v{}. «Actualizar VISE» descarga la v{} y conserva los archivos anteriores.
+A VISE that VIgilante did not install is in {}. It is used as it is and never replaced.	Hay un VISE que VIgilante no instaló en {}. Se usa tal cual y nunca se reemplaza.
+VISE: downloading v{}	VISE: descargando la v{}
+VISE: downloading v{}   {} MB	VISE: descargando la v{}   {} MB
+VISE: checking the SHA-256	VISE: comprobando el SHA-256
+VISE is on, but not downloaded yet: press Get VISE below. Until then the game starts without it.	VISE está activado, pero aún no descargado: pulsa «Obtener VISE» abajo. Hasta entonces el juego arranca sin él.
+VISE and Kerosene both hook the game's script thread: use one at a time.	VISE y Kerosene se enganchan al hilo de scripts del juego: usa uno a la vez.
+Download VISE v{} (about {} MB)?\n\nA third-party mod loader, Luau scripting and trainer menu by letilav0 (github.com/letilav0/VISE), MIT licence. It runs inside the game and can edit the game and your save. It is not made by VIgilante, and VIgilante has not played with it. The file is checked against a pinned SHA-256 before anything is put in {}. Nothing is put beside vigilante.exe.\n\nDownload now?	¿Descargar VISE v{} (unos {} MB)?\n\nUn cargador de mods, motor de scripts Luau y menú de trucos de terceros de letilav0 (github.com/letilav0/VISE), licencia MIT. Se ejecuta dentro del juego y puede modificar el juego y tu partida. No lo hace VIgilante, y VIgilante no ha jugado con él. El archivo se comprueba con un SHA-256 fijado antes de poner nada en {}. No se pone nada junto a vigilante.exe.\n\n¿Descargar ahora?
+The VISE download is {} bytes, not the {} of the v0.3.2 release (cut short, or another file). It was refused; nothing was installed.	La descarga de VISE tiene {} bytes, no los {} de la versión v0.3.2 (cortada u otro archivo). Se rechazó; no se instaló nada.
+The VISE download does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	La descarga de VISE no coincide con el SHA-256 fijado (obtenido {}, esperado {}). Se rechazó; no se instaló nada.
+A file in the VISE download ({}) does not match the checksum list inside it. It was refused; nothing was installed.	Un archivo de la descarga de VISE ({}) no coincide con la lista de sumas de comprobación que contiene. Se rechazó; no se instaló nada.
+The VISE download does not hold {}. It was refused; nothing was installed.	La descarga de VISE no contiene {}. Se rechazó; no se instaló nada.
+A VISE file that VIgilante did not install is already in {}: {}. Nothing was replaced or changed. Move that folder away, then press the button again.	Ya hay en {} un archivo de VISE que VIgilante no instaló: {}. No se reemplazó ni cambió nada. Mueve esa carpeta y vuelve a pulsar el botón.
+VISE (VI Script Extender): a third-party mod loader with hot-reloading Luau scripts and a trainer menu (F4 or Insert) that runs inside the game. Not part of VIgilante: the button below downloads one pinned release from its GitHub page, checks its SHA-256 and keeps it in %LOCALAPPDATA%\VIgilante\vise. Game build 1.0.2.1, offline only.	VISE (VI Script Extender): un cargador de mods de terceros con scripts Luau que se recargan solos y un menú de trucos (F4 o Insert) que se ejecuta dentro del juego. No forma parte de VIgilante: el botón de abajo descarga una versión fijada desde su página de GitHub, comprueba su SHA-256 y la guarda en %LOCALAPPDATA%\VIgilante\vise. Compilación 1.0.2.1 del juego, solo sin conexión.
+Trainer menu	Menú de trucos
+Luau scripts	Scripts Luau
+vise-luau: runs the .luau files in the VISE folder's scripts folder, reloaded when they change.	vise-luau: ejecuta los archivos .luau de la carpeta scripts de VISE, recargados al cambiar.
+Loose-file overrides	Reemplazo por archivos sueltos
+vise-vfs: the game reads files from the VISE folder's mods folder instead of its archives. Changes game data.	vise-vfs: el juego lee archivos de la carpeta mods de VISE en lugar de sus archivos. Cambia datos del juego.
+Installed: v{} in {}	Instalado: v{} en {}
+{} was changed after the install. Nothing is replaced; remove the folder {} to install again.	{} se modificó después de la instalación. No se reemplaza nada; elimina la carpeta {} para instalar de nuevo.
+vise-menu: vehicles, peds, weapons, world, teleports (F4 or Insert).	vise-menu: vehículos, peatones, armas, mundo, teletransportes (F4 o Insert).
+It hooks the game's script thread, as Kerosene does: use one of them at a time. While its menu is open the keys still reach the game too. Its mouse and keyboard plugin is not installed: TrueKeys does that. Not played here; many options change your save: keep a backup.	Se engancha al hilo de scripts del juego, como Kerosene: usa uno de los dos a la vez. Con su menú abierto, las teclas también llegan al juego. Su plugin de ratón y teclado no se instala: lo hace TrueKeys. No se ha jugado aquí; muchas opciones cambian tu partida: haz una copia.
