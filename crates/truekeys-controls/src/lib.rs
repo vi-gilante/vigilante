@@ -28,6 +28,11 @@ mod config;
 mod hooks;
 #[cfg(not(test))]
 mod menu;
+mod meter;
+mod meter_font;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod toast;
+mod ui;
 mod peek;
 mod weapons;
 #[cfg(not(test))]
@@ -76,6 +81,10 @@ mod game {
     use alloc::string::String;
     use alloc::vec::Vec;
     use core::sync::atomic::{AtomicI32, AtomicIsize, Ordering};
+
+    /// A Settings left / right step: the native key held this long, then this long up before the next.
+    const LR_HOLD_MS: u64 = 90;
+    const LR_GAP_MS: u64 = 55;
 
     use host::sys::{self, WidePath};
 
@@ -257,6 +266,9 @@ mod game {
         /// Keys the mod holds down in the game's input queue (key: targets, native mouse buttons).
         virt_down: Vec<u16>,
         key_taps: Vec<(u16, u64, u64)>,
+        /// Settings `<` / `>` and slider steps still to press (menu.rs), and when the next may go.
+        lr_queue: i32,
+        lr_next: u64,
         /// Keys whose `toggle:` targets are on (the key, those targets), until pressed again or
         /// the state changes.
         toggled: Vec<(u16, Vec<Target>)>,
@@ -267,14 +279,25 @@ mod game {
         map_button: bool,
         map_moved: i32,
         map_dragging: bool,
-        /// The throttle level (`*level` values, config::LEVEL): 1 to begin with; when a key using it
-        /// was last held.
+        /// The trigger pressure meter (`*level` values, config::LEVEL, and `pressure_actions`): 1 to
+        /// begin with; set with the pressure key + the mouse's up / down, kept where it is set.
         throttle: f32,
-        throttle_used_ms: u64,
-        /// A rev prompt is up (the ring asking for the throttle key + wheel): the level layer is on
-        /// without its key; when it or the throttle was last active.
-        rev_mode: bool,
-        rev_active_ms: u64,
+        /// The meter is open (on screen, has the mouse): the pressure key held, or tapped.
+        pressure_held: bool,
+        /// There is a player character (none while the game loads).
+        world: bool,
+        /// The trigger pressure note on loading into the world (toast.rs).
+        pressure_note: crate::toast::Notice,
+        /// The pressure key's tap / hold state (meter.rs).
+        pressure_toggle: crate::meter::Toggle,
+        /// Held trigger buttons are being let go for the game (meter at zero, or a rep's turn).
+        pressure_let_go: bool,
+        /// The bottom-of-a-rep re-press (meter.rs).
+        repress: crate::meter::Repress,
+        /// When the pressure actions' states were last looked up.
+        pressure_states_ms: u64,
+        /// The meter on the game's own UI (ui.rs).
+        meter_ui: crate::ui::Meter,
         native_warned: alloc::collections::BTreeSet<usize>,
         copied: BTreeMap<usize, (usize, [u32; 4])>,
         /// Rebound actions: id -> (address of the binding source, original value).
@@ -397,6 +420,10 @@ mod game {
     // --- Mouse wheel ---------------------------------------------------------------------
 
     static WHEEL: AtomicI32 = AtomicI32::new(0);
+    const WM_SYSCOMMAND: u32 = 0x0112;
+    const SC_KEYMENU: usize = 0xF100;
+    /// The pressure key is an Alt key (the window procedure keeps Alt from opening the system menu).
+    static PRESSURE_ALT: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
     /// The step wants the Windows cursor out (a menu, `[mouse] menu_cursor`); the window procedure
     /// (on the window's thread, which owns the cursor's show count) does it and notes it in CURSOR_OUT.
     static CURSOR_WANT: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
@@ -420,6 +447,11 @@ mod game {
         }
         if msg == camera::WM_INPUT {
             camera::on_raw_input(lparam);
+        }
+        // Alt let go on its own opens the window's system menu, which stops the game until Esc:
+        // not while Alt is the pressure key.
+        if msg == WM_SYSCOMMAND && wparam & 0xFFF0 == SC_KEYMENU && PRESSURE_ALT.load(Ordering::Relaxed) {
+            return 0;
         }
         if msg == host::os::WM_MOUSEWHEEL {
             let delta = ((wparam >> 16) as u16) as i16;
@@ -557,13 +589,16 @@ mod game {
                 self.log.line("CONFIG uses pad: targets but the pad hooks are not installed (another hook holds them?)");
             }
             let l = alloc::format!(
-                "CONFIG loaded: {} problem line(s); aim key {}; {}",
+                "CONFIG loaded: {} problem line(s); aim key {}; pressure key {} ({} pressure action(s)); {}",
                 notes.len(),
                 cfg.aim_key.map(config::key_name).unwrap_or_else(|| String::from("none")),
+                cfg.pressure_key.map(config::key_name).unwrap_or_else(|| String::from("none")),
+                cfg.pressure_actions.len(),
                 cfg.summary()
             );
             self.log.line(&l);
             self.keys = cfg.keys();
+            PRESSURE_ALT.store(matches!(cfg.pressure_key, Some(0x12 | 0xA4 | 0xA5)), Ordering::Relaxed);
             self.cfg = cfg;
         }
 
@@ -1211,6 +1246,29 @@ mod game {
         // SAFETY: the supported image is mapped at `base`; plain reads of the game's player data.
         let (own_pad, in_vehicle, driver, kind) = unsafe { play_state(base) };
         let state = state_name(&k.cfg, own_pad, in_vehicle, driver, kind);
+        // The trigger pressure note, once per load into the world.
+        let world = crate::peek::r64(base + LOCAL_PLAYER) != 0;
+        if world != k.world {
+            k.world = world;
+            k.log.line(if world { "WORLD loaded: there is a player character" } else { "WORLD gone (loading)" });
+        }
+        if k.pressure_note.due(world, state != "menu", now) && k.cfg.pressure_note {
+            if let Some(key) = k.cfg.pressure_key {
+                let text = crate::toast::text(&config::key_name(key));
+                // SAFETY: the supported image is mapped at `base`; this is the per-frame step.
+                match unsafe { crate::toast::post(base, &text) } {
+                    Ok(true) => {
+                        k.pressure_note.done();
+                        k.log.line(&alloc::format!("TOAST shown: {text}"));
+                    }
+                    Ok(false) => {}
+                    Err(e) => {
+                        k.pressure_note.done();
+                        k.log.line(&alloc::format!("TOAST not shown: {e}"));
+                    }
+                }
+            }
+        }
         if state != k.state || (in_vehicle && kind != k.kind) {
             let l = alloc::format!("STATE {state}{}", if in_vehicle { alloc::format!(" (kind {kind})") } else { String::new() });
             k.log.line(&l);
@@ -1290,8 +1348,24 @@ mod game {
         // Menus (not the map): the pointer moves the focus (menu.rs). A left click only goes through
         // over something the pointer can focus (as the pointer last found it).
         let menu_here = k.enabled && k.menu_ok && k.cfg.mouse.menu_hover && state == "menu" && !on_map && focus.is_some();
-        if menu_here && k.menu_on && k.cfg.mouse.menu_click_on_item && !crate::menu::click_allowed() {
+        crate::menu::set_button(menu_here && k.menu_on && held.contains(&0x01));
+        // Settings `<` / `>`, slider bars and the scrollbar take the left button instead of accept.
+        let on_control = menu_here && k.menu_on && crate::menu::on_control();
+        if on_control || (menu_here && k.menu_on && k.cfg.mouse.menu_click_on_item && !crate::menu::click_allowed()) {
             held.retain(|&c| c != 0x01);
+        }
+        // Their left / right steps: the native Left / Right keys, one press at a time.
+        if menu_here && k.menu_on {
+            k.lr_queue = (k.lr_queue + crate::menu::take_lr()).clamp(-10, 10);
+        } else {
+            k.lr_queue = 0;
+        }
+        if k.lr_queue != 0 && now >= k.lr_next {
+            if let Some(code) = config::key_code(if k.lr_queue > 0 { "Right" } else { "Left" }) {
+                k.key_taps.push((code, now, now + LR_HOLD_MS));
+            }
+            k.lr_next = now + LR_HOLD_MS + LR_GAP_MS;
+            k.lr_queue -= k.lr_queue.signum();
         }
         let aim = k.cfg.aim_key.is_some_and(|a| held.contains(&a));
         let mut chain = k.cfg.chain(state, aim);
@@ -1311,27 +1385,6 @@ mod game {
             for t in ts {
                 if let What::Layer(n) = &t.what {
                     layers.push(n.clone());
-                }
-            }
-        }
-        // A rev prompt (glyphs.rs saw the ring ask for the throttle key + wheel): the wheel sets the
-        // level on its own while it's up; W only applies it. Over 3 s after the last sign of it (the
-        // ring, W, the wheel) or out of the vehicle: the wheel is the weapons' again, level 100%.
-        let ring = runtime::rev_prompt_ms();
-        if in_vehicle && ring != 0 && now.saturating_sub(ring) <= 800 {
-            if !k.rev_mode {
-                k.rev_mode = true;
-            }
-            k.rev_active_ms = k.rev_active_ms.max(ring.min(now));
-        }
-        if k.rev_mode && (!in_vehicle || now.saturating_sub(k.rev_active_ms) > 3000) {
-            k.rev_mode = false;
-            k.throttle = 1.0;
-        }
-        if k.rev_mode {
-            if let Some(n) = k.cfg.level_layer() {
-                if !layers.iter().any(|l| l == n) {
-                    layers.push(String::from(n));
                 }
             }
         }
@@ -1402,7 +1455,6 @@ mod game {
         // `*level` values: the throttle level (config::LEVEL).
         let throttle = k.throttle;
         let level = |v: f32| if v == config::LEVEL { throttle } else { v };
-        let mut level_used = false;
         let mut level_step = 0.0f32;
         // Keys the mod presses in the game's input queue this tick.
         let mut virt: Vec<u16> = Vec::new();
@@ -1430,7 +1482,6 @@ mod game {
                     };
                     match (&t.what, t.tap) {
                         (What::Action(_, Some(id), v), false) => {
-                            level_used |= *v == config::LEVEL;
                             *values.entry(*id).or_insert(0.0) += level(*v);
                         }
                         (What::Action(_, Some(id), v), true) if pressed => k.taps.push((*id, level(*v), on, off)),
@@ -1450,7 +1501,6 @@ mod game {
                 for t in ts {
                     match &t.what {
                         What::Action(_, Some(id), v) => {
-                            level_used |= *v == config::LEVEL;
                             *values.entry(*id).or_insert(0.0) += level(*v);
                         }
                         What::Pad(p) => pad(*p, &mut buttons, &mut lt, &mut rt, &mut stick),
@@ -1484,18 +1534,12 @@ mod game {
                 }
             }
         }
-        // The throttle level: steps from `level:` presses (this tick's value already went out; the
-        // next tick has the new level), back to 1 after throttle_reset_ms without a key using it.
+        // `level:` presses step the pressure meter (this tick's value already went out; the next
+        // tick has the new level). It stays where it is set.
         if level_step != 0.0 {
-            // Whole percents (no f32::round without std): +0.5 and truncate, then 5..100.
-            let pct = (((k.throttle + level_step) * 100.0 + 0.5) as i32).clamp(5, 100);
+            // Whole percents (no f32::round without std): +0.5 and truncate, then 0..100.
+            let pct = (((k.throttle + level_step) * 100.0 + 0.5) as i32).clamp(0, 100);
             k.throttle = pct as f32 / 100.0;
-        }
-        if level_used || level_step != 0.0 {
-            k.throttle_used_ms = now;
-            k.rev_active_ms = now;
-        } else if !k.rev_mode && k.throttle != 1.0 && now.saturating_sub(k.throttle_used_ms) > k.cfg.throttle_reset_ms {
-            k.throttle = 1.0;
         }
         let wheel_held = buttons & (1 << 2) != 0 || wheel_key;
         k.taps.retain(|&(_, _, _, until)| now < until);
@@ -1520,10 +1564,31 @@ mod game {
         // pick items, they don't also shoot or aim behind it.
         let wheel_open = wheel_key || now.saturating_sub(k.wheel_key_ms) < 300;
         let layer_binds = |c: u16| layers.iter().any(|n| k.cfg.binds_in(n, c)) || (wheel_open && k.cfg.binds_in("wheel", c));
+        // The open pressure meter at zero: a held button that natively presses a pressure action is
+        // let go for the game (a real release), and pressed again when the meter comes back up. The
+        // same at the bottom of a rep (the meter came down and turns back up), briefly: the way up
+        // is a real new press, so the gym's next rep starts without clicking again. Only while the
+        // meter is open: the same buttons shoot and aim.
+        let (repress, turned) = k.repress.step(k.throttle, now);
+        let meter_zero = k.pressure_held && (k.throttle <= hooks::RELEASED_AT || repress);
+        if turned && k.pressure_held {
+            let pct = (k.throttle * 100.0 + 0.5) as i32;
+            k.log.line(&alloc::format!("PRESSURE meter turned back up at {pct}%: a new press of the held trigger buttons"));
+        }
+        let pressure_button = |c: u16| k.cfg.keybind.iter().any(|(a, kc)| *kc == c && k.cfg.pressure_actions.iter().any(|p| p == a));
+        let mut let_go = false;
         for &c in &held {
             if config::is_mouse_button(c) && k.cfg.keybind.iter().any(|(_, kc)| *kc == c) && !layer_binds(c) {
+                if meter_zero && pressure_button(c) {
+                    let_go = true;
+                    continue;
+                }
                 virt.push(c);
             }
+        }
+        if let_go != k.pressure_let_go {
+            k.pressure_let_go = let_go;
+            k.log.line(if let_go { "PRESSURE trigger buttons let go for the game" } else { "PRESSURE trigger buttons pressed for the game again" });
         }
         virt.sort_unstable();
         virt.dedup();
@@ -1556,6 +1621,28 @@ mod game {
             }
         }
 
+        // The pressure meter: on screen while it is open; its level for the action reads.
+        {
+            let (level, key) = (k.throttle, k.cfg.pressure_key.map(config::key_name).unwrap_or_default());
+            let mut lines: Vec<String> = Vec::new();
+            k.meter_ui.update(base, now, k.pressure_held, |_, _| crate::meter::spec(level, &key), &mut |l| lines.push(String::from(l)));
+            for l in &lines {
+                k.log.line(l);
+            }
+        }
+        hooks::set_pressure(k.throttle);
+        if k.throttle < 1.0 && !k.cfg.pressure_actions.is_empty() && now.saturating_sub(k.pressure_states_ms) >= 250 {
+            k.pressure_states_ms = now;
+            let mut states: Vec<usize> = Vec::new();
+            for n in &k.cfg.pressure_actions {
+                // SAFETY: as for play_state; reads only.
+                if let Some(st) = k.action_id(n).and_then(|id| unsafe { hooks::action_state(base, id) }) {
+                    states.push(st);
+                }
+            }
+            hooks::set_pressure_states(&states);
+        }
+
         // The mouse (only for the game's own window, not in menus that took the pad).
         let wheel_now = wheel_held || k.ids.wheel.is_some_and(|id| values.contains_key(&id));
         let live = enabled && focus.is_some() && state != "menu";
@@ -1566,7 +1653,36 @@ mod game {
         camera::IN_VEHICLE.store(in_vehicle, Ordering::Relaxed);
         camera::AUTO_CENTER_MODE.store(k.cfg.mouse.vehicle_auto_center, Ordering::Relaxed);
         crate::worldmap::DRAG_INVERT.store(k.cfg.map_drag_invert, Ordering::Relaxed);
-        if minigame && live {
+        // The pressure meter open (a tap of the pressure key opens / closes it, holding the key
+        // opens it while held): the mouse's up / down sets the meter (up = more) and nothing else
+        // gets the mouse meanwhile. The meter shows on screen while it is open.
+        let pressure_key = live
+            && k.cfg.pressure_key.is_some_and(|p| held.contains(&p) || (focus.is_some() && host::os::async_key_down(i32::from(p))));
+        let pressure_dy = if pressure_key || k.pressure_toggle.latched {
+            camera::NATIVE_ON.store(false, Ordering::Release);
+            camera::take().1
+        } else {
+            0
+        };
+        let pressure_down = k.pressure_toggle.step(pressure_key, live, now, pressure_dy);
+        if pressure_down != k.pressure_held {
+            k.pressure_held = pressure_down;
+            let pct = (k.throttle * 100.0 + 0.5) as i32;
+            let how = if k.pressure_toggle.latched { "tapped: open until the next tap" } else { "held" };
+            let l = if pressure_down {
+                alloc::format!("PRESSURE meter open ({how}): the mouse sets it ({pct}%)")
+            } else {
+                alloc::format!("PRESSURE meter closed at {pct}%")
+            };
+            k.log.line(&l);
+        }
+        if pressure_down {
+            camera::NATIVE_ON.store(false, Ordering::Release);
+            if pressure_dy != 0 {
+                k.throttle = (k.throttle - pressure_dy as f32 / k.cfg.pressure_counts).clamp(0.0, 1.0);
+            }
+            k.cam_pending = None;
+        } else if minigame && live {
             camera::NATIVE_ON.store(false, Ordering::Release);
             let (dx, dy) = camera::take();
             let sens = 0.004 * k.cfg.mouse.wheel_sensitivity;
@@ -1841,7 +1957,14 @@ mod game {
             let block = camera::LAST_BLOCK.load(Ordering::Relaxed);
             let z = if crate::peek::ptr(block) { crate::peek::rf32(block + 0x20) } else { 1.0 };
             if z.is_finite() && z > 0.02 && z < 0.95 {
-                tap(k, if op == WeaponOp::Next { "SNIPER_ZOOM_OUT_SECONDARY" } else { "SNIPER_ZOOM_IN_SECONDARY" });
+                // Scopes read the _SECONDARY pair, binoculars the _ONLY pair (#22).
+                let (secondary, only) = if op == WeaponOp::Next {
+                    ("SNIPER_ZOOM_OUT_SECONDARY", "SNIPER_ZOOM_OUT_ONLY")
+                } else {
+                    ("SNIPER_ZOOM_IN_SECONDARY", "SNIPER_ZOOM_IN_ONLY")
+                };
+                tap(k, secondary);
+                tap(k, only);
                 return;
             }
         }
@@ -2014,6 +2137,8 @@ mod game {
                 kb_dev: 0xFF,
                 virt_down: Vec::new(),
                 key_taps: Vec::new(),
+                lr_queue: 0,
+                lr_next: 0,
                 toggled: Vec::new(),
                 map_open: false,
                 map_step_ms: 0,
@@ -2021,9 +2146,14 @@ mod game {
                 map_moved: 0,
                 map_dragging: false,
                 throttle: 1.0,
-                throttle_used_ms: 0,
-                rev_mode: false,
-                rev_active_ms: 0,
+                pressure_held: false,
+                world: false,
+                pressure_note: crate::toast::Notice::default(),
+                pressure_toggle: crate::meter::Toggle::default(),
+                pressure_let_go: false,
+                repress: crate::meter::Repress::default(),
+                pressure_states_ms: 0,
+                meter_ui: crate::ui::Meter::default(),
                         learn_map_state: "",
                 taps: Vec::new(),
                 pad_taps: Vec::new(),
@@ -2112,17 +2242,6 @@ mod game {
             for (i, slot) in LAYERS.iter().enumerate() {
                 slot.store(names.get(i).map_or(0, |n| name_hash(n)), Ordering::Relaxed);
             }
-        }
-
-        /// When a rev prompt (the throttle key + wheel ring) was last built (glyphs.rs), in ms.
-        static REV_PROMPT_MS: AtomicU64 = AtomicU64::new(0);
-
-        pub fn note_rev_prompt() {
-            REV_PROMPT_MS.store(host::sys::now_ms().max(1), Ordering::Relaxed);
-        }
-
-        pub(crate) fn rev_prompt_ms() -> u64 {
-            REV_PROMPT_MS.load(Ordering::Relaxed)
         }
 
         /// Whether the `layer:` section `name` is on (e.g. "radio": the vehicle / radio menu).
