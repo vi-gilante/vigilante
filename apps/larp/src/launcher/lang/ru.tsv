@@ -305,3 +305,5 @@ Not running	Не запущено
 Default	По умолчанию
 By {} · {} licence	Автор: {} · лицензия {}
 Not started	Не запущено
+Scoped copy barrier	Узкий барьер копирования
+Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	Необязательно, по умолчанию выключено. Ожидания слоя вокруг копирования буферов называют только стадии буферов вместо всего GPU. На RTX 4070 значимого выигрыша не измерено (в пределах разброса между замерами); на других картах может помочь. При устаревших данных или мерцании выключите.

@@ -4,7 +4,7 @@ use super::*;
 
 pub(super) const PINK2: Rgb = (214, 70, 210);
 /// Where the first tab's word starts, and the space between two words (window units).
-const TAB_FIRST: i32 = 256;
+const TAB_FIRST: i32 = 216;
 const TAB_GAP: i32 = 36;
 
 /// Paints the whole window into a memory bitmap and copies it to `target`;
@@ -63,7 +63,7 @@ fn top_bar(g: &mut G, ui: &Ui) {
         };
         (g.width(g.f.small, &shown) + 60).min(340)
     };
-    let room = g.s(W - 100 - chip_w - 12 - 20 - TAB_FIRST);
+    let room = g.s(W - 100 - chip_w - 12 - 20 - 24 - TAB_FIRST);
     let inks: i32 = PAGES.iter().map(|(_, n)| g.ink(g.f.tab, n).1).sum();
     let gap = g.s(TAB_GAP).min(((room - inks) / (PAGES.len() as i32 - 1)).max(g.s(12)));
     let mut x = g.s(TAB_FIRST);

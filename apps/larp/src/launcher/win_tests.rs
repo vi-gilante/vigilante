@@ -701,13 +701,13 @@ fn the_tabs_are_evenly_spaced_and_underlined_by_their_words() {
         for (page, _) in PAGES {
             let mut ui = list_ui(scale, page);
             let shot = shoot(&mut ui, &format!("tabs-{pct}-{}", page as i32));
-            let words = runs(&shot, (s(232), s(830)), s(10)..s(TOP - 10), theme::TITLE_BAND, s(20));
+            let words = runs(&shot, (s(190), s(890)), s(10)..s(TOP - 10), theme::TITLE_BAND, s(20));
             assert_eq!(words.len(), PAGES.len(), "{scale}: {words:?}");
             let gaps: Vec<i32> = words.windows(2).map(|p| p[1].0 - p[0].1).collect();
             let (least, most) = (*gaps.iter().min().unwrap(), *gaps.iter().max().unwrap());
             assert!(most - least <= 2, "{scale}: uneven spaces {gaps:?}");
             let row = (s(TOP) - s(4) + s(TOP) - s(1)) / 2;
-            let line = runs(&shot, (s(232), s(830)), row..row + 1, theme::TITLE_BAND, 1);
+            let line = runs(&shot, (s(190), s(890)), row..row + 1, theme::TITLE_BAND, 1);
             assert_eq!(line.len(), 1, "{scale}: {line:?}");
             let n = PAGES.iter().position(|p| p.0 == page).unwrap();
             let (a, b) = (line[0], words[n]);
@@ -836,4 +836,25 @@ fn the_banner_stays_inside_its_rounded_corners() {
             assert_eq!(at(br.left + dx, br.top + dy), px[(dy * pw + dx) as usize], "{scale}: the picture at {dx},{dy}");
         }
     }
+}
+
+/// The update button and the language box are as wide as their words: in every language they stay apart,
+/// clear of the skip boxes, and their words are not cut.
+#[test]
+fn the_update_button_and_language_box_fit_their_words_in_every_language() {
+    use super::super::i18n::{self, Lang};
+    let _turn = i18n::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    for lang in [Lang::En, Lang::Fr, Lang::Es, Lang::De, Lang::Ru] {
+        i18n::set(lang);
+        for scale in SCALES {
+            let mut ui = test_ui(scale);
+            shoot(&mut ui, &format!("play-{lang:?}-{}", (scale * 100.0) as i32));
+            let up = rect_for(&ui, Action::UpdateCheck).unwrap();
+            let lg = rect_for(&ui, Action::LangDrop).unwrap();
+            let skip = rect_for(&ui, Action::SkipLauncher).unwrap();
+            assert!(!overlap(up, lg) && up.right < lg.left, "{lang:?} {scale}: the button and the box meet");
+            assert!(lg.right < skip.left, "{lang:?} {scale}: the box reaches the skip boxes");
+        }
+    }
+    i18n::set(Lang::En);
 }

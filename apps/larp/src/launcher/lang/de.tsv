@@ -305,3 +305,5 @@ Not running	Läuft nicht
 Default	Standard
 By {} · {} licence	Von {} · Lizenz {}
 Not started	Nicht gestartet
+Scoped copy barrier	Gezielte Kopierbarriere
+Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	Optional, standardmäßig aus. Die Wartepunkte der Ebene um Puffer-Kopien nennen nur die Puffer-Stufen statt der ganzen GPU. Auf einer RTX 4070 kein signifikanter Gewinn gemessen (innerhalb des Messrauschens); auf anderen Karten kann es helfen. Bei veralteten Daten oder Flackern ausschalten.

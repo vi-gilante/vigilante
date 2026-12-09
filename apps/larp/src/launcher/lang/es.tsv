@@ -305,3 +305,5 @@ Not running	Detenido
 Default	Predeterminado
 By {} · {} licence	Por {} · licencia {}
 Not started	No iniciado
+Scoped copy barrier	Barrera de copia acotada
+Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	Opcional, desactivada por defecto. Las esperas de la capa alrededor de las copias de búferes nombran solo las etapas de búfer en lugar de toda la GPU. Sin mejora significativa medida en una RTX 4070 (dentro del ruido entre mediciones); puede ayudar en otras tarjetas. Si ves datos obsoletos o parpadeos, desactívala.

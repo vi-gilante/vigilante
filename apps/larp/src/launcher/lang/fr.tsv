@@ -305,3 +305,5 @@ Not running	Arrêté
 Default	Défaut
 By {} · {} licence	Par {} · licence {}
 Not started	Non démarré
+Scoped copy barrier	Barrière de copie ciblée
+Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	Optionnel, désactivé par défaut. Les attentes de la couche autour des copies de tampons ne nomment que les étapes de tampon au lieu de tout le GPU. Aucun gain significatif mesuré sur une RTX 4070 (dans le bruit d'une mesure à l'autre) ; peut aider d'autres cartes. En cas de données périmées ou de scintillement, désactivez-la.

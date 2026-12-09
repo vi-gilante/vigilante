@@ -13,9 +13,24 @@ pub enum Item {
     Setting(usize),
     /// `STARTS[i]`.
     Start(usize),
+    /// `ENV_TOGGLES[i]`: an off/on switch kept as a variable of the profile's [env].
+    Env(usize),
     /// The `controls.ini` lines that are not a known option (key bindings).
     Bindings,
 }
+
+/// An off/on option that is an environment variable of the profile (off = not set).
+pub struct EnvToggle {
+    pub env: &'static str,
+    pub label: &'static str,
+    pub about: &'static str,
+}
+
+pub const ENV_TOGGLES: &[EnvToggle] = &[EnvToggle {
+    env: "VIGILANTE_SCOPED_COPY_BARRIER",
+    label: "Scoped copy barrier",
+    about: "Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.",
+}];
 
 pub struct Group {
     pub name: &'static str,
@@ -49,8 +64,10 @@ pub fn groups() -> Vec<Group> {
     let make = |name, keys: &[&str]| Group { name, items: keys.iter().filter_map(|k| find(k)).collect() };
     let mut game = make("Game & Cache", GAME);
     game.items.push(Item::Bindings);
+    let mut engine = make("Engine & Memory", ENGINE);
+    engine.items.extend((0..ENV_TOGGLES.len()).map(Item::Env));
     let advanced = Group { name: "Advanced Quality", items: SETTINGS.iter().enumerate().filter(|(_, s)| s.page == Page::Untested).map(|(i, _)| Item::Setting(i)).collect() };
-    vec![make("Display & Output", DISPLAY), make("Upscaling & Quality", UPSCALING), make("Engine & Memory", ENGINE), game, advanced]
+    vec![make("Display & Output", DISPLAY), make("Upscaling & Quality", UPSCALING), engine, game, advanced]
 }
 
 impl Item {
@@ -58,6 +75,7 @@ impl Item {
         match self {
             Item::Setting(i) => SETTINGS[i].label,
             Item::Start(i) => STARTS[i].label,
+            Item::Env(i) => ENV_TOGGLES[i].label,
             Item::Bindings => "Key bindings",
         }
     }
@@ -66,6 +84,7 @@ impl Item {
         match self {
             Item::Setting(i) => SETTINGS[i].about,
             Item::Start(i) => STARTS[i].about,
+            Item::Env(i) => ENV_TOGGLES[i].about,
             Item::Bindings => "Extra lines of controls.ini (key = value), one per line. Keys set here are for the older mouse and keyboard (VIGILANTE_KBM_EXPERIMENTAL=0); the default one reads bindings.ini, changed in the game with F1 > Keys.",
         }
     }
@@ -75,12 +94,16 @@ impl Item {
         match self {
             Item::Setting(i) => std::iter::once("default".to_owned()).chain(SETTINGS[i].choices.iter().map(|c| larp_game::settings::choice_label(SETTINGS[i].target, c.text))).collect(),
             Item::Start(i) => STARTS[i].values.iter().map(|v| v.1.to_owned()).collect(),
+            Item::Env(_) => vec!["off".to_owned(), "on".to_owned()],
             Item::Bindings => Vec::new(),
         }
     }
 
     /// For an off/on start option: the index of "off" and of "on".
     pub fn switch(self) -> Option<(usize, usize)> {
+        if matches!(self, Item::Env(_)) {
+            return Some((0, 1));
+        }
         let Item::Start(i) = self else { return None };
         let v = STARTS[i].values;
         let at = |t: &str| v.iter().position(|x| x.1 == t);
@@ -99,6 +122,7 @@ impl Item {
                 let v = p.start_value(s);
                 s.values.iter().position(|x| x.0 == v).unwrap_or(0)
             }
+            Item::Env(i) => usize::from(p.env.get(ENV_TOGGLES[i].env).is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"))),
             Item::Bindings => 0,
         }
     }
@@ -127,6 +151,7 @@ impl Item {
                 };
                 of(p) != of(base)
             }
+            Item::Env(i) => p.env.get(ENV_TOGGLES[i].env) != base.env.get(ENV_TOGGLES[i].env),
             Item::Bindings => bindings(p) != bindings(base),
         }
     }
@@ -141,6 +166,7 @@ impl Item {
         }
         match self {
             Item::Setting(i) => copy(&mut p.settings, &base.settings, SETTINGS[i].key),
+            Item::Env(i) => copy(&mut p.env, &base.env, ENV_TOGGLES[i].env),
             Item::Start(i) => {
                 let s = &STARTS[i];
                 match s.store {
@@ -169,6 +195,13 @@ impl Item {
             Item::Start(i) => {
                 if let Some(v) = STARTS[i].values.get(idx) {
                     p.set_start(&STARTS[i], v.0);
+                }
+            }
+            Item::Env(i) => {
+                if idx == 1 {
+                    p.env.insert(ENV_TOGGLES[i].env.to_owned(), "1".to_owned());
+                } else {
+                    p.env.remove(ENV_TOGGLES[i].env);
                 }
             }
             Item::Bindings => {}
@@ -213,7 +246,10 @@ mod tests {
             assert_eq!(all.iter().filter(|x| **x == Item::Start(i)).count(), 1, "start {}", STARTS[i].key);
         }
         assert_eq!(all.iter().filter(|x| **x == Item::Bindings).count(), 1);
-        assert_eq!(all.len(), SETTINGS.len() + STARTS.len() + 1);
+        for i in 0..ENV_TOGGLES.len() {
+            assert_eq!(all.iter().filter(|x| **x == Item::Env(i)).count(), 1, "env toggle {}", ENV_TOGGLES[i].env);
+        }
+        assert_eq!(all.len(), SETTINGS.len() + STARTS.len() + ENV_TOGGLES.len() + 1);
     }
 
     #[test]
@@ -230,6 +266,29 @@ mod tests {
         let console = Item::Start(STARTS.iter().position(|s| s.key == "console").unwrap());
         console.choose(&mut p, 2);
         assert_eq!(console.shown(&p), "Series S");
+    }
+
+    #[test]
+    fn scoped_copy_barrier_toggle_is_off_by_default_and_sets_the_variable() {
+        let at = ENV_TOGGLES.iter().position(|t| t.env == "VIGILANTE_SCOPED_COPY_BARRIER").unwrap();
+        let item = Item::Env(at);
+        let mut p = Profile::new("p");
+        assert_eq!(item.current(&p), 0, "off by default");
+        assert_eq!(item.switch(), Some((0, 1)));
+        assert_eq!(item.shown(&p), "off");
+        item.choose(&mut p, 1);
+        assert_eq!(p.env.get("VIGILANTE_SCOPED_COPY_BARRIER").map(String::as_str), Some("1"));
+        assert_eq!(item.current(&p), 1);
+        // Set by hand in ADVANCED as "on" reads as on too.
+        p.env.insert("VIGILANTE_SCOPED_COPY_BARRIER".to_owned(), "on".to_owned());
+        assert_eq!(item.current(&p), 1);
+        let base = Profile::new("base");
+        assert!(item.differs(&p, &base));
+        item.reset_to(&mut p, &base);
+        assert!(!p.env.contains_key("VIGILANTE_SCOPED_COPY_BARRIER"));
+        item.choose(&mut p, 1);
+        item.choose(&mut p, 0);
+        assert!(p.env.is_empty());
     }
 
     #[test]

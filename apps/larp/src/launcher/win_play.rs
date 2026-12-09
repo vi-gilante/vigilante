@@ -78,21 +78,25 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     let about = format!("VIgilante v{} \u{b7} GPL-3.0", env!("CARGO_PKG_VERSION"));
     let aw = g.width(g.f.small, &about);
     g.line(g.r(28, 592 + dy, aw + 8, 24), g.f.small, &about, theme::DIM, 0);
-    let up = g.r(28 + aw + 18, 591 + dy, 170, 24);
+    // The button and the language box are as wide as their words (in the longest language too).
     let busy = ui.installing.is_some();
+    let up_words = if busy { "Checking\u{2026}" } else { "Check for updates" };
+    let up_w = (g.width(g.f.small, up_words) + 32).max(110);
+    let up = g.r(28 + aw + 18, 591 + dy, up_w, 24);
     let uh = g.hovered(Action::UpdateCheck) && !busy;
     g.round(up, 12, Some(if uh { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if uh { theme::ACCENT_FROM } else { theme::BORDER }));
-    g.line(up, g.f.small, if busy { "Checking\u{2026}" } else { "Check for updates" }, theme::MARK, DT_CENTER);
+    g.line(up, g.f.small, up_words, theme::MARK, DT_CENTER);
     if !busy {
         g.hit(up, Action::UpdateCheck);
     }
     // The language, after the update button.
     let code = super::super::i18n::saved();
-    let name = super::super::i18n::CHOICES.iter().find(|c| c.0 == code).map_or("", |c| c.1);
-    let lang = g.r(28 + aw + 18 + 170 + 10, 591 + dy, 210, 24);
+    let lang_name = super::super::i18n::CHOICES.iter().find(|c| c.0 == code).map_or("", |c| c.1);
+    let label = format!("{}: {}", super::super::i18n::tr("Language"), super::super::i18n::tr(lang_name));
+    let lang_w = (g.width(g.f.small, &label) + 12 + 26 + 8).max(150);
+    let lang = g.r(28 + aw + 18 + up_w + 10, 591 + dy, lang_w, 24);
     let lh = g.hovered(Action::LangDrop);
     g.round(lang, 12, Some(if lh { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if lh { theme::ACCENT_FROM } else { theme::BORDER }));
-    let label = format!("{}: {}", super::super::i18n::tr("Language"), super::super::i18n::tr(name));
     g.line(RECT { left: lang.left + g.s(12), right: lang.right - g.s(26), ..lang }, g.f.small, &label, theme::MARK, 0);
     g.line(RECT { right: lang.right - g.s(10), ..lang }, g.f.small, "▾", theme::DIM, DT_RIGHT);
     g.hit(lang, Action::LangDrop);

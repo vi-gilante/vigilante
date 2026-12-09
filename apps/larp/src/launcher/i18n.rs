@@ -196,11 +196,12 @@ pub fn tr(english: &str) -> Cow<'_, str> {
     }
 }
 
+/// The language is one global: the tests that change it take turns.
+#[cfg(test)]
+pub(crate) static LANG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(test)]
 mod tests {
-    /// The language is one global: the tests that change it take turns.
-    static LANG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
     use super::*;
 
     #[test]
