@@ -21,6 +21,8 @@ mod pieces;
 mod run;
 mod shader;
 mod shaders_cmd;
+mod archive_migrate;
+mod migrate_cmd;
 mod subrender;
 mod translate;
 mod launcher;
