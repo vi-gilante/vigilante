@@ -169,7 +169,7 @@ static DUE: (Mutex<Option<Instant>>, Condvar) = (Mutex::new(None), Condvar::new(
 /// no such thread (the present is then shown at once, as without this).
 pub(super) fn wake_at(due: Instant) -> bool {
     static STARTED: OnceLock<bool> = OnceLock::new();
-    let started = *STARTED.get_or_init(|| std::thread::Builder::new().name("larp-pace".into()).spawn(serve).is_ok());
+    let started = *STARTED.get_or_init(|| std::thread::Builder::new().name("vg-pace".into()).spawn(serve).is_ok());
     if started {
         *DUE.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(due);
         DUE.1.notify_one();

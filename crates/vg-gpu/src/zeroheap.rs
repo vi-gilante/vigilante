@@ -217,7 +217,7 @@ pub(crate) fn take(device: &ID3D12Device, size: u64) -> Option<(ID3D12Heap, u64,
         }
         if !s.started {
             s.started = true;
-            let _ = std::thread::Builder::new().name("larp-zeroed-heaps".into()).spawn(spare_thread);
+            let _ = std::thread::Builder::new().name("vg-zeroed-heaps".into()).spawn(spare_thread);
         }
         let heap = match s.spare.take() {
             Some(heap) => heap,

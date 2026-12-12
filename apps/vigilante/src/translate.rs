@@ -221,7 +221,7 @@ pub fn run(
                     s.spawn(|| {
                         if vg_tracy::ON {
                             let n = named.fetch_add(1, Ordering::Relaxed);
-                            vg_tracy::thread_name(&format!("larp-translate-{n}"));
+                            vg_tracy::thread_name(&format!("vg-translate-{n}"));
                         }
                         let mut t = Tally {
                             list,

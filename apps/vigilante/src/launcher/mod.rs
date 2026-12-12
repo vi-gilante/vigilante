@@ -236,14 +236,14 @@ pub fn run_args(exe: &Path, original: &[String], extra: &[String]) -> Vec<String
 }
 
 /// The VIgilante folder: the one above `bin`.
-pub fn larp_root() -> Option<PathBuf> {
+pub fn vg_root() -> Option<PathBuf> {
     std::env::current_exe().ok()?.parent()?.parent().map(Path::to_path_buf)
 }
 
 const OFF_FILE: &str = "launcher-off.txt";
 
 pub fn skip_file() -> Option<PathBuf> {
-    larp_root().map(|r| r.join(OFF_FILE))
+    vg_root().map(|r| r.join(OFF_FILE))
 }
 
 pub fn skipped() -> bool {
@@ -266,12 +266,12 @@ const KEEP_FILE: &str = "launcher-keep-open.txt";
 
 /// True when the launcher stays open while the game runs (to show its live log).
 pub fn keep_open() -> bool {
-    larp_root().is_some_and(|r| r.join(KEEP_FILE).is_file())
+    vg_root().is_some_and(|r| r.join(KEEP_FILE).is_file())
 }
 
 /// Writes or removes launcher-keep-open.txt.
 pub fn set_keep_open(on: bool) -> std::io::Result<()> {
-    let Some(f) = larp_root().map(|r| r.join(KEEP_FILE)) else { return Ok(()) };
+    let Some(f) = vg_root().map(|r| r.join(KEEP_FILE)) else { return Ok(()) };
     if on {
         std::fs::write(f, "The launcher stays open while the game runs and shows its log. Delete this file, or untick the box on the PLAY page, to close it at launch.\n")
     } else if f.is_file() {

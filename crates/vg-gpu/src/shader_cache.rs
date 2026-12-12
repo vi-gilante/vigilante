@@ -435,7 +435,7 @@ fn page_boundary_shader_cache_replays_dispatch() {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let dir = std::env::temp_dir().join(format!("larp-shader-boundary-{}-{unique}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("vg-shader-boundary-{}-{unique}", std::process::id()));
     let cache = Cache::open(&dir).expect("create empty shader cache");
     let lookup = |cache: &Cache, container: &[u8], translate: fn(&[u8]) -> Result<HostShader, String>| {
         let build = build();

@@ -3,7 +3,7 @@
 //! - `VIGILANTE_MFG_UNLOCKER=1` or `VIGILANTE_MFG_UNLOCKER_DLL=<path>`: loads MFG Unlocker (`winmm.dll`)
 //!   before the D3D12 device or Streamline initializes, unlocking DLSS Frame Generation / MFG
 //!   on RTX 30-series GPUs.
-//! - Built-in `mods\` loader: loads every `.dll` / `.asi` in `<larp-root>\mods`, `<exe-dir>\mods`,
+//! - Built-in `mods\` loader: loads every `.dll` / `.asi` in `<vg-root>\mods`, `<exe-dir>\mods`,
 //!   and `%LOCALAPPDATA%\VIgilante\mods` (and the older `%LOCALAPPDATA%\larp\mods`) (deduplicated by filename). Set `VIGILANTE_NO_MODS=1` to disable.
 //! - A `winmm.dll` proxy beside `larp.exe`: `winmm.dll` is delay-loaded (`build.rs`), so it is
 //!   loaded here, first, by its full path, instead of while Windows starts the process (the
@@ -108,7 +108,7 @@ pub fn load_mfg() {
     }
 }
 
-/// Loads `.dll` and `.asi` mods from `<larp-root>\mods`, `<exe-dir>\mods`, and `%LOCALAPPDATA%\VIgilante\mods` (and the older `%LOCALAPPDATA%\larp\mods`).
+/// Loads `.dll` and `.asi` mods from `<vg-root>\mods`, `<exe-dir>\mods`, and `%LOCALAPPDATA%\VIgilante\mods` (and the older `%LOCALAPPDATA%\larp\mods`).
 pub fn load_mods() {
     if std::env::var("VIGILANTE_NO_MODS").is_ok_and(|v| v.trim() == "1") {
         return;

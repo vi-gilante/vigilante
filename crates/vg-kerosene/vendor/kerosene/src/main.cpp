@@ -118,7 +118,7 @@ void uiMain() {
 }  // namespace
 
 // VIgilante: no DLL of its own; the program registers the scripts before the title runs.
-extern "C" void larp_kero_register() {
+extern "C" void vg_kero_register() {
     scriptRegister(nullptr, uiMain);
     scriptRegister(nullptr, jobs::workerMain);
     keyboardHandlerRegister(ui::onKeyboard);

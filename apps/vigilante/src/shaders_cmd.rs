@@ -621,7 +621,7 @@ mod tests {
 
     fn temp_root(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "larp-shaders-cmd-test-{name}-{}-{}",
+            "vg-shaders-cmd-test-{name}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

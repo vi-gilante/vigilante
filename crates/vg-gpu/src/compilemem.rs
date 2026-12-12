@@ -206,7 +206,7 @@ fn gate() -> &'static Gate {
     static SAMPLER: Once = Once::new();
     let g = GATE.get_or_init(|| Gate { state: Mutex::new(State::default()), changed: Condvar::new() });
     SAMPLER.call_once(|| {
-        if let Err(e) = std::thread::Builder::new().name("larp-compile-memory".into()).spawn(sampler) {
+        if let Err(e) = std::thread::Builder::new().name("vg-compile-memory".into()).spawn(sampler) {
             tracing::warn!(error = %e, "no compile memory sampler");
         }
     });
@@ -228,10 +228,10 @@ impl Drop for Permit {
     }
 }
 
-/// Whether the current thread is one of the pipeline workers (`larp-pipelines-<n>`), not the
+/// Whether the current thread is one of the pipeline workers (`vg-pipelines-<n>`), not the
 /// listing or progress threads that share the prefix.
 fn on_worker() -> bool {
-    std::thread::current().name().and_then(|n| n.strip_prefix("larp-pipelines-")).is_some_and(|rest| {
+    std::thread::current().name().and_then(|n| n.strip_prefix("vg-pipelines-")).is_some_and(|rest| {
         !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit())
     })
 }
@@ -473,10 +473,10 @@ mod tests {
         let named = |name: &str| {
             std::thread::Builder::new().name(name.into()).spawn(on_worker).unwrap().join().unwrap()
         };
-        assert!(named("larp-pipelines-0"));
-        assert!(named("larp-pipelines-17"));
-        assert!(!named("larp-pipelines-listed"));
-        assert!(!named("larp-pipelines-progress"));
+        assert!(named("vg-pipelines-0"));
+        assert!(named("vg-pipelines-17"));
+        assert!(!named("vg-pipelines-listed"));
+        assert!(!named("vg-pipelines-progress"));
         assert!(!named("something-else"));
     }
 

@@ -18,9 +18,9 @@
 #include "core.h"
 #include "main.h"
 
-extern "C" void larp_kero_log(const char* utf8);
-extern "C" void larp_kero_notice(const char* utf8);
-extern "C" void larp_kero_frame();
+extern "C" void vg_kero_log(const char* utf8);
+extern "C" void vg_kero_notice(const char* utf8);
+extern "C" void vg_kero_frame();
 
 void vhLog(const char* fmt, ...) {
     char text[1024];
@@ -28,7 +28,7 @@ void vhLog(const char* fmt, ...) {
     va_start(ap, fmt);
     vsnprintf(text, sizeof(text), fmt, ap);
     va_end(ap);
-    larp_kero_log(text);
+    vg_kero_log(text);
 }
 
 namespace {
@@ -231,7 +231,7 @@ void onTick() {
     pollKeyboard();
     runScripts();
     inputEndFrame();
-    larp_kero_frame();
+    vg_kero_frame();
     g_tickThread = 0;
 }
 
@@ -250,7 +250,7 @@ uint8_t* gameBase() { return g_base; }
 
 // Reads the natives of the image at `base`. The address of the one the tick goes on, or null
 // when this image lacks what the tick needs.
-extern "C" void* larp_kero_bind(void* base) {
+extern "C" void* vg_kero_bind(void* base) {
     g_base = static_cast<uint8_t*>(base);
     g_build = ntOf(g_base)->FileHeader.TimeDateStamp;
     size_t n = scanNatives();
@@ -264,7 +264,7 @@ extern "C" void* larp_kero_bind(void* base) {
 }
 
 // The tick: PLAYER_PED_ID's detour.
-extern "C" void larp_kero_tick(NativeContext* ctx) {
+extern "C" void vg_kero_tick(NativeContext* ctx) {
     bool idle = false;
     if (ctx->argc >= 0 && g_ticking.compare_exchange_strong(idle, true)) {
         tickGuarded();
@@ -274,7 +274,7 @@ extern "C" void larp_kero_tick(NativeContext* ctx) {
 }
 
 // The function as it was, once the detour is in. Before the title runs.
-extern "C" void larp_kero_original(void* original) {
+extern "C" void vg_kero_original(void* original) {
     g_original = reinterpret_cast<Handler>(original);
     g_natives[kPlayerPedId] = original;  // the scripts' own calls skip the detour
 }
@@ -358,9 +358,9 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler) {
 
 VH_API uint32_t getGameVersion() { return g_build; }
 VH_API uint32_t getHookVersion() { return 0x000302; }  // the version adapted
-VH_API void logLine(const char* utf8) { larp_kero_log(utf8); }
+VH_API void logLine(const char* utf8) { vg_kero_log(utf8); }
 VH_API void* getGameBase() { return g_base; }
-VH_API void showNotification(const char* utf8) { larp_kero_notice(utf8); }
+VH_API void showNotification(const char* utf8) { vg_kero_notice(utf8); }
 
 // The program's panels draw the menu from rows (ui.cpp). What Kerosene would draw over the
 // picture itself (markers, hints) is not shown.

@@ -273,9 +273,9 @@ const FILE: &str = "texture-ahead.txt";
 
 fn start() {
     STARTED.call_once(|| {
-        let _ = std::thread::Builder::new().name("larp-texture-ahead".into()).spawn(|| worker(0));
+        let _ = std::thread::Builder::new().name("vg-texture-ahead".into()).spawn(|| worker(0));
         if deep() {
-            let _ = std::thread::Builder::new().name("larp-texture-ahead-big".into()).spawn(|| worker(1));
+            let _ = std::thread::Builder::new().name("vg-texture-ahead-big".into()).spawn(|| worker(1));
         }
     });
 }

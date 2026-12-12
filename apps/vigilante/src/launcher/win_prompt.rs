@@ -172,7 +172,7 @@ pub(super) fn ask(owner: HWND, title: &str, label: &str, initial: &str, multi: b
     PR.with(|p| *p.borrow_mut() = Some(Pr { title: title.to_owned(), label: label.to_owned(), hits: Vec::new(), hover: None, field }));
     // SAFETY: Win32 calls on this thread; strings and structs live through their calls.
     unsafe {
-        let (class, t) = (wide("LarpPrompt"), wide(title));
+        let (class, t) = (wide("VigilantePrompt"), wide(title));
         let (w, h) = (px(BOX_W), px(box_h));
         let (x, y) = wframe::place(owner, w, h);
         let dlg = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, class.as_ptr(), t.as_ptr(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());

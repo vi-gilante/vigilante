@@ -259,16 +259,16 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
         let scale = (GetDpiForSystem() as f32 / 96.0).min(fit);
         let inst = GetModuleHandleW(null());
         let brush_bg = CreateSolidBrush(rgb(theme::BACKGROUND));
-        class("LarpLauncher", Some(main_proc), null_mut(), inst)?;
-        class("LarpPrompt", Some(prompt_proc), brush_bg, inst)?;
-        class("LarpPopup", Some(popup_proc), null_mut(), inst)?;
-        class("LarpPrewarm", Some(prewarm_proc), null_mut(), inst)?;
-        class("LarpUpdateBox", Some(updatebox_proc), null_mut(), inst)?;
-        class("LarpMsg", Some(msgbox_proc), null_mut(), inst)?;
-        class("LarpFiles", Some(files_proc), null_mut(), inst)?;
+        class("VigilanteLauncher", Some(main_proc), null_mut(), inst)?;
+        class("VigilantePrompt", Some(prompt_proc), brush_bg, inst)?;
+        class("VigilantePopup", Some(popup_proc), null_mut(), inst)?;
+        class("VigilantePrewarm", Some(prewarm_proc), null_mut(), inst)?;
+        class("VigilanteUpdateBox", Some(updatebox_proc), null_mut(), inst)?;
+        class("VigilanteMsg", Some(msgbox_proc), null_mut(), inst)?;
+        class("VigilanteFiles", Some(files_proc), null_mut(), inst)?;
 
         let (pw, ph) = ((W as f32 * scale).round() as i32, (H as f32 * scale).round() as i32);
-        let (cn, title) = (wide("LarpLauncher"), wide("VIgilante"));
+        let (cn, title) = (wide("VigilanteLauncher"), wide("VIgilante"));
         let style = WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU;
         let main = CreateWindowExW(WS_EX_APPWINDOW, cn.as_ptr(), title.as_ptr(), style, ((sx - pw) / 2).max(0), ((sy - ph) / 2).max(0), pw, ph, null_mut(), null_mut(), inst, null());
         if main.is_null() {

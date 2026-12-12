@@ -1,5 +1,5 @@
 //! (`VIGILANTE_UPLOAD_AHEAD=1`, off by default; VIGILANTE_UPLOAD_AHEAD) One thread,
-//! `larp-gpu-ahead`, that makes upload memory before a thread that must not
+//! `vg-gpu-ahead`, that makes upload memory before a thread that must not
 //! wait needs it, and lets go of emptied upload heaps, whose release waits in
 //! the driver.
 //!
@@ -113,7 +113,7 @@ pub(crate) fn start_once() {
 fn start() {
     sample_ram();
     let _ = now_ms();
-    WORKER.get_or_init(|| match std::thread::Builder::new().name("larp-gpu-ahead".into()).spawn(run) {
+    WORKER.get_or_init(|| match std::thread::Builder::new().name("vg-gpu-ahead".into()).spawn(run) {
         Ok(h) => {
             tracing::info!("upload memory: made ahead on a thread of its own, one at a time (VIGILANTE_UPLOAD_AHEAD)");
             Some(h.thread().clone())

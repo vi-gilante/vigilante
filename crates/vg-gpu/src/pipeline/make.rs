@@ -773,7 +773,7 @@ fn tell_episode() {
 fn feeder() {
     static STARTED: std::sync::Once = std::sync::Once::new();
     STARTED.call_once(|| {
-        let spawned = std::thread::Builder::new().name("larp-watchdog-feed".into()).spawn(|| {
+        let spawned = std::thread::Builder::new().name("vg-watchdog-feed".into()).spawn(|| {
             let mut fed = false;
             loop {
                 std::thread::sleep(Duration::from_millis(500));
@@ -1137,7 +1137,7 @@ fn interleave_by_shader(items: Vec<Arc<Pending>>) -> Vec<Arc<Pending>> {
 
 fn listed() {
     HOLD.store(true, Ordering::Relaxed);
-    let spawned = std::thread::Builder::new().name("larp-pipelines-listed".into()).spawn(|| {
+    let spawned = std::thread::Builder::new().name("vg-pipelines-listed".into()).spawn(|| {
         let began = Instant::now();
         // Read the three catalog files concurrently.
         let (list, bytes, with_variant) = std::thread::scope(|scope| {
@@ -1331,7 +1331,7 @@ fn progress() {
     /// A batch smaller than this after the hold is not shown: a handful
     /// made in play would flash the bar.
     const SHOWN_FROM: u64 = 10;
-    let spawned = std::thread::Builder::new().name("larp-pipelines-progress".into()).spawn(|| {
+    let spawned = std::thread::Builder::new().name("vg-pipelines-progress".into()).spawn(|| {
         // What was finished when the batch began, and since when the queue is empty.
         let mut batch_from = FINISHED.load(Ordering::Relaxed);
         let mut batch_made_from = super::blobs::MADE.load(Ordering::Relaxed);
@@ -1812,7 +1812,7 @@ fn next_urgent() -> Arc<Pending> {
 fn start_urgent(count: usize) {
     let mut started = 0;
     for i in 0..count {
-        let mut builder = std::thread::Builder::new().name(format!("larp-pipelines-urgent-{i}"));
+        let mut builder = std::thread::Builder::new().name(format!("vg-pipelines-urgent-{i}"));
         if let Some(stack) = worker_stack() {
             builder = builder.stack_size(stack);
         }
@@ -1961,7 +1961,7 @@ fn workers() -> bool {
         let mut running = false;
         let workers = worker_count();
         for i in 0..workers {
-            let mut builder = std::thread::Builder::new().name(format!("larp-pipelines-{i}"));
+            let mut builder = std::thread::Builder::new().name(format!("vg-pipelines-{i}"));
             if let Some(stack) = worker_stack() {
                 builder = builder.stack_size(stack);
             }

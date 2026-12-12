@@ -43,7 +43,7 @@ pub(crate) fn on() -> bool {
                 threshold_ms = threshold().as_millis() as u64,
                 "pipeline times: on (VIGILANTE_PIPE_TIMES), lines for the pipelines made during play"
             );
-            let spawned = std::thread::Builder::new().name("larp-pipeline-times".into()).spawn(ticker);
+            let spawned = std::thread::Builder::new().name("vg-pipeline-times".into()).spawn(ticker);
             if let Err(e) = spawned {
                 tracing::warn!(error = %e, "pipeline times: no thread for the summary");
             }

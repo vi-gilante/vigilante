@@ -191,7 +191,7 @@ fn main() -> Result<()> {
     if !old_names.is_empty() {
         tracing::warn!("deprecated environment names in use (read as VIGILANTE_ ones, to be dropped): {}", old_names.join(", "));
     }
-    vg_tracy::thread_name("larp-main");
+    vg_tracy::thread_name("vg-main");
     vg_tracy::wait_for_profiler();
     let cli = Cli::parse();
     vg_core::i18n::initialize(cli.lang.as_deref());

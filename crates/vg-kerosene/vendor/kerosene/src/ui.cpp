@@ -14,10 +14,10 @@
 #include <fstream>
 #include <map>
 
-extern "C" void larp_kero_panel_begin();
-extern "C" void larp_kero_panel_row(int kind, const char* left, const char* right, int tone);
-extern "C" void larp_kero_panel_end();
-extern "C" void larp_kero_panel_hide();
+extern "C" void vg_kero_panel_begin();
+extern "C" void vg_kero_panel_row(int kind, const char* left, const char* right, int tone);
+extern "C" void vg_kero_panel_end();
+extern "C" void vg_kero_panel_hide();
 
 namespace ui {
 
@@ -1344,14 +1344,14 @@ void snowCap(float x, float y, float w) {
 // kind: 0 title, 1 plain, 2 selected, 3 rule. tone of `right`: 0 value, 1 on, 2 dim, 3 amber, 4 red.
 void drawMenu() {
     if (g_nav.empty()) return;
-    larp_kero_panel_begin();
+    vg_kero_panel_begin();
     Frame& f = g_nav.back();
     Menu& m = get(f.menu);
     const int n = int(m.items.size());
     const std::string at = n > 0 ? util::fmt("%d/%d", f.sel + 1, n) : std::string();
-    larp_kero_panel_row(0, "KEROSENE", at.c_str(), 2);
-    larp_kero_panel_row(1, i18n::tr(m.title).c_str(), "", 2);
-    larp_kero_panel_row(3, "", "", 2);
+    vg_kero_panel_row(0, "KEROSENE", at.c_str(), 2);
+    vg_kero_panel_row(1, i18n::tr(m.title).c_str(), "", 2);
+    vg_kero_panel_row(3, "", "", 2);
     const int visible = std::min(n, th::MaxVisible);
     for (int i = f.top; i < f.top + visible && i < n; ++i) {
         Item& it = m.items[size_t(i)];
@@ -1380,19 +1380,19 @@ void drawMenu() {
             value = "N/A";
             tone = 4;
         }
-        larp_kero_panel_row(i == f.sel ? 2 : 1, i18n::tr(it.label).c_str(), value.c_str(), tone);
+        vg_kero_panel_row(i == f.sel ? 2 : 1, i18n::tr(it.label).c_str(), value.c_str(), tone);
     }
-    larp_kero_panel_row(3, "", "", 2);
+    vg_kero_panel_row(3, "", "", 2);
     if (g_text.active) {
-        larp_kero_panel_row(1, g_text.prompt.c_str(), "", 3);
+        vg_kero_panel_row(1, g_text.prompt.c_str(), "", 3);
         const std::string typed = "> " + g_text.value + "_";
-        larp_kero_panel_row(2, typed.c_str(), "", 0);
-        larp_kero_panel_row(1, "Enter saves, Esc cancels", "", 2);
+        vg_kero_panel_row(2, typed.c_str(), "", 0);
+        vg_kero_panel_row(1, "Enter saves, Esc cancels", "", 2);
     } else if (n > 0) {
         // The description goes as one row; the layer wraps it.
-        larp_kero_panel_row(4, i18n::tr(m.items[size_t(f.sel)].desc).c_str(), "", 2);
+        vg_kero_panel_row(4, i18n::tr(m.items[size_t(f.sel)].desc).c_str(), "", 2);
     }
-    larp_kero_panel_end();
+    vg_kero_panel_end();
 }
 
 }  // namespace
@@ -1481,7 +1481,7 @@ void tick(double now, float dt) {
     static double nextMetrics = 0;
     if (now >= nextMetrics) { updateWindowMetrics(); nextMetrics = now + 0.5; }
     if (g_open || g_text.active) drawMenu();
-    else larp_kero_panel_hide();
+    else vg_kero_panel_hide();
 }
 
 }  // namespace ui

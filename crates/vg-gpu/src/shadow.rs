@@ -931,7 +931,7 @@ fn workers() -> &'static Workers {
     STARTED.call_once(|| {
         let n = std::thread::available_parallelism().map_or(4, |n| n.get() / 4).clamp(2, 6);
         for i in 0..n {
-            let _ = std::thread::Builder::new().name(format!("larp-wide-{i}")).spawn(move || {
+            let _ = std::thread::Builder::new().name(format!("vg-wide-{i}")).spawn(move || {
                 crate::host::frame_thread();
                 let workers = WORKERS.get().expect("made above");
                 loop {
@@ -1600,7 +1600,7 @@ pub(crate) fn let_go_idle() {
     for shadow in gone {
         LET_GO[0].fetch_add(1, Ordering::Relaxed);
         LET_GO[1].fetch_add(shadow.len, Ordering::Relaxed);
-        // Hand off release-only Shadow drop to bounded larp-reaper once
+        // Hand off release-only Shadow drop to bounded vg-reaper once
         // in-flight submissions complete (never blocks the submit thread).
         crate::host::retire_release(shadow.len as usize, shadow);
     }

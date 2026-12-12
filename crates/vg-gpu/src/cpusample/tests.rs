@@ -203,9 +203,9 @@ fn threads_are_grouped_by_name_or_where_they_began() {
         (0x5000, 0x1000, "ntdll.dll", Kind::Named),
     ]);
     let at = |i: usize, address: u64| Some((&m.all[i], address));
-    assert_eq!(group("larp-pipelines-12", None), "larp-pipelines-*");
+    assert_eq!(group("vg-pipelines-12", None), "vg-pipelines-*");
     assert_eq!(group("dstorage 3", None), "dstorage *");
-    assert_eq!(group("larp-window", at(0, 0x1100)), "larp-window");
+    assert_eq!(group("vg-window", at(0, 0x1100)), "vg-window");
     assert_eq!(group("title-main", at(0, 0x1100)), "title-main");
     assert_eq!(
         group("", at(1, 0x7000_0123)),
@@ -403,10 +403,10 @@ fn busy_and_waiting_threads_are_found_while_others_allocate() {
         std::thread::Builder::new().name(name.into()).spawn(move || f(&stop, &count)).unwrap()
     };
     let mut threads = vec![
-        start("larp-busy-0", Box::new(busy_in_larp)),
-        start("larp-naps", Box::new(works_then_sleeps)),
+        start("vg-busy-0", Box::new(busy_in_larp)),
+        start("vg-naps", Box::new(works_then_sleeps)),
         start(
-            "larp-loads",
+            "vg-loads",
             Box::new(|stop, _| {
                 use windows_sys::Win32::Foundation::FreeLibrary;
                 use windows_sys::Win32::System::LibraryLoader::LoadLibraryA;
@@ -449,9 +449,9 @@ fn busy_and_waiting_threads_are_found_while_others_allocate() {
         println!("{l}");
     }
     let of = |what: &str| lines.iter().find(|l| l.starts_with(what)).cloned().unwrap_or_default();
-    let busy = of("cpu sample [larp-busy-*] running");
+    let busy = of("cpu sample [vg-busy-*] running");
     assert!(busy.contains("busy_in_larp") || busy.contains("black_box"), "{busy}");
     assert!(busy.contains("vigilante.exe"), "{busy}");
-    let naps = of("cpu sample [larp-naps] waiting");
+    let naps = of("cpu sample [vg-naps] waiting");
     assert!(naps.contains("ntdll!") && naps.contains("works_then_sleeps"), "{naps}");
 }

@@ -895,7 +895,7 @@ fn send(job: Job) -> bool {
         for id in 0..count {
             let pool = Arc::clone(&pool);
             let spawned = std::thread::Builder::new()
-                .name(format!("larp-pipeline-blobs-{id}"))
+                .name(format!("vg-pipeline-blobs-{id}"))
                 .spawn(move || {
                     // Below the title's threads and ours that it waits for.
                     // SAFETY: a plain call on our own thread.

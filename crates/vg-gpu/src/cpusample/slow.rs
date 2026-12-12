@@ -71,7 +71,7 @@ fn start() {
         let held = crate::pipeline::holding_input;
         run(threshold, REPORT_EVERY, held, &AtomicBool::new(false), &|line| tracing::info!("{line}"));
     };
-    if let Err(e) = std::thread::Builder::new().name("larp-slow-frames".into()).spawn(looking) {
+    if let Err(e) = std::thread::Builder::new().name("vg-slow-frames".into()).spawn(looking) {
         tracing::warn!("slow frames: its thread could not start: {e}");
     }
 }

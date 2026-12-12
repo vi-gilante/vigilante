@@ -342,7 +342,7 @@ mod tests {
 
     #[test]
     fn a_new_file_that_cannot_be_read_leaves_the_program_alone() {
-        let d = std::env::temp_dir().join(format!("larp-swap-fail-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vg-swap-fail-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let exe = d.join("vigilante.exe");
@@ -355,7 +355,7 @@ mod tests {
 
     #[test]
     fn a_swap_makes_a_file_that_is_not_there_yet() {
-        let d = std::env::temp_dir().join(format!("larp-swap-new-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vg-swap-new-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let (exe, fresh) = (d.join("vigilante.exe"), d.join("new.bin"));
@@ -368,7 +368,7 @@ mod tests {
 
     #[test]
     fn a_swap_keeps_the_old_file_and_puts_the_new_one_in_place() {
-        let d = std::env::temp_dir().join(format!("larp-swap-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vg-swap-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         // The running exe is replaced whatever it is called (an old shortcut may still start it as larp.exe)

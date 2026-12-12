@@ -1031,7 +1031,7 @@ pub(crate) fn retire<T: 'static>(object: T) {
 /// never completion side effects such as `rt::Remake`.
 type ReleaseEntry = (u64, usize, Box<dyn std::any::Any + Send>);
 static RETIRED_RELEASE: Mutex<Vec<ReleaseEntry>> = Mutex::new(Vec::new());
-/// Approximate upload bytes currently queued in `larp-reaper`; batches that
+/// Approximate upload bytes currently queued in `vg-reaper`; batches that
 /// would push retained memory over `REAPER_BYTE_BUDGET` drop inline instead.
 static REAPER_BYTES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 const REAPER_BYTE_BUDGET: usize = 64 * 1024 * 1024;
@@ -1056,7 +1056,7 @@ fn reaper_tx() -> Option<&'static std::sync::mpsc::SyncSender<(usize, Vec<Releas
     TX.get_or_init(|| {
         let (tx, rx) = std::sync::mpsc::sync_channel::<(usize, Vec<ReleaseEntry>)>(64);
         std::thread::Builder::new()
-            .name("larp-reaper".into())
+            .name("vg-reaper".into())
             .spawn(move || {
                 #[cfg(windows)]
                 unsafe {
@@ -1081,7 +1081,7 @@ fn reaper_tx() -> Option<&'static std::sync::mpsc::SyncSender<(usize, Vec<Releas
 /// Drops what waited for submissions up to `finished`.
 /// `RETIRED` (which may hold completion actions like `rt::Remake`) is always
 /// dropped synchronously before returning; `RETIRED_RELEASE` (release-only COM
-/// uploads/shadows) is handed to the bounded `larp-reaper` worker when enabled
+/// uploads/shadows) is handed to the bounded `vg-reaper` worker when enabled
 /// and within `REAPER_BYTE_BUDGET`, falling back to inline drop otherwise.
 fn bury(finished: u64) {
     let done: Vec<(u64, Retired)> = {
@@ -1137,7 +1137,7 @@ fn bury(finished: u64) {
     drop(release_done);
 }
 
-/// Immediately offloads an already-settled release-only object to `larp-reaper`
+/// Immediately offloads an already-settled release-only object to `vg-reaper`
 /// when `VIGILANTE_OPT_RELEASE_HELD` is active and within budget; else drops inline.
 pub(crate) fn reap_now<T: Send + 'static>(bytes: usize, object: T) {
     if crate::perf_flags::opt_release_held()
@@ -3148,7 +3148,7 @@ fn scratch_ahead_start() {
         return;
     }
     ONCE.call_once(|| {
-        let _ = std::thread::Builder::new().name("larp-scratch-ahead".into()).spawn(|| {
+        let _ = std::thread::Builder::new().name("vg-scratch-ahead".into()).spawn(|| {
             let target = scratch_ahead_mb() << 20;
             let mut made = 0u64;
             loop {
@@ -5837,16 +5837,16 @@ fn late_helper() {
 fn late_threads() {
     static HELPER: std::sync::Once = std::sync::Once::new();
     HELPER.call_once(|| {
-        if let Err(e) = std::thread::Builder::new().name("larp-late-wait".into()).spawn(late_helper) {
+        if let Err(e) = std::thread::Builder::new().name("vg-late-wait".into()).spawn(late_helper) {
             tracing::warn!(error = %e, "submissions: no thread to look at what queues hold once flights land");
         }
         // Without it landed lists would never come back for reuse.
-        if let Err(e) = std::thread::Builder::new().name("larp-land".into()).spawn(lander) {
+        if let Err(e) = std::thread::Builder::new().name("vg-land".into()).spawn(lander) {
             fail(format_args!("no thread to reset the lists of landed submissions: {e}"));
         }
         tracing::debug!("submissions: sent to the card without a wait for each, landed by a thread of their own");
         // Without it nothing would ever land.
-        if let Err(e) = std::thread::Builder::new().name("larp-relay".into()).spawn(relay_worker) {
+        if let Err(e) = std::thread::Builder::new().name("vg-relay".into()).spawn(relay_worker) {
             fail(format_args!("no thread to land submissions sent ahead: {e}"));
         }
     });
@@ -6672,11 +6672,11 @@ impl Host {
             .as_ref()?;
         WATCH.call_once(|| {
             for queue in [crate::queues::GRAPHICS, crate::queues::COMPUTE] {
-                let name = format!("larp-card-clock-{}", crate::queues::name(queue));
+                let name = format!("vg-card-clock-{}", crate::queues::name(queue));
                 if let Err(e) = std::thread::Builder::new().name(name).spawn(move || card_clock_watch(clock, queue)) {
                     tracing::warn!(error = %e, "card's clock: no thread; its idle times stay 0");
                 }
-                let name = format!("larp-card-clock-{}-held", crate::queues::name(queue));
+                let name = format!("vg-card-clock-{}-held", crate::queues::name(queue));
                 if let Err(e) = std::thread::Builder::new().name(name).spawn(move || card_clock_held(clock, queue)) {
                     tracing::warn!(error = %e, "card's clock: no thread; its held times stay 0");
                 }
@@ -13545,7 +13545,7 @@ impl Meter {
         *PENDING.lock().unwrap_or_else(|e| e.into_inner()) = Some((hwnd.0 as usize, text));
         SETTER.call_once(|| {
             let _ = std::thread::Builder::new()
-                .name("larp-caption".into())
+                .name("vg-caption".into())
                 .spawn(|| {
                     loop {
                         let next = PENDING.lock().unwrap_or_else(|e| e.into_inner()).take();
@@ -14712,7 +14712,7 @@ pub(crate) fn transition(
 fn window(width: u32, height: u32) -> windows::core::Result<HWND> {
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::Builder::new()
-        .name("larp-window".into())
+        .name("vg-window".into())
         .spawn(move || {
             let made = make_window(width, height);
             let ok = made.is_ok();

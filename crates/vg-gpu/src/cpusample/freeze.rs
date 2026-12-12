@@ -58,7 +58,7 @@ fn start() {
     }
     LAST_US.store(crate::host::now_us(), Relaxed);
     ON.store(true, Relaxed);
-    if let Err(e) = std::thread::Builder::new().name("larp-freeze-log".into()).spawn(move || run(threshold)) {
+    if let Err(e) = std::thread::Builder::new().name("vg-freeze-log".into()).spawn(move || run(threshold)) {
         tracing::warn!("freeze log: its thread could not start: {e}");
     }
 }

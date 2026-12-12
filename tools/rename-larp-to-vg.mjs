@@ -8,6 +8,7 @@
 //
 //   node tools/rename-larp-to-vg.mjs [repo-root] [--dry-run]        step 1: crates and paths
 //   node tools/rename-larp-to-vg.mjs [repo-root] --env [--dry-run]  step 2: LARP_X -> VIGILANTE_X
+//   node tools/rename-larp-to-vg.mjs [repo-root] --names [--dry-run] step 3: larp_x symbols, larp-x thread/temp names, Larp* classes
 //
 // What it does NOT touch (on purpose, see docs/decisions/vg-rename.md): LARP_* env var names, functions
 // and C symbols that happen to start with larp_ (larp_kero_*, larp_track_*, ...), file names and thread names
@@ -21,6 +22,9 @@ const args = process.argv.slice(2);
 const dry = args.includes('--dry-run');
 // --env: the second step, after the crates are renamed: the LARP_X environment variable names become VIGILANTE_X.
 const envMode = args.includes('--env');
+// --names: the third step: what is left in code that is ours and no outside program or old install depends on:
+// larp_x identifiers and symbols, larp-x thread and temp names, Larp<Capital> window classes.
+const namesMode = args.includes('--names');
 const root = path.resolve(args.find(a => !a.startsWith('--')) || '.');
 
 const CRATES = ['core', 'formats', 'game', 'gpu', 'hle', 'kerosene', 'loader', 'pe', 'pipeline', 'shader', 'tracy'];
@@ -33,7 +37,7 @@ const git = (...a) => execFileSync('git', ['-c', 'safe.directory=*', ...a], { cw
 const moves = [];
 for (const c of CRATES) moves.push([`crates/larp-${c}`, `crates/vg-${c}`]);
 moves.push(['apps/larp', `apps/${NEW_APP}`]);
-for (const [from, to] of envMode ? [] : moves) {
+for (const [from, to] of envMode || namesMode ? [] : moves) {
   if (!fs.existsSync(path.join(root, from))) continue;
   console.log(`${dry ? 'would move' : 'move'} ${from} -> ${to}`);
   if (!dry) git('mv', from, to);
@@ -49,7 +53,7 @@ const skipPath = p =>
   p === 'tools/rename-larp-to-vg.mjs' ||
   // Step 2 leaves the files that deal with both spellings (migration, compat) to be edited by hand.
   (envMode && (p.endsWith('/envnames.rs') || p.endsWith('launcher/profile.rs') || p.endsWith('launcher/win_advanced.rs'))) ||
-  /(^|\/)vendor\//.test(p);
+  (!namesMode && /(^|\/)vendor\//.test(p));
 
 // The two shader macros of shaders/replace/view_heap_layout.hlsli are not variables: the packs are made from that file.
 const envRules = [
@@ -69,7 +73,15 @@ const stepRules = [
   [/every target starting `larp`/g, 'every target starting `vg`'],
 ];
 
-const rules = envMode ? envRules : stepRules;
+// Kept on purpose: cache and old-log file names that existing installs hold (larp-image-*.dll, larp-profile-*.log,
+// larp-logs-N.zip, larp-x.log), the upstream project (larp-amd), release asset names (larp-vX.Y.Z), .larp-root.
+const namesRules = [
+  [/(?<![A-Za-z0-9_])larp_(?=[a-z0-9])/g, 'vg_'],
+  [/(?<![A-Za-z0-9_.-])larp-(?!image|profile|logs|amd|support|v[A-Za-z0-9]|x\.log|\.log)(?=[a-z])/g, 'vg-'],
+  [/(?<![A-Za-z0-9_])Larp(?=(Launcher|Prompt|Popup|Prewarm|UpdateBox|Msg|Files)\b|[A-Za-z]*Test)/g, 'Vigilante'],
+];
+const vendorRules = [namesRules[0]];
+const rules = envMode ? envRules : namesMode ? namesRules : stepRules;
 let changedFiles = 0, hits = 0;
 for (const p of tracked) {
   if (skipPath(p)) continue;
@@ -80,10 +92,10 @@ for (const p of tracked) {
   const text = buf.toString('utf8');
   if (!/larp/i.test(text)) continue;
   // Lines that talk about both spellings on purpose (the compat code, its tests, its notes) are left as written.
-  const both = /legacy_targets\(|old crate names|older `LARP_X`|old LARP_X/;
+  const both = /parse_added\(|legacy_targets\(|old crate names|older `LARP_X`|old LARP_X/;
   let out = text.split('\n').map(line => {
     if (both.test(line)) return line;
-    for (const [re, rep] of rules) {
+    for (const [re, rep] of namesMode && /(^|\/)vendor\//.test(p) ? vendorRules : rules) {
       hits += [...line.matchAll(re)].length;
       line = line.replace(re, rep);
     }

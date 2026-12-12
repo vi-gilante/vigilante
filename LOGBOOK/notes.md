@@ -54,3 +54,6 @@ If the removed waits per frame are few (the count is the fast answer), stop ther
 - Step 2 (same day): LARP_X env names -> VIGILANTE_X in code (script mode --env). envnames::adopt_legacy copies an old
   LARP_X to VIGILANTE_X at start when that is unset and logs one warn line (names only). Drop after the release that ships it plus one.
   Left on purpose: shader macros LARP_VIEW_HEAP_SIZE / LARP_VIEW_HEAP_LAYOUT_INCLUDED (shaders/replace is never edited: packs).
+- Step 3 (script --names): larp_x symbols (incl. C shim/vendor externs larp_kero_*, larp_d3d12ma_*), larp-x thread/temp names,
+  Larp* launcher window classes -> vg_/vg-/Vigilante*. Kept: larp-image-*.dll, larp-profile-*.log, larp-logs-N.zip (existing
+  installs), host window class "larp", Larp\ folders, larp.exe, .larp-root, upstream names/URLs, prose.

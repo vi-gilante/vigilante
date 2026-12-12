@@ -156,7 +156,7 @@ pub(super) fn show(owner: HWND, text: &str, title: &str, flags: u32) -> i32 {
         let have_owner = !owner.is_null();
         let (w, h) = (px(BOX_W), px(box_h));
         let (x, y) = wframe::place(owner, w, h);
-        let class = wide("LarpMsg");
+        let class = wide("VigilanteMsg");
         let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TOPMOST, class.as_ptr(), null(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if win.is_null() {
             MB.with(|p| p.borrow_mut().take());

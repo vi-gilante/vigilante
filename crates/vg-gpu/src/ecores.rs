@@ -7,7 +7,7 @@
 //! on all of them, so these workers take processors from the title's threads while the efficiency cores idle.
 //!
 //! `VIGILANTE_BACKGROUND_ECORES=1` (off by default) moves them: once a second a thread of its own walks this
-//! process's threads, and each one named `D3D Background Thread ...` or `larp-pipelines-...` that nothing has
+//! process's threads, and each one named `D3D Background Thread ...` or `vg-pipelines-...` that nothing has
 //! placed is given the efficiency cores as its CPU set (`SetThreadSelectedCpuSets`: the scheduler prefers
 //! them, and a thread is not stuck there if they are all busy). Nothing else is touched: not the title's
 //! threads, the layer's frame threads, the recording threads, nor any thread that already has a CPU set or an
@@ -63,7 +63,7 @@ pub(crate) fn listed(sets: &[CpuSet], ids: &[u32]) -> String {
 
 /// Whether a thread with this name is one of the background workers this module moves.
 pub(crate) fn is_background(name: &str) -> bool {
-    name.starts_with("D3D Background Thread") || name.starts_with("larp-pipelines")
+    name.starts_with("D3D Background Thread") || name.starts_with("vg-pipelines")
 }
 
 /// The CPU sets in the bytes `GetSystemCpuSetInformation` wrote: entries of a size and a type (0 is a CPU
@@ -111,7 +111,7 @@ pub(crate) fn start() {
         if !cores && !low {
             return;
         }
-        let _ = std::thread::Builder::new().name("larp-background-cores".into()).spawn(move || run(cores, low));
+        let _ = std::thread::Builder::new().name("vg-background-cores".into()).spawn(move || run(cores, low));
     });
 }
 
@@ -277,9 +277,9 @@ mod tests {
     #[test]
     fn only_the_background_workers_are_named() {
         assert!(is_background("D3D Background Thread 6"));
-        assert!(is_background("larp-pipelines-4"));
-        assert!(!is_background("larp-thread-times"));
-        assert!(!is_background("larp-texture-ahead"));
+        assert!(is_background("vg-pipelines-4"));
+        assert!(!is_background("vg-thread-times"));
+        assert!(!is_background("vg-texture-ahead"));
         assert!(!is_background("thread 29544 @larp-image-b99f876b74d4a77f.dll+0x2215ea0"));
         assert!(!is_background(""));
     }
@@ -330,7 +330,7 @@ mod tests {
         let worker = {
             let tx = tx.clone();
             std::thread::Builder::new()
-                .name("larp-pipelines-test".into())
+                .name("vg-pipelines-test".into())
                 .spawn(move || {
                     // SAFETY: the calling thread's id.
                     tx.send((true, unsafe { GetCurrentThreadId() })).unwrap();

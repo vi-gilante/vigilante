@@ -134,7 +134,7 @@ pub(crate) fn start() {
         tracing::warn!("cpu sample: not started beside VIGILANTE_STACKS (two samplers could stop each other)");
         return;
     }
-    if let Err(e) = std::thread::Builder::new().name("larp-cpu-sample".into()).spawn(move || run(asked)) {
+    if let Err(e) = std::thread::Builder::new().name("vg-cpu-sample".into()).spawn(move || run(asked)) {
         tracing::warn!("cpu sample: the sampling thread could not start: {e}");
     }
 }
@@ -198,7 +198,7 @@ fn block_and_start(handle: HANDLE) -> (u64, u64) {
     (basic[1], start)
 }
 
-/// A thread's group: its name, a trailing number as `*` (`larp-pipelines-3`: `larp-pipelines-*`);
+/// A thread's group: its name, a trailing number as `*` (`vg-pipelines-3`: `vg-pipelines-*`);
 /// unnamed, where it began (`start`: the module and the offset in it).
 fn group(name: &str, start: Option<(&modules::Module, u64)>) -> String {
     if !name.is_empty() {

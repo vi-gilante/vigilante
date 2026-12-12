@@ -114,7 +114,7 @@ pub(crate) fn start() {
         if !wanted() {
             return;
         }
-        let _ = std::thread::Builder::new().name("larp-thread-times".into()).spawn(run);
+        let _ = std::thread::Builder::new().name("vg-thread-times".into()).spawn(run);
     });
 }
 

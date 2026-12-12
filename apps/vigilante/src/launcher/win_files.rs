@@ -514,7 +514,7 @@ pub(super) fn pick(owner: HWND, mode: Mode, title: &str, filter: &str, name: &st
         let have_owner = !owner.is_null();
         let (w, h) = (px(BOX_W), px(BOX_H));
         let (x, y) = wframe::place(owner, w, h);
-        let class = wide("LarpFiles");
+        let class = wide("VigilanteFiles");
         let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TOPMOST, class.as_ptr(), null(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if win.is_null() {
             FP.with(|p| p.borrow_mut().take());
@@ -572,7 +572,7 @@ mod tests {
         // SAFETY: a window of this thread, never shown, destroyed at the end.
         unsafe {
             let inst = GetModuleHandleW(null());
-            let name = wide("LarpFilesTest");
+            let name = wide("VigilanteFilesTest");
             let mut wc: WNDCLASSEXW = std::mem::zeroed();
             wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
             wc.lpfnWndProc = Some(files_proc);
@@ -623,7 +623,7 @@ mod tests {
         // SAFETY: a window of this thread, never shown, destroyed at the end.
         unsafe {
             let inst = GetModuleHandleW(null());
-            let name = wide("LarpSaveNameTest");
+            let name = wide("VigilanteSaveNameTest");
             let mut wc: WNDCLASSEXW = std::mem::zeroed();
             wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
             wc.lpfnWndProc = Some(files_proc);

@@ -211,7 +211,7 @@ pub(super) fn run(owner: HWND, profile: &Profile, title: &str, orig: Option<&[St
     let outcome = unsafe {
         let (w, h) = (sc(BOX_W), sc(BOX_H));
         let (x, y) = wframe::place(owner, w, h);
-        let class = wide("LarpPrewarm");
+        let class = wide("VigilantePrewarm");
         let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, class.as_ptr(), null(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if win.is_null() {
             let _ = child.kill();

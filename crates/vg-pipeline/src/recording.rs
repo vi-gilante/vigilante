@@ -766,7 +766,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let dir = std::env::temp_dir().join(format!(
-            "larp-recording-{label}-{}-{unique}",
+            "vg-recording-{label}-{}-{unique}",
             std::process::id()
         ));
         std::fs::create_dir_all(&dir).unwrap();

@@ -140,7 +140,7 @@ fn show(owner: HWND, source: Source, finished: &AtomicBool) {
     unsafe {
         let (w, h) = (sc(BOX_W), sc(BOX_H));
         let (x, y) = wframe::place(owner, w, h);
-        let class = wide("LarpUpdateBox");
+        let class = wide("VigilanteUpdateBox");
         let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, class.as_ptr(), null(), WS_POPUP, x, y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if win.is_null() {
             // No box: wait for the work here, as before the box.

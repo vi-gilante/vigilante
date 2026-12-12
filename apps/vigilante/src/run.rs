@@ -716,7 +716,7 @@ fn quiet_title_watchdog(base: usize, hash: &blake3::Hash) {
         return;
     };
     eprintln!("VIGILANTE_TITLE_WATCHDOG=0: the title's 30 s watchdog is told to quit");
-    let started = std::thread::Builder::new().name("larp-watchdog-off".to_owned()).spawn(move || loop {
+    let started = std::thread::Builder::new().name("vg-watchdog-off".to_owned()).spawn(move || loop {
         // SAFETY: a byte of the image's writable data (the flag the
         // watchdog reads), found by `watchdog_quit_flag`.
         let byte = unsafe { &*(flag as *const std::sync::atomic::AtomicU8) };

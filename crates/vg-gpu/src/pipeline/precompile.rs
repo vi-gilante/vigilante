@@ -155,7 +155,7 @@ pub fn precompile(
         std::thread::scope(|scope| {
             let mut spawned = 0usize;
             for i in 0..thread_count {
-                let mut builder = std::thread::Builder::new().name(format!("larp-precompile-{i}"));
+                let mut builder = std::thread::Builder::new().name(format!("vg-precompile-{i}"));
                 if let Some(size) = stack {
                     builder = builder.stack_size(size);
                 }

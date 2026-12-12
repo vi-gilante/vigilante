@@ -22,7 +22,7 @@
 
 static_assert(sizeof(VhPad) == sizeof(XINPUT_GAMEPAD), "VhPad has XINPUT_GAMEPAD's layout");
 
-extern "C" void larp_kero_block(uint32_t what);  // VIgilante: the layer does the blocking
+extern "C" void vg_kero_block(uint32_t what);  // VIgilante: the layer does the blocking
 
 namespace {
 
@@ -254,7 +254,7 @@ uint8_t padTriggersRaw() {
 }
 
 void inputEndFrame() {
-    larp_kero_block(g_blockNext);
+    vg_kero_block(g_blockNext);
     g_block = g_blockNext;
     g_blockAt = GetTickCount64();
     g_blockNext = 0;

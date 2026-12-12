@@ -304,8 +304,8 @@ mod tests {
         let before = module_file_name();
         let folder = &before[..before.rfind('\\').map_or(0, |i| i + 1)];
         {
-            let _renamed = rename_main_module("larp-host-test.exe").expect("main module entry");
-            assert_eq!(module_file_name(), format!("{folder}larp-host-test.exe"));
+            let _renamed = rename_main_module("vg-host-test.exe").expect("main module entry");
+            assert_eq!(module_file_name(), format!("{folder}vg-host-test.exe"));
         }
         assert_eq!(module_file_name(), before);
     }

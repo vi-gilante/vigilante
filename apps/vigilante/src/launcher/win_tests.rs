@@ -287,7 +287,7 @@ fn the_lists_have_the_logs_scrollbar_at_every_scale() {
 fn the_wheel_the_scrollbar_and_the_keys_move_the_variables() {
     // SAFETY: a window of this thread, never shown, destroyed at the end.
     unsafe {
-        let hwnd = hidden_window("LarpListTest", main_proc);
+        let hwnd = hidden_window("VigilanteListTest", main_proc);
         let mut ui = list_ui(1.0, Page::Advanced);
         shoot(&mut ui, "unused");
         UI.with(|u| *u.borrow_mut() = Some(ui));
@@ -377,7 +377,7 @@ fn the_wheel_the_scrollbar_and_the_keys_move_the_variables() {
 fn the_wheel_the_scrollbar_and_the_keys_move_the_log() {
     // SAFETY: a window of this thread, never shown, destroyed at the end.
     unsafe {
-        let hwnd = hidden_window("LarpLogTest", main_proc);
+        let hwnd = hidden_window("VigilanteLogTest", main_proc);
 
         let mut ui = test_ui(1.0);
         fill_log(&mut ui, 400);
@@ -448,7 +448,7 @@ fn the_search_box_behaves_like_an_input() {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardState, SetKeyboardState, VK_CONTROL, VK_DELETE, VK_LEFT, VK_SHIFT};
     // SAFETY: a window of this thread, never shown, destroyed at the end; the key state set is this thread's.
     unsafe {
-        let hwnd = hidden_window("LarpSearchTest", main_proc);
+        let hwnd = hidden_window("VigilanteSearchTest", main_proc);
         let mut ui = list_ui(1.0, Page::Advanced);
         shoot(&mut ui, "unused");
         UI.with(|u| *u.borrow_mut() = Some(ui));

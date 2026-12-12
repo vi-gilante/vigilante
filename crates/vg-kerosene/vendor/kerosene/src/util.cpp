@@ -4,7 +4,7 @@
 // request #15).
 #include "kerosene.h"
 
-extern "C" const wchar_t* larp_kero_data_dir();
+extern "C" const wchar_t* vg_kero_data_dir();
 #include <xinput.h>
 
 #include <algorithm>
@@ -211,7 +211,7 @@ std::wstring moduleDir() {
 }
 
 std::wstring dataDir() {
-    return larp_kero_data_dir();  // VIgilante: the folder the program made for it
+    return vg_kero_data_dir();  // VIgilante: the folder the program made for it
 }
 
 std::vector<std::string> readLines(const std::wstring& path) {

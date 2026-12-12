@@ -254,7 +254,7 @@ pub(super) fn drop_down(owner: HWND, below: RECT, items: &[String], checked: Opt
                 p.top = (c + 1 - p.vis).min(p.items.len() - p.vis);
             }
         });
-        let class = wide("LarpPopup");
+        let class = wide("VigilantePopup");
         let win = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_LAYERED, class.as_ptr(), null(), WS_POPUP, at.x, at.y, w, h, owner, null_mut(), GetModuleHandleW(null()), null());
         if win.is_null() {
             POP.with(|p| *p.borrow_mut() = None);
@@ -306,7 +306,7 @@ mod tests {
         // SAFETY: a window of this thread, never shown, destroyed at the end.
         unsafe {
             let inst = GetModuleHandleW(null());
-            let name = wide("LarpPopupTest");
+            let name = wide("VigilantePopupTest");
             let mut wc: WNDCLASSEXW = std::mem::zeroed();
             wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
             wc.lpfnWndProc = Some(popup_proc);

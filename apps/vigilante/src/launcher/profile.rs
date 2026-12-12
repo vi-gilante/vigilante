@@ -871,7 +871,7 @@ mod tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("larp-launcher-test-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vg-launcher-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }
@@ -969,7 +969,7 @@ mod tests {
         for p in &all {
             assert_eq!(&Profile::from_text(&p.to_text(), "x"), p);
         }
-        let dir = std::env::temp_dir().join(format!("larp-shipped-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vg-shipped-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let store = ProfileStore::new(&dir);
         assert_eq!(store.install_shipped("1.2.1"), 16);
@@ -1177,7 +1177,7 @@ mod derived_tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("larp-launcher-derived-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vg-launcher-derived-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }
