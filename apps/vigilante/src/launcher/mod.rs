@@ -12,6 +12,7 @@ mod envvars;
 mod i18n;
 mod layout;
 mod mfg;
+mod migrate;
 pub mod setup;
 #[cfg(windows)]
 mod heap;

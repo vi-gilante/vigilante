@@ -47,6 +47,10 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             if p == Page::Sessions {
                 with_ui(|ui| super::wsessions::start_scan(hwnd, ui));
             }
+            // The SETUP page looks (read-only) at the cache for files that could move into the archive, once.
+            if p == Page::Setup {
+                super::wsetup::mig_scan_first(hwnd);
+            }
             // A release holds only the program, so the save library may not be there: the first time the
             // SAVES page is opened with an empty one, the same download as "Update the list" runs.
             static TRIED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -208,7 +212,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
                 }
             }
         }
-        Action::PathBrowse(_) | Action::PathDefault(_) | Action::CreateAll | Action::Install(_) | Action::InstallAll => super::wsetup::click(hwnd, a),
+        Action::PathBrowse(_) | Action::PathDefault(_) | Action::CreateAll | Action::Install(_) | Action::InstallAll | Action::MigScan | Action::MigStart | Action::MigCancel => super::wsetup::click(hwnd, a),
         Action::HeapSet => set_chosen(hwnd),
         Action::HeapFix => set_recommended(hwnd),
         Action::DriverPage => open_driver_page(hwnd),

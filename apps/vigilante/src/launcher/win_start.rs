@@ -217,6 +217,7 @@ pub(super) fn blank_ui(scale: f32, fonts: Fonts, brush_bg: HBRUSH, store: Profil
         only_over: false,
         escroll: 0,
         sscroll: 0,
+        mig: Default::default(),
         search: Default::default(),
         eonly: false,
         efocus: false,

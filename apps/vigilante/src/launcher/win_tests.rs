@@ -1057,6 +1057,56 @@ fn the_mfg_unlocker_row_shows_each_state_on_the_setup_page_in_english_and_french
 }
 
 #[test]
+fn the_cache_archive_row_shows_each_state_with_its_own_buttons_in_english_and_french() {
+    use crate::archive_migrate::Proposal;
+    use super::super::i18n::{self, Lang};
+    use super::super::migrate::Phase;
+    let _turn = i18n::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let proposal = Proposal {
+        files: 630_000,
+        shaders: 430_000,
+        blobs: 200_000,
+        bytes: 33_000_000_000,
+        migrate_s: 550.0,
+        rebuild_s: 7000.0,
+        other: vec![("shaders".into(), 400_000, vec!["3.1.0".into()])],
+    };
+    let phases: Vec<(&str, Phase, &[Action], &[Action])> = vec![
+        ("scanning", Phase::Scanning, &[], &[Action::MigStart, Action::MigCancel, Action::MigScan]),
+        ("ready", Phase::Ready(proposal), &[Action::MigStart, Action::MigScan], &[Action::MigCancel]),
+        ("uptodate", Phase::UpToDate { archives: 2, loose: 10 }, &[Action::MigScan], &[Action::MigStart, Action::MigCancel]),
+        ("running", Phase::Running, &[Action::MigCancel], &[Action::MigStart, Action::MigScan]),
+        ("done", Phase::Done { added: 629_000, skipped: 12 }, &[Action::MigScan], &[Action::MigStart, Action::MigCancel]),
+        ("stopped", Phase::Stopped, &[Action::MigScan], &[Action::MigStart, Action::MigCancel]),
+        ("failed", Phase::Failed("not enough room".into()), &[Action::MigScan], &[Action::MigStart, Action::MigCancel]),
+    ];
+    for lang in [Lang::En, Lang::Fr] {
+        i18n::set(lang);
+        for scale in [1.0, 1.5] {
+            let pct = (scale * 100.0) as i32;
+            for (name, phase, shown, hidden) in &phases {
+                let mut ui = list_ui(scale, Page::Setup);
+                ui.sscroll = 10_000;
+                ui.mig.phase = phase.clone();
+                shoot(&mut ui, &format!("setup-archive-{lang:?}-{pct}-{name}"));
+                let (w, h) = ((W as f32 * scale).round() as i32, (H as f32 * scale).round() as i32);
+                for a in *shown {
+                    let r = rect_for(&ui, *a).unwrap_or_else(|| panic!("{lang:?} {scale} {name}: no {a:?} button"));
+                    assert!(r.left >= 0 && r.right <= w && r.bottom <= h - (FOOT as f32 * scale) as i32, "{lang:?} {scale} {name}: {a:?} is off the window");
+                }
+                for a in *hidden {
+                    assert!(rect_for(&ui, *a).is_none(), "{lang:?} {scale} {name}: {a:?} should not be there");
+                }
+                if let (Some(a), Some(b)) = (rect_for(&ui, Action::MigStart), rect_for(&ui, Action::MigScan)) {
+                    assert!(!overlap(a, b), "{lang:?} {scale} {name}: the two buttons overlap");
+                }
+            }
+        }
+    }
+    i18n::set(Lang::En);
+}
+
+#[test]
 fn turning_the_unlocker_on_without_its_file_shows_the_hint_and_only_then() {
     use super::super::i18n::{self, Lang};
     use super::super::mfg::Status;

@@ -386,3 +386,19 @@ Installed: v{} in {}	Installé : v{} dans {}
 {} was changed after the install. Nothing is replaced; remove the folder {} to install again.	{} a été modifié après l'installation. Rien n'est remplacé ; supprimez le dossier {} pour réinstaller.
 vise-menu: vehicles, peds, weapons, world, teleports (F4 or Insert).	vise-menu : véhicules, piétons, armes, monde, téléportations (F4 ou Inser).
 It hooks the game's script thread, as Kerosene does: use one of them at a time. While its menu is open the keys still reach the game too. Its mouse and keyboard plugin is not installed: TrueKeys does that. Not played here; many options change your save: keep a backup.	Il se branche sur le fil de scripts du jeu, comme Kerosene : n'utilisez qu'un des deux à la fois. Quand son menu est ouvert, les touches atteignent aussi le jeu. Son module souris-clavier n'est pas installé : TrueKeys s'en charge. Pas joué ici ; beaucoup d'options modifient votre sauvegarde : faites une copie.
+Cache archive	Archive du cache
+CACHE ARCHIVE (many small cache files kept as a few large ones; nothing moves until you click)	ARCHIVE DU CACHE (de nombreux petits fichiers de cache réunis en quelques gros ; rien ne bouge avant votre clic)
+Looking at the cache for files that could move into the archive...	Recherche dans le cache de fichiers pouvant passer dans l'archive...
+Nothing to move: the cache files are all in the archive, or there are none.	Rien à déplacer : les fichiers du cache sont tous dans l'archive, ou il n'y en a pas.
+Stopped. What was written is kept; Migrate continues from there.	Arrêté. Ce qui a été écrit est conservé ; Migrer reprend à partir de là.
+{} files ({}) are not in an archive yet: {} shaders, {} pipelines.	{} fichiers ({}) ne sont pas encore dans une archive : {} shaders, {} pipelines.
+Moving them takes about {}; translating and compiling them again takes the order of {} (an estimate, not measured on this PC).	Les déplacer prend environ {} ; les retraduire et les recompiler prend de l'ordre de {} (estimation, non mesurée sur ce PC).
+Archives of earlier versions ({}) hold {} entries: they can be added to this version without copying data.	Des archives de versions antérieures ({}) contiennent {} entrées : elles peuvent être ajoutées à cette version sans copier de données.
+Moving into the archive  {} / {}	Déplacement dans l'archive  {} / {}
+Done: {} entries added to the archive, {} left out. Your cache files were not changed.	Terminé : {} entrées ajoutées à l'archive, {} laissées de côté. Vos fichiers de cache n'ont pas été modifiés.
+The migration stopped: {}	La migration s'est arrêtée : {}
+{} of free space is needed (this drive has {}).	Il faut {} d'espace libre (ce disque en a {}).
+About {} of free space is needed.	Il faut environ {} d'espace libre.
+Move {} files ({}) into the cache archive?\n\nYour cache files are only read: none is changed or deleted. The archive is built beside and put in place at the end.\n\n{}\nIt takes about {} (an estimate). Close the game first. You can stop it at any time and run it again later.	Déplacer {} fichiers ({}) dans l'archive du cache ?\n\nVos fichiers de cache sont seulement lus : aucun n'est modifié ni supprimé. L'archive est construite à côté et mise en place à la fin.\n\n{}\nCela prend environ {} (estimation). Fermez d'abord le jeu. Vous pouvez l'arrêter à tout moment et le relancer plus tard.
+Migrate	Migrer
+Check again	Revérifier
