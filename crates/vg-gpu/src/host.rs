@@ -12564,12 +12564,15 @@ fn unfinished_flights() {
     say_flights(&flights, "unfinished", 1, false);
 }
 
-/// Diagnostics: the rest of a wait for the card that already took long, in
-/// 1 s slices; a removed host device ends the run here. With vkd3d-proton's
-/// fault report or breadcrumbs on (`VKD3D_CONFIG=fault`, `breadcrumbs`) a
-/// removed device's fences stay where they were (its `command.c`,
-/// `d3d12_device_removed_unblocks_fences`), so the wait would never end.
-#[cfg(feature = "diagnostics")]
+/// The rest of a wait for the card (all builds: it replaces the infinite wait
+/// of release builds), in 1 s slices; a removed host device ends the run here.
+/// A wait that was infinite ended in a hang on a removed device (a driver
+/// reset), this one ends the run with a line; a live device is waited for as
+/// long as it takes, so a wait that ends does so at the same moment as
+/// before. With vkd3d-proton's fault report or breadcrumbs on
+/// (`VKD3D_CONFIG=fault`, `breadcrumbs`) a removed device's fences stay where
+/// they were (its `command.c`, `d3d12_device_removed_unblocks_fences`), so
+/// the wait would never end.
 fn wait_long(event: HANDLE, what: &str) {
     loop {
         // SAFETY: an event of ours.
@@ -12607,9 +12610,11 @@ fn wait_card(event: HANDLE, what: &'static str) {
     }
     #[cfg(not(feature = "diagnostics"))]
     {
-        let _ = what;
-        // SAFETY: an event of ours.
-        unsafe { WaitForSingleObject(event, INFINITE) };
+        // SAFETY: an event of ours. The first slice is the common case: a
+        // card that is done in under a second takes this one call only.
+        if unsafe { WaitForSingleObject(event, 1000) } == windows::Win32::Foundation::WAIT_TIMEOUT {
+            wait_long(event, what);
+        }
     }
 }
 
