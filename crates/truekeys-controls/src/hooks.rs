@@ -22,7 +22,7 @@
 use alloc::string::String;
 use core::cell::UnsafeCell;
 use core::ffi::c_void;
-use core::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 use host::hooks::{redirect_with_tail_jumps, CallSite, HookStatus, TailJumpSite};
 
@@ -684,7 +684,13 @@ const FALLBACK_STALL_US: u64 = 100_000;
 /// One step per game frame at most: each step moves the actions' "now" into "previous", so a
 /// second step inside one frame made a new press read as already held and the game missed it
 /// (clicks and taps that worked only now and then).
+/// `frame_fallback = on` (off by default: the step runs from the game's pad update only).
+pub static FALLBACK_ON: AtomicBool = AtomicBool::new(false);
+
 pub fn fallback_frame() {
+    if !FALLBACK_ON.load(Ordering::Relaxed) {
+        return;
+    }
     let hook = FRAME_HOOK.load(Ordering::Acquire);
     if hook == 0 {
         return;

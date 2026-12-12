@@ -570,7 +570,7 @@ unsafe extern "system" fn look_pull(block: usize, flag: usize) -> u64 {
         let z = b.add(o).cast::<f32>().read_unaligned();
         if z.is_finite() && (0.02..=2.0).contains(&z) { z } else { 1.0 }
     };
-    let ydir = if NATIVE_INVERT.load(Ordering::Relaxed) { 1.0 } else { -1.0 };
+    let ydir = crate::config::y_sign(NATIVE_INVERT.load(Ordering::Relaxed));
     let dh = -(dx as f32) * scale * zoom(0x30);
     let dp = ydir * dy as f32 * scale * zoom(0x34) * f32::from_bits(NATIVE_Y_FACTOR.load(Ordering::Relaxed));
     for (o, d) in [(0usize, dh), (4, dp)] {

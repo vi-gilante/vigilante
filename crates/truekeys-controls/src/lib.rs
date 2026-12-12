@@ -43,6 +43,8 @@ mod worldmap;
 mod fishing;
 #[cfg_attr(test, allow(dead_code))]
 mod pool;
+#[cfg(test)]
+mod known_good;
 #[cfg_attr(test, allow(dead_code))]
 mod scope;
 #[cfg_attr(test, allow(dead_code))]
@@ -749,6 +751,7 @@ mod game {
             self.keys = cfg.keys();
             PRESSURE_ALT.store(matches!(cfg.pressure_key, Some(0x12 | 0xA4 | 0xA5)), Ordering::Relaxed);
             crate::confine::CONFINE.store(cfg.mouse.confine_cursor, Ordering::Relaxed);
+            hooks::FALLBACK_ON.store(cfg.frame_fallback, Ordering::Relaxed);
             self.cfg = cfg;
         }
 
@@ -827,7 +830,7 @@ mod game {
                 mult *= k.zoom;
             }
         }
-        let ydir = if m.invert_y { 1.0 } else { -1.0 };
+        let ydir = config::y_sign(m.invert_y);
         match m.camera {
             CameraMode::Direct if k.cam_ok => {
                 // SAFETY: the game thread, functions checked at start.
@@ -1373,7 +1376,7 @@ mod game {
         camera::set_focused(focus.is_some());
         if let Some(h) = focus {
             hook_wheel(h);
-            if k.cfg.mouse.camera != CameraMode::Off {
+            if k.cfg.mouse_thread && k.cfg.mouse.camera != CameraMode::Off {
                 camera::start_raw_input_thread();
             }
         }

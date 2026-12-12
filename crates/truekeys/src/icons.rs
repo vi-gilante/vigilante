@@ -372,7 +372,7 @@ mod tests {
     #[test]
     fn stash_axis_keys_follow_effective_bindings() {
         const AXIS: &str = "GAME_MENU_LEFT_AXIS_X";
-        let (defaults, notes) = Config::parse(include_str!("../config/truekeys.ini"));
+        let (defaults, notes) = Config::parse(include_str!("../config/previous/004-vg-3.0.2-truekeys-0.4.2.ini"));
         assert!(notes.is_empty(), "{notes:?}");
         assert_eq!(axis_keys(&defaults, "foot", AXIS), Some([0x41, 0x44]));
         let (custom, _) = Config::parse(
@@ -384,7 +384,7 @@ mod tests {
 
     #[test]
     fn claw_arm_prompt_shows_the_numpad_keys() {
-        let (c, _) = Config::parse(include_str!("../config/truekeys.ini"));
+        let (c, _) = Config::parse(include_str!("../config/previous/004-vg-3.0.2-truekeys-0.4.2.ini"));
         assert!(is_paired_axis("ID_132"));
         assert_eq!(axis_keys(&c, "car", "ID_132"), Some([key_code("Num8").unwrap(), key_code("Num5").unwrap()]));
     }

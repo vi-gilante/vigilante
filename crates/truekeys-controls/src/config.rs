@@ -203,6 +203,13 @@ pub struct Config {
     /// The game runs under VODKA (set by the installer's VODKA option): its own keyboard and
     /// mouse mode is switched off in the bindings file it uses (vodka.rs).
     pub vodka: bool,
+    /// `frame_fallback = on`: when the game runs no pad update the per-frame step also runs from the camera
+    /// and action reads (TrueKeys 0.3.x, for hosts without one). Off here: the step runs from the game's pad
+    /// update only, as in 3.0.1 (the early step at the title broke its input).
+    pub frame_fallback: bool,
+    /// `mouse_thread = on`: a thread of its own reads the raw mouse (TrueKeys 0.3.x). Off here: the game
+    /// window's own WM_INPUT, as in 3.0.1.
+    pub mouse_thread: bool,
     /// Actions whose analog value the meter scales whatever presses them (native keys too).
     /// `*level` targets use the meter as their value already.
     pub pressure_actions: Vec<String>,
@@ -245,7 +252,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { sections: Vec::new(), aim_key: None, tap_ms: 120, wheel_ms: 120, wheel_gap_ms: 130, host_pad_ignored: true, log_reads: false, pressure_key: None, pressure_counts: 500.0, pressure_note: false, pool_aim: false, vodka: false, pressure_actions: Vec::new(), map_pan_speed: 600.0, map_cursor_speed: 1.0, map_click_slop: 30, write_watch: false, map_drag_invert: false, map_wheel_invert: false, write_actions: Vec::new(), snap_action: None, caller_action: None, watch_action: None, scan_action: None, rebind: Vec::new(), memscan_action: None, rebind_copy: Vec::new(), native_actions: Vec::new(), keybind: Vec::new(), kinds: Vec::new(), mouse: Mouse::default() }
+        Config { sections: Vec::new(), aim_key: None, tap_ms: 120, wheel_ms: 120, wheel_gap_ms: 130, host_pad_ignored: true, log_reads: false, pressure_key: None, pressure_counts: 500.0, pressure_note: false, pool_aim: false, vodka: false, frame_fallback: false, mouse_thread: false, pressure_actions: Vec::new(), map_pan_speed: 600.0, map_cursor_speed: 1.0, map_click_slop: 30, write_watch: false, map_drag_invert: false, map_wheel_invert: false, write_actions: Vec::new(), snap_action: None, caller_action: None, watch_action: None, scan_action: None, rebind: Vec::new(), memscan_action: None, rebind_copy: Vec::new(), native_actions: Vec::new(), keybind: Vec::new(), kinds: Vec::new(), mouse: Mouse::default() }
     }
 }
 
@@ -619,6 +626,14 @@ impl Config {
                     _ => return Err(alloc::format!("pool_aim: expected on or off, not {value}")),
                 }
             }
+            "frame_fallback" | "mouse_thread" => {
+                let on = match value.to_ascii_lowercase().as_str() {
+                    "on" => true,
+                    "off" => false,
+                    _ => return Err(alloc::format!("{key}: expected on or off, not {value}")),
+                };
+                if key == "frame_fallback" { self.frame_fallback = on } else { self.mouse_thread = on }
+            }
             "pressure_note" => {
                 self.pressure_note = match value.to_ascii_lowercase().as_str() {
                     "on" => true,
@@ -968,6 +983,7 @@ pub static PREVIOUS_DEFAULTS: &[&str] = &[
     include_str!("../../truekeys/config/previous/001-vigilante-2.2.6-truekeys-0.1.6.ini"),
     include_str!("../../truekeys/config/previous/002-vigilante-3.0.0-truekeys-0.1.9.ini"),
     include_str!("../../truekeys/config/previous/003-vg-3.0.1-truekeys-0.2.2.ini"),
+    include_str!("../../truekeys/config/previous/004-vg-3.0.2-truekeys-0.4.2.ini"),
 ];
 
 /// A text as the comparison with the defaults sees it: line endings, trailing blanks and
@@ -1115,7 +1131,7 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
 
     #[test]
     fn talk_leaves_a_mouse_button_held_before_it() {
-        let (c, _) = Config::parse(include_str!("../../truekeys/config/truekeys.ini"));
+        let (c, _) = Config::parse(include_str!("../../truekeys/config/previous/004-vg-3.0.2-truekeys-0.4.2.ini"));
         let key = |n: &str| key_code(n).unwrap();
         let (e, rmb) = (key("E"), key("Mouse2"));
         // In a taxi: right mouse button (the driver's options), then E (skip the ride) (#43).
@@ -1140,7 +1156,7 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
 
     #[test]
     fn foot_radio_rail_with_the_aim_key_held() {
-        let (c, _) = Config::parse(include_str!("../../truekeys/config/truekeys.ini"));
+        let (c, _) = Config::parse(include_str!("../../truekeys/config/previous/004-vg-3.0.2-truekeys-0.4.2.ini"));
         let key = |n: &str| key_code(n).unwrap();
         let what = |chain: &[usize], n: &str| -> Vec<What> {
             c.lookup(chain, key(n)).unwrap_or_default().iter().map(|t| t.what.clone()).collect()
@@ -1215,7 +1231,7 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
     #[test]
     fn g_and_h_answer_with_or_without_aiming() {
         // The safe's "retry?" prompt asks for the lock-on replies while nobody is aiming.
-        let (c, _) = Config::parse(include_str!("../../truekeys/config/truekeys.ini"));
+        let (c, _) = Config::parse(include_str!("../../truekeys/config/previous/004-vg-3.0.2-truekeys-0.4.2.ini"));
         for (key, action) in [("G", "INTERACT_LOCKON_POS"), ("H", "INTERACT_LOCKON_NEG")] {
             for aiming in [false, true] {
                 let t = c.lookup(&c.chain("foot", aiming), key_code(key).unwrap()).expect("bound on foot");
@@ -1355,4 +1371,10 @@ mod previous_default_tests {
             assert!(Config::parse(p).1.is_empty());
         }
     }
+}
+
+/// The sign of a look step's pitch for a mouse move of `dy` counts (down is +dy): the mouse looks
+/// the way it moves unless `invert_y`. Pinned by `known_good.rs`.
+pub(crate) fn y_sign(invert_y: bool) -> f32 {
+    if invert_y { 1.0 } else { -1.0 }
 }
