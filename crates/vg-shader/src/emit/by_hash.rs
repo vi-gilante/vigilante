@@ -451,6 +451,35 @@ pub(super) const TILED_SHADOWS: [u64; 6] = [
     0xbe6ce5d849d51127,
 ];
 
+/// The eleven tiled shadow programs of larp's `WHOLE` table that ours lacks (`CS_ShadowRenderTiledMisc*`
+/// and `CS_ShadowRenderTiledCascadesAlpha*`: no code that moves values between lanes, two or four
+/// console waves to a group, no LDS). With `VIGILANTE_TILED_LANE_PAIRS=1` each is [`Rule::LanePairs`] on
+/// the host (a thread carries two console lanes, so the wave-wide values are the console wave's), as in
+/// larp a813d790 / 0e75ac2b (MiscCB, issue #391: 16 x 16-pixel blocks in local-light shadows on an RTX 5070 Ti)
+/// and d0522978 (#2586: the ten others, stair steps on 32-lane NVIDIA). Without it they are translated as
+/// before. All eleven are in [`STRIPPED_GONE`] already, as there: should lane pairs refuse one, its
+/// stripped form keeps its marks. It changes the shader cache key of these programs ([`rules_for`] takes
+/// [`rule_of`]): they are made again.
+pub(super) const OPTIONAL_LANE_PAIRS: [u64; 11] = [
+    0x804b342cb4b9d1e9, // CS_ShadowRenderTiledMiscCB
+    0x65de113e23fa4fdd, // CS_ShadowRenderTiledMisc
+    0x466ec41d3f9d24c0, // CS_ShadowRenderTiledMiscPPPC
+    0x56f3bf2d9388e5a7, // CS_ShadowRenderTiledMiscCBPPPC
+    0x31d703207b51549a, // CS_ShadowRenderTiledMiscAlpha
+    0x240cb516c1af0bc3, // CS_ShadowRenderTiledMiscHair
+    0x1d44a723bdebbf27, // CS_ShadowRenderTiledMiscHairAlpha
+    0xb4b0427232707598, // CS_ShadowRenderTiledMiscHairPPPC
+    0xabd7a22106898c66, // CS_ShadowRenderTiledMiscHairAlphaPPPC
+    0xab5455fc6abb804f, // CS_ShadowRenderTiledCascadesAlpha
+    0xd7db57731ada919b, // CS_ShadowRenderTiledCascadesAlphaPPPC
+];
+
+/// `VIGILANTE_TILED_LANE_PAIRS=1` (off by default).
+fn tiled_lane_pairs() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("VIGILANTE_TILED_LANE_PAIRS").is_ok_and(|v| v.trim() == "1"))
+}
+
 /// `VIGILANTE_TILED_SHADOW_TOGETHER=1`.
 fn tiled_shadows_together() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -479,6 +508,9 @@ fn rule_of(h: u64) -> Option<Rule> {
     }
     if !super::wave32_reflect() && REFLECT_RULES.contains(&h) {
         return None;
+    }
+    if tiled_lane_pairs() && OPTIONAL_LANE_PAIRS.contains(&h) {
+        return Some(Rule::LanePairs);
     }
     WHOLE.iter().find(|e| e.0 == h).map(|e| e.1)
 }
@@ -631,6 +663,19 @@ impl Feed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The eleven programs of [`OPTIONAL_LANE_PAIRS`] are named once, are in no entry of [`WHOLE`] (an entry
+    /// there would apply without the option) and are in [`STRIPPED_GONE`] (their stripped form keeps its marks
+    /// should lane pairs refuse one).
+    #[test]
+    fn optional_lane_pairs_are_data_of_the_option_only() {
+        let mut seen = std::collections::HashSet::new();
+        for h in OPTIONAL_LANE_PAIRS {
+            assert!(seen.insert(h), "{h:016x} twice");
+            assert!(WHOLE.iter().all(|e| e.0 != h), "{h:016x} is in WHOLE: it would apply with the option off");
+            assert!(STRIPPED_GONE.contains(&h), "{h:016x} is not in STRIPPED_GONE");
+        }
+    }
 
     /// Each program once per table: of a hash [`TABLE`], [`WHOLE`] or [`OWN_BARRIERS`] names
     /// twice only the first entry would be read, and a list that names one twice holds a copy
