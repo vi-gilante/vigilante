@@ -247,11 +247,10 @@ fn vram_gauge(i: &Inputs) -> Option<Gauge> {
     g.medium.push(vec![
         p("", crate::readings::pressure_text(level, why, f64::from(pct), growth), tint),
         p("used", format!("{:.1} / {:.1} GB", gb(used), gb(budget)), Tint::Text),
-        p("shared", format!("{:.1} GB", gb(v[1][1])), if growth >= crate::readings::NONLOCAL_GROWTH { Tint::Red } else { Tint::Text }),
+        p("shared", format!("{:.1} / {:.1} GB", gb(v[1][1]), gb(v[1][0])), if growth >= crate::readings::NONLOCAL_GROWTH { Tint::Red } else { Tint::Text }),
     ]);
     g.full.push(vec![
         p("gate 80%", format!("{:.1} GB", gb(budget / 10 * 8)), Tint::Text),
-        p("shared budget", format!("{:.1} GB", gb(v[1][0])), Tint::Text),
     ]);
     let mut more = vec![p("target", format!("{:.1} GB", gb(i.target)), Tint::Text)];
     if let Some(n) = i.readings.as_ref().and_then(|s| s.vram.as_ref()) {
