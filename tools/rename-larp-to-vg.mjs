@@ -79,11 +79,16 @@ for (const p of tracked) {
   if (buf.subarray(0, 8000).includes(0)) continue;
   const text = buf.toString('utf8');
   if (!/larp/i.test(text)) continue;
-  let out = text;
-  for (const [re, rep] of rules) {
-    hits += [...out.matchAll(re)].length;
-    out = out.replace(re, rep);
-  }
+  // Lines that talk about both spellings on purpose (the compat code, its tests, its notes) are left as written.
+  const both = /legacy_targets\(|old crate names|older `LARP_X`|old LARP_X/;
+  let out = text.split('\n').map(line => {
+    if (both.test(line)) return line;
+    for (const [re, rep] of rules) {
+      hits += [...line.matchAll(re)].length;
+      line = line.replace(re, rep);
+    }
+    return line;
+  }).join('\n');
   if (out !== text) {
     changedFiles++;
     if (!dry) fs.writeFileSync(full, out);
