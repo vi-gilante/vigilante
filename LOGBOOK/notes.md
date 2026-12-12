@@ -68,3 +68,6 @@ If the removed waits per frame are few (the count is the fast answer), stop ther
 
 ## 2026-12-12 first-use counter
 vg-gpu make.rs: FIRST_USE counters (blob re-make, not made when asked, skipped draws), said by first_use_report from the frame line report. Test first_uses_are_summed_and_taken_once passes; release build ok.
+
+## 2026-12-12 hints test + settings handoff
+First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 blob re-makes; one compile-async skip burst at 14:51:55 (1 pipeline, not in cache). Re-export hints from local cache to cover it (shaders export --from). View distance / traffic / crowd settings (draw_scale, crowd_density, traffic_density in user settings.ini) have no code here; handed to session vg3-upstream (worktree from this branch).
