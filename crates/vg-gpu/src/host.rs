@@ -2078,6 +2078,10 @@ fn create() -> windows::core::Result<Host> {
         // Before anything else has a static sampler.
         crate::pipeline::samplers::prime(&device);
         crate::tdr::log();
+        {
+            let luid = device.GetAdapterLuid();
+            crate::hags::log([luid.LowPart, luid.HighPart as u32]);
+        }
         // Before anything is made with it (`VIGILANTE_MEM_OWNERS`).
         crate::memhook::install(&device);
         #[cfg(feature = "aftermath")]

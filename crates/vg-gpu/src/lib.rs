@@ -80,6 +80,8 @@ pub mod fence;
 pub mod frame;
 mod finals;
 pub mod cardzones;
+mod gpupasses;
+mod hags;
 mod fillclose;
 mod formatviews;
 mod halves;

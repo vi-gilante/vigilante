@@ -137,3 +137,6 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 ## 2026-12-12 perf/cpu-hasher-profile
 - Item 1: the per-list maps already used KeyHasher (FastMap). Moved the remaining SipHash maps of the record/submit path to it (HostHeap::changed, list WAITED, memory.rs by_shadow/heaps/refused, copyback Kepts, card-fetch sets in host.rs), capacity up front for card fetch sets and Touch::of. Tests in fastmap_tests.rs; ignored timing test `fastmap_timing`.
 - Item 2: profile `release-fast` (fat LTO, codegen-units 1). panic=abort NOT enabled: 10 catch_unwind sites rely on unwinding. Report: benchmark\reports\perf-cpu-2026-12-12.md. Nothing played.
+
+## 2026-12-12 gpu passes (feat/gpu-passes, from vg-3.1.0)
+Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU_PASSES=1 (crates/vg-gpu/src/gpupasses.rs, cardzones `pass`, phase detour now also installed when it is on) and HAGS read+log (hags.rs, hags= word in the readings line). Unit tests pass (gpupasses, hags, readings). Test build benchmark/test-gpu-passes, never run. Open: kernel query number 70 for WDDM_2_7_CAPS from memory; no script reads the new line; overhead unmeasured.

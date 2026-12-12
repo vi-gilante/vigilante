@@ -87,7 +87,7 @@
 use crate::host::HostList;
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
-use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use windows::Win32::Graphics::Direct3D12::{
     D3D12_HEAP_FLAG_NONE, D3D12_HEAP_PROPERTIES, D3D12_HEAP_TYPE_READBACK, D3D12_QUERY_HEAP_DESC,
@@ -112,7 +112,14 @@ pub(crate) fn times() -> bool {
 /// Whether lists take timestamps at all in this run.
 #[inline(always)]
 fn on() -> bool {
-    vg_tracy::ON || times() || crate::readings::on()
+    vg_tracy::ON || times() || passes() || crate::readings::on()
+}
+
+/// Whether the card's time is summed by the title's render phase (`VIGILANTE_GPU_PASSES`, [`crate::gpupasses`]).
+/// Not with the sums by pipeline on: they mark more finely.
+#[inline(always)]
+pub fn passes() -> bool {
+    crate::gpupasses::asked() && !times()
 }
 
 /// Whether the lists take only the two timestamps of `VIGILANTE_READINGS` (the first mark, at the list's
@@ -120,7 +127,7 @@ fn on() -> bool {
 /// and does not build their names.
 #[inline(always)]
 fn lean() -> bool {
-    !vg_tracy::ON && !times() && crate::readings::on()
+    !vg_tracy::ON && !times() && !passes() && crate::readings::on()
 }
 
 /// Whether a draw is marked by its pipeline and not by its targets.
@@ -143,6 +150,8 @@ pub(crate) fn opened(list: &HostList) {
 fn limit() -> usize {
     if times() {
         4095
+    } else if passes() {
+        127
     } else if lean() {
         1
     } else {
@@ -196,6 +205,8 @@ struct Stamps {
 struct Mark {
     scope: Option<&'static str>,
     name: Cow<'static, str>,
+    /// Draws and dispatches recorded under it ([`pass`]); set when the next mark or the close ends it.
+    draws: u32,
 }
 
 #[derive(Default)]
@@ -222,6 +233,8 @@ unsafe impl Send for Marks {}
 pub(crate) struct OnList {
     /// What the last mark was for (0: none since the reset).
     key: AtomicU64,
+    /// Draws and dispatches since the last mark ([`pass`]).
+    count: AtomicU32,
     marks: Mutex<Marks>,
 }
 
@@ -236,6 +249,7 @@ impl OnList {
             return;
         }
         self.key.store(0, Ordering::Relaxed);
+        self.count.store(0, Ordering::Relaxed);
         let mut m = self.marks();
         m.marks.clear();
         (m.on, m.closed, m.probed) = (false, 0, false);
@@ -327,12 +341,32 @@ fn marked(
         FULL.fetch_add(1, Ordering::Relaxed);
         return;
     }
+    if let Some(last) = m.marks.last_mut() {
+        last.draws = zones.count.swap(0, Ordering::Relaxed);
+    }
     let at = m.marks.len() as u32;
     if let Some(stamps) = &m.stamps {
         // SAFETY: an open list and its own heap.
         unsafe { list.EndQuery(&stamps.heap, D3D12_QUERY_TYPE_TIMESTAMP, at) };
     }
-    m.marks.push(Mark { scope, name });
+    m.marks.push(Mark { scope, name, draws: 0 });
+}
+
+/// What a draw or dispatch's mark is for with the phases summed ([`passes`]).
+const PASS: u64 = 0x9A55_0001;
+
+/// A draw or dispatch with pipeline `p` is recorded into `list` (with [`passes`] on): a mark named by the title's
+/// render phase if the last one was for another, and the draw counted in it. Where no phase is named (a build the
+/// phase table does not cover, or recording off the phase dispatcher) the mark is by the pipeline's programs instead
+/// (names by `VIGILANTE_SHADER_NAMES` or stage and hash), so the table still says what ran.
+#[inline(always)]
+pub(crate) fn pass(list: &HostList, p: &crate::pipeline::host::HostPipeline) {
+    if SCOPE.get().is_some() {
+        mark(list, PASS, || Cow::Borrowed(SCOPE.get().unwrap_or_default()));
+    } else {
+        mark(list, p.pso.as_raw() as u64, || pipeline(p));
+    }
+    list.zones.count.fetch_add(1, Ordering::Relaxed);
 }
 
 /// At the close of `list`, behind everything recorded into it: the last
@@ -350,6 +384,10 @@ fn close_on(list: &ID3D12GraphicsCommandList, zones: &OnList) {
     let count = m.marks.len() as u32;
     if !m.on || count == 0 {
         return;
+    }
+    let counted = zones.count.swap(0, Ordering::Relaxed);
+    if let Some(last) = m.marks.last_mut() {
+        last.draws = counted;
     }
     let Some(stamps) = &m.stamps else {
         return;
@@ -659,6 +697,9 @@ fn landed_on(queue: usize, zones: &OnList, sent: Sending) {
     if crate::readings::on() {
         // The list's span on its queue's clock: its first timestamp to its close (not the read-back probe's).
         crate::readings::span(queue, t[0], t[m.closed - 1], m.marks[0].name.as_ref() == crate::readings::PRESENT_COPY);
+    }
+    if passes() {
+        crate::gpupasses::add(queue, m.marks.iter().map(|k| (k.name.as_ref(), k.draws)), &t[..m.closed]);
     }
     if times() {
         sum(queue, &m.marks, t);

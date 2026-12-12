@@ -53,7 +53,8 @@ pub(crate) fn on() -> bool {
         2 => true,
         _ => {
             let want = std::env::var("VIGILANTE_READINGS")
-                .is_ok_and(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "" | "0" | "off" | "false" | "no"));
+                .is_ok_and(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "" | "0" | "off" | "false" | "no"))
+                || crate::gpupasses::asked();
             STATE.store(if want { 2 } else { 1 }, Ordering::Relaxed);
             want
         }
@@ -783,6 +784,7 @@ pub(crate) fn second(s: &Second) {
     };
     drop(guard);
     tracing::info!("{}", line(&snap, s));
+    crate::gpupasses::report(snap.gpu.as_ref(), s.frames);
     *SNAPSHOT.lock().unwrap_or_else(|e| e.into_inner()) = Some(snap);
 }
 
@@ -850,8 +852,11 @@ pub(crate) fn line(snap: &Snapshot, s: &Second) -> String {
     let mut o = String::with_capacity(900);
     let _ = write!(
         o,
-        "readings (VIGILANTE_READINGS=1) frames={} frame_ms={:.2} draws={:.0}",
-        s.frames, s.frame_ms, s.draws
+        "readings (VIGILANTE_READINGS=1) frames={} frame_ms={:.2} draws={:.0} hags={}",
+        s.frames,
+        s.frame_ms,
+        s.draws,
+        crate::hags::token()
     );
     match &snap.gpu {
         Some(g) => {

@@ -1005,7 +1005,7 @@ extern "system" fn phase_invoke(phase: usize) -> u64 {
 /// so the zones of the card's time are grouped by the phase whose work
 /// they are. Call before the title runs.
 pub fn render_phases(blake3_hex: &str, base: usize) {
-    if !vg_tracy::ON {
+    if !vg_tracy::ON && !vg_hle::cardzones::passes() {
         return;
     }
     const WITHOUT: &str = "the zones of the card's time are not grouped by the title's phases";
