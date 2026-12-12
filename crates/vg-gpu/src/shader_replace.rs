@@ -359,6 +359,9 @@ fn read(dir: &Path) -> Result<HashMap<(String, &'static str), File>, String> {
             }
         }
     }
+    if local_shadow_fix() {
+        refused += apply_fixes("local-shadow", &LOCAL_SHADOW_FIX, &mut files);
+    }
     REFUSED.fetch_add(refused, Relaxed);
     tracing::info!(
         folder = %dir.display(),
@@ -369,6 +372,76 @@ fn read(dir: &Path) -> Result<HashMap<(String, &'static str), File>, String> {
         "shader replacements: folder read"
     );
     Ok(files)
+}
+
+/// `VIGILANTE_LOCAL_SHADOW_FIX=1` (off by default): the local lights' shadow tracers get the fixed
+/// code of darner 5ddd6437 (#1033) in place of the folder's: a tile's figures over the whole
+/// console wave of 64 (the two host waves of 32 meet through group-shared memory), not each half's.
+/// Only the code changes; the bindings, structure views and interface stay the folder's, and its
+/// own file stays in use where the fixed one is not found or refused.
+fn local_shadow_fix() -> bool {
+    std::env::var_os("VIGILANTE_LOCAL_SHADOW_FIX").is_some_and(|v| v == "1")
+}
+
+/// The programs of [`local_shadow_fix`]: `CS_TraceShadowRays_Full`, `TraceShadowRays_Fullres`.
+const LOCAL_SHADOW_FIX: [(&str, &str); 2] = [("07c93bfb77fecebb", "compute"), ("4e816e1ef600ddcf", "compute")];
+
+/// The folders a set of fixed replacements (`shader-replace-fixes\\<set>`) is looked for in: beside
+/// the executable (a distribution's layout), and the build tree's `target`.
+fn fixes_folders(set: &str) -> Vec<PathBuf> {
+    let Ok(exe) = std::env::current_exe() else {
+        return Vec::new();
+    };
+    let at = exe.parent().unwrap_or(Path::new("."));
+    let mut places = vec![at.join("shader-replace-fixes").join(set)];
+    places.extend(at.parent().map(|t| t.join("shader-replace-fixes").join(set)));
+    places.extend(at.parent().and_then(Path::parent).map(|t| t.join("shader-replace-fixes").join(set)));
+    places
+}
+
+/// Swaps the code of each of `programs` for the fixed file of the set `set`, with its wide variant
+/// when the folder's has one: all or none of a program's files. Returns how many were refused.
+fn apply_fixes(set: &str, programs: &[(&str, &'static str)], files: &mut HashMap<(String, &'static str), File>) -> u64 {
+    let places = fixes_folders(set);
+    let mut refused = 0;
+    for &(hash, stage) in programs {
+        let name = format!("{hash}.{stage}.dxil");
+        let Some(base) = files.get_mut(&(hash.to_owned(), stage)) else {
+            tracing::warn!(set, hash, "shader fix: the folder has no replacement for this program: nothing to fix");
+            continue;
+        };
+        let Some(dir) = places.iter().find(|d| d.join(&name).is_file()) else {
+            tracing::warn!(set, hash, "shader fix: no fixed {name} found beside the executable: the folder's file is used");
+            refused += 1;
+            continue;
+        };
+        let fixed = load(&dir.join(&name)).map(|(_, f)| f);
+        let wide = match &base.wide {
+            Some(_) => load(&dir.join("heap-2097152").join(&name)).map(|(_, f)| Some(f)),
+            None => Ok(None),
+        };
+        match (fixed, wide) {
+            (Ok(fixed), Ok(wide)) => {
+                base.path = fixed.path;
+                base.bytes = fixed.bytes;
+                base.digest_set = fixed.digest_set;
+                base.bindings = fixed.bindings;
+                if let (Some(old), Some(new)) = (base.wide.as_mut(), wide) {
+                    old.path = new.path;
+                    old.bytes = new.bytes;
+                    old.digest_set = new.digest_set;
+                    old.bindings = new.bindings;
+                }
+                tracing::info!(set, hash, "shader fix: the fixed code is used (VIGILANTE_LOCAL_SHADOW_FIX=1)");
+            }
+            (a, b) => {
+                refused += 1;
+                let why = a.err().or(b.err()).unwrap_or_default();
+                tracing::warn!(set, hash, "shader fix refused: {why}: the folder's file is used");
+            }
+        }
+    }
+    refused
 }
 
 /// The (hash, stage name, stage) a file of the folder is for, by its name:
@@ -927,4 +1000,44 @@ pub(crate) fn report() {
          from the layout), files refused (when the folder was read or at the program's first use), files for \
          programs that do not translate"
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The build's compiled folder (`target\<name>` of the repository), when the build made it.
+    fn built(name: &str) -> Option<PathBuf> {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("target").join(name);
+        dir.is_dir().then_some(dir)
+    }
+
+    /// The fixed local-shadow tracers bind what the folder's own do (so the folder's views and
+    /// interface stay right for them), differ in code, and have a wide variant where the folder's
+    /// has one. Without the fix the two files would be the same.
+    #[test]
+    fn the_local_shadow_fix_keeps_the_bindings_and_changes_the_code() {
+        let (Some(base), Some(fixes)) = (built("shader-replace"), built("shader-replace-fixes")) else {
+            eprintln!("not checked: the build's compiled shaders are not under target");
+            return;
+        };
+        let fixes = fixes.join("local-shadow");
+        for (hash, stage) in LOCAL_SHADOW_FIX {
+            let name = format!("{hash}.{stage}.dxil");
+            let (_, old) = load(&base.join(&name)).expect("the folder's file loads");
+            let (_, new) = load(&fixes.join(&name)).expect("the fixed file loads");
+            assert_ne!(old.bytes, new.bytes, "{hash}: the fix changes the code");
+            let shown = |f: &File| f.bindings.iter().map(ToString::to_string).collect::<Vec<_>>();
+            assert_eq!(shown(&old), shown(&new), "{hash}: the same bindings");
+            let wide = |dir: &Path| load(&dir.join("heap-2097152").join(&name)).map(|(_, f)| f.bytes);
+            assert_eq!(wide(&base).is_ok(), wide(&fixes).is_ok(), "{hash}: a wide variant where the folder has one");
+        }
+    }
+
+    /// The option is off unless it is exactly `1`.
+    #[test]
+    fn the_fix_list_names_two_compute_programs() {
+        assert_eq!(LOCAL_SHADOW_FIX.len(), 2);
+        assert!(LOCAL_SHADOW_FIX.iter().all(|(h, s)| h.len() == 16 && *s == "compute"));
+    }
 }

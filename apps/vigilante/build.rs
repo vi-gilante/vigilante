@@ -162,10 +162,13 @@ fn dxc() -> PathBuf {
 
 /// One file compiled; written beside the output and renamed, so a reader
 /// never sees half a file, and on failure the old output stays.
-fn compile(dxc: &Path, from: &Path, to: &Path, profile: &str, heap_size: Option<u32>) -> Result<(), String> {
+fn compile(dxc: &Path, from: &Path, to: &Path, profile: &str, heap_size: Option<u32>, include: Option<&Path>) -> Result<(), String> {
     let part = to.with_extension("dxil.part");
     let mut command = Command::new(dxc);
     command.args(["-nologo", "-T", profile, "-E", "main", "-HV", "2021", "-O3", "-Qstrip_reflect"]);
+    if let Some(dir) = include {
+        command.arg("-I").arg(dir);
+    }
     if let Some(size) = heap_size {
         // No -validator-version pin: dxc 1.8 (the current Windows SDK) rejects
         // 1.9, and the DXIL it emits is what every existing replacement uses.
@@ -186,8 +189,23 @@ fn compile(dxc: &Path, from: &Path, to: &Path, profile: &str, heap_size: Option<
 fn replacements() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
     let shaders = repo.join("shaders");
-    let sources = shaders.join("replace");
-    let out = repo.join("target").join("shader-replace");
+    compile_folder(&shaders, &shaders.join("replace"), &repo.join("target").join("shader-replace"), None);
+    // Fixed versions of some replacements, used only where an option asks for them (`shader_replace`,
+    // VIGILANTE_LOCAL_SHADOW_FIX): compiled the same way, to their own folder, with the includes of
+    // `replace`. Not a replacement folder: nothing reads them unless the option is on.
+    let fixes = shaders.join("replace-fixes");
+    for entry in std::fs::read_dir(&fixes).into_iter().flatten().flatten() {
+        if entry.path().is_dir() {
+            let name = entry.file_name();
+            compile_folder(&shaders, &entry.path(), &repo.join("target").join("shader-replace-fixes").join(name), Some(&shaders.join("replace")));
+        }
+    }
+}
+
+/// The `.hlsl` files of `sources` compiled into `out` (and the wide heap's variants into `out\heap-2097152`);
+/// `shaders` is the folder the newest include is looked for in; `extra_include` another folder of includes.
+fn compile_folder(shaders: &Path, sources: &Path, out: &Path, extra_include: Option<&Path>) {
+    let (sources, out) = (sources.to_path_buf(), out.to_path_buf());
     println!("cargo:rerun-if-changed={}", shaders.display());
     println!("cargo:rerun-if-changed={}", out.display());
     println!("cargo:rerun-if-env-changed=DXC");
@@ -198,7 +216,7 @@ fn replacements() {
     files.sort();
     std::fs::create_dir_all(&out).unwrap_or_else(|e| panic!("{}: {e}", out.display()));
     let mut include = None;
-    newest_include(&shaders, &mut include);
+    newest_include(shaders, &mut include);
     let mut compiler: Option<PathBuf> = None;
     let mut failed: Vec<String> = Vec::new();
     for path in &files {
@@ -235,7 +253,7 @@ fn replacements() {
             if modified(&to).is_some_and(|made| Some(made) >= from && Some(made) >= include) {
                 continue;
             }
-            if let Err(e) = compile(compiler.get_or_insert_with(dxc), path, &to, profile, uses_layout.then_some(if wide { 2_097_152 } else { 1_000_000 })) {
+            if let Err(e) = compile(compiler.get_or_insert_with(dxc), path, &to, profile, uses_layout.then_some(if wide { 2_097_152 } else { 1_000_000 }), extra_include) {
                 failed.push(e);
             }
         }
