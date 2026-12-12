@@ -18,7 +18,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { homedir, userInfo } from 'node:os';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyData } from './datazip.mjs';
@@ -32,16 +32,18 @@ export function orderProblems(assets, zipName, dataName) {
   return problems;
 }
 
+import { forbidden, get, requireForChecks } from './env.mjs';
+
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const api = 'https://git.gtahub.st/api/v1/repos/johnders/VIgilante';
-const tokenFile = join(homedir(), '.vigilante-signing', 'gitea-token');
+const tokenFile = get('VIG_GITEA_TOKEN_FILE') || join(homedir(), '.vigilante-signing', 'gitea-token');
 const remote = 'vigilante';
 
 const stop = (why) => {
   console.error(`STOPPED: ${why}`);
   process.exit(1);
 };
-const sshKey = join(homedir(), '.ssh', 'id_ed25519_gtahub');
+const sshKey = get('VIG_SSH_KEY_FILE') || join(homedir(), '.ssh', 'id_ed25519_gtahub');
 const env = { ...process.env };
 if (!env.GIT_SSH_COMMAND && existsSync(sshKey)) env.GIT_SSH_COMMAND = `ssh -i "${sshKey.replace(/\\/g, '/')}" -o IdentitiesOnly=yes`;
 const git = (...args) => execFileSync('git', args, { cwd: repo, env, maxBuffer: 64 << 20 }).toString().trim();
@@ -226,8 +228,9 @@ async function main() {
     stop(`main on the server (${main_.slice(0, 8)}) is not part of this branch: merge it first`);
   }
   const added = git('log', '-p', '--format=%an <%ae>%n%B', `${main_}..${head}`).split('\n').filter((l) => !l.startsWith('-')).join('\n');
-  const user = userInfo().username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  if (new RegExp(`(Users|home)[\\\\/]+${user}(?![A-Za-z0-9])`, 'i').test(added)) stop('a path of this PC is in the new commits');
+  requireForChecks();
+  const leaked = forbidden().filter(([, pattern]) => pattern.test(added)).map(([what]) => what);
+  if (leaked.length) stop(`personal values of this PC are in the new commits (${[...new Set(leaked)].join(', ')}): see docs/decisions/0003-local-env-for-personal-values.md`);
   const tagged = git('ls-remote', remote, `refs/tags/${tag}`).split(/\s/)[0];
   if (tagged && tagged !== head) {
     // Later commits may follow a tag (tooling, docs), as long as they are not part of the program.

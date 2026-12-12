@@ -9,9 +9,10 @@ import { generateKeyPairSync, createPrivateKey, createPublicKey } from 'node:cry
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { dirname, join } from 'node:path';
+import { get } from './env.mjs';
 import { execFileSync } from 'node:child_process';
 
-const path = process.env.VIGILANTE_SIGNING_KEY || join(homedir(), '.vigilante-signing', 'release-key.pem');
+const path = process.env.VIGILANTE_SIGNING_KEY || get('VIG_RELEASE_KEY_FILE') || join(homedir(), '.vigilante-signing', 'release-key.pem');
 if (!existsSync(path)) {
   mkdirSync(dirname(path), { recursive: true });
   const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });

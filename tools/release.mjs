@@ -14,6 +14,7 @@ import { homedir, hostname, tmpdir, userInfo } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hintsProblem, packData, verifyData } from './datazip.mjs';
+import { forbidden, get, requireForChecks } from './env.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const home = homedir();
@@ -25,8 +26,9 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A path as a pattern that takes either slash. */
 const anySlash = (p) => escape(p).replace(/\\\\|\//g, '[\\\\/]+');
 
-/** What must not be in the program: whose PC and folders built it. Worked out here, so none of it is in the repository. */
+/** What must not be in the program: whose PC and folders built it. Read from .env (tools/env.mjs) and worked out here, so none of it is in the repository. */
 function personal() {
+  requireForChecks();
   const user = userInfo().username;
   const machine = hostname();
   const emails = new Set();
@@ -47,6 +49,7 @@ function personal() {
   ];
   if (machine.length >= 8) found.push(['the machine name', new RegExp(`(?<![A-Za-z0-9])${escape(machine)}(?![A-Za-z0-9])`, 'i')]);
   for (const email of emails) found.push(['an email address', new RegExp(escape(email), 'i')]);
+  for (const [what, pattern] of forbidden()) found.push([`${what} from .env`, pattern]);
   return found;
 }
 
@@ -81,7 +84,7 @@ function release(outRoot, hintsFile, reuse) {
   const version = /^\[workspace\.package\][^[]*?^version\s*=\s*"([^"]+)"/ms.exec(readFileSync(join(repo, 'Cargo.toml'), 'utf8'))?.[1];
   if (!version) throw new Error('no version in Cargo.toml');
   const tag = `v${version}`;
-  const keyPath = process.env.VIGILANTE_SIGNING_KEY || join(home, '.vigilante-signing', 'release-key.pem');
+  const keyPath = process.env.VIGILANTE_SIGNING_KEY || get('VIG_RELEASE_KEY_FILE') || join(home, '.vigilante-signing', 'release-key.pem');
   if (!existsSync(keyPath)) throw new Error(`no signing key at ${keyPath}: restore the backup (a new key would be refused by every installed copy)`);
 
   // The folders of this PC are rewritten in what the compilers put into the program. Later rules win.
