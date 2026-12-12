@@ -164,6 +164,9 @@ the key printed `W` for Z move with the layout as described above, nothing else 
   bars, drag or press the scrollbar strip. **Binoculars and scopes zoom with the wheel** while
   aiming (#22).
 
+- **Pool** (upstream 0.2.2 / 0.3.0, `pool_aim = on` in the shipped file, off without the key): at a pool table WASD place the cue ball, the mouse sets the point the cue hits (E held), the camera stays put and A / D turn the shot. Found by what the game reads, so it is **not played here**; the log has `POOL ...` lines when it engages. `pool_aim = off` leaves the table as before.
+- **Phone with the mouse** (0.1.10): `phone_navigation_sensitivity` in `[mouse]`, 0 (off) by default.
+
 How an existing `truekeys.ini` is treated: the file is only written when it is missing. A file that
 is **exactly** an earlier shipped default (`crates/truekeys/config/previous/`, compared without line
 endings and trailing blanks) is replaced by the new default the next time the game reads it. A file

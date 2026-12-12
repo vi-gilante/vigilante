@@ -194,6 +194,9 @@ pub struct Config {
     pub pressure_counts: f32,
     /// Show the game's toast about the pressure key on each load into the world (toast.rs).
     pub pressure_note: bool,
+    /// Pool: WASD place the cue ball, the mouse sets the cue's spin point and the camera stays put
+    /// (pool.rs).
+    pub pool_aim: bool,
     /// Actions whose analog value the meter scales whatever presses them (native keys too).
     /// `*level` targets use the meter as their value already.
     pub pressure_actions: Vec<String>,
@@ -236,7 +239,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { sections: Vec::new(), aim_key: None, tap_ms: 120, wheel_ms: 120, wheel_gap_ms: 130, host_pad_ignored: true, log_reads: false, pressure_key: None, pressure_counts: 500.0, pressure_note: false, pressure_actions: Vec::new(), map_pan_speed: 600.0, map_cursor_speed: 1.0, map_click_slop: 30, write_watch: false, map_drag_invert: false, map_wheel_invert: false, write_actions: Vec::new(), snap_action: None, caller_action: None, watch_action: None, scan_action: None, rebind: Vec::new(), memscan_action: None, rebind_copy: Vec::new(), native_actions: Vec::new(), keybind: Vec::new(), kinds: Vec::new(), mouse: Mouse::default() }
+        Config { sections: Vec::new(), aim_key: None, tap_ms: 120, wheel_ms: 120, wheel_gap_ms: 130, host_pad_ignored: true, log_reads: false, pressure_key: None, pressure_counts: 500.0, pressure_note: false, pool_aim: false, pressure_actions: Vec::new(), map_pan_speed: 600.0, map_cursor_speed: 1.0, map_click_slop: 30, write_watch: false, map_drag_invert: false, map_wheel_invert: false, write_actions: Vec::new(), snap_action: None, caller_action: None, watch_action: None, scan_action: None, rebind: Vec::new(), memscan_action: None, rebind_copy: Vec::new(), native_actions: Vec::new(), keybind: Vec::new(), kinds: Vec::new(), mouse: Mouse::default() }
     }
 }
 
@@ -603,6 +606,13 @@ impl Config {
             "pressure_counts" => {
                 self.pressure_counts = value.parse::<f32>().ok().filter(|v| v.is_finite() && (20.0..=20_000.0).contains(v)).ok_or_else(|| alloc::format!("{key}: expected 20-20000 mouse counts"))?
             }
+            "pool_aim" => {
+                self.pool_aim = match value.to_ascii_lowercase().as_str() {
+                    "on" => true,
+                    "off" => false,
+                    _ => return Err(alloc::format!("pool_aim: expected on or off, not {value}")),
+                }
+            }
             "pressure_note" => {
                 self.pressure_note = match value.to_ascii_lowercase().as_str() {
                     "on" => true,
@@ -906,7 +916,10 @@ impl Config {
 /// it is moved to the new default; any other file is the player's and stays as it is (upstream
 /// TrueKeys 0.1.9's installer does this per binding; here the whole file, as the file is written
 /// by the game itself and has no installer to merge it).
-pub static PREVIOUS_DEFAULTS: &[&str] = &[include_str!("../../truekeys/config/previous/001-vigilante-2.2.6-truekeys-0.1.6.ini")];
+pub static PREVIOUS_DEFAULTS: &[&str] = &[
+    include_str!("../../truekeys/config/previous/001-vigilante-2.2.6-truekeys-0.1.6.ini"),
+    include_str!("../../truekeys/config/previous/002-vigilante-3.0.0-truekeys-0.1.9.ini"),
+];
 
 /// A text as the comparison with the defaults sees it: line endings, trailing blanks and
 /// trailing empty lines do not count.
@@ -1154,6 +1167,43 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
         assert_eq!(c.lookup(&foot, key_code("1").unwrap()).unwrap()[0].what, What::Weapon(WeaponOp::Slot(1)));
         assert_eq!(c.lookup(&foot, WHEEL_DOWN).unwrap()[0].what, What::Weapon(WeaponOp::Next));
         assert_eq!(c.lookup(&foot, WHEEL_UP).unwrap()[0].what, What::Weapon(WeaponOp::Prev));
+    }
+
+    #[test]
+    fn adjusting_the_cue_does_not_turn_the_shot() {
+        // [pool_cue] in front: WASD are named there with nothing to send, aiming (A / D) or not.
+        let (c, notes) = Config::parse(include_str!("../../truekeys/config/truekeys.ini"));
+        assert!(notes.is_empty(), "{notes:?}");
+        assert!(c.pool_aim);
+        for aiming in [false, true] {
+            let chain = c.with_layer(c.chain("foot", aiming), "pool_cue");
+            for key in ["W", "A", "S", "D"] {
+                assert!(c.lookup(&chain, key_code(key).unwrap()).is_some_and(|t| t.is_empty()), "{key}");
+            }
+        }
+    }
+
+    #[test]
+    fn placing_the_cue_ball_does_not_walk() {
+        // [pool_ball] in front, aiming or not: WASD send the ball's two axes and nothing else, both
+        // of them never 0 (the game moves the ball only then).
+        let (c, _) = Config::parse(include_str!("../../truekeys/config/truekeys.ini"));
+        for aiming in [false, true] {
+            let chain = c.with_layer(c.chain("foot", aiming), "pool_ball");
+            for key in ["W", "A", "S", "D"] {
+                let t = c.lookup(&chain, key_code(key).unwrap()).expect("bound");
+                assert_eq!(t.len(), 2, "{key}");
+                for ball in ["ID_2FE", "ID_2FF"] {
+                    assert!(t.iter().any(|t| matches!(&t.what, What::Action(n, _, v) if n == ball && *v != 0.0)), "{key}: {ball}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pool_aim_is_off_without_the_key() {
+        let (c, _) = Config::parse("[foot]\nW = JUMP\n");
+        assert!(!c.pool_aim);
     }
 
     #[test]

@@ -274,7 +274,7 @@ unsafe fn row(count: u32, rows: *const Row, index: u32, state: *const u8, counte
         return original;
     }
     minigame_seen(state as usize);
-    if core::ptr::eq(counter, &READ_NOW) && learn::LOG_READS.load(Ordering::Relaxed) != 0 {
+    if core::ptr::eq(counter, &READ_NOW) && (learn::LOG_READS.load(Ordering::Relaxed) != 0 || POOL_TRACK.load(Ordering::Relaxed)) {
         learn::read(state as usize);
     }
     if core::ptr::eq(counter, &READ_NOW) && original.cast::<u32>().add(1).read_unaligned() & 0x7FFF_FFFF != 0 {
@@ -421,6 +421,12 @@ pub mod learn {
 
     pub fn frame() -> u32 {
         FRAME.load(Ordering::Relaxed)
+    }
+
+    /// Whether the game read the action in the last `frames` frames (needs the reads noted).
+    pub fn read_within(id: usize, frames: u32) -> bool {
+        let at = READ[id].load(Ordering::Relaxed);
+        at != 0 && frame().wrapping_sub(at) <= frames
     }
 
     /// Sets the state-pointer -> id map (`list` sorted by pointer).
@@ -795,8 +801,17 @@ pub fn install_auto_center(base: usize, size: usize) -> Result<usize, String> {
 pub static MINIGAME_STATES: [AtomicUsize; 6] = [const { AtomicUsize::new(0) }; 6];
 pub static MINIGAME_FRAME: AtomicU32 = AtomicU32::new(0);
 
+/// pool.rs: the state of the cue's aim action, the frame it was last read in, and whether the
+/// game's reads are noted for the pool table's modes (only while `pool_aim` is on at a table).
+pub static POOL_STATE: AtomicUsize = AtomicUsize::new(0);
+pub static POOL_FRAME: AtomicU32 = AtomicU32::new(0);
+pub static POOL_TRACK: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 #[inline(always)]
 fn minigame_seen(state: usize) {
+    if POOL_STATE.load(Ordering::Relaxed) == state {
+        POOL_FRAME.store(learn::frame(), Ordering::Relaxed);
+    }
     for s in &MINIGAME_STATES {
         if s.load(Ordering::Relaxed) == state {
             MINIGAME_FRAME.store(learn::frame(), Ordering::Relaxed);

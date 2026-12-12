@@ -41,6 +41,8 @@ mod worldmap;
 #[cfg(not(test))]
 mod phone_hud;
 mod phone_navigation;
+#[cfg_attr(test, allow(dead_code))]
+mod pool;
 /// The native mouse look's call sites are redirected (camera.rs).
 #[cfg(not(test))]
 static LOOK_HOOKED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
@@ -263,6 +265,14 @@ mod game {
         /// Hidden mappings already looked at: (mapping, its source list then).
         lookup_seen: Vec<(usize, usize)>,
         mg_was: bool,
+        /// pool.rs: the cue ball is being placed; the shot's view; "adjust cue" in it and the mouse
+        /// as its stick; the last tick; since when the reads are watched.
+        pool_ball: bool,
+        pool_shot: bool,
+        pool_cue: bool,
+        pool_stick: crate::pool::Cue,
+        pool_ms: u64,
+        pool_watch_ms: u64,
         mg_ptr: (f32, f32),
         /// The keyboard device's id (0xFF: not attached).
         kb_dev: u8,
@@ -1353,6 +1363,43 @@ mod game {
             let l = alloc::format!("MINIGAME {} ({state})", if minigame { "open: mouse = right stick, WASD = left stick ([minigame] keys too)" } else { "closed" });
             k.log.line(&l);
         }
+        // The pool table's modes (pool.rs), looked for while the game reads the cue's aim. Only with
+        // pool_aim on; off, no read is noted and nothing below changes.
+        let (pool_ball, pool_shot, pool_cue, pool_dt) = if k.cfg.pool_aim {
+            // SAFETY: as for play_state; reads only.
+            hooks::POOL_STATE.store(unsafe { hooks::action_state(base, crate::pool::AIM_LR) }.unwrap_or(0), Ordering::Relaxed);
+            let seen = hooks::POOL_FRAME.load(Ordering::Relaxed);
+            let pool_watch = seen != 0 && state == "foot" && hooks::learn::frame().wrapping_sub(seen) <= 20;
+            hooks::POOL_TRACK.store(pool_watch, Ordering::Relaxed);
+            if !pool_watch {
+                k.pool_watch_ms = 0;
+            } else if k.pool_watch_ms == 0 {
+                k.pool_watch_ms = now;
+            }
+            let told = pool_watch && now.saturating_sub(k.pool_watch_ms) >= 120;
+            (
+                told && k.cfg.has_section("pool_ball") && crate::pool::placing(hooks::learn::read_within),
+                told && crate::pool::shot(hooks::learn::read_within),
+                told && crate::pool::adjusting(hooks::learn::read_within),
+                now.saturating_sub(core::mem::replace(&mut k.pool_ms, now)),
+            )
+        } else {
+            hooks::POOL_TRACK.store(false, Ordering::Relaxed);
+            (false, false, false, 0)
+        };
+        if pool_ball != k.pool_ball {
+            k.pool_ball = pool_ball;
+            k.log.line(if pool_ball { "POOL placing the cue ball: WASD move it ([pool_ball])" } else { "POOL no longer placing the cue ball" });
+        }
+        if pool_cue != k.pool_cue {
+            k.pool_cue = pool_cue;
+            k.pool_stick = Default::default();
+            k.log.line(if pool_cue { "POOL adjusting the cue: the mouse moves the point it hits ([pool_cue])" } else { "POOL no longer adjusting the cue" });
+        }
+        if pool_shot != k.pool_shot {
+            k.pool_shot = pool_shot;
+            k.log.line(if pool_shot { "POOL shot: the mouse doesn't turn the camera" } else { "POOL shot over: the mouse turns the camera" });
+        }
         // Menus (not the map): the pointer moves the focus (menu.rs). A left click only goes through
         // over something the pointer can focus (as the pointer last found it).
         let menu_here = k.enabled && k.menu_ok && k.cfg.mouse.menu_hover && state == "menu" && !on_map && focus.is_some();
@@ -1433,7 +1480,7 @@ mod game {
             }
         }
         // The world map and the lockpick minigames have sections of their own, as layers.
-        for (on, n) in [(on_map, "map"), (minigame, "minigame")] {
+        for (on, n) in [(on_map, "map"), (minigame, "minigame"), (pool_ball, "pool_ball"), (pool_cue, "pool_cue")] {
             if on && k.cfg.has_section(n) && !layers.iter().any(|l| l == n) {
                 layers.push(String::from(n));
             }
@@ -1757,6 +1804,20 @@ mod game {
             // Stick axes: right is +, down is + (as the mouse).
             for (i, v) in [(2usize, x), (3, y), (4, x), (5, y)] {
                 if let Some(id) = mg_ids[i] {
+                    if v != 0.0 {
+                        *values.entry(id).or_insert(0.0) += v;
+                    }
+                }
+            }
+            k.cam_pending = None;
+        } else if pool_shot && live && !wheel_now {
+            // The shot's view (pool.rs): the camera stays, A / D turn the cue. Adjusting the cue, the
+            // mouse moves the point it hits.
+            camera::NATIVE_ON.store(false, Ordering::Release);
+            let counts = camera::take();
+            if pool_cue {
+                let (x, y) = k.pool_stick.step(counts, k.cfg.mouse.wheel_sensitivity, pool_dt);
+                for (id, v) in [(crate::pool::CUE.0, x), (crate::pool::CUE.1, y)] {
                     if v != 0.0 {
                         *values.entry(id).or_insert(0.0) += v;
                     }
@@ -2194,6 +2255,12 @@ mod game {
                 lbmaps: Vec::new(),
                 lookup_seen: Vec::new(),
                 mg_was: false,
+                pool_ball: false,
+                pool_shot: false,
+                pool_cue: false,
+                pool_stick: Default::default(),
+                pool_ms: 0,
+                pool_watch_ms: 0,
                 mg_ptr: (0.0, 0.0),
                 kb_dev: 0xFF,
                 virt_down: Vec::new(),
