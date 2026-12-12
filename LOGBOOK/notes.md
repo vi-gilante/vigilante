@@ -75,3 +75,9 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 ## 2026-12-12 vg-3.0.1
 - Ported: draw_scale/crowd_density/traffic_density (zeref a55161f6), VISE pin v0.4.0 (audited), TrueKeys 0.1.10 phone + pool aiming (0.2.2/0.3.0), merged feat/honest-readings.
 - Not ported: larp/Darner/vodka commits since 12-09, TrueKeys 0.2.x-0.4.2 rest, Kerosene 0.11.0-alpha, VISE main. Test exe + README: benchmark\test-vg-3.0.1. Never played.
+
+## 2026-12-12 vg-3.0.2: TrueKeys 0.4.2, Kerosene 0.11.0-alpha
+- TrueKeys: one three-way merge 0.1.9 -> 0.4.2 (c5b17500). confine_cursor and vodka off; F16-F18 natives, Linux host, devtools not ported (`host::native` stub). Pool aim: upstream pool.rs identical 0.3.0..0.4.2, no fork variant, only `pool_aim = on|off` stays.
+- Kerosene: re-vendored 0.11.0-alpha (71d71d6c), still off; updates.cpp (WinHTTP) and pads.cpp (HID thread, GameInput patch) are stubs. Never run in game.
+- VISE: no tag after v0.4.0, pin unchanged.
+- Report: benchmark\reports\vg-3.0.2-upstreams-2026-12-12.md
