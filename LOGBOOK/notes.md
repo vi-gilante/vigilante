@@ -130,3 +130,7 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
   (hub root; keys in `.env.example`), read by `tools/env.mjs`; release.mjs, publish.mjs, new-signing-key.mjs and the hub's vig.mjs scan
   build their forbidden strings from it and refuse to run without the keys. Tip lines that held paths now say `$VIG_BUILD_TARGET_DIR`.
   Decision: docs/decisions/0003. Write keys (`$VIG_HUB`, <run dir>) in notes, never values. Hub `tools/env.mjs` is a copy: keep in step.
+
+## 2026-12-12 perf/cpu-hasher-profile
+- Item 1: the per-list maps already used KeyHasher (FastMap). Moved the remaining SipHash maps of the record/submit path to it (HostHeap::changed, list WAITED, memory.rs by_shadow/heaps/refused, copyback Kepts, card-fetch sets in host.rs), capacity up front for card fetch sets and Touch::of. Tests in fastmap_tests.rs; ignored timing test `fastmap_timing`.
+- Item 2: profile `release-fast` (fat LTO, codegen-units 1). panic=abort NOT enabled: 10 catch_unwind sites rely on unwinding. Report: benchmark\reports\perf-cpu-2026-12-12.md. Nothing played.
