@@ -81,3 +81,6 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 - Kerosene: re-vendored 0.11.0-alpha (71d71d6c), still off; updates.cpp (WinHTTP) and pads.cpp (HID thread, GameInput patch) are stubs. Never run in game.
 - VISE: no tag after v0.4.0, pin unchanged.
 - Report: benchmark\reports\vg-3.0.2-upstreams-2026-12-12.md
+
+## 2026-12-12 vg-3.0.3: TrueKeys regression of 3.0.2
+- 3.0.2 play test: title Space/Enter dead, W/LMB, mouse Y. Log: TrueKeys stepped 0.2 s after start (frame_fallback, new 0.3.x) and a raw-mouse thread replaced the host's registration; then Shift+F10 off. Fix: both options off, shipped ini = 3.0.1 + new options off, previous/004, known_good.rs pins. Not tested in game. Package benchmark\test-vg-3.0.3. Report section 7.
