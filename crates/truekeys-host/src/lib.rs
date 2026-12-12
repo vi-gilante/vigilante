@@ -12,6 +12,7 @@ extern crate alloc;
 pub mod fs;
 pub mod hook;
 pub mod lock;
+pub mod native;
 pub mod log;
 pub mod win;
 

@@ -277,6 +277,170 @@ fn visible(base: usize, w: usize) -> bool {
     obj(base, w) && r32(w + 0x148) & 0x400 == 0 && r8(w + 0x155) == 1
 }
 
+const HUD_PAUSE_MENU: u32 = 0x01C4_6AD2;
+const HUD_FILE_PICKER: u32 = 0xB166_58E1;
+const SYSTEM_PAUSE: usize = 0x0744_6278;
+
+pub fn system_paused(base: usize) -> bool {
+    r8(base + SYSTEM_PAUSE) == 1
+}
+
+pub fn pause_menu_open(base: usize) -> bool {
+    system_paused(base) && hud_visible(base, HUD_PAUSE_MENU)
+}
+
+pub fn file_picker_screen(base: usize) -> Option<crate::menu_confirm::ConfirmScreen> {
+    use crate::menu_confirm::ConfirmScreen;
+    if !system_paused(base) || !hud_visible(base, HUD_FILE_PICKER) {
+        return None;
+    }
+    let mut dialog = None;
+    for system in &SYSTEMS {
+        let ui = system.load(Ordering::Acquire);
+        if !ptr(ui) || r64(ui) != base + UI_VTABLE {
+            continue;
+        }
+        for (count, screens) in stack(ui) {
+            for i in 0..count {
+                let wrapper = r64(screens + 8 * i);
+                if !ptr(wrapper) || r8(wrapper + 8) != 0 {
+                    continue;
+                }
+                let node = r64(wrapper);
+                if !obj(base, node) || r64(node) != base + 0x061B_9F10 {
+                    continue;
+                }
+                let Some(widget) = widget_of(r64(node + 0x30)) else { continue };
+                if r64(widget) != base + 0x0631_1FE0 || r32(widget + 0x16C) != 1 {
+                    continue;
+                }
+                let children = r64(widget + 0x170);
+                if !ptr(children) {
+                    continue;
+                }
+                let list = r64(children);
+                if !obj(base, list) || r64(list) != base + 0x0631_AD00 {
+                    continue;
+                }
+                // Load has only the occupied slots, while save has the full list.
+                let rows = r32(list + 0x16C);
+                if !(1..=15).contains(&rows) || r32(node + 0x1A8) != rows {
+                    continue;
+                }
+                match ConfirmScreen::file_picker(visible(base, widget), focus_active(node)) {
+                    Some(ConfirmScreen::FileSlots) => return Some(ConfirmScreen::FileSlots),
+                    Some(ConfirmScreen::FileDialog) => dialog = Some(ConfirmScreen::FileDialog),
+                    _ => {}
+                }
+            }
+        }
+    }
+    dialog
+}
+
+// Food, drinks and workout weights share a picker. Its list flags and the
+// number of rows are item data and can change as new items come into view.
+pub fn item_picker_open(base: usize) -> bool {
+    for system in &SYSTEMS {
+        let ui = system.load(Ordering::Acquire);
+        if !ptr(ui) || r64(ui) != base + UI_VTABLE {
+            continue;
+        }
+        let entries = stack(ui);
+        let [(1, screens)] = entries.as_slice() else { continue };
+        let wrapper = r64(*screens);
+        if !ptr(wrapper) || r8(wrapper + 8) != 0 {
+            continue;
+        }
+        let node = r64(wrapper);
+        let (_, count_at, list_at, _) = layout(false);
+        if !obj(base, node) || r64(node) != base + 0x061B_9F10 || !focus_active(node)
+            || r16(node + count_at) != 0 || r32(node + list_at) == 0
+        {
+            continue;
+        }
+        let Some(root) = widget_of(r64(node + 0x30)) else { continue };
+        if !picker_widget_visible(base, root) || r64(root) != base + 0x0631_1FE0 || r32(root + 0x16C) != 1 {
+            continue;
+        }
+        let children = r64(root + 0x170);
+        let list = if ptr(children) { r64(children) } else { 0 };
+        if picker_widget_visible(base, list) && r64(list) == base + 0x0631_B060 {
+            return true;
+        }
+    }
+    false
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum AtmScreen {
+    Operation,
+    Amount,
+}
+
+/// Identifies the focused ATM screen from its layout and controls.
+pub fn atm_screen(base: usize) -> Option<AtmScreen> {
+    for system in &SYSTEMS {
+        let ui = system.load(Ordering::Acquire);
+        if !ptr(ui) || r64(ui) != base + UI_VTABLE {
+            continue;
+        }
+        let entries = stack(ui);
+        let [(1, screens)] = entries.as_slice() else { continue };
+        let wrapper = r64(*screens);
+        if !ptr(wrapper) || r8(wrapper + 8) != 0 {
+            continue;
+        }
+        let node = r64(wrapper);
+        if !obj(base, node) || r64(node) != base + 0x061B_9F10 || !focus_active(node) {
+            continue;
+        }
+        let Some(root) = widget_of(r64(node + 0x30)) else { continue };
+        if !visible(base, root) || r64(root) != base + 0x0631_00A0 || r32(root + 0x16C) != 6 {
+            continue;
+        }
+        let children = r64(root + 0x170);
+        if !ptr(children) {
+            continue;
+        }
+        let operation = r64(children + 16);
+        let panel = r64(children + 24);
+        if !visible(base, operation) || !visible(base, panel) || r64(panel) != base + 0x0631_0470 {
+            continue;
+        }
+        match r64(operation).checked_sub(base) {
+            Some(0x0631_0470) if r32(node + 0x1A8) == 4
+                && (2..6).all(|i| {
+                    let button = r64(children + 8 * i);
+                    obj(base, button) && r64(button) == base + 0x0631_0470
+                }) => return Some(AtmScreen::Operation),
+            Some(0x0631_AD00) if r32(node + 0x1A8) == 3 && r32(panel + 0x16C) == 2 => {
+                let panel_children = r64(panel + 0x170);
+                if !ptr(panel_children) { continue; }
+                let amount_panel = r64(panel_children + 8);
+                if !visible(base, amount_panel) || r64(amount_panel) != base + 0x0631_00A0
+                    || r32(amount_panel + 0x16C) != 7
+                {
+                    continue;
+                }
+                let controls = r64(amount_panel + 0x170);
+                if ptr(controls) && [3, 6].into_iter().all(|i| {
+                    let arrow = r64(controls + 8 * i);
+                    visible(base, arrow) && r64(arrow) == base + 0x0619_DBA0
+                }) {
+                    return Some(AtmScreen::Amount);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn picker_widget_visible(base: usize, widget: usize) -> bool {
+    obj(base, widget) && crate::picker::widget_visible(r32(widget + 0x148), r8(widget + 0x155))
+}
+
 fn focus_active(node: usize) -> bool {
     ptr(node) && {
         let p = r64(node + 0x48);
@@ -991,3 +1155,44 @@ fn settings_controls(base: usize, entries: &[(usize, usize)], now: u64, nx: f32,
     true
 }
 
+// The shop component in the supported build's HUD table.
+const HUD_MANAGER: usize = 0x0999_ABD8;
+const HUD_STANDARD_STATE: usize = 0x04DF_8430;
+const HUD_SHOP: u32 = 0x4CE0_2008;
+
+fn hud_visible(base: usize, hash: u32) -> bool {
+    let manager = r64(base + HUD_MANAGER);
+    if !ptr(manager) {
+        return false;
+    }
+    let entries = r64(manager + 0x20);
+    let count = usize::from(r16(manager + 0x28));
+    if !ptr(entries) || !(1..=4096).contains(&count) {
+        return false;
+    }
+    let mut low = 0;
+    let mut high = count;
+    while low < high {
+        let middle = low + (high - low) / 2;
+        let entry = entries + middle * 16;
+        match r32(entry).cmp(&hash) {
+            core::cmp::Ordering::Less => low = middle + 1,
+            core::cmp::Ordering::Greater => high = middle,
+            core::cmp::Ordering::Equal => {
+                let component = r64(entry + 8);
+                if !ptr(component) {
+                    return false;
+                }
+                let vtable = r64(component);
+                return ptr(vtable) && r64(vtable + 0x28) == base + HUD_STANDARD_STATE
+                    && r8(component + 0x3A) == 2 && r16(component + 0x38) == 0
+                    && r32(component + 0x34) & 3 != 1;
+            }
+        }
+    }
+    false
+}
+
+pub fn shop_open(base: usize) -> bool {
+    hud_visible(base, HUD_SHOP)
+}

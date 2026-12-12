@@ -1,5 +1,4 @@
-//! The pool table's modes, told by what the game reads (TrueKeys 0.3.0, FiveNine and
-//! MaximusStalsky, MIT at that version; ported into VIgilante).
+//! The pool table's modes, told by what the game reads.
 //!
 //! - Moving the cue ball (Space) and the point the cue hits it at (E held, "adjust cue") are the
 //!   same two unnamed actions. A pad's stick does nothing else there, but the actions a key sends
@@ -8,8 +7,6 @@
 //!   (its keys send the ball's actions alone) and `[pool_cue]` for the second, where the mouse
 //!   moves the point and WASD do nothing.
 //! - In the shot's view the mouse doesn't turn the camera.
-//!
-//! Only used with `pool_aim = on`; otherwise nothing here runs.
 
 /// Moving the ball, or the point the cue hits: up / down, left / right (no names known).
 const MOVE_UD: usize = 0x2FE;
@@ -25,6 +22,10 @@ const SET_POWER: usize = 0x304;
 /// placed. (As a mode starts or ends, the game reads nearly everything for a moment.)
 const WALK_LR: usize = 0x41;
 const SPRINT: usize = 0x30;
+
+pub fn watches_action(id: usize) -> bool {
+    matches!(id, MOVE_UD | MOVE_LR | AIM_LR | RESET_SPIN | SET_POWER | WALK_LR | SPRINT)
+}
 
 /// How many frames back a read counts: one that should be there, and one that should not (shorter,
 /// so a mode is told soon after the one before it ends).
@@ -47,46 +48,11 @@ pub fn placing(read: impl Fn(usize, u32) -> bool) -> bool {
     read(AIM_LR, THERE) && read(MOVE_UD, THERE) && read(MOVE_LR, THERE) && ![SET_POWER, RESET_SPIN, SPRINT].iter().any(|&id| read(id, GONE))
 }
 
-/// Mouse counts worth a second of the stick fully to one side.
-const COUNTS: f32 = 700.0;
-/// The least the stick is pushed: less could fall into the game's dead zone, so slow movement
-/// gathers until it is worth a frame of this.
-const LEAST: f32 = 0.4;
-/// At most this much stick time is owed: the bend stops soon after the mouse does.
-const OWED_S: f32 = 0.15;
-
-/// Mouse movement as pushes of a stick: the push lasts as long as the movement is worth, so the
-/// same movement bends the same amount, slow or fast.
-#[derive(Clone, Copy, Default)]
-pub struct Stick {
-    /// Seconds of a full push still to give (right +).
-    owed: f32,
-}
-
-impl Stick {
-    /// One frame: the mouse's counts, the sensitivity, the frame's length. The stick's place (-1..1).
-    pub fn step(&mut self, counts: i32, sensitivity: f32, dt_ms: u64) -> f32 {
-        let dt = dt_ms.clamp(1, 50) as f32 / 1000.0;
-        let moved = counts as f32 * sensitivity / COUNTS;
-        // Turning round drops what is left of the other way.
-        if moved * self.owed < 0.0 {
-            self.owed = 0.0;
-        }
-        self.owed = (self.owed + moved).clamp(-OWED_S, OWED_S);
-        let push = (self.owed / dt).clamp(-1.0, 1.0);
-        if push.abs() < LEAST {
-            return 0.0;
-        }
-        self.owed -= push * dt;
-        push
-    }
-}
-
-/// The mouse as the stick that moves the point the cue hits (one Stick for each way).
+/// The mouse as the stick that moves the point the cue hits (cable.rs's, one for each way).
 #[derive(Clone, Copy, Default)]
 pub struct Cue {
-    x: Stick,
-    y: Stick,
+    x: crate::cable::Stick,
+    y: crate::cable::Stick,
 }
 
 impl Cue {
@@ -121,6 +87,7 @@ mod tests {
             Mode { placing: placing(read), shot: shot(read), adjusting: adjusting(read) }
         };
         const NONE: Mode = Mode { placing: false, shot: false, adjusting: false };
+        // As logged.
         assert_eq!(mode(&[MOVE_UD, MOVE_LR, 0x301, AIM_LR, WALK_LR, 0x42]), Mode { placing: true, ..NONE });
         assert_eq!(mode(&[SPRINT, 0x300, AIM_LR, RESET_SPIN, SET_POWER]), Mode { shot: true, ..NONE });
         assert_eq!(mode(&[SPRINT, MOVE_UD, MOVE_LR, AIM_LR, RESET_SPIN]), Mode { shot: true, adjusting: true, ..NONE });
@@ -135,6 +102,7 @@ mod tests {
     fn the_mouse_moves_the_cue_both_ways() {
         let step = |d| Cue::default().step(d, 1.0, 16);
         assert_eq!(step((0, 0)), (0.0, 0.0));
+        // Right and down are +, as the stick's; a straight move still moves the other axis a hair.
         assert_eq!(step((200, 0)), (1.0, NUDGE));
         assert_eq!(step((0, -200)), (NUDGE, -1.0));
         assert_eq!(step((-200, 200)), (-1.0, 1.0));

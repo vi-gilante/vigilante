@@ -1,5 +1,13 @@
 # Third-party content
 
+## TrueKeys (FiveNine/truekeys): MIT up to 0.3.0, GPL v3 from 0.3.2
+
+The crates `truekeys`, `truekeys-controls` and `truekeys-host` are a port of upstream TrueKeys (now 0.4.2,
+upstream commit a41c9bd). Up to 0.3.0 upstream is MIT (the `LICENSE` here); from 0.3.2 (commit c9ce138)
+it is GNU GPL v3. The files taken from 0.3.2 and later are under the GPL v3, which is also VIgilante's own
+license (see the repository `LICENSE`), so the whole is distributed under the GPL v3. The upstream copyright
+notice ("the truekeys contributors") stays as it is.
+
 ## Kenney "Input Prompts" 1.5a: CC0 1.0
 
 By Kenney (www.kenney.nl), public domain (Creative Commons Zero). License text:

@@ -141,6 +141,8 @@ pub struct Mouse {
     pub menu_click_on_item: bool,
     /// Menus: the Windows cursor shown and let move (hosts hide it and pin it for the mouse look).
     pub menu_cursor: bool,
+    /// The Windows cursor stays in the game's window while the game is in front (confine.rs).
+    pub confine_cursor: bool,
     /// The plug-in's own menu pointer (when the host hides the cursor): share of the window per
     /// mouse count, x 1920.
     pub menu_pointer_speed: f32,
@@ -166,6 +168,7 @@ impl Default for Mouse {
             menu_hover: true,
             menu_click_on_item: true,
             menu_cursor: true,
+            confine_cursor: false,
             menu_pointer_speed: 1.0,
             phone_navigation_sensitivity: 0.0,
             vehicle_auto_center: 0, // a file without the key keeps the game's own camera
@@ -197,6 +200,9 @@ pub struct Config {
     /// Pool: WASD place the cue ball, the mouse sets the cue's spin point and the camera stays put
     /// (pool.rs).
     pub pool_aim: bool,
+    /// The game runs under VODKA (set by the installer's VODKA option): its own keyboard and
+    /// mouse mode is switched off in the bindings file it uses (vodka.rs).
+    pub vodka: bool,
     /// Actions whose analog value the meter scales whatever presses them (native keys too).
     /// `*level` targets use the meter as their value already.
     pub pressure_actions: Vec<String>,
@@ -239,7 +245,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { sections: Vec::new(), aim_key: None, tap_ms: 120, wheel_ms: 120, wheel_gap_ms: 130, host_pad_ignored: true, log_reads: false, pressure_key: None, pressure_counts: 500.0, pressure_note: false, pool_aim: false, pressure_actions: Vec::new(), map_pan_speed: 600.0, map_cursor_speed: 1.0, map_click_slop: 30, write_watch: false, map_drag_invert: false, map_wheel_invert: false, write_actions: Vec::new(), snap_action: None, caller_action: None, watch_action: None, scan_action: None, rebind: Vec::new(), memscan_action: None, rebind_copy: Vec::new(), native_actions: Vec::new(), keybind: Vec::new(), kinds: Vec::new(), mouse: Mouse::default() }
+        Config { sections: Vec::new(), aim_key: None, tap_ms: 120, wheel_ms: 120, wheel_gap_ms: 130, host_pad_ignored: true, log_reads: false, pressure_key: None, pressure_counts: 500.0, pressure_note: false, pool_aim: false, vodka: false, pressure_actions: Vec::new(), map_pan_speed: 600.0, map_cursor_speed: 1.0, map_click_slop: 30, write_watch: false, map_drag_invert: false, map_wheel_invert: false, write_actions: Vec::new(), snap_action: None, caller_action: None, watch_action: None, scan_action: None, rebind: Vec::new(), memscan_action: None, rebind_copy: Vec::new(), native_actions: Vec::new(), keybind: Vec::new(), kinds: Vec::new(), mouse: Mouse::default() }
     }
 }
 
@@ -620,6 +626,13 @@ impl Config {
                     _ => return Err(alloc::format!("pressure_note: expected on or off, not {value}")),
                 }
             }
+            "vodka" => {
+                self.vodka = match value.to_ascii_lowercase().as_str() {
+                    "on" => true,
+                    "off" => false,
+                    _ => return Err(alloc::format!("vodka: expected on or off, not {value}")),
+                }
+            }
             "pressure_actions" => {
                 self.pressure_actions = value
                     .split(|c: char| c.is_whitespace() || c == ',')
@@ -755,6 +768,7 @@ impl Config {
             "menu_hover" => m.menu_hover = flag()?,
             "menu_click_on_item" => m.menu_click_on_item = flag()?,
             "menu_cursor" => m.menu_cursor = flag()?,
+            "confine_cursor" => m.confine_cursor = flag()?,
             "menu_pointer_speed" => m.menu_pointer_speed = num(0.05, 10.0)?,
             "phone_navigation_sensitivity" => m.phone_navigation_sensitivity = num(0.0, 4.0)?,
             "zoom_scale" => m.zoom_scale = flag()?,
@@ -802,6 +816,40 @@ impl Config {
             at = self.sections[i].parent.as_deref().and_then(|p| self.index(p));
         }
         out
+    }
+
+    /// `chain` with the layers the held keys bring in front, and those layers' names (`on`: the
+    /// layers already in it). A held layer's own keys can bring further ones, as a toggled layer's
+    /// can (on foot: Left held = [radio], whose Mouse2 = layer:radio_tabs), so this looks again
+    /// until no key adds one.
+    pub fn with_held_layers(&self, mut chain: Vec<usize>, on: &[String], held: &[u16]) -> (Vec<usize>, Vec<String>) {
+        let mut names: Vec<String> = Vec::new();
+        loop {
+            let before = names.len();
+            for &c in held {
+                for t in self.lookup(&chain, c).unwrap_or_default() {
+                    if let (What::Layer(n), false) = (&t.what, t.toggle) {
+                        if !on.contains(n) && !names.contains(n) {
+                            names.push(n.clone());
+                        }
+                    }
+                }
+            }
+            if names.len() == before {
+                return (chain, names);
+            }
+            for n in &names[before..] {
+                chain = self.with_layer(chain, n);
+            }
+        }
+    }
+
+    /// The mouse button of `down` (held for the game now) that `key` would let go of by opening
+    /// [talk], whose clicks are the replies. Only that layer: the radio menu's Mouse2 is meant to
+    /// take over a button that is already held.
+    pub fn talk_takes(&self, chain: &[usize], key: u16, down: &[u16]) -> Option<u16> {
+        let opens = self.lookup(chain, key)?.iter().any(|t| !t.toggle && matches!(&t.what, What::Layer(n) if n == "talk"));
+        down.iter().copied().find(|&c| opens && c != key && is_mouse_button(c) && self.binds_in("talk", c))
     }
 
     /// `chain` with the [wheel] section in front (used while a key holds the pad's LB, the weapon
@@ -919,6 +967,7 @@ impl Config {
 pub static PREVIOUS_DEFAULTS: &[&str] = &[
     include_str!("../../truekeys/config/previous/001-vigilante-2.2.6-truekeys-0.1.6.ini"),
     include_str!("../../truekeys/config/previous/002-vigilante-3.0.0-truekeys-0.1.9.ini"),
+    include_str!("../../truekeys/config/previous/003-vg-3.0.1-truekeys-0.2.2.ini"),
 ];
 
 /// A text as the comparison with the defaults sees it: line endings, trailing blanks and
@@ -991,6 +1040,8 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
         assert_eq!(c.pressure_actions, ["SCRIPT_RT", "SCRIPT_LT"]);
         assert!(!c.pressure_note, "off unless the file says on");
         assert!(Config::parse("[options]\npressure_note = on\n").0.pressure_note);
+        assert!(!c.vodka, "off unless the installer's VODKA option set it");
+        assert!(Config::parse("[options]\nvodka = on\n").0.vodka);
         let (c, _) = Config::parse("[options]\npressure_key =\n");
         assert_eq!(c.pressure_key, None);
         let (_, notes) = Config::parse("[options]\npressure_counts = 0\n");
@@ -1063,6 +1114,55 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
     }
 
     #[test]
+    fn talk_leaves_a_mouse_button_held_before_it() {
+        let (c, _) = Config::parse(include_str!("../../truekeys/config/truekeys.ini"));
+        let key = |n: &str| key_code(n).unwrap();
+        let (e, rmb) = (key("E"), key("Mouse2"));
+        // In a taxi: right mouse button (the driver's options), then E (skip the ride) (#43).
+        for state in ["passenger", "car"] {
+            let chain = c.chain(state, false);
+            assert_eq!(c.talk_takes(&chain, e, &[rmb]), Some(rmb));
+            // E first: the clicks after it are the replies.
+            assert_eq!(c.talk_takes(&chain, e, &[]), None);
+            assert_eq!(c.talk_takes(&chain, key("W"), &[rmb]), None);
+            assert_eq!(c.with_held_layers(chain, &[], &[e]).1, ["talk"]);
+        }
+        // G talks to the driver there, as on foot; H is the negative reply.
+        for (k, action) in [("G", "INTERACT_LOCKON_POS"), ("H", "INTERACT_LOCKON_NEG")] {
+            let targets = c.lookup(&c.chain("passenger", false), key(k)).unwrap();
+            assert!(targets.iter().any(|t| matches!(&t.what, What::Action(n, ..) if n == action)), "{k}");
+        }
+        // On foot: the radio menu still takes the aim button over, and E has no layer.
+        let foot = c.chain("foot", true);
+        assert_eq!(c.talk_takes(&foot, key("Left"), &[rmb]), None);
+        assert_eq!(c.talk_takes(&foot, e, &[rmb]), None);
+    }
+
+    #[test]
+    fn foot_radio_rail_with_the_aim_key_held() {
+        let (c, _) = Config::parse(include_str!("../../truekeys/config/truekeys.ini"));
+        let key = |n: &str| key_code(n).unwrap();
+        let what = |chain: &[usize], n: &str| -> Vec<What> {
+            c.lookup(chain, key(n)).unwrap_or_default().iter().map(|t| t.what.clone()).collect()
+        };
+        // Right click on foot is the aim key too; whichever order the keys come in.
+        for held in [[key("Left"), key("Mouse2")], [key("Mouse2"), key("Left")]] {
+            let (chain, names) = c.with_held_layers(c.chain("foot", true), &[], &held);
+            assert_eq!(names, ["radio", "radio_tabs"]);
+            assert!(what(&chain, "Left").contains(&What::Key(key("F15"))));
+            assert!(matches!(&what(&chain, "WheelUp")[0], What::Action(n, ..) if n == "HUD_QUICK_SELECT_STICK_UP"));
+        }
+        // Without it: the stations. Aiming alone: X switches shoulder and the wheel zooms.
+        let (chain, names) = c.with_held_layers(c.chain("foot", false), &[], &[key("Left")]);
+        assert_eq!(names, ["radio"]);
+        assert!(matches!(&what(&chain, "WheelUp")[0], What::Action(n, ..) if n == "HUD_QUICK_SELECT_AUDIO_SELECTION_PREV"));
+        let (chain, names) = c.with_held_layers(c.chain("foot", true), &[], &[key("Mouse2")]);
+        assert!(names.is_empty());
+        // VIgilante has no host that filters F13-F19: X sends the Left arrow, the game takes it as is.
+        assert_eq!(what(&chain, "X"), [What::Key(key("Left"))]);
+    }
+
+    #[test]
     fn toggle_and_layer_parse() {
         let (c, notes) = Config::parse("[car]\nQ = toggle:key:F15 toggle:layer:radio\n[radio : -]\nMouse1 = JUMP\n");
         assert!(notes.is_empty(), "{notes:?}");
@@ -1109,6 +1209,18 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
                 assert!(c.lookup(&chain, key_code(k).unwrap()).is_none(), "{state}: {k} doesn't fly");
             }
             assert!(c.lookup(&chain, key_code("Num8").unwrap()).is_some(), "{state}: Num8 pitches");
+        }
+    }
+
+    #[test]
+    fn g_and_h_answer_with_or_without_aiming() {
+        // The safe's "retry?" prompt asks for the lock-on replies while nobody is aiming.
+        let (c, _) = Config::parse(include_str!("../../truekeys/config/truekeys.ini"));
+        for (key, action) in [("G", "INTERACT_LOCKON_POS"), ("H", "INTERACT_LOCKON_NEG")] {
+            for aiming in [false, true] {
+                let t = c.lookup(&c.chain("foot", aiming), key_code(key).unwrap()).expect("bound on foot");
+                assert!(t.iter().any(|t| matches!(&t.what, What::Action(n, ..) if n == action)), "{key}, aiming: {aiming}");
+            }
         }
     }
 

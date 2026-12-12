@@ -176,6 +176,8 @@ vehicle camera (no `vehicle_auto_center`). The log says when a file predates the
 the new bindings into an edited file, delete it (keep a copy) and a fresh one is written, or copy
 the lines you want from the new default.
 
+Port level: TrueKeys 0.4.2 (upstream a41c9bd), from VIgilante 3.0.2. New in it, off here unless said otherwise: `[mouse] confine_cursor` (cursor kept in the window; off, upstream on), `vodka` (switches VODKA's own keyboard mode off; off). On by default as in upstream: the radio rail, fishing, meditation, lockpick, phone calls, shop / picker / ATM hints, cable and scope mini-games, `pool_aim` (our option, on in the shipped file). The Linux host (PengVIn, native mouse, F13-F19 filter), the allocator / write-watch / F11-F8 dump tools and the native-host module are not ported; `host::native` is a stub that says "not native".
+
 Left out of the port (upstream parts that need what this copy does without): the run log's extra
 lines, key learning, action trace, memory scans and the F7 / F8 dump tools; the installer's own ini
 merge (replaced by the whole-file rule above); the two new key cap pictures of 0.1.8 / 0.1.9

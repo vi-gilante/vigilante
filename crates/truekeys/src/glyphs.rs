@@ -46,18 +46,54 @@ const UI_MARK_DIRTY: u32 = 0x0076_C100;
 /// (a hold ring) are drawn from that list with no other icon hook in between.
 const BUTTON_ICON: u32 = 0x01B4_E7C0;
 const BUTTON_ICON_CALLS: [u32; 2] = [0x01B4_E61F, 0x01B4_E791];
+/// Sets the icon number of one gauge (0x145727260: gauges in rcx, slot 0 / 1 in dl, icon in r8d) of
+/// the minigames' two ring gauges (the safe drill's). Its caller 0x145727160 looks the number up
+/// for the action each slot holds, past every other hook here, and passes 0 (an empty ring) for
+/// an action that is on a key.
+const GAUGE_ICON: u32 = 0x0572_7260;
+const GAUGE_ICON_CALL: u32 = 0x0572_7186;
+const GAUGE_ICON_JUMP: u32 = 0x0572_71AA;
+/// The icons of an action's buttons (0x1422D97D0: action id in ecx, list in rdx; returns how many).
+/// The lock tools' gauges only open when it finds exactly one for the trigger: an action on a key
+/// has none, so nothing was shown. The snap gun's two gauges (0x1422720E0), and its neighbour's
+/// one (0x1422721F0). Both use the first icon and the count, nothing else of the list.
+const ACTION_ICONS: u32 = 0x022D_97D0;
+const ACTION_ICONS_CALLS: [u32; 2] = [0x0227_2103, 0x0227_220E];
+/// Opens the snap gun's gauges (the trigger's action id in ecx; dl: the other gauge shows the right
+/// stick, the mouse in our library, instead of the left one).
+const SNAP_GUN_GAUGES: u32 = 0x0227_20E0;
+const SNAP_GUN_GAUGES_CALL: u32 = 0x036E_9084;
 
 /// Prompt tokens that aren't one action (input groups), with the library icon they get when the
 /// game finds none (tools/build_icon_library.py EXTRA):
-/// - `INPUTHC_0x11e33690`: the weapon wheel's item style switch (D-pad up / down; the scroll
-///   wheel in [wheel]) -> the scroll wheel.
-const GROUP_ICONS: &[(&str, u32)] = &[("INPUTHC_0x11e33690", SCROLL_ICON)];
+/// - `INPUTHC_0x11e33690`: a worn item's style switch (D-pad up / down: the arrow keys, natively),
+///   in the weapon wheel and in the clothes shops ("ways to wear") -> [`style_switch_icon`].
+/// - `INPUTHC_0x7f725989`: the phone photos' "next image" (D-pad left / right: the arrow keys,
+///   natively) -> Left / Right.
+const GROUP_ICONS: &[(&str, u32)] = &[(STYLE_SWITCH_GROUP, ARROWS_UD_ICON), (LEFT_RIGHT_GROUP, ARROWS_LR_ICON)];
+const STYLE_SWITCH_GROUP: &str = "INPUTHC_0x11e33690";
 /// The scroll wheel picture (tools/build_icon_library.py EXTRA 2000).
 const SCROLL_ICON: u32 = 2000;
+/// The mouse moving any way (the library's picture for the right stick, sticks/26.png).
+const MOUSE_ICON: u32 = 26;
 /// The right button held + the wheel (EXTRA 2001).
 const RIGHT_SCROLL_ICON: u32 = 2001;
 /// W held + the wheel (EXTRA 2002): the throttle level's key.
 const W_SCROLL_ICON: u32 = 2002;
+/// The Left and Right arrow keycaps side by side (EXTRA 2003).
+const ARROWS_LR_ICON: u32 = 2003;
+/// The Up and Down arrow keycaps side by side (EXTRA 2009).
+const ARROWS_UD_ICON: u32 = 2009;
+const LEFT_RIGHT_GROUP: &str = "INPUTHC_0x7f725989";
+/// Both mouse buttons on one mouse (EXTRA 2004): a prompt asking for two actions that are the
+/// left and the right button (the gym's lift: LT + RT).
+const BOTH_BUTTONS_ICON: u32 = 2004;
+/// One mouse with the button to hold lit and arrows for the way to move it (EXTRA 2005-2008): a
+/// trigger whose level the split pressure meter sets.
+const RIGHT_UP_DOWN_ICON: u32 = 2005;
+const LEFT_SIDEWAYS_ICON: u32 = 2006;
+const LEFT_UP_DOWN_ICON: u32 = 2007;
+const RIGHT_SIDEWAYS_ICON: u32 = 2008;
 /// (action a prompt asks for, the action the ini binds for that input in a layer).
 const SAME_INPUT: &[(&str, &str)] = &[("GAME_MENU_RIGHT_AXIS_Y", "HUD_QUICK_SELECT_RIGHT_AXIS_Y")];
 
@@ -65,7 +101,14 @@ const SAME_INPUT: &[(&str, &str)] = &[("GAME_MENU_RIGHT_AXIS_Y", "HUD_QUICK_SELE
 fn group_icon(text: &str) -> Option<u32> {
     let name = text.trim_start_matches('~');
     let name = &name[..name.find(['~', '|', ',']).unwrap_or(name.len())];
-    GROUP_ICONS.iter().find(|(t, _)| t.eq_ignore_ascii_case(name)).map(|&(_, i)| i)
+    let icon = GROUP_ICONS.iter().find(|(t, _)| t.eq_ignore_ascii_case(name)).map(|&(_, i)| i)?;
+    Some(if icon == ARROWS_UD_ICON { style_switch_icon(truekeys_controls::runtime::wheel_open()) } else { icon })
+}
+
+/// The style switch's icon: the arrow keys send it everywhere; while a key holds the weapon wheel,
+/// [wheel] puts it on the scroll wheel too (`WheelUp = tap:key:Up`), which the wheel shows instead.
+fn style_switch_icon(wheel_open: bool) -> u32 {
+    if wheel_open { SCROLL_ICON } else { ARROWS_UD_ICON }
 }
 
 /// Action names (index, name hash, INPUT_name), as the controls have them.
@@ -88,6 +131,7 @@ static GLYPHS: &[u8] = include_bytes!("../../truekeys/assets/keycaps/glyphs.bin"
 struct State {
     cfg: Config,
     ini_stamp: u64,
+    menu_space_alias: bool,
     state: &'static str,
     keycaps: Vec<u16>,
     /// (Xbox icon number, keycap icon number) for `state`.
@@ -107,6 +151,9 @@ static FINDS: AtomicU32 = AtomicU32::new(0);
 static LISTS: AtomicU32 = AtomicU32::new(0);
 /// Hint widgets marked for rebuild: (widget, token fingerprint, last marked ms, times).
 static HINTS: Lock<Vec<(usize, u64, u64, u32)>> = Lock::new(Vec::new());
+
+static CONFIRM_HINTS: Lock<Vec<(usize, u64)>> = Lock::new(Vec::new());
+static CONFIRM_HINTS_LAST_ACTIVE: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(test)]
 pub(crate) fn keycap_count() -> usize {
@@ -179,6 +226,7 @@ fn refresh(st: &mut State) {
         if let Some(bytes) = fs::read(INI, 1 << 20) {
             let (cfg, notes) = Config::parse(&String::from_utf8_lossy(&bytes));
             log::line(format_args!("settings: {INI} read ({} problem lines)", notes.len()));
+            st.menu_space_alias = icons::menu_space_alias(&cfg);
             st.cfg = cfg;
             changed = true;
         }
@@ -250,10 +298,13 @@ unsafe extern "system" fn icon_list(a: usize, list: *mut u32, c: usize, d: usize
                 refresh(st);
                 n = (list.cast::<u8>().add(0x18).cast::<u32>().read() as usize).min(6);
                 let mut shown = [0u32; 6];
+                let confirm_hint = n == 1 && st.url.is_some()
+                    && (truekeys_controls::runtime::picker_space_hint() || truekeys_controls::runtime::shop_hints().1);
                 for idx in 0..n {
                     let id = list.add(idx).read();
                     saved[idx] = id;
-                    let to = st.map.iter().find(|(from, _)| *from == id).map_or(id, |&(_, to)| to);
+                    let confirm_cap = if confirm_hint { icons::picker_accept_keycap(&st.keycaps, id) } else { None };
+                    let to = confirm_cap.unwrap_or_else(|| st.map.iter().find(|(from, _)| *from == id).map_or(id, |&(_, to)| to));
                     shown[idx] = to;
                     list.add(idx).write(to);
                 }
@@ -278,6 +329,7 @@ pub unsafe fn install(base: usize, keycaps: bool) -> bool {
     let mut st = State {
         cfg: Config::parse("").0,
         ini_stamp: 0,
+        menu_space_alias: false,
         state: "menu",
         keycaps: keycap_codes(),
         map: Vec::new(),
@@ -302,14 +354,28 @@ pub unsafe fn install(base: usize, keycaps: bool) -> bool {
     let d = swap_slot(base, base + ICON_SOURCE as usize, icon_source as *const () as usize);
     let e = hook::redirect(base, HINT_PRE_UPDATE_CALL, HINT_PRE_UPDATE, hint_pre_update as *const () as usize);
     let f = BUTTON_ICON_CALLS.iter().all(|&at| hook::redirect(base, at, BUTTON_ICON, button_icon as *const () as usize));
-    log::info(format_args!(
-        "hooks: UI file lookup {}, prompt icons {}, token resolver {}, icon source {}, hint update {}, button icons {}",
+    let tools = ACTION_ICONS_CALLS.iter().all(|&at| hook::redirect(base, at, ACTION_ICONS, action_icons as *const () as usize));
+    let snap_gun = hook::redirect(base, SNAP_GUN_GAUGES_CALL, SNAP_GUN_GAUGES, snap_gun_gauges as *const () as usize);
+    log::line(format_args!("hooks: lock tool gauges {}, snap gun's mouse picture {}", ok(tools), ok(snap_gun)));
+    let gauge = gauge_icon as *const core::ffi::c_void;
+    let g = truekeys_host::hooks::redirect_with_tail_jumps(
+        base,
+        truekeys_host::hooks::game_size(),
+        &[truekeys_host::hooks::CallSite { call_rva: GAUGE_ICON_CALL, original_rva: GAUGE_ICON, replacement: gauge }],
+        &[truekeys_host::hooks::TailJumpSite { jump_rva: GAUGE_ICON_JUMP, original_rva: GAUGE_ICON, replacement: gauge }],
+    );
+    if let Err(e) = &g {
+        log::line(format_args!("hook: gauge icons: {e}"));
+    }
+    log::line(format_args!(
+        "hooks: UI file lookup {}, prompt icons {}, token resolver {}, icon source {}, hint update {}, button icons {}, gauge icons {}",
         ok(a),
         ok(b),
         ok(c),
         ok(d),
         ok(e),
-        ok(f)
+        ok(f),
+        ok(g.is_ok())
     ));
     a
 }
@@ -347,6 +413,15 @@ fn action_by_hash(hash: u32) -> Option<String> {
     })
 }
 
+/// The name hash of the action with this id.
+fn action_hash(id: usize) -> Option<u32> {
+    ACTION_NAMES.lines().find_map(|line| {
+        let mut f = line.split('\t');
+        let i = usize::from_str_radix(f.next()?.trim_start_matches("0x"), 16).ok()?;
+        (i == id).then(|| u32::from_str_radix(f.next()?.trim_start_matches("0x"), 16).ok())?
+    })
+}
+
 /// The action of a prompt token (`INPUT_X`, `INPUTHC_0x<hash>`, with `~` and `|...` around).
 fn token_action(text: &str) -> Option<String> {
     let name = text.trim_start_matches('~');
@@ -368,8 +443,109 @@ fn log_unknown(token: &str, site: &str, found: impl core::fmt::Display) {
     }
 }
 
+/// For confirmation tokens, use the UI's current scope as the hint is built.
+fn confirm_uses_space(st: &State, action: &str) -> bool {
+    use truekeys_controls::runtime;
+    if action == "GAME_MENU_ACCEPT" && runtime::atm_hints().0 {
+        return true;
+    }
+    if icons::is_menu_accept(action) {
+        (st.menu_space_alias && (st.state == "menu" || runtime::pause_menu_open(game_base())))
+            || (action == "FRONTEND_ACCEPT"
+                && runtime::file_hint_action(game_base()) == Some(action))
+    } else {
+        action == "FEED_MESSAGE_ACCEPT" && runtime::file_hint_action(game_base()) == Some(action)
+    }
+}
+
+fn atm_amount_icons() -> Option<[u32; 2]> {
+    let (_, remapped) = truekeys_controls::runtime::atm_hints();
+    if remapped == [false; 2] {
+        return None;
+    }
+    let mut guard = STATE.try_lock()?;
+    let st = guard.as_mut()?;
+    st.url?;
+    refresh(st);
+    let [left, right] = [
+        ("GAME_MENU_DECREASE_AMOUNT", remapped[0], b'A'),
+        ("GAME_MENU_INCREASE_AMOUNT", remapped[1], b'D'),
+    ].map(|(action, moved, replacement)| {
+        let key = if moved { Some(u16::from(replacement)) } else { key_now(st, action) }?;
+        st.keycaps.iter().position(|&code| code == key).map(|i| icons::KEYCAP_BASE + i as u32)
+    });
+    Some([left?, right?])
+}
+
+unsafe fn write_atm_amount_icons(text: &str, list: *mut u32) -> bool {
+    if group_icon(text) != Some(ARROWS_LR_ICON) {
+        return false;
+    }
+    let Some([left, right]) = atm_amount_icons() else { return false };
+    list.write(left);
+    list.add(1).write(right);
+    list.add(6).write(2);
+    list.add(7).write(5);
+    true
+}
+
+/// The key the player presses for `action` now (in this state, else in any).
+fn key_now(st: &State, action: &str) -> Option<u16> {
+    icons::key_for_action(&st.cfg, st.state, action).or_else(|| icons::key_for_action_anywhere(&st.cfg, action))
+}
+
+/// Axes whose prompt shows both keys side by side (negative, then positive): the stash's
+/// horizontal axis and the claw's arm.
+fn stash_axis_icons(st: &State, action: &str) -> Option<[u32; 2]> {
+    if !icons::is_paired_axis(action) {
+        return None;
+    }
+    let [left, right] = icons::axis_keys(&st.cfg, st.state, action)?;
+    let icon = |key| st.keycaps.iter().position(|&code| code == key).map(|i| icons::KEYCAP_BASE + i as u32);
+    Some([icon(left)?, icon(right)?])
+}
+
+/// A picture for a token naming several actions (`INPUTHC_0x..,INPUTHC_0x..`) pressed together,
+/// when their keys have one: the left + right mouse buttons -> both buttons lit.
+fn combined_icon(st: &mut State, token: &str) -> Option<u32> {
+    let body = token.trim_start_matches('~');
+    let body = &body[..body.find(['~', '|']).unwrap_or(body.len())];
+    if !body.contains(',') {
+        return None;
+    }
+    let mut keys: Vec<u16> = body.split(',').filter_map(token_action).filter_map(|a| key_now(st, &a)).collect();
+    keys.sort_unstable();
+    keys.dedup();
+    let (left, right) = (crate::config::key_code("Mouse1")?, crate::config::key_code("Mouse2")?);
+    let icon = (keys.len() == 2 && keys.contains(&left) && keys.contains(&right)).then_some(BOTH_BUTTONS_ICON)?;
+    if st.logged_tokens.len() < 300 && !st.logged_tokens.iter().any(|t| t == token) {
+        st.logged_tokens.push(String::from(token));
+        log::line(format_args!("keycaps: token {token} in {} -> both mouse buttons, icon {icon}", st.state));
+    }
+    Some(icon)
+}
+
 /// The keycap icon for `action` in the current state (None: no key, or no keycap for it).
 fn keycap_for(st: &mut State, action: &str, token: &str) -> Option<u32> {
+    if icons::fishing_reel_hint(token) {
+        log_once("fishing reel hint", format_args!("keycaps: fishing reel {token} -> scroll icon {SCROLL_ICON}"));
+        return Some(SCROLL_ICON);
+    }
+    if icons::is_pool_cue_axis(action) {
+        return Some(MOUSE_ICON);
+    }
+    let near_table = st.state == "foot" && truekeys_controls::runtime::pool_near();
+    if let Some(shown) = icons::pool_pull_action(action, near_table) {
+        let key = key_now(st, shown)?;
+        log_once(&alloc::format!("pool {action}"), format_args!("keycaps: pool prompt {token} ({action}) -> {}", crate::config::key_name(key)));
+        return st.keycaps.iter().position(|&c| c == key).map(|i| icons::KEYCAP_BASE + i as u32);
+    }
+
+    if (action == "GAME_MENU_ACCEPT" && truekeys_controls::runtime::picker_space_hint())
+        || confirm_uses_space(st, action)
+    {
+        return icons::space_keycap(&st.keycaps);
+    }
     let state = st.state;
     // A `layer:` section that is on (the radio menu's [radio]) decides first; a wheel notch there
     // shows the scroll wheel picture. Not cached: layers come and go.
@@ -390,6 +566,13 @@ fn keycap_for(st: &mut State, action: &str, token: &str) -> Option<u32> {
         } else {
             st.keycaps.iter().position(|&c| c == key).map(|i| icons::KEYCAP_BASE + i as u32)
         };
+    }
+    if let Some(icon) = combined_icon(st, token) {
+        return Some(icon);
+    }
+    let (tabs, accept) = truekeys_controls::runtime::shop_hints();
+    if let Some(key) = icons::shop_hint_key(action, tabs, accept) {
+        return st.keycaps.iter().position(|&c| c == key).map(|i| icons::KEYCAP_BASE + i as u32);
     }
     if let Some(&c) = st.caps.get(&(String::from(action), state)) {
         return c;
@@ -419,6 +602,9 @@ unsafe extern "system" fn icon_resolve(this: usize, token: *const u8, list: *mut
     }
     let text = c_text(token, 96);
     let Some(action) = token_action(&text) else {
+        if write_atm_amount_icons(&text, list) {
+            return 1;
+        }
         let count = (list.cast::<u8>().add(0x18).cast::<u32>().read() as usize).min(6);
         if let Some(id) = group_icon(&text) {
             if r == 0 || count == 0 {
@@ -433,6 +619,9 @@ unsafe extern "system" fn icon_resolve(this: usize, token: *const u8, list: *mut
         log_unknown(&text, "resolver", alloc::format!("{r}, icons {ids:?}"));
         return r;
     };
+    if icons::is_script_trigger(&action) {
+        truekeys_controls::runtime::note_trigger_hint();
+    }
     let count_at = list.cast::<u8>().add(0x18).cast::<u32>();
     let kind_at = list.cast::<u8>().add(0x1C).cast::<u32>();
     let count = (count_at.read() as usize).min(6);
@@ -443,10 +632,17 @@ unsafe extern "system" fn icon_resolve(this: usize, token: *const u8, list: *mut
             return r;
         }
         refresh(st);
+        if let Some([left, right]) = stash_axis_icons(st, &action) {
+            list.write(left);
+            list.add(1).write(right);
+            count_at.write(2);
+            kind_at.write(5);
+            return 1;
+        }
         keycap_for(st, &action, &text)
     };
     match cap {
-        Some(id) if r == 0 || count == 0 => {
+        Some(id) if r == 0 || count == 0 || (id == SCROLL_ICON && icons::fishing_reel_hint(&text)) => {
             list.write(id);
             count_at.write(1);
             kind_at.write(5);
@@ -487,6 +683,11 @@ unsafe extern "system" fn button_icon(input: u32, a: u8, b: u8) -> i32 {
     if st.url.is_none() {
         return id;
     }
+    if id == 30 && truekeys_controls::runtime::picker_space_hint() {
+        if let Some(keycap) = icons::picker_accept_keycap(&st.keycaps, id as u32) {
+            return keycap as i32;
+        }
+    }
     let Some(&(_, mut to)) = st.map.iter().find(|(from, _)| *from == id as u32) else { return id };
     let state = st.state;
     // The throttle key (W, whose wheel sets the level): "W + wheel" on the prompts built here (the
@@ -503,6 +704,127 @@ unsafe extern "system" fn button_icon(input: u32, a: u8, b: u8) -> i32 {
     }
     log_once(&alloc::format!("button {state} {id}"), format_args!("keycaps: button icon {id} (input {input:#x}) in {state} -> {to}"));
     to as i32
+}
+
+/// The prompt token for the action(s) gauge `slot` shows, from its record in the component
+/// (`0x1A8 + 0x30 * slot`: +0 a fixed icon, +4 the actions' binding slots, +0x1C how many,
+/// +0x20 an action's hash, +0x24 a group's, +0x28 an action's id, +0x2C which of them it is).
+/// None for a fixed icon.
+unsafe fn gauge_token(base: usize, component: usize, slot: usize) -> Option<String> {
+    /// The player's control: each action's binding slot (number, scheme), by action id.
+    const BINDINGS: usize = 0x2A50;
+    const ACTIONS: usize = 0x35A;
+    let at = component + 0x1A8 + 0x30 * slot;
+    let word = |off: usize| ((at + off) as *const u32).read_unaligned();
+    let hashes: Vec<u32> = match word(0x2C) {
+        1 => (0..(word(0x1C) as usize).min(6))
+            .filter_map(|i| {
+                // (u16 number, u8 scheme); the byte after is padding in both.
+                let want = word(4 + 4 * i) & 0x00FF_FFFF;
+                let id = (0..ACTIONS).find(|id| want & 0xFFFF != 0 && ((base + PAD_ONE + BINDINGS + 4 * id) as *const u32).read_unaligned() & 0x00FF_FFFF == want)?;
+                action_hash(id)
+            })
+            .collect(),
+        2 => alloc::vec![word(0x20)],
+        3 => alloc::vec![word(0x24)],
+        4 => action_hash(word(0x28) as usize).into_iter().collect(),
+        _ => return None,
+    };
+    let mut token = String::new();
+    for h in hashes {
+        if !token.is_empty() {
+            token.push(',');
+        }
+        let _ = core::fmt::Write::write_fmt(&mut token, format_args!("INPUTHC_0x{h:08x}"));
+    }
+    Some(token)
+}
+
+/// The icon the gauge of `action` gets when the other gauge has the other trigger: the mouse button
+/// it is on with the way the split pressure meter moves it (the left trigger up / down, the right
+/// one sideways). `key` is the action's key.
+fn trigger_pair_icon(action: &str, other: &str, key: Option<u16>) -> Option<u32> {
+    let left = match (action, other) {
+        ("SCRIPT_LT", "SCRIPT_RT") => true,
+        ("SCRIPT_RT", "SCRIPT_LT") => false,
+        _ => return None,
+    };
+    match (key?, left) {
+        (0x02, true) => Some(RIGHT_UP_DOWN_ICON),
+        (0x01, false) => Some(LEFT_SIDEWAYS_ICON),
+        (0x01, true) => Some(LEFT_UP_DOWN_ICON),
+        (0x02, false) => Some(RIGHT_SIDEWAYS_ICON),
+        _ => None,
+    }
+}
+
+/// A ring gauge's icon: the key the player presses for its action, in the game's own ring.
+unsafe extern "system" fn gauge_icon(gauges: usize, slot: u8, icon: u32) {
+    let base = game_base();
+    let orig: unsafe extern "system" fn(usize, u8, u32) = core::mem::transmute(base + GAUGE_ICON as usize);
+    let shown = if gauges == 0 || slot > 1 { None } else { gauge_key(base, gauges - 8, slot as usize, icon) };
+    orig(gauges, slot, shown.unwrap_or(icon));
+}
+
+unsafe fn gauge_key(base: usize, component: usize, slot: usize, icon: u32) -> Option<u32> {
+    let tokens = [gauge_token(base, component, 0), gauge_token(base, component, 1)];
+    truekeys_controls::runtime::note_axis_gauges(component, tokens[0].as_deref(), tokens[1].as_deref());
+    let token = tokens[slot].as_deref()?;
+    let other = tokens[1 - slot].as_deref().and_then(token_action).unwrap_or_default();
+    let action = token_action(token);
+    if action.as_deref().is_some_and(icons::is_script_trigger) {
+        truekeys_controls::runtime::note_trigger_hint();
+    }
+    let shown = {
+        let mut guard = STATE.lock();
+        let st = guard.as_mut()?;
+        st.url?;
+        refresh(st);
+        match &action {
+            Some(a) => {
+                let meter = st.cfg.pressure_key.is_some() && st.cfg.pressure_actions.iter().any(|p| p == a);
+                let pair = if meter { trigger_pair_icon(a, &other, key_now(st, a)) } else { None };
+                pair.or_else(|| keycap_for(st, a, token))
+            }
+            None => group_icon(token),
+        }
+    };
+    log_once(&alloc::format!("gauge {slot} {token} {shown:?}"), format_args!("keycaps: gauge {slot} asks for {token:?} ({}): the game's icon {icon} -> {shown:?}", action.as_deref().unwrap_or("-")));
+    shown
+}
+
+/// The icons of a lock tool's trigger: what the game finds, else the keycap of the key the player
+/// presses for it (the gauges stay closed without exactly one).
+unsafe extern "system" fn action_icons(action: u32, list: *mut u32) -> i32 {
+    let base = game_base();
+    let orig: unsafe extern "system" fn(u32, *mut u32) -> i32 = core::mem::transmute(base + ACTION_ICONS as usize);
+    let n = orig(action, list);
+    if n == 1 || list.is_null() {
+        return n;
+    }
+    let Some(name) = action_hash(action as usize).and_then(action_by_hash) else { return n };
+    let cap = {
+        let mut guard = STATE.lock();
+        let Some(st) = guard.as_mut() else { return n };
+        if st.url.is_none() {
+            return n;
+        }
+        refresh(st);
+        keycap_for(st, &name, &alloc::format!("INPUT_{name}"))
+    };
+    log_once(&alloc::format!("lock tool {name} {cap:?}"), format_args!("keycaps: lock tool gauge for {name}: the game found {n} icons -> {cap:?}"));
+    let Some(id) = cap else { return n };
+    list.write(id);
+    1
+}
+
+/// The snap gun's gauges, with the mouse's picture for the stick: the mouse moves it (the controls'
+/// lockpick minigames).
+unsafe extern "system" fn snap_gun_gauges(action: u32, right_stick: u8) {
+    let base = game_base();
+    let orig: unsafe extern "system" fn(u32, u8) = core::mem::transmute(base + SNAP_GUN_GAUGES as usize);
+    let ours = STATE.lock().as_ref().is_some_and(|st| st.url.is_some());
+    orig(action, if ours { 1 } else { right_stick });
 }
 
 /// Logs a line once per `key` (a handful of rare cases).
@@ -527,6 +849,9 @@ unsafe extern "system" fn icon_source(this: usize, name: *const u8, len: usize, 
     }
     let text = c_text(name, 96);
     let Some(action) = token_action(&text) else {
+        if write_atm_amount_icons(&text, list) {
+            return 2;
+        }
         if n > 0 {
             return n;
         }
@@ -545,6 +870,14 @@ unsafe extern "system" fn icon_source(this: usize, name: *const u8, len: usize, 
         let Some(st) = guard.as_mut() else { return n };
         if st.url.is_none() {
             return n;
+        }
+        refresh(st);
+        if let Some([left, right]) = stash_axis_icons(st, &action) {
+            list.write(left);
+            list.add(1).write(right);
+            list.cast::<u8>().add(0x18).cast::<u32>().write(2);
+            list.cast::<u8>().add(0x1C).cast::<u32>().write(5);
+            return 2;
         }
         keycap_for(st, &action, &text)
     };
@@ -583,6 +916,54 @@ unsafe fn swap_slot(base: usize, from: usize, to: usize) -> bool {
     true
 }
 
+fn refresh_confirmation_hint(widget: usize, token: &str, fingerprint: u64, now: u64) -> bool {
+    let name = token.trim_start_matches('~');
+    let name = &name[..name.find(['~', '|', ',']).unwrap_or(name.len())];
+    let action = match name {
+        "INPUT_FRONTEND_ACCEPT" | "INPUTHC_0xc7b5340a" => Some("FRONTEND_ACCEPT"),
+        "INPUT_FRONTEND_RDOWN" | "INPUTHC_0x5734a944" => Some("FRONTEND_RDOWN"),
+        "INPUT_GAME_MENU_ACCEPT" | "INPUTHC_0x43dbf61f" => Some("GAME_MENU_ACCEPT"),
+        "INPUT_MAP_MENU_ACCEPT" | "INPUTHC_0x8dddc16e" => Some("MAP_MENU_ACCEPT"),
+        "INPUT_FEED_MESSAGE_ACCEPT" | "INPUTHC_0x79767699" => Some("FEED_MESSAGE_ACCEPT"),
+        _ => None,
+    };
+    let glyphs = if let Some(action) = action {
+        let Some(st) = STATE.try_lock() else { return false };
+        st.as_ref().is_some_and(|st| st.url.is_some() && confirm_uses_space(st, action)).then_some(0)
+    } else if name == LEFT_RIGHT_GROUP {
+        atm_amount_icons().map(|[left, right]| left | (right << 16))
+    } else {
+        None
+    };
+    let refresh = glyphs.is_some();
+    let fingerprint = fingerprint ^ u64::from(glyphs.unwrap_or_default());
+    let Some(mut seen) = CONFIRM_HINTS.try_lock() else { return false };
+    let last = CONFIRM_HINTS_LAST_ACTIVE.load(Ordering::Relaxed);
+    if now.saturating_sub(last) >= 1_000 {
+        seen.clear();
+    }
+    if refresh {
+        CONFIRM_HINTS_LAST_ACTIVE.store(now, Ordering::Relaxed);
+    }
+    let prior = seen.iter().position(|&(w, _)| w == widget);
+    match (prior, refresh) {
+        (Some(i), true) if seen[i].1 == fingerprint => return false,
+        (Some(i), true) => seen[i].1 = fingerprint,
+        (Some(i), false) => { seen.swap_remove(i); }
+        (None, false) => return false,
+        (None, true) => {
+            if seen.len() >= 32 {
+                seen.clear();
+            }
+            seen.push((widget, fingerprint));
+        }
+    }
+    if seen.is_empty() {
+        CONFIRM_HINTS_LAST_ACTIVE.store(0, Ordering::Relaxed);
+    }
+    true
+}
+
 unsafe extern "system" fn hint_pre_update(w: usize, b: usize) -> u64 {
     let base = game_base();
     let orig: unsafe extern "system" fn(usize, usize) -> u64 = core::mem::transmute(base + HINT_PRE_UPDATE as usize);
@@ -591,22 +972,25 @@ unsafe extern "system" fn hint_pre_update(w: usize, b: usize) -> u64 {
         return r;
     }
     // Widget: token C string at +0x160, flags +0x14C, icon count +0x1C8.
-    let tok_p = (w as *const u8).add(0x160).cast::<usize>().read_unaligned();
-    if tok_p < 0x10000 || truekeys_host::sys::query(tok_p).is_none_or(|q| !q.readable()) {
-        return r;
-    }
     let flags = (w as *const u8).add(0x14C).cast::<u32>().read_unaligned();
     let count = (w as *const u8).add(0x1C8).cast::<i32>().read_unaligned();
-    if count != 0 || flags & 0x602 != 0 {
+    let now = win::now_ms();
+    let last = CONFIRM_HINTS_LAST_ACTIVE.load(Ordering::Relaxed);
+    let atm = truekeys_controls::runtime::atm_hints();
+    let check_confirm = truekeys_controls::runtime::paused_hint_scan()
+        || atm.0 || atm.1 != [false; 2]
+        || (last != 0 && now.saturating_sub(last) < 1_000);
+    if flags & 0x600 != 0 || (!check_confirm && (count != 0 || flags & 2 != 0)) {
+        return r;
+    }
+    let tok_p = (w as *const u8).add(0x160).cast::<usize>().read_unaligned();
+    if tok_p < 0x10000 || !truekeys_host::sys::readable(tok_p) {
         return r;
     }
     let tok = c_text(tok_p as *const u8, 96);
-    if !tok.trim_start_matches('~').starts_with("INPUT") {
-        return r;
-    }
     let th = tok.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, c| (h ^ c as u64).wrapping_mul(0x100_0000_01b3));
-    let now = win::now_ms();
-    let nudge = {
+    let confirm_refresh = check_confirm && refresh_confirmation_hint(w, &tok, th, now);
+    let nudge = confirm_refresh || count == 0 && flags & 2 == 0 && tok.trim_start_matches('~').starts_with("INPUT") && {
         let Some(mut seen) = HINTS.try_lock() else { return r };
         if seen.len() > 256 {
             seen.clear();
@@ -638,4 +1022,57 @@ unsafe extern "system" fn hint_pre_update(w: usize, b: usize) -> u64 {
         mark(w, 0x200);
     }
     r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_snap_guns_actions_by_hash() {
+        // The names match the game's hashes (Jenkins one-at-a-time of the lower-case name).
+        let hash = |name: &str| {
+            let h = name.to_ascii_lowercase().bytes().fold(0u32, |h, c| {
+                let h = h.wrapping_add(u32::from(c));
+                let h = h.wrapping_add(h << 10);
+                h ^ (h >> 6)
+            });
+            let h = h.wrapping_add(h << 3);
+            let h = h ^ (h >> 11);
+            h.wrapping_add(h << 15)
+        };
+        for (id, name) in [(0x165, "SNAPGUN_LR"), (0x166, "SNAPGUN_UD"), (0x98, "CONTEXT_RT")] {
+            let h = action_hash(id).unwrap();
+            assert_eq!(h, hash(&alloc::format!("INPUT_{name}")));
+            assert_eq!(action_by_hash(h).as_deref(), Some(name));
+        }
+    }
+
+    #[test]
+    fn style_switch_shows_the_arrows_outside_the_weapon_wheel() {
+        // The clothes shops' "ways to wear" asks for the same group as the weapon wheel's worn
+        // items: the arrow keys there, the scroll wheel only while the weapon wheel is held.
+        assert_eq!(GROUP_ICONS.iter().find(|(t, _)| *t == STYLE_SWITCH_GROUP).map(|&(_, i)| i), Some(ARROWS_UD_ICON));
+        assert_eq!(style_switch_icon(false), ARROWS_UD_ICON);
+        assert_eq!(style_switch_icon(true), SCROLL_ICON);
+    }
+
+    #[test]
+    fn gauge_icons_for_the_drills_triggers() {
+        // The default keys: LT on the right button (up / down), RT on the left one (sideways).
+        assert_eq!(trigger_pair_icon("SCRIPT_LT", "SCRIPT_RT", Some(0x02)), Some(RIGHT_UP_DOWN_ICON));
+        assert_eq!(trigger_pair_icon("SCRIPT_RT", "SCRIPT_LT", Some(0x01)), Some(LEFT_SIDEWAYS_ICON));
+        // The buttons swapped, another key, a gauge alone.
+        assert_eq!(trigger_pair_icon("SCRIPT_LT", "SCRIPT_RT", Some(0x01)), Some(LEFT_UP_DOWN_ICON));
+        assert_eq!(trigger_pair_icon("SCRIPT_LT", "SCRIPT_RT", Some(0x45)), None);
+        assert_eq!(trigger_pair_icon("SCRIPT_RT", "", Some(0x01)), None);
+        assert_eq!(trigger_pair_icon("CONTEXT_LT", "CONTEXT_RT", Some(0x02)), None);
+    }
+
+    #[test]
+    fn action_ids_and_hashes() {
+        assert_eq!(action_hash(0x2C3), Some(0x2b31_4a1e));
+        assert_eq!(action_by_hash(action_hash(0x2C4).unwrap()).as_deref(), Some("SCRIPT_RT"));
+        assert_eq!(action_hash(0x9999), None);
+    }
 }

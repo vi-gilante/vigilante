@@ -20,7 +20,6 @@ extern crate alloc;
 #[cfg(not(test))]
 extern crate truekeys_host as host;
 
-#[cfg(not(test))]
 mod camera;
 #[cfg_attr(test, allow(dead_code))]
 mod config;
@@ -29,20 +28,36 @@ mod hooks;
 #[cfg(not(test))]
 mod menu;
 mod meter;
+#[cfg_attr(test, allow(dead_code))]
+mod meditation;
 mod meter_font;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod toast;
 mod ui;
 mod peek;
+mod picker;
 mod weapons;
 #[cfg(not(test))]
 mod srclookup;
 mod worldmap;
+mod fishing;
+#[cfg_attr(test, allow(dead_code))]
+mod pool;
+#[cfg_attr(test, allow(dead_code))]
+mod scope;
+#[cfg_attr(test, allow(dead_code))]
+mod radiomenu;
+#[cfg_attr(test, allow(dead_code))]
+mod cable;
+mod confine;
+mod menu_confirm;
+mod native_host;
+mod phone_call;
 #[cfg(not(test))]
 mod phone_hud;
 mod phone_navigation;
 #[cfg_attr(test, allow(dead_code))]
-mod pool;
+mod vodka;
 /// The native mouse look's call sites are redirected (camera.rs).
 #[cfg(not(test))]
 static LOOK_HOOKED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
@@ -85,7 +100,7 @@ mod game {
     use alloc::collections::BTreeMap;
     use alloc::string::String;
     use alloc::vec::Vec;
-    use core::sync::atomic::{AtomicI32, AtomicIsize, Ordering};
+    use core::sync::atomic::{AtomicIsize, AtomicU64, Ordering};
 
     /// A Settings left / right step: the native key held this long, then this long up before the next.
     const LR_HOLD_MS: u64 = 90;
@@ -144,7 +159,7 @@ mod game {
 
     /// Whether the controls want the Windows cursor shown and free (a menu or the map).
     pub fn cursor_wanted() -> bool {
-        CURSOR_WANT.load(Ordering::Relaxed)
+        crate::confine::WANT_OUT.load(Ordering::Relaxed)
     }
 
     pub fn set_suspended(on: bool) {
@@ -209,6 +224,21 @@ mod game {
         mappings_in(base, hooks::PAD_ONE, id)
     }
 
+    fn action_active(base: usize, id: usize) -> bool {
+        // SAFETY: the title is mapped and mappings() validates the current list.
+        unsafe { mappings(base, id) }.into_iter().any(|mapping| crate::peek::r8(mapping + 0x41) == 1)
+    }
+
+    const ATM_CONFIRM: (usize, u16, u16) = (0x1A9, 0x0D, 0x20); // GAME_MENU_ACCEPT, Enter -> Space
+    const ATM_AMOUNT: [(usize, u16, u16); 2] = [
+        (0x1C9, 0x25, 0x41), // GAME_MENU_DECREASE_AMOUNT, Left -> A
+        (0x1C8, 0x27, 0x44), // GAME_MENU_INCREASE_AMOUNT, Right -> D
+    ];
+
+    fn picker_is_active(base: usize) -> bool {
+        action_active(base, 0x1A9) && !action_active(base, 0x29E) && crate::menu::item_picker_open(base)
+    }
+
     /// [`mappings`] of the action in the control object at `pad_rva`.
     unsafe fn mappings_in(base: usize, pad_rva: usize, id: usize) -> Vec<usize> {
         let Some(st) = hooks::action_state_in(base, pad_rva, id) else { return Vec::new() };
@@ -219,6 +249,16 @@ mod game {
             return Vec::new();
         }
         (0..count).map(|i| ((array + 8 * i) as *const usize).read_unaligned()).filter(|&m| ptr_ok(m)).collect()
+    }
+
+    fn active_file_screen(base: usize) -> Option<crate::menu_confirm::ConfirmScreen> {
+        use crate::menu_confirm::ConfirmScreen;
+        crate::menu::file_picker_screen(base).filter(|screen| {
+            match screen {
+                ConfirmScreen::FileSlots => action_active(base, 0x18C), // FRONTEND_ACCEPT
+                ConfirmScreen::FileDialog => action_active(base, 0x29E), // FEED_MESSAGE_ACCEPT
+            }
+        })
     }
 
     /// Points the action's mappings back at the game's lists (only mappings still holding one of
@@ -265,21 +305,23 @@ mod game {
         /// Hidden mappings already looked at: (mapping, its source list then).
         lookup_seen: Vec<(usize, usize)>,
         mg_was: bool,
-        /// pool.rs: the cue ball is being placed; the shot's view; "adjust cue" in it and the mouse
-        /// as its stick; the last tick; since when the reads are watched.
-        pool_ball: bool,
-        pool_shot: bool,
-        pool_cue: bool,
-        pool_stick: crate::pool::Cue,
-        pool_ms: u64,
-        pool_watch_ms: u64,
+        meditation: bool,
         mg_ptr: (f32, f32),
         /// The keyboard device's id (0xFF: not attached).
         kb_dev: u8,
         /// Keys the mod holds down in the game's input queue (key: targets, native mouse buttons).
         virt_down: Vec<u16>,
+        /// Held keys that don't open [talk] until they are let go: a mouse button it binds was already
+        /// held for the game when they went down.
+        talk_shut: Vec<u16>,
+        picker_confirm: crate::picker::Confirm,
+        picker_open: bool,
+        picker_scan_at: u64,
         key_taps: Vec<(u16, u64, u64)>,
         /// Settings `<` / `>` and slider steps still to press (menu.rs), and when the next may go.
+        shop_hints: (bool, bool),
+        shop_scan_at: u64,
+        shop_confirm_until: u64,
         lr_queue: i32,
         lr_next: u64,
         /// Keys whose `toggle:` targets are on (the key, those targets), until pressed again or
@@ -288,6 +330,7 @@ mod game {
         /// The world map (worldmap.rs): open last tick, when the last pan step was, the left
         /// button held on it, how far the mouse moved since (counts), whether that is a drag.
         map_open: bool,
+        map_pan_run: Option<(i32, i32, u64)>,
         map_step_ms: u64,
         map_button: bool,
         map_moved: i32,
@@ -301,12 +344,30 @@ mod game {
         world: bool,
         /// The trigger pressure note on loading into the world (toast.rs).
         pressure_note: crate::toast::Notice,
+        /// VODKA's keyboard mode was switched off this start: the note asking for a restart.
+        vodka_note: Option<crate::toast::Notice>,
+        /// Until when the help box shows a note of ours (another waits: one box).
+        note_until: u64,
         /// The pressure key's tap / hold state (meter.rs).
         pressure_toggle: crate::meter::Toggle,
         /// Held trigger buttons are being let go for the game (meter at zero, or a rep's turn).
         pressure_let_go: bool,
         /// The bottom-of-a-rep re-press (meter.rs).
         repress: crate::meter::Repress,
+        /// The triggers at a level each (meter.rs), for the safe drill.
+        split: crate::meter::Split,
+        split_ms: u64,
+        /// The safe drill's ring gauges are on screen (meter.rs), and the meter was opened for them.
+        rings: crate::meter::Rings,
+        rings_opened: bool,
+        /// Since when the reads the drill is told by are kept (0: they aren't).
+        drill_watch_ms: u64,
+        /// The camera cable at the safe is being guided (cable.rs): the mouse as its stick, the
+        /// last step's time, and since when its reads are kept (0: they aren't).
+        cable: bool,
+        cable_stick: crate::cable::Stick,
+        cable_ms: u64,
+        cable_watch_ms: u64,
         /// When the pressure actions' states were last looked up.
         pressure_states_ms: u64,
         /// The meter on the game's own UI (ui.rs).
@@ -332,7 +393,25 @@ mod game {
         pad_taps: Vec<(Pad, u64, u64)>,
         /// Mouse wheel: key held until (ms).
         wheel_until: [u64; 2],
+        fishing_probe_at: u64,
+        fishing_active: bool,
+        fishing_wheel: crate::fishing::FishingWheel,
+        fishing_phase: crate::fishing::FishingPhase,
+        fishing_fast: bool,
         wheel_queue: i32,
+        /// The wheel zooming a scope (scope.rs), and whether it was last tick.
+        scope_zoom: crate::scope::Zoom,
+        scope_zooming: bool,
+        /// The radio menu's section was on last tick.
+        radio_was: bool,
+        /// pool.rs: the cue ball is being placed; the shot's view; "adjust cue" in it and the mouse
+        /// as its stick; the last tick; since when the reads are watched.
+        pool_ball: bool,
+        pool_shot: bool,
+        pool_cue: bool,
+        pool_stick: crate::pool::Cue,
+        pool_ms: u64,
+        pool_watch_ms: u64,
         wheel_next: u64,
         last: BTreeMap<usize, f32>,
         state: &'static str,
@@ -364,8 +443,17 @@ mod game {
         /// Menu hover (menu.rs): installed, the plug-in's own pointer, menu trees dumped so far.
         menu_ok: bool,
         menu_ptr: (f32, f32),
+        pause_probe_at: u64,
+        menu_confirm: crate::menu_confirm::MenuConfirm,
         menu_on: bool,
+        menu_dumps: u32,
         phone_on: bool,
+        /// The phone shows and no call is on: the mouse is the phone's.
+        phone_browsed: bool,
+        phone_call: crate::phone_call::PhoneCall,
+        phone_call_on: bool,
+        /// Mouse buttons (left, right) still down from browsing the phone.
+        phone_buttons: [bool; 2],
         phone_scan_at: u64,
         phone_click_down: bool,
         phone_accept_until: u64,
@@ -437,34 +525,37 @@ mod game {
 
     // --- Mouse wheel ---------------------------------------------------------------------
 
-    static WHEEL: AtomicI32 = AtomicI32::new(0);
+    // Keep raw scroll units and legacy wheel-key steps in the same sample.
+    static WHEEL: AtomicU64 = AtomicU64::new(0);
+    /// How long the game's reads are kept before they tell whether the safe drill is on.
+    const DRILL_WATCH_MS: u64 = 120;
+    /// The same for the pool table's modes (pool.rs).
+    const POOL_WATCH_MS: u64 = 120;
     const WM_SYSCOMMAND: u32 = 0x0112;
     const SC_KEYMENU: usize = 0xF100;
     /// The pressure key is an Alt key (the window procedure keeps Alt from opening the system menu).
     static PRESSURE_ALT: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
-    /// The step wants the Windows cursor out (a menu, `[mouse] menu_cursor`); the window procedure
-    /// (on the window's thread, which owns the cursor's show count) does it and notes it in CURSOR_OUT.
-    static CURSOR_WANT: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
-    static CURSOR_OUT: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
     static HOOKED_HWND: AtomicIsize = AtomicIsize::new(0);
     static OLD_WNDPROC: AtomicIsize = AtomicIsize::new(0);
 
     unsafe extern "system" fn wheel_wndproc(hwnd: host::os::Hwnd, msg: u32, wparam: usize, lparam: isize) -> isize {
-        // The menu's cursor: out while a menu is up (again if the host pinned it meanwhile), back
-        // (hidden, pinned to the centre) when the menu closes; the arrow over the game's picture.
-        let want = CURSOR_WANT.load(Ordering::Relaxed);
-        if want && (!CURSOR_OUT.load(Ordering::Relaxed) || host::os::cursor_pinned()) {
-            host::os::cursor_out();
-            CURSOR_OUT.store(true, Ordering::Relaxed);
-        } else if !want && CURSOR_OUT.swap(false, Ordering::Relaxed) {
-            host::os::cursor_back(hwnd);
-        }
-        if want && msg == host::os::WM_SETCURSOR && lparam & 0xFFFF == 1 {
+        // The cursor: kept in the window, out while a menu is up, back when it closes (confine.rs);
+        // the arrow over the game's picture.
+        crate::confine::before(hwnd, msg, wparam, lparam);
+        if msg == host::os::WM_SETCURSOR && lparam & 0xFFFF == 1 && crate::confine::WANT_OUT.load(Ordering::Relaxed) {
+            crate::confine::after(hwnd, msg);
             host::os::cursor_arrow();
             return 1;
         }
+        if msg == host::os::WM_ACTIVATE {
+            camera::set_focused((wparam & 0xFFFF) != 0);
+        } else if msg == host::os::WM_SETFOCUS {
+            camera::set_focused(true);
+        } else if msg == host::os::WM_KILLFOCUS {
+            camera::set_focused(false);
+        }
         if msg == camera::WM_INPUT {
-            camera::on_raw_input(lparam);
+            camera::on_main_window_raw_input(lparam);
         }
         // Alt let go on its own opens the window's system menu, which stops the game until Esc:
         // not while Alt is the pressure key.
@@ -472,10 +563,44 @@ mod game {
             return 0;
         }
         if msg == host::os::WM_MOUSEWHEEL {
-            let delta = ((wparam >> 16) as u16) as i16;
-            WHEEL.fetch_add(i32::from(delta.signum()), Ordering::Relaxed);
+            add_wheel(i32::from(((wparam >> 16) as u16) as i16));
         }
-        host::os::call_window_proc(OLD_WNDPROC.load(Ordering::Acquire), hwnd, msg, wparam, lparam)
+        let r = host::os::call_window_proc(OLD_WNDPROC.load(Ordering::Acquire), hwnd, msg, wparam, lparam);
+        crate::confine::after(hwnd, msg);
+        crate::confine::activation_result(msg, lparam, r)
+    }
+
+    /// Wheel units (120 a notch, + up), as WM_MOUSEWHEEL has them.
+    fn add_wheel(delta: i32) {
+        if delta != 0 {
+            let _ = WHEEL.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |sample| {
+                let steps = (sample as i32).saturating_add(delta.signum());
+                let units = ((sample >> 32) as i32).saturating_add(delta);
+                Some((u64::from(units as u32) << 32) | u64::from(steps as u32))
+            });
+        }
+    }
+
+    /// When to try listening to the display server (again), ms; 0 = at once, MAX = it listens.
+    static NATIVE_START: AtomicU64 = AtomicU64::new(0);
+
+    /// The mouse on a native host (host::native): there are no window messages to take it from.
+    fn native_mouse(k: &mut Controls, now: u64) {
+        use host::native::pointer;
+        let at = NATIVE_START.load(Ordering::Relaxed);
+        if at != u64::MAX && now >= at {
+            let (next, l) = match pointer::start() {
+                Ok(how) => (u64::MAX, alloc::format!("MOUSE listening: {how}")),
+                Err(e) => (now + 10_000, alloc::format!("MOUSE not listening ({e}): no mouse; trying again in 10 s")),
+            };
+            NATIVE_START.store(next, Ordering::Relaxed);
+            k.log.line(&l);
+        }
+        pointer::poll();
+        let (dx, dy) = pointer::take_motion();
+        camera::add_counts(dx, dy);
+        add_wheel(pointer::take_wheel());
+        camera::SEEN.store(pointer::events() as i32, Ordering::Relaxed);
     }
 
     fn hook_wheel(hwnd: host::os::Hwnd) {
@@ -491,6 +616,12 @@ mod game {
                 host::os::set_window_long_ptr(hwnd, host::os::GWLP_WNDPROC, wheel_wndproc as *const () as isize);
             }
         }
+    }
+
+    fn has_fishing_binding(base: usize, id: usize) -> bool {
+        // SAFETY: the supported title is mapped and mappings() validates the current list.
+        let maps = unsafe { mappings(base, id) };
+        maps.into_iter().any(|mapping| crate::peek::r8(mapping + 0x41) == 1)
     }
 
     // --- Player state ----------------------------------------------------------------------
@@ -617,6 +748,7 @@ mod game {
             self.log.line(&l);
             self.keys = cfg.keys();
             PRESSURE_ALT.store(matches!(cfg.pressure_key, Some(0x12 | 0xA4 | 0xA5)), Ordering::Relaxed);
+            crate::confine::CONFINE.store(cfg.mouse.confine_cursor, Ordering::Relaxed);
             self.cfg = cfg;
         }
 
@@ -742,7 +874,7 @@ mod game {
     }
 
     /// Hidden mappings (not in the action table) that belong with one action, by binding id
-    /// (0x20000 + the control's index, as the F7 dump's `ctl`): they go to that action's native
+    /// (0x20000 + the control's index, as the F11 dump's `ctl`): they go to that action's native
     /// key instead of the arrow their D-pad source would give them.
     /// * 0x20103: INPUT_PHONE_CAMERA, not in the action table: a timed (`steps`) mapping on the
     ///   D-pad up, in the input context that holds the D-pad's long presses (with
@@ -752,12 +884,15 @@ mod game {
     /// * 0x20234, 0x2013A, 0x200A1: the radar's (the D-pad down) SELECT_RADAR_MODE (timed: held
     ///   shows nearby locations), MAINTAIN_RADAR_MODE and REVEAL_HUD (a tap shows the minimap) in
     ///   other input contexts.
-    const HIDDEN_BY_BINDING: [(u32, &str); 5] = [
+    /// * 0x2001D, 0x2005A: the scopes' zoom (the D-pad up / down): the wheel's, not the arrows'.
+    const HIDDEN_BY_BINDING: [(u32, &str); 7] = [
         (0x20103, "PHONE"),
         (0x2021E, "PHONE"),
         (0x20234, "SELECT_RADAR_MODE"),
         (0x2013A, "MAINTAIN_RADAR_MODE"),
         (0x200A1, "REVEAL_HUD"),
+        (0x2001D, "SNIPER_ZOOM_IN_SECONDARY"),
+        (0x2005A, "SNIPER_ZOOM_OUT_SECONDARY"),
     ];
 
     /// The door / safe keypad's buttons: hidden mappings on one D-pad direction each, made when a
@@ -999,6 +1134,24 @@ mod game {
             // Not while the game has a full rebind pending (it would replace the mappings).
             // SAFETY: a flag byte in the mapped image.
             let rebind_pending = unsafe { ((base_now + MAPPER + 0x2788) as *const u8).read_volatile() } != 0;
+            // Only override the stock keys while the ATM has focus. A custom [native]
+            // binding stays in charge, and the same actions retain their keys elsewhere.
+            let atm_screen = (!rebind_pending
+                && action_active(base_now, ATM_CONFIRM.0)
+                && ATM_AMOUNT.iter().all(|&(id, _, _)| action_active(base_now, id)))
+                .then(|| crate::menu::atm_screen(base_now)).flatten();
+            let mut remap_atm = |(id, original, replacement)| {
+                if want.get(&id) != Some(&original) || want_combo.contains_key(&id) {
+                    return false;
+                }
+                want.insert(id, replacement);
+                true
+            };
+            let atm_confirm = atm_screen.is_some() && remap_atm(ATM_CONFIRM);
+            let mut atm_amount = [false; 2];
+            if atm_screen == Some(crate::menu::AtmScreen::Amount) {
+                atm_amount = ATM_AMOUNT.map(&mut remap_atm);
+            }
             let mut changed = false;
             let (mut fresh, mut again) = (0u32, 0u32);
             // SAFETY: game functions at their checked addresses, called with the game's own
@@ -1143,6 +1296,11 @@ mod game {
                         }
                     }
                 }
+                let is_bound = |(id, _, key)| k.keybound.get(&id).is_some_and(|(vk, lists)| *vk == key && !lists.is_empty());
+                runtime::set_atm_hints(
+                    atm_confirm && is_bound(ATM_CONFIRM),
+                    [0, 1].map(|i| atm_amount[i] && is_bound(ATM_AMOUNT[i])),
+                );
                 if changed {
                     let mark: unsafe extern "system" fn(usize) = core::mem::transmute(base_now + MARK_ROUTING_DIRTY);
                     mark(base_now + MAPPER);
@@ -1212,13 +1370,19 @@ mod game {
         // mouse buttons come from Windows while the game's window is in front.
         let suspended = SUSPENDED.load(Ordering::Relaxed);
         let focus = if suspended { None } else { host::os::focused_window() };
+        camera::set_focused(focus.is_some());
         if let Some(h) = focus {
             hook_wheel(h);
+            if k.cfg.mouse.camera != CameraMode::Off {
+                camera::start_raw_input_thread();
+            }
         }
         // Scroll notches become key presses one at a time: each press lasts wheel_ms, then the key
         // stays up for a gap before the next, and at most 2 notches wait (a fast spin is 1-2
         // steps, not a jump through the whole list).
-        let wheel = WHEEL.swap(0, Ordering::Relaxed);
+        let wheel_sample = WHEEL.swap(0, Ordering::Relaxed);
+        let wheel_delta = (wheel_sample >> 32) as i32;
+        let wheel = wheel_sample as i32;
         if wheel != 0 {
             if k.wheel_queue.signum() != wheel.signum() {
                 k.wheel_queue = 0;
@@ -1235,13 +1399,20 @@ mod game {
                 crate::menu::wheel_moved();
             }
         }
-        let table = host::keys::read_game_keyboard();
+        let mut table = host::keys::read_game_keyboard();
+        if host::native::on() {
+            for (code, down) in table.0.iter_mut().enumerate() {
+                if crate::native_host::mouse_key(code as u32) {
+                    *down = 0;
+                }
+            }
+        }
         let mut held: Vec<u16> = Vec::new();
         for &code in k.keys.iter().filter(|_| !suspended) {
             let down = match code {
                 config::WHEEL_UP => now < k.wheel_until[0],
                 config::WHEEL_DOWN => now < k.wheel_until[1],
-                c if config::is_mouse_button(c) => focus.is_some() && host::os::async_key_down(i32::from(c)),
+                c if config::is_mouse_button(c) => focus.is_some() && crate::confine::key_down(c),
                 // Extended keys: also as the OS has them (some hosts give the game their scan codes
                 // without the 0xE0, so the game's table has them as numpad keys).
                 c @ (0x21..=0x28 | 0x2D | 0x2E) => {
@@ -1270,7 +1441,23 @@ mod game {
             k.world = world;
             k.log.line(if world { "WORLD loaded: there is a player character" } else { "WORLD gone (loading)" });
         }
-        if k.pressure_note.due(world, state != "menu", now) && k.cfg.pressure_note {
+        let vodka_due = k.vodka_note.as_mut().is_some_and(|n| n.due(world, state != "menu", now));
+        if let (true, Some(note)) = (vodka_due, k.vodka_note.as_mut()) {
+            // SAFETY: as for the pressure note below.
+            match unsafe { crate::toast::post(base, crate::vodka::RESTART_NOTE) } {
+                Ok(true) => {
+                    note.done();
+                    k.note_until = now + crate::toast::SHOW_MS;
+                    k.log.line(&alloc::format!("TOAST shown: {}", crate::vodka::RESTART_NOTE));
+                }
+                Ok(false) => {}
+                Err(e) => {
+                    note.done();
+                    k.log.line(&alloc::format!("TOAST not shown: {e}"));
+                }
+            }
+        }
+        if now >= k.note_until && k.pressure_note.due(world, state != "menu", now) && k.cfg.pressure_note {
             if let Some(key) = k.cfg.pressure_key {
                 let text = crate::toast::text(&config::key_name(key));
                 // SAFETY: the supported image is mapped at `base`; this is the per-frame step.
@@ -1312,14 +1499,21 @@ mod game {
             k.map_step_ms = now;
             let key = |c: u8| held.contains(&u16::from(c));
             let (x, y) = (i32::from(key(b'D')) - i32::from(key(b'A')), i32::from(key(b'S')) - i32::from(key(b'W')));
-            if (x, y) != (0, 0) && dt > 0 {
-                let step = k.cfg.map_pan_speed * dt as f32 / 1000.0;
-                crate::worldmap::pan(x as f32 * step, y as f32 * step);
-            }
-            for (code, notch) in [(config::WHEEL_UP, 1), (config::WHEEL_DOWN, -1)] {
-                if held.contains(&code) && !k.down.get(&code).copied().unwrap_or(false) {
-                    crate::worldmap::zoom(if k.cfg.map_wheel_invert { -notch } else { notch });
+            if (x, y) == (0, 0) || focus.is_none() {
+                k.map_pan_run = None;
+            } else {
+                let start = k.map_pan_run.filter(|&(old_x, old_y, _)| (old_x, old_y) == (x, y)).map_or(now, |(_, _, start)| start);
+                k.map_pan_run = Some((x, y, start));
+                if dt != 0 {
+                    let (dx, dy) = crate::worldmap::keyboard_pan_step(x, y, now.saturating_sub(start), dt, k.cfg.map_pan_speed);
+                    crate::worldmap::pan(dx, dy);
                 }
+            }
+            // The wheel's own scroll (120 a notch), not the queued notch keys: every notch counts
+            // at once, however fast the wheel turns, and the map update eases each in.
+            if wheel_delta != 0 && focus.is_some() {
+                let notches = wheel_delta as f32 / 120.0;
+                crate::worldmap::zoom(if k.cfg.map_wheel_invert { -notches } else { notches });
             }
             let button = held.contains(&0x01);
             if button && !k.map_button {
@@ -1336,18 +1530,20 @@ mod game {
             k.map_button = button;
             held.retain(|&c| c != 0x01);
         } else if k.map_open {
+            k.map_pan_run = None;
             crate::worldmap::clear();
             k.map_button = false;
             k.map_dragging = false;
         }
         k.map_open = on_map;
-        // Lockpick minigames (slim jim, hotwire): open while the game reads the LOCKPICK_* stick
+        // Lockpick minigames (slim jim, hotwire, snap gun): open while the game reads their stick
         // actions (hooks.rs minigame_seen). The mouse is then a stick of its own: moved by the
         // mouse, held where it is left, inside the stick's circle; it drives the right-stick
-        // actions (LOCKPICK_RIGHT_*, LOCKPICK_SINGLE_STICK_*) as their values, natively.
-        const MG: [&str; 6] = [
+        // actions (LOCKPICK_RIGHT_*, LOCKPICK_SINGLE_STICK_*) as their values, natively. The snap gun's
+        // one stick (SNAPGUN_*) is the mouse too: it wants a direction at full tilt, finer than WASD.
+        const MG: [&str; 8] = [
             "LOCKPICK_LEFT_LR", "LOCKPICK_LEFT_UD", "LOCKPICK_RIGHT_LR", "LOCKPICK_RIGHT_UD",
-            "LOCKPICK_SINGLE_STICK_LR", "LOCKPICK_SINGLE_STICK_UD",
+            "LOCKPICK_SINGLE_STICK_LR", "LOCKPICK_SINGLE_STICK_UD", "SNAPGUN_LR", "SNAPGUN_UD",
         ];
         let mg_ids: Vec<Option<usize>> = MG.iter().map(|n| k.action_id(n)).collect();
         for (slot, id) in hooks::MINIGAME_STATES.iter().zip(&mg_ids) {
@@ -1356,37 +1552,60 @@ mod game {
             slot.store(st, Ordering::Relaxed);
         }
         let seen = hooks::MINIGAME_FRAME.load(Ordering::Relaxed);
-        let minigame = seen != 0 && hooks::learn::frame().wrapping_sub(seen) <= 6;
-        if minigame != k.mg_was {
-            k.mg_was = minigame;
+        let frame = hooks::learn::frame();
+        let watch = state == "foot" && runtime::MEDITATION_GAUGES.lock().watching(frame, k.meditation);
+        hooks::learn::set_tracking(hooks::learn::MEDITATION_READS, watch);
+        let meditation = watch && hooks::learn::read_within(crate::meditation::RIGHT_X, 6)
+            && hooks::learn::read_within(crate::meditation::RIGHT_Y, 6);
+        if meditation != k.meditation {
+            k.meditation = meditation;
             k.mg_ptr = (0.0, 0.0);
-            let l = alloc::format!("MINIGAME {} ({state})", if minigame { "open: mouse = right stick, WASD = left stick ([minigame] keys too)" } else { "closed" });
+            let _ = camera::take();
+            k.log.line(if meditation { "MEDITATION balancing: mouse moves the right target" } else { "MEDITATION balancing ended" });
+        }
+        let lockpick = !meditation && seen != 0 && frame.wrapping_sub(seen) <= 6;
+        let minigame = meditation || lockpick;
+        if lockpick != k.mg_was {
+            k.mg_was = lockpick;
+            k.mg_ptr = (0.0, 0.0);
+            let l = alloc::format!("MINIGAME {} ({state})", if lockpick { "open: mouse = right stick, WASD = left stick ([minigame] keys too)" } else { "closed" });
             k.log.line(&l);
         }
-        // The pool table's modes (pool.rs), looked for while the game reads the cue's aim. Only with
-        // pool_aim on; off, no read is noted and nothing below changes.
-        let (pool_ball, pool_shot, pool_cue, pool_dt) = if k.cfg.pool_aim {
-            // SAFETY: as for play_state; reads only.
-            hooks::POOL_STATE.store(unsafe { hooks::action_state(base, crate::pool::AIM_LR) }.unwrap_or(0), Ordering::Relaxed);
-            let seen = hooks::POOL_FRAME.load(Ordering::Relaxed);
-            let pool_watch = seen != 0 && state == "foot" && hooks::learn::frame().wrapping_sub(seen) <= 20;
-            hooks::POOL_TRACK.store(pool_watch, Ordering::Relaxed);
-            if !pool_watch {
-                k.pool_watch_ms = 0;
-            } else if k.pool_watch_ms == 0 {
-                k.pool_watch_ms = now;
-            }
-            let told = pool_watch && now.saturating_sub(k.pool_watch_ms) >= 120;
-            (
-                told && k.cfg.has_section("pool_ball") && crate::pool::placing(hooks::learn::read_within),
-                told && crate::pool::shot(hooks::learn::read_within),
-                told && crate::pool::adjusting(hooks::learn::read_within),
-                now.saturating_sub(core::mem::replace(&mut k.pool_ms, now)),
-            )
-        } else {
-            hooks::POOL_TRACK.store(false, Ordering::Relaxed);
-            (false, false, false, 0)
-        };
+        // The camera cable at the safe (cable.rs): looked for while the game reads its push / pull.
+        // SAFETY: as for play_state; reads only.
+        hooks::CABLE_STATE.store(unsafe { hooks::action_state(base, crate::cable::MOVE) }.unwrap_or(0), Ordering::Relaxed);
+        let seen = hooks::CABLE_FRAME.load(Ordering::Relaxed);
+        let cable_watch = seen != 0 && state == "foot" && hooks::learn::frame().wrapping_sub(seen) <= 20;
+        hooks::learn::set_tracking(hooks::learn::CABLE_READS, cable_watch);
+        if !cable_watch {
+            k.cable_watch_ms = 0;
+        } else if k.cable_watch_ms == 0 {
+            k.cable_watch_ms = now;
+        }
+        let cable = cable_watch && !minigame && now.saturating_sub(k.cable_watch_ms) >= DRILL_WATCH_MS
+            && crate::cable::guiding(hooks::learn::read_recently);
+        if cable != k.cable {
+            k.cable = cable;
+            k.cable_stick = Default::default();
+            k.log.line(if cable { "CABLE guided: the mouse sideways = LOOK_LR" } else { "CABLE no longer guided" });
+        }
+        let cable_dt = now.saturating_sub(core::mem::replace(&mut k.cable_ms, now));
+        // The pool table's modes (pool.rs), looked for while the game reads the cue's aim.
+        // SAFETY: as for play_state; reads only.
+        hooks::POOL_STATE.store(unsafe { hooks::action_state(base, crate::pool::AIM_LR) }.unwrap_or(0), Ordering::Relaxed);
+        let seen = hooks::POOL_FRAME.load(Ordering::Relaxed);
+        let pool_watch = k.cfg.pool_aim && seen != 0 && state == "foot" && hooks::learn::frame().wrapping_sub(seen) <= 20;
+        hooks::learn::set_tracking(hooks::learn::POOL_READS, pool_watch);
+        if !pool_watch {
+            k.pool_watch_ms = 0;
+        } else if k.pool_watch_ms == 0 {
+            k.pool_watch_ms = now;
+        }
+        let pool_told = pool_watch && now.saturating_sub(k.pool_watch_ms) >= POOL_WATCH_MS;
+        let pool_ball = pool_told && k.cfg.has_section("pool_ball") && crate::pool::placing(hooks::learn::read_within);
+        let pool_shot = pool_told && crate::pool::shot(hooks::learn::read_within);
+        let pool_cue = pool_told && crate::pool::adjusting(hooks::learn::read_within);
+        let pool_dt = now.saturating_sub(core::mem::replace(&mut k.pool_ms, now));
         if pool_ball != k.pool_ball {
             k.pool_ball = pool_ball;
             k.log.line(if pool_ball { "POOL placing the cue ball: WASD move it ([pool_ball])" } else { "POOL no longer placing the cue ball" });
@@ -1423,7 +1642,7 @@ mod game {
             k.lr_queue -= k.lr_queue.signum();
         }
         let phone_sensitivity = k.cfg.mouse.phone_navigation_sensitivity;
-        let phone_was = k.phone_on;
+        let phone_was = k.phone_browsed;
         if phone_sensitivity == 0.0 || focus.is_none() || !own_pad || minigame {
             k.phone_on = false;
             k.phone_scan_at = 0;
@@ -1431,7 +1650,72 @@ mod game {
             k.phone_on = crate::phone_hud::visible(base);
             k.phone_scan_at = now + 50;
         }
-        let phone_here = k.phone_on;
+        // In a call the phone only shows: the mouse stays the camera's.
+        hooks::learn::set_tracking(hooks::learn::PHONE_READS, k.phone_on);
+        let call = k.phone_call.step(now, k.phone_on, hooks::learn::read_within);
+        if call != k.phone_call_on {
+            k.phone_call_on = call;
+            k.log.line(if call { "PHONE in a call: the mouse is the camera's" } else { "PHONE call over" });
+        }
+        let phone_here = k.phone_on && !call;
+        k.phone_browsed = phone_here;
+        // A click that started the call (or put the phone away) is no attack: its button counts
+        // again once let go.
+        for (down, code) in k.phone_buttons.iter_mut().zip([0x01, 0x02]) {
+            *down = held.contains(&code) && (phone_here || *down);
+            if *down && !phone_here {
+                held.retain(|&c| c != code);
+            }
+        }
+        let shop_ready = focus.is_some() && state == "foot" && !minigame && !phone_here;
+        let space_pressed = held.contains(&0x20) && !k.down.get(&0x20).copied().unwrap_or(false);
+        let q_pressed = held.contains(&0x51) && !k.down.get(&0x51).copied().unwrap_or(false);
+        let shop_accept_active = || !action_active(base, 0x29E) // FEED_MESSAGE_ACCEPT is a separate dialog.
+            && (action_active(base, 0x1A9) || action_active(base, 0x18C)); // GAME_MENU_ACCEPT / FRONTEND_ACCEPT
+        if !shop_ready {
+            k.shop_hints = (false, false);
+            k.shop_scan_at = 0;
+        } else if space_pressed || q_pressed || now >= k.shop_scan_at {
+            k.shop_hints = if crate::menu::shop_open(base) {
+                (
+                    action_active(base, 0x1B1) || action_active(base, 0x1C5), // GAME_MENU_TAB_LEFT[_ALT]
+                    shop_accept_active(),
+                )
+            } else {
+                (false, false)
+            };
+            k.shop_scan_at = now + 80;
+        }
+        let (shop_tabs, shop_accept) = k.shop_hints;
+        runtime::set_shop_hints(shop_tabs, shop_accept);
+        if shop_tabs {
+            // In this shop context Q reaches the old Tab binding.
+            held.retain(|&code| code != 0x09);
+        }
+        if !shop_accept || held.contains(&0x0D) {
+            k.shop_confirm_until = 0;
+        } else if space_pressed {
+            k.shop_confirm_until = now + 65;
+        }
+        if now < k.shop_confirm_until && (!crate::menu::shop_open(base) || !shop_accept_active()) {
+            k.shop_confirm_until = 0;
+        }
+        let space = table.0[0x20] & KEY_DOWN != 0;
+        let enter = 0x0D;
+        let picker_ready = world && shop_ready && !shop_accept
+            && !held.contains(&0xA2); // Left Ctrl cancels by default.
+        if !picker_ready {
+            k.picker_open = false;
+            k.picker_scan_at = 0;
+        } else if now >= k.picker_scan_at || k.picker_confirm.fresh_press(space) {
+            k.picker_open = picker_is_active(base);
+            k.picker_scan_at = now + 80;
+        }
+        let picker_alias = k.picker_open && k.kb_dev < 32
+            && k.cfg.keybind.iter().any(|(action, code)| action == "GAME_MENU_ACCEPT" && *code == enter);
+        runtime::set_picker_space_hint(picker_alias);
+        let confirm_item = k.picker_confirm.update(space, picker_alias && table.0[usize::from(enter)] & KEY_DOWN == 0,
+            || picker_is_active(base));
         let phone_click = held.contains(&0x01);
         if !phone_here {
             k.phone_accept_until = 0;
@@ -1458,6 +1742,66 @@ mod game {
         // Reuse only the phone menu's mouse controls. Their gameplay bindings would fire
         // or change weapons behind the phone.
         let phone_mouse = |code| matches!(code, 0x01 | 0x02 | config::WHEEL_UP | config::WHEEL_DOWN);
+        let hook_pressed = held.contains(&0x01) && !k.down.get(&0x01).copied().unwrap_or(false);
+        let fishing_axes = if focus.is_some() && state == "foot" && !on_map && !minigame
+            && !phone_here && !k.picker_open && !shop_tabs && !shop_accept
+            && !crate::menu::system_paused(base)
+        {
+            if wheel_delta != 0 || hook_pressed
+                || (now >= k.fishing_probe_at && (k.fishing_active || held.contains(&0x02)))
+            {
+                k.fishing_active = has_fishing_binding(base, crate::fishing::REEL_HORIZONTAL)
+                    && has_fishing_binding(base, crate::fishing::REEL_VERTICAL);
+                k.fishing_probe_at = now + 80;
+            }
+            if k.fishing_active {
+                // Consume both the raw detent and its queued synthetic scroll key.
+                held.retain(|&code| !matches!(code, config::WHEEL_UP | config::WHEEL_DOWN));
+                k.wheel_queue = 0;
+                k.wheel_until = [0; 2];
+                k.wheel_next = 0;
+                let reads = crate::fishing::FishingReads::from_recent(hooks::learn::read_recently);
+                let automatic = k.fishing_phase.update(now, reads, hook_pressed);
+                if automatic != k.fishing_fast {
+                    k.log.line(if automatic {
+                        "FISHING phase: hooked, automatic 90 deg/detent"
+                    } else {
+                        "FISHING phase: cast, automatic 30 deg/detent"
+                    });
+                    k.fishing_fast = automatic;
+                }
+                let faster = automatic || host::os::async_key_down(0xA4); // Left Alt override
+                k.fishing_wheel.update(now, wheel_delta, faster)
+            } else {
+                None
+            }
+        } else {
+            k.fishing_active = false;
+            None
+        };
+        hooks::learn::set_tracking(hooks::learn::FISHING_READS, k.fishing_active);
+        if !k.fishing_active {
+            k.fishing_wheel = crate::fishing::FishingWheel::default();
+            k.fishing_phase = crate::fishing::FishingPhase::default();
+            if k.fishing_fast {
+                k.log.line("FISHING phase: left fishing, automatic 30 deg/detent");
+                k.fishing_fast = false;
+            }
+        }
+        if focus.is_none() {
+            k.pause_probe_at = 0;
+            runtime::set_paused_hint_scan(false);
+        } else if now >= k.pause_probe_at {
+            k.pause_probe_at = now + 80;
+            runtime::set_paused_hint_scan(crate::menu::system_paused(base));
+        }
+        let file_confirm = k.menu_confirm.update(now, held.contains(&0x20), || {
+            if focus.is_some() && own_pad && !minigame && !phone_here && !held.contains(&0x0D) {
+                active_file_screen(base)
+            } else {
+                None
+            }
+        });
         let aim = k.cfg.aim_key.is_some_and(|a| held.contains(&a)) && !phone_here;
         let mut chain = k.cfg.chain(state, aim);
         // A key holding the weapon wheel (Tab = pad:LB): the [wheel] section first, no aim layer.
@@ -1469,6 +1813,7 @@ mod game {
             chain = k.cfg.with_wheel(k.cfg.chain(state, false));
             k.wheel_key_ms = now;
         }
+        runtime::set_wheel_open(wheel_key);
         let aim = aim && !wheel_key;
         // `layer:` sections: from toggles that are on, then from held keys.
         let mut layers: Vec<String> = Vec::new();
@@ -1479,8 +1824,8 @@ mod game {
                 }
             }
         }
-        // The world map and the lockpick minigames have sections of their own, as layers.
-        for (on, n) in [(on_map, "map"), (minigame, "minigame"), (pool_ball, "pool_ball"), (pool_cue, "pool_cue")] {
+        // The world map, the lockpick minigames and the cue ball have sections of their own, as layers.
+        for (on, n) in [(on_map, "map"), (lockpick, "minigame"), (pool_ball, "pool_ball"), (pool_cue, "pool_cue")] {
             if on && k.cfg.has_section(n) && !layers.iter().any(|l| l == n) {
                 layers.push(String::from(n));
             }
@@ -1488,27 +1833,41 @@ mod game {
         for n in &layers {
             chain = k.cfg.with_layer(chain, n);
         }
-        // Held keys' layers, looked up with the toggled ones in front (a layer's key can name
-        // another layer, e.g. [radio] Mouse2 = layer:radio_tabs).
-        let mut held_layers: Vec<String> = Vec::new();
+        // E doesn't open [talk] while the game already has a mouse button that it binds: that would
+        // let go of the button. In a taxi, the right mouse button held shows the driver's options and
+        // E held with it skips the ride (#43).
+        k.talk_shut.retain(|c| held.contains(c));
         for &c in &held {
-            if phone_here && phone_mouse(c) {
+            if k.down.get(&c).copied().unwrap_or(false) || k.talk_shut.contains(&c) {
                 continue;
             }
-            if let Some(ts) = k.cfg.lookup(&chain, c) {
-                for t in ts {
-                    if let (What::Layer(n), false) = (&t.what, t.toggle) {
-                        if !layers.contains(n) && !held_layers.contains(n) {
-                            held_layers.push(n.clone());
-                        }
-                    }
-                }
+            if let Some(b) = k.cfg.talk_takes(&chain, c, &k.virt_down) {
+                k.talk_shut.push(c);
+                k.log.line(&alloc::format!("TALK not opened by {}: {} is already held", config::key_name(c), config::key_name(b)));
             }
         }
-        for n in &held_layers {
-            chain = k.cfg.with_layer(chain, n);
-        }
+        // Held keys' layers, looked up with the toggled ones in front (a layer's key can name
+        // another layer, e.g. [radio] Mouse2 = layer:radio_tabs).
+        let layer_keys: Vec<u16> = held.iter().copied().filter(|&c| !(phone_here && phone_mouse(c)) && !k.talk_shut.contains(&c)).collect();
+        let (with_held, held_layers) = k.cfg.with_held_layers(chain, &layers, &layer_keys);
+        chain = with_held;
         layers.extend(held_layers);
+        // The radio menu's episode list has a section of its own (radiomenu.rs).
+        let radio = layers.iter().any(|n| n == "radio");
+        hooks::learn::set_tracking(hooks::learn::RADIO_READS, radio);
+        // Scroll notches still waiting when the menu closes were for the menu: they don't switch
+        // weapons after it.
+        if core::mem::replace(&mut k.radio_was, radio) && !radio {
+            held.retain(|&code| !matches!(code, config::WHEEL_UP | config::WHEEL_DOWN));
+            k.wheel_queue = 0;
+            k.wheel_until = [0; 2];
+            k.wheel_next = 0;
+        }
+        let episodes = radio && k.cfg.has_section("radio_episodes") && crate::radiomenu::episodes_open(hooks::learn::read_recently);
+        if episodes {
+            chain = k.cfg.with_layer(chain, "radio_episodes");
+            layers.push(String::from("radio_episodes"));
+        }
         runtime::set_layers(&layers);
         hooks::learn::next_frame();
         if k.learn_map_state != state {
@@ -1552,7 +1911,16 @@ mod game {
         let mut level_step = 0.0f32;
         // Keys the mod presses in the game's input queue this tick.
         let mut virt: Vec<u16> = phone_nav_key.into_iter().collect();
+        if file_confirm || confirm_item {
+            virt.push(enter);
+        }
         let mut weapon_ops: Vec<config::WeaponOp> = Vec::new();
+        if now < k.shop_confirm_until {
+            virt.push(0x0D); // The shop's native Enter key.
+        }
+        if shop_tabs && held.contains(&0x51) {
+            virt.push(0x7C); // The native previous-tab slot (F13).
+        }
         if let Some(menu) = phone_menu.as_deref() {
             for code in [0x01, 0x02, config::WHEEL_UP, config::WHEEL_DOWN] {
                 let active = if code == 0x01 { now < k.phone_accept_until } else { phone_was && held.contains(&code) };
@@ -1560,6 +1928,52 @@ mod game {
                     virt.extend(k.cfg.lookup(menu, code).unwrap_or_default().iter().filter_map(|target| {
                         if let What::Key(key) = target.what { Some(key) } else { None }
                     }));
+                }
+            }
+        }
+        // The wheel on a scope's zoom keys: one press for as long as it turns (scope.rs), not the
+        // queued notches; none of those are left to switch weapons when the aim ends.
+        let zoom_keys = [config::WHEEL_UP, config::WHEEL_DOWN].map(|code| {
+            k.cfg.lookup(&chain, code)?.iter().find_map(|t| match t.what {
+                What::Key(c) if k.cfg.keybind.iter().any(|(a, kc)| *kc == c && crate::scope::is_zoom(a)) => Some(c),
+                _ => None,
+            })
+        });
+        let mut zooming = false;
+        if let ([Some(zoom_in), Some(zoom_out)], false) = (zoom_keys, phone_here) {
+            held.retain(|&code| !matches!(code, config::WHEEL_UP | config::WHEEL_DOWN));
+            k.wheel_queue = 0;
+            k.wheel_until = [0; 2];
+            k.wheel_next = 0;
+            let delta = if focus.is_some() { wheel_delta } else { 0 };
+            if let Some(inward) = k.scope_zoom.step(now, delta, k.cfg.wheel_ms) {
+                zooming = true;
+                virt.push(if inward { zoom_in } else { zoom_out });
+                if !k.scope_zooming {
+                    k.log.line(if inward { "ZOOM in (wheel)" } else { "ZOOM out (wheel)" });
+                }
+            }
+        } else {
+            k.scope_zoom = Default::default();
+        }
+        k.scope_zooming = zooming;
+        for &code in &held {
+            if phone_here && phone_mouse(code) {
+                continue;
+            }
+            let Some(targets) = k.cfg.lookup(&chain, code) else { continue };
+            let pressed = !k.down.get(&code).copied().unwrap_or(false);
+            if pressed {
+                if targets.iter().any(|t| t.toggle) {
+                    if let Some(i) = k.toggled.iter().position(|(c, _)| *c == code) {
+                        k.toggled.remove(i);
+                        let l = alloc::format!("TOGGLE {} off", config::key_name(code));
+                        k.log.line(&l);
+                    } else {
+                        k.toggled.push((code, targets.iter().filter(|t| t.toggle).cloned().collect()));
+                        let l = alloc::format!("TOGGLE {} on", config::key_name(code));
+                        k.log.line(&l);
+                    }
                 }
             }
         }
@@ -1678,16 +2092,27 @@ mod game {
         // meter is open: the same buttons shoot and aim.
         let (repress, turned) = k.repress.step(k.throttle, now);
         let meter_zero = k.pressure_held && (k.throttle <= hooks::RELEASED_AT || repress);
-        if turned && k.pressure_held {
+        // Split (meter.rs): each trigger's button goes by its own level, and there are no reps.
+        let split = k.split.levels;
+        if turned && k.pressure_held && split.is_none() {
             let pct = (k.throttle * 100.0 + 0.5) as i32;
             k.log.line(&alloc::format!("PRESSURE meter turned back up at {pct}%: a new press of the held trigger buttons"));
         }
         let pressure_button = |c: u16| k.cfg.keybind.iter().any(|(a, kc)| *kc == c && k.cfg.pressure_actions.iter().any(|p| p == a));
+        // The button of the left (0) / right (1) trigger: a pressure action of that side is on it.
+        let trigger_button = |c: u16, side: usize| {
+            k.cfg.keybind.iter().any(|(a, kc)| *kc == c && crate::meter::side(a) == Some(side) && k.cfg.pressure_actions.iter().any(|p| p == a))
+        };
+        let triggers_held = [0, 1].map(|side| held.iter().any(|&c| trigger_button(c, side)));
+        let at_zero = |c: u16| match split {
+            Some(levels) => k.pressure_held && (0..2).any(|i| levels[i] <= hooks::RELEASED_AT && trigger_button(c, i)),
+            None => meter_zero && pressure_button(c),
+        };
         let mut let_go = false;
         for &c in &held {
             if config::is_mouse_button(c) && k.cfg.keybind.iter().any(|(_, kc)| *kc == c) && !layer_binds(c)
                 && !(phone_here && phone_mouse(c)) {
-                if meter_zero && pressure_button(c) {
+                if at_zero(c) {
                     let_go = true;
                     continue;
                 }
@@ -1729,23 +2154,40 @@ mod game {
             }
         }
 
+        if let Some((horizontal, vertical)) = fishing_axes {
+            use crate::fishing::{REEL_DOWN, REEL_HORIZONTAL, REEL_VERTICAL};
+            for (id, value) in [
+                (REEL_HORIZONTAL, horizontal),
+                (REEL_VERTICAL, vertical),
+                (REEL_DOWN, vertical.max(0.0)),
+            ] {
+                *values.entry(id).or_insert(0.0) += value;
+            }
+        }
+
         // The pressure meter: on screen while it is open; its level for the action reads.
         {
             let (level, key) = (k.throttle, k.cfg.pressure_key.map(config::key_name).unwrap_or_default());
             let mut lines: Vec<String> = Vec::new();
-            k.meter_ui.update(base, now, k.pressure_held, |_, _| crate::meter::spec(level, &key), &mut |l| lines.push(String::from(l)));
+            let both = triggers_held == [true; 2];
+            let picture = |_: f32, _: f32| match split {
+                Some(levels) => crate::meter::spec_split(levels, &key),
+                None => crate::meter::spec(level, &key, both),
+            };
+            k.meter_ui.update(base, now, k.pressure_held, picture, &mut |l| lines.push(String::from(l)));
             for l in &lines {
                 k.log.line(l);
             }
         }
-        hooks::set_pressure(k.throttle);
-        if k.throttle < 1.0 && !k.cfg.pressure_actions.is_empty() && now.saturating_sub(k.pressure_states_ms) >= 250 {
+        let [left, right] = split.unwrap_or([k.throttle; 2]);
+        hooks::set_pressure([left, right, k.throttle]);
+        if left.min(right).min(k.throttle) < 1.0 && !k.cfg.pressure_actions.is_empty() && now.saturating_sub(k.pressure_states_ms) >= 250 {
             k.pressure_states_ms = now;
-            let mut states: Vec<usize> = Vec::new();
+            let mut states: Vec<(usize, usize)> = Vec::new();
             for n in &k.cfg.pressure_actions {
                 // SAFETY: as for play_state; reads only.
                 if let Some(st) = k.action_id(n).and_then(|id| unsafe { hooks::action_state(base, id) }) {
-                    states.push(st);
+                    states.push((st, crate::meter::side(n).unwrap_or(hooks::SHARED)));
                 }
             }
             hooks::set_pressure_states(&states);
@@ -1754,6 +2196,7 @@ mod game {
         // The mouse (only for the game's own window, not in menus that took the pad).
         let wheel_now = wheel_held || k.ids.wheel.is_some_and(|id| values.contains_key(&id));
         let live = enabled && focus.is_some() && state != "menu" && !phone_here;
+        let menu_blocks_look = k.picker_open || shop_accept;
         let native = k.cfg.mouse.camera == CameraMode::Native && crate::LOOK_HOOKED.load(Ordering::Relaxed);
         camera::NATIVE_Y_FACTOR.store(k.cfg.mouse.vertical_sensitivity.to_bits(), Ordering::Relaxed);
         camera::NO_COAST.store(k.enabled && k.cfg.mouse.no_coast, Ordering::Relaxed);
@@ -1764,29 +2207,78 @@ mod game {
         // The pressure meter open (a tap of the pressure key opens / closes it, holding the key
         // opens it while held): the mouse's up / down sets the meter (up = more) and nothing else
         // gets the mouse meanwhile. The meter shows on screen while it is open.
-        let pressure_key = live
-            && k.cfg.pressure_key.is_some_and(|p| held.contains(&p) || (focus.is_some() && host::os::async_key_down(i32::from(p))));
-        let pressure_dy = if pressure_key || k.pressure_toggle.latched {
+        // Fishing uses Alt for the fast reel rate and owns it while the line is out.
+        let pressure_live = live && !k.fishing_active && !meditation;
+        // The safe drill, by what the game reads (meter.rs): watched while the triggers are in use
+        // or asked for, and told only once the game has had the time to read everything it does.
+        let hint_ms = runtime::trigger_hint_ms();
+        let watch = k.pressure_held || k.split.levels.is_some() || triggers_held != [false; 2] || k.rings.watch(now, hint_ms);
+        hooks::learn::set_tracking(hooks::learn::PRESSURE_READS, watch);
+        if !watch {
+            k.drill_watch_ms = 0;
+        } else if k.drill_watch_ms == 0 {
+            k.drill_watch_ms = now;
+        }
+        let drill = watch && state == "foot" && now.saturating_sub(k.drill_watch_ms) >= DRILL_WATCH_MS
+            && crate::meter::drill(hooks::learn::read_recently);
+        // Its gauges come up: the meter opens with them (their pictures say to move the mouse), both
+        // triggers let go, and closes with them.
+        if k.rings.step(now, pressure_live && state == "foot", drill, hint_ms) {
+            if k.rings.up {
+                k.split.empty();
+                k.pressure_toggle.set(true);
+                k.rings_opened = true;
+            } else if core::mem::take(&mut k.rings_opened) {
+                k.pressure_toggle.set(false);
+            }
+            k.log.line(if k.rings.up { "DRILL gauges up: meter opened, split, from 0%" } else { "DRILL gauges gone" });
+        }
+        let pressure_key = pressure_live
+            && k.cfg.pressure_key.is_some_and(|p| held.contains(&p) || (focus.is_some() && crate::confine::key_down(p)));
+        let (pressure_dx, pressure_dy) = if pressure_live && (pressure_key || k.pressure_toggle.latched) {
             camera::NATIVE_ON.store(false, Ordering::Release);
-            camera::take().1
+            camera::take()
         } else {
-            0
+            (0, 0)
         };
-        let pressure_down = k.pressure_toggle.step(pressure_key, live, now, pressure_dy);
+        let pressure_down = k.pressure_toggle.step(pressure_key, pressure_live, now, pressure_dy);
         if pressure_down != k.pressure_held {
             k.pressure_held = pressure_down;
             let pct = (k.throttle * 100.0 + 0.5) as i32;
             let how = if k.pressure_toggle.latched { "tapped: open until the next tap" } else { "held" };
-            let l = if pressure_down {
+            let l = if let Some([left, right]) = k.split.levels {
+                let state = if pressure_down { "open" } else { "closed" };
+                alloc::format!("PRESSURE meter {state} ({how}), split: left {}% right {}%", (left * 100.0 + 0.5) as i32, (right * 100.0 + 0.5) as i32)
+            } else if pressure_down {
                 alloc::format!("PRESSURE meter open ({how}): the mouse sets it ({pct}%)")
             } else {
                 alloc::format!("PRESSURE meter closed at {pct}%")
             };
             k.log.line(&l);
         }
+        let was_split = k.split.levels.is_some();
+        let split_input = crate::meter::SplitInput {
+            open: pressure_down,
+            drill,
+            held: triggers_held,
+            mouse: (pressure_dx, pressure_dy),
+            shared: k.throttle,
+            counts: k.cfg.pressure_counts,
+            dt_ms: now.saturating_sub(k.split_ms),
+        };
+        k.split_ms = now;
+        if k.split.step(split_input) {
+            let pct = (k.throttle * 100.0 + 0.5) as i32;
+            k.log.line(&if k.split.levels.is_some() {
+                let why = if drill { "the safe drill" } else { "moved sideways" };
+                alloc::format!("PRESSURE triggers split ({why}): up / down sets the left one, sideways the right one")
+            } else {
+                alloc::format!("PRESSURE triggers joined again at {pct}%")
+            });
+        }
         if pressure_down {
             camera::NATIVE_ON.store(false, Ordering::Release);
-            if pressure_dy != 0 {
+            if pressure_dy != 0 && !was_split {
                 k.throttle = (k.throttle - pressure_dy as f32 / k.cfg.pressure_counts).clamp(0.0, 1.0);
             }
             k.cam_pending = None;
@@ -1802,12 +2294,24 @@ mod game {
             }
             k.mg_ptr = (x, y);
             // Stick axes: right is +, down is + (as the mouse).
-            for (i, v) in [(2usize, x), (3, y), (4, x), (5, y)] {
-                if let Some(id) = mg_ids[i] {
+            if meditation {
+                values.insert(crate::meditation::RIGHT_X, x);
+                values.insert(crate::meditation::RIGHT_Y, y);
+            } else {
+                for (id, v) in mg_ids[2..].iter().zip([x, y, x, y, x, y]) {
+                    let Some(id) = *id else { continue };
                     if v != 0.0 {
                         *values.entry(id).or_insert(0.0) += v;
                     }
                 }
+            }
+            k.cam_pending = None;
+        } else if cable && live {
+            camera::NATIVE_ON.store(false, Ordering::Release);
+            let (dx, _) = camera::take();
+            let v = k.cable_stick.step(dx, k.cfg.mouse.wheel_sensitivity, cable_dt);
+            if let (Some(id), true) = (k.ids.look_lr, v != 0.0) {
+                *values.entry(id).or_insert(0.0) += v;
             }
             k.cam_pending = None;
         } else if pool_shot && live && !wheel_now {
@@ -1824,7 +2328,7 @@ mod game {
                 }
             }
             k.cam_pending = None;
-        } else if native && live && !wheel_now {
+        } else if native && live && !wheel_now && !menu_blocks_look {
             // The cameras take the counts themselves (camera.rs look_pull), inside their update.
             let m = k.cfg.mouse;
             let mut mult = m.sensitivity;
@@ -1856,7 +2360,7 @@ mod game {
                     }
                 }
                 crate::menu::set_pointer(true, k.menu_ptr.0, k.menu_ptr.1);
-                CURSOR_WANT.store(k.cfg.mouse.menu_cursor, Ordering::Relaxed);
+                crate::confine::WANT_OUT.store(k.cfg.mouse.menu_cursor, Ordering::Relaxed);
                 if !k.menu_on {
                     k.menu_on = true;
                     k.log.line("MENU hover on: the item under the mouse gets the focus");
@@ -1888,7 +2392,12 @@ mod game {
             }
             if live {
                 let mut cfg_mouse = k.cfg.mouse;
-                if cfg_mouse.camera == CameraMode::Native {
+                if menu_blocks_look {
+                    // This in-world menu still reports `foot`. Drain camera deltas
+                    // while leaving button and scroll-wheel input alone.
+                    cfg_mouse.camera = CameraMode::Off;
+                    k.cam_pending = None;
+                } else if cfg_mouse.camera == CameraMode::Native {
                     // Not hooked: the old way.
                     cfg_mouse.camera = CameraMode::Direct;
                 }
@@ -1902,7 +2411,7 @@ mod game {
             }
         }
         if !menu_here {
-            CURSOR_WANT.store(false, Ordering::Relaxed);
+            crate::confine::WANT_OUT.store(false, Ordering::Relaxed);
         }
         match rstick.get() {
             Some(rs) if enabled => {
@@ -2051,8 +2560,6 @@ mod game {
             hooks::set_drop_host_pad(k.enabled && k.cfg.host_pad_ignored);
         }
         k.last = next_last;
-
-
         k.down.clear();
         for code in held {
             k.down.insert(code, true);
@@ -2094,10 +2601,9 @@ mod game {
             fallback(k);
             return;
         }
-        if k.slots.buckets.iter().all(Vec::is_empty) {
-            if let Some(l) = k.slots.sync(base, now) {
-                k.log.line(&l);
-            }
+        // A drop, swap or character change can happen between the periodic inventory scans.
+        if let Some(l) = k.slots.sync(base, now) {
+            k.log.line(&l);
         }
         k.slots.follow();
         let pick = match op {
@@ -2107,9 +2613,22 @@ mod game {
         };
         match pick {
             Some(item) => {
-                crate::weapons::equip(base, item);
+                let r = crate::weapons::equip(base, item);
+                let l = match item {
+                    Some(i) if r.is_none() => alloc::format!("WEAPON key {} skipped {:08x} (already in hand or unavailable)", k.slots.active, i.weapon),
+                    Some(i) => alloc::format!("WEAPON key {} -> {:08x} (equip returned {r:?})", k.slots.active, i.weapon),
+                    None => alloc::format!("WEAPON unarmed (equip returned {r:?})"),
+                };
+                k.log.line(&l);
             }
-            None => fallback(k),
+            None => {
+                let l = match op {
+                    WeaponOp::Slot(n) => alloc::format!("WEAPON key {n}: nothing in that slot"),
+                    _ => String::from("WEAPON no weapons found in the inventory: the game's own cycling instead"),
+                };
+                k.log.line(&l);
+                fallback(k);
+            }
         }
     }
 
@@ -2255,20 +2774,23 @@ mod game {
                 lbmaps: Vec::new(),
                 lookup_seen: Vec::new(),
                 mg_was: false,
-                pool_ball: false,
-                pool_shot: false,
-                pool_cue: false,
-                pool_stick: Default::default(),
-                pool_ms: 0,
-                pool_watch_ms: 0,
+                meditation: false,
                 mg_ptr: (0.0, 0.0),
                 kb_dev: 0xFF,
                 virt_down: Vec::new(),
+                talk_shut: Vec::new(),
+                picker_confirm: Default::default(),
+                picker_open: false,
+                picker_scan_at: 0,
                 key_taps: Vec::new(),
+                shop_hints: (false, false),
+                shop_scan_at: 0,
+                shop_confirm_until: 0,
                 lr_queue: 0,
                 lr_next: 0,
                 toggled: Vec::new(),
                 map_open: false,
+                map_pan_run: None,
                 map_step_ms: 0,
                 map_button: false,
                 map_moved: 0,
@@ -2277,16 +2799,41 @@ mod game {
                 pressure_held: false,
                 world: false,
                 pressure_note: crate::toast::Notice::default(),
+                vodka_note: None,
+                note_until: 0,
                 pressure_toggle: crate::meter::Toggle::default(),
                 pressure_let_go: false,
                 repress: crate::meter::Repress::default(),
+                split: crate::meter::Split::default(),
+                split_ms: 0,
+                rings: crate::meter::Rings::default(),
+                rings_opened: false,
+                drill_watch_ms: 0,
+                cable: false,
+                cable_stick: Default::default(),
+                cable_ms: 0,
+                cable_watch_ms: 0,
                 pressure_states_ms: 0,
                 meter_ui: crate::ui::Meter::default(),
                         learn_map_state: "",
                 taps: Vec::new(),
                 pad_taps: Vec::new(),
                 wheel_until: [0; 2],
+                fishing_probe_at: 0,
+                fishing_active: false,
+                fishing_wheel: crate::fishing::FishingWheel::default(),
+                fishing_phase: Default::default(),
+                fishing_fast: false,
                 wheel_queue: 0,
+                scope_zoom: Default::default(),
+                scope_zooming: false,
+                radio_was: false,
+                pool_ball: false,
+                pool_shot: false,
+                pool_cue: false,
+                pool_stick: Default::default(),
+                pool_ms: 0,
+                pool_watch_ms: 0,
                 wheel_next: 0,
                 last: BTreeMap::new(),
                 state: "",
@@ -2310,8 +2857,15 @@ mod game {
                 slots: crate::weapons::Slots::new(),
                 menu_ok,
                 menu_ptr: (0.5, 0.5),
+                pause_probe_at: 0,
+                menu_confirm: crate::menu_confirm::MenuConfirm::default(),
                 menu_on: false,
+                menu_dumps: 0,
                 phone_on: false,
+                phone_browsed: false,
+                phone_call: Default::default(),
+                phone_call_on: false,
+                phone_buttons: [false; 2],
                 phone_scan_at: 0,
                 phone_click_down: false,
                 phone_accept_until: 0,
@@ -2338,6 +2892,14 @@ mod game {
             };
             state.load_config(true);
             state.cfg_check_at = sys::now_ms() + 1000;
+            // VODKA's own keyboard mode (vodka.rs): once, from the file VODKA's launcher passed.
+            let (found, l) = crate::vodka::check(state.cfg.vodka);
+            if !l.is_empty() {
+                state.log.line(&l);
+            }
+            if found == crate::vodka::Found::SwitchedOff {
+                state.vodka_note = Some(crate::toast::Notice::default());
+            }
             state.log.flush();
             // The per-frame step runs from the game's pad update when that hook is in (a timer
             // tick came only 2-6 times a second, against 15-25 game frames).
@@ -2361,9 +2923,86 @@ mod game {
         use super::*;
         use core::sync::atomic::{AtomicBool, AtomicU64};
 
+        static SHOP_HINTS: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+
+        pub(crate) fn set_shop_hints(tabs: bool, accept: bool) {
+            SHOP_HINTS.store(u8::from(tabs) | (u8::from(accept) << 1), Ordering::Relaxed);
+        }
+
+        pub fn shop_hints() -> (bool, bool) {
+            let flags = SHOP_HINTS.load(Ordering::Relaxed);
+            (flags & 1 != 0, flags & 2 != 0)
+        }
+        /// When the game last asked for the button of SCRIPT_LT / SCRIPT_RT in a prompt or a gauge.
+        static TRIGGER_HINT_MS: AtomicU64 = AtomicU64::new(0);
+
+        pub(super) static MEDITATION_GAUGES: host::lock::Lock<crate::meditation::Gauges> =
+            host::lock::Lock::new(crate::meditation::Gauges::new());
+
+        pub fn note_axis_gauges(component: usize, left: Option<&str>, right: Option<&str>) {
+            MEDITATION_GAUGES.lock().observe(component, left, right, hooks::learn::frame());
+        }
+
+        pub fn note_trigger_hint() {
+            TRIGGER_HINT_MS.store(sys::now_ms(), Ordering::Relaxed);
+        }
+
+        pub(crate) fn trigger_hint_ms() -> u64 {
+            TRIGGER_HINT_MS.load(Ordering::Relaxed)
+        }
+
         static STARTED: AtomicBool = AtomicBool::new(false);
         static SLOW_AT: AtomicU64 = AtomicU64::new(0);
         static TOGGLE_HELD: AtomicBool = AtomicBool::new(false);
+        static PAUSED_HINT_SCAN: AtomicBool = AtomicBool::new(false);
+        pub(crate) fn set_paused_hint_scan(paused: bool) {
+            PAUSED_HINT_SCAN.store(paused, Ordering::Relaxed);
+        }
+
+        pub fn paused_hint_scan() -> bool {
+            PAUSED_HINT_SCAN.load(Ordering::Relaxed)
+        }
+
+        pub fn pause_menu_open(base: usize) -> bool {
+            crate::menu::pause_menu_open(base)
+        }
+
+        // Called from the hint resolver, which can run before the input mappings activate.
+        pub fn file_hint_action(base: usize) -> Option<&'static str> {
+            crate::menu::file_picker_screen(base).map(|screen| screen.file_hint_action())
+        }
+
+        static ATM_HINTS: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+
+        pub(crate) fn set_atm_hints(confirm: bool, amount: [bool; 2]) {
+            ATM_HINTS.store(u8::from(confirm) | (u8::from(amount[0]) << 1) | (u8::from(amount[1]) << 2), Ordering::Relaxed);
+        }
+
+        pub fn atm_hints() -> (bool, [bool; 2]) {
+            let hints = ATM_HINTS.load(Ordering::Relaxed);
+            (hints & 1 != 0, [hints & 2 != 0, hints & 4 != 0])
+        }
+
+        static PICKER_SPACE_HINT: AtomicBool = AtomicBool::new(false);
+
+        pub(crate) fn set_picker_space_hint(open: bool) {
+            PICKER_SPACE_HINT.store(open, Ordering::Relaxed);
+        }
+
+        pub fn picker_space_hint() -> bool {
+            PICKER_SPACE_HINT.load(Ordering::Relaxed)
+        }
+
+        static WHEEL_OPEN: AtomicBool = AtomicBool::new(false);
+
+        pub(crate) fn set_wheel_open(open: bool) {
+            WHEEL_OPEN.store(open, Ordering::Relaxed);
+        }
+
+        /// Whether a key holds the weapon wheel ([wheel] in front), for the keycaps (glyphs.rs).
+        pub fn wheel_open() -> bool {
+            WHEEL_OPEN.load(Ordering::Relaxed)
+        }
         /// The `layer:` sections on now, as name hashes (for the keycaps: glyphs.rs).
         static LAYERS: [core::sync::atomic::AtomicU32; 8] = [const { core::sync::atomic::AtomicU32::new(0) }; 8];
 
@@ -2381,6 +3020,13 @@ mod game {
         pub fn layer_on(name: &str) -> bool {
             let h = name_hash(name);
             LAYERS.iter().any(|s| s.load(Ordering::Relaxed) == h)
+        }
+
+        /// Whether the game read the pool cue's aim within about two seconds. Its prompts are built
+        /// just before the shot's view is told (pool.rs), so this is the wider sign for them.
+        pub fn pool_near() -> bool {
+            let seen = crate::hooks::POOL_FRAME.load(Ordering::Relaxed);
+            seen != 0 && crate::hooks::learn::frame().wrapping_sub(seen) <= 120
         }
 
         /// Starts the controls once (from a game thread, after the game's start-up code ran).
