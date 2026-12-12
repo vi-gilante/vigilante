@@ -130,3 +130,6 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
   (hub root; keys in `.env.example`), read by `tools/env.mjs`; release.mjs, publish.mjs, new-signing-key.mjs and the hub's vig.mjs scan
   build their forbidden strings from it and refuse to run without the keys. Tip lines that held paths now say `$VIG_BUILD_TARGET_DIR`.
   Decision: docs/decisions/0003. Write keys (`$VIG_HUB`, <run dir>) in notes, never values. Hub `tools/env.mjs` is a copy: keep in step.
+
+## 2026-12-12 gpu passes (feat/gpu-passes, from vg-3.1.0)
+Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU_PASSES=1 (crates/vg-gpu/src/gpupasses.rs, cardzones `pass`, phase detour now also installed when it is on) and HAGS read+log (hags.rs, hags= word in the readings line). Unit tests pass (gpupasses, hags, readings). Test build benchmark/test-gpu-passes, never run. Open: kernel query number 70 for WDDM_2_7_CAPS from memory; no script reads the new line; overhead unmeasured.
