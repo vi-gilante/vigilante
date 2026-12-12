@@ -172,7 +172,7 @@ files the user supplies.
 copy of the game. It is not affiliated with or endorsed by the game's
 developer or publisher.
 
-> **Community & Backup Channel (Fluxer):** Join **[https://fluxer.gg/AIsq2bg7](https://fluxer.gg/AIsq2bg7)** for release announcements, AMD/Linux testing, troubleshooting, and backup updates.
+> **VIgilante on Fluxer:** **[https://fluxer.gg/RkxHg63C](https://fluxer.gg/RkxHg63C)**
 >
 > **Codeberg Mirror (backup if GitHub is unavailable):** **[https://codeberg.org/gamingwithhomie/larp](https://codeberg.org/gamingwithhomie/larp)** — same code, branches, tags, and release ZIPs (`larp-v1.0.11-windows-nvidia.zip`, `larp-v1.0.11-linux-proton.zip`, `larp-v1.0.11-windows-amd.zip`).
 
@@ -244,7 +244,7 @@ If you hit an issue not covered above, generate a sanitized log archive (your **
 & "C:\path\to\VIgilante\bin\vigilante.exe" zip-logs
 ```
 
-Attach the generated `logs\vigilante-logs-*.zip` in your VIgilante home along with your GPU, driver version, CPU, RAM, and launcher (`series-s` / `series-x`) in **[GitHub Issues](https://github.com/gamingwithhomie/larp/issues)** or our **[Fluxer Community Channel](https://fluxer.gg/AIsq2bg7)**.
+Attach the generated `logs\vigilante-logs-*.zip` in your VIgilante home along with your GPU, driver version, CPU, RAM, and launcher (`series-s` / `series-x`) in **[GitHub Issues](https://github.com/gamingwithhomie/larp/issues)** or our **[Fluxer Community Channel](https://fluxer.gg/RkxHg63C)**.
 
 ---
 
