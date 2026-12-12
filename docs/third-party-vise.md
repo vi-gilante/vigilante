@@ -1,7 +1,7 @@
 # Third-party content: VISE
 
 VIgilante does **not** contain VISE. The MODS tab can download one pinned release of it on the user's click
-(`vise-runner-bundle-0.3.2-windows-x64.zip`, from https://github.com/letilav0/VISE/releases, checked against a
+(`vise-runner-bundle-0.4.0-windows-x64.zip`, from https://github.com/letilav0/VISE/releases, checked against a
 fixed size and SHA-256 before anything is read) into `%LOCALAPPDATA%\VIgilante\vise`. The release zip of
 VIgilante holds only `vigilante.exe`. VISE (VI Script Extender) is by letilav0 and contributors.
 

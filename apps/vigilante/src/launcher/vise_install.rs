@@ -11,7 +11,7 @@
 //! files in `previous-<number>`. Nothing from the download is ever run here; the game's process loads
 //! the core (`crate::vise`), and only when the option is on.
 //!
-//! Upstream: <https://github.com/letilav0/VISE>, release v0.3.2, MIT licence (Copyright (c) letilav0 and
+//! Upstream: <https://github.com/letilav0/VISE>, release v0.4.0, MIT licence (Copyright (c) letilav0 and
 //! contributors). Nothing of it is shipped with VIgilante.
 //!
 //! Not looked at: the bytes inside the release zip (it was not opened when it was pinned; see the audit
@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 
 pub const NAME: &str = "VISE";
-pub const VERSION: &str = "0.3.2";
+pub const VERSION: &str = "0.4.0";
 pub const PAGE: &str = "https://github.com/letilav0/VISE";
 /// The file that says VIgilante put these files here, and what they were.
 pub const MARKER: &str = "vigilante-vise.txt";
@@ -39,10 +39,10 @@ pub struct Pin {
 }
 
 pub const PIN: Pin = Pin {
-    url: "https://github.com/letilav0/VISE/releases/download/v0.3.2/VISE-Runner-Bundle-0.3.2-windows-x64.zip",
-    zip_size: 3_768_827,
-    zip_sha256: "0041315ed9634add93ee2ebeb27105f3e9d0e62cf5c114d355ac969be8e21c42",
-    prefix: "vise-runner-bundle-0.3.2-windows-x64/",
+    url: "https://github.com/letilav0/VISE/releases/download/v0.4.0/VISE-Runner-Bundle-0.4.0-windows-x64.zip",
+    zip_size: 4_385_860,
+    zip_sha256: "63ff34f61f2b126630fc43480197d867b86408a5a78d6c2753c1d1d8a7e20e6e",
+    prefix: "vise-runner-bundle-0.4.0-windows-x64/",
 };
 
 /// About the download, for the question.
@@ -513,7 +513,7 @@ mod tests {
         assert!(PIN.url.starts_with("https://github.com/letilav0/VISE/releases/download/v"));
         assert!(PIN.url.contains(&format!("v{VERSION}/")) && PIN.url.ends_with("-windows-x64.zip"));
         assert!(PIN.prefix.contains(VERSION) && PIN.prefix.ends_with('/') && PIN.prefix == PIN.prefix.to_lowercase());
-        assert_eq!(PIN.zip_size, 3_768_827);
+        assert_eq!(PIN.zip_size, 4_385_860);
         assert!(MB >= 4);
     }
 
