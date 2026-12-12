@@ -147,3 +147,7 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - Launcher: SETUP page "Cache archive" row (launcher/migrate.rs model, win_setup.rs row): read-only scan on first open of SETUP, proposal with counts and an estimate, Migrate (asks first, child process, progress bar), Cancel (kills the child; a re-run resumes), Check again. fr/es/de/ru rows appended to the tsv by hand (tools/launcher-lang.mjs is already out of step with the committed tables: do not regenerate).
 - fragile: the estimate of rebuilding (1000 shaders/s, 30 blobs/s) is an assumed rate, not measured. Loose shader keys include the package version: a runtime whose archive mode drops it from the key will not find migrated shaders (decision 0004, open question 1).
 - Tests: vg-pipeline 17, vg-gpu 203 ok + 1 known failure (cpusample freeze), vigilante 214 (18 migrate + 4 launcher model/paint). Never played, game not started.
+
+## 2026-12-12 integ/3.1.1-test (aggregate test build)
+- vg-3.1.0 + feat/basics-tab + perf/cpu-hasher-profile + feat/gpu-passes + feat/archive-migrate, four merge commits; conflicts only in LOGBOOK/notes.md and the lang/*.tsv tails (kept both sides). Profiles X190 measure, X191 safe optimizations, X192 max in `docs/test-profiles/3.1.1-all/`.
+- release-fast build 5m23s; tests: vg-core 20, vg-gpu 222 (+17 ignored), vg-pipeline 17, vigilante 235 (+10 ignored), 0 failed. Nothing played. Report: benchmark/reports/aggregate-311-2026-12-12.md.
