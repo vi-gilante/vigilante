@@ -254,6 +254,7 @@ pub fn run(
     crate::hooks::stream_band_choice(&hash, image.base());
     crate::hooks::settings(&hash, image.base());
     crate::hooks::first_person(&hash, image.base());
+    crate::hooks::population(&hash, image.base());
     crate::hooks::rain_height_range(&hash, image.base());
     // The TrueKeys mod (`VIGILANTE_TRUEKEYS=1`). With it in, the layer's own mouse hooks stay out.
     // SAFETY: the mapped title image; no title thread runs yet.

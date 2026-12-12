@@ -52,7 +52,7 @@ const UPSCALING: &[&str] = &[
     "motion_blur_scale",
     "depth_of_field",
 ];
-const ENGINE: &[&str] = &["stream_budget", "card_budget", "texture_detail", "nvapi_cvv", "advisor", "perf_overlay", "prewarm", "ray_tracing", "even_pace", "live_frame_log"];
+const ENGINE: &[&str] = &["stream_budget", "card_budget", "texture_detail", "nvapi_cvv", "advisor", "perf_overlay", "prewarm", "ray_tracing", "even_pace", "live_frame_log", "draw_scale", "crowd_density", "traffic_density"];
 const GAME: &[&str] = &["prompts", "ds_triggers", "vehicle_auto_center", "sensitivity", "aim_sensitivity", "invert_y", "wheel_invert"];
 
 /// The groups in the order of the sidebar. Every option is in exactly one;

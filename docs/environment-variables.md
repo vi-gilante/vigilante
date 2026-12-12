@@ -180,3 +180,6 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `vigilante.e
 | `VIGILANTE_HOST_MAX_WAVE` | 32, 64 | the card's widest | The wave width shaders are translated for. 32 on an AMD card uses the forms tried on NVIDIA. |
 | `VIGILANTE_NO_LIVE_QUADS` | 0, 1, <hashes> | five programs on AMD, else none | Pixel programs whose killed lanes leave at the kill instead of going on with their quad. |
 | `VIGILANTE_VIEW_HEAP` | wide | unset | AMD gets a view heap of 1,000,000 as NVIDIA does; wide takes 2,097,152. |
+| `VIGILANTE_DRAW_SCALE` | `20%`-`150%` | unset | View (draw) distance scale: object and grass detail distances, small-object culling raised below 100%. Same as the `draw_scale` option. Untested here. |
+| `VIGILANTE_CROWD_DENSITY` | `0%`-`150%` | unset | Live pedestrian crowd density. Same as the `crowd_density` option. Game build 1.0.2.1 only. Untested here. |
+| `VIGILANTE_TRAFFIC_DENSITY` | `0%`-`150%` | unset | Live vehicle traffic density. Same as the `traffic_density` option. Game build 1.0.2.1 only. Untested here. |
