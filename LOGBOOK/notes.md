@@ -151,3 +151,5 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 ## 2026-12-12 integ/3.1.1-test (aggregate test build)
 - vg-3.1.0 + feat/basics-tab + perf/cpu-hasher-profile + feat/gpu-passes + feat/archive-migrate, four merge commits; conflicts only in LOGBOOK/notes.md and the lang/*.tsv tails (kept both sides). Profiles X190 measure, X191 safe optimizations, X192 max in `docs/test-profiles/3.1.1-all/`.
 - release-fast build 5m23s; tests: vg-core 20, vg-gpu 222 (+17 ignored), vg-pipeline 17, vigilante 235 (+10 ignored), 0 failed. Nothing played. Report: benchmark/reports/aggregate-311-2026-12-12.md.
+
+- Step 5: runtime packed archive (VIGILANTE_CACHE_ARCHIVE, opt-in) ported from perf/shader-archive onto vg_ names; key = loose key (package version inside); shader_cache build() hashes a frozen copy of the 3.1.0 text so the key stays equal to 3.1.0 (archive-migrate had changed it). Profile X193. Tests: vg-gpu 228, vigilante 237, vg-pipeline 17. Not played.

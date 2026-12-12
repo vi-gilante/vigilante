@@ -464,3 +464,76 @@ fn a_staging_pair_that_was_complete_but_not_renamed_in_is_published_by_the_next_
     assert_eq!(contents(&out, "shaders"), before);
     assert!(!staging.exists());
 }
+
+/// The key of a shader in the loose cache, built as the layer builds it (`shader_cache::cached`).
+fn loose_key(build: &[u8; 32], container: &[u8]) -> vg_pipeline::CacheKey {
+    let rules = [9u8; 32];
+    let input = [&build[..], &[0u8], &[0u8], &rules[..], container].concat();
+    vg_pipeline::CacheKey::from_slices("shader.dxil", 2, &[&input])
+}
+
+/// Runs the layer's packed lookup for a container; true when it had to translate (a miss).
+fn runtime_missed(archive: &Archive, build: &[u8; 32], container: &[u8]) -> bool {
+    let missed = AtomicBool::new(false);
+    let _ = vg_gpu::shader_cache::packed(archive, "shader.dxil", build, false, false, &[9u8; 32], container, |_| {
+        missed.store(true, Relaxed);
+        Err("translated".to_owned())
+    });
+    missed.load(Relaxed)
+}
+
+#[test]
+fn a_shader_migrated_from_the_loose_cache_is_a_hit_for_the_runtime_and_another_version_is_a_miss() {
+    let root = Dir::new("roundtrip");
+    let cache = root.join("cache");
+    let loose = vg_pipeline::Cache::open(cache.join("shaders")).unwrap();
+    let (this, other) = ([7u8; 32], [8u8; 32]);
+    for n in 0..6u8 {
+        loose.put(&loose_key(&this, &[n, 1, 2]), &vg_gpu::shader_cache::synthetic_entry(n)).unwrap();
+    }
+    let out = cache.join("archive");
+    let real_checks = Checks { shader: vg_gpu::shader_cache::entry_is_whole, blob: vg_gpu::pipeline::unframe_blob };
+    let report = create(&cache, &opts(&out, true), &real_checks, no_cancel(), &mut quiet).unwrap();
+    assert_eq!(report.totals().1, 6);
+    // The runtime opens the archive as the layer does (its own version tag) and looks each one up.
+    let archive = Archive::open(&out, "shaders", "3.1.0").unwrap();
+    for n in 0..6u8 {
+        assert!(!runtime_missed(&archive, &this, &[n, 1, 2]), "migrated shader {n} is found");
+    }
+    assert!(runtime_missed(&archive, &other, &[0, 1, 2]), "the key of another version (another build hash) is a miss");
+    assert!(runtime_missed(&archive, &this, &[99, 1, 2]), "an entry that was never cached is a miss");
+}
+
+/// An archive written earlier (the experiment's, tagged with its crate version) is read as it is.
+#[test]
+fn an_existing_archive_with_other_version_tags_is_read_as_it_is() {
+    let root = Dir::new("existing");
+    let out = root.join("archive");
+    let key = vg_pipeline::archive::key_of(loose_key(&[7u8; 32], &[1, 1]).as_bytes());
+    {
+        let old = Archive::open(&out, "shaders", "0.1.0").unwrap();
+        old.put(key, vg_gpu::shader_cache::synthetic_entry(1).into(), false);
+        old.flush(Duration::from_secs(10));
+    }
+    let before = snapshot(&out);
+    let now = Archive::open(&out, "shaders", "3.1.0").unwrap();
+    assert!(!runtime_missed(&now, &[7u8; 32], &[1, 1]), "an entry tagged by another version is served by its key");
+    drop(now);
+    let versions = Reader::open(&out, "shaders").unwrap().items().iter().flat_map(|i| i.tags.clone()).collect::<Vec<_>>();
+    assert!(versions.contains(&"0.1.0".to_owned()), "its own tag is kept: {versions:?} (before: {} files)", before.len());
+}
+
+/// Reads a COPY of a real archive (set `VIGILANTE_TEST_ARCHIVE_COPY` to the folder, `..._NAME` to the archive name).
+#[test]
+#[ignore = "needs a copy of a real archive"]
+fn a_real_archive_copy_is_opened_and_its_entries_read() {
+    let dir = PathBuf::from(std::env::var_os("VIGILANTE_TEST_ARCHIVE_COPY").expect("folder of the copy"));
+    let name = std::env::var("VIGILANTE_TEST_ARCHIVE_NAME").unwrap_or_else(|_| "shaders".to_owned());
+    let items = Reader::open(&dir, &name).unwrap().items();
+    assert!(!items.is_empty());
+    let archive = Archive::open(&dir, &name, "3.1.0").unwrap();
+    for item in items.iter().take(500) {
+        assert!(matches!(archive.get(&item.key, true), vg_pipeline::archive::Lookup::Hit(_)));
+    }
+    println!("{} entries, 500 read through the runtime's open and get", items.len());
+}

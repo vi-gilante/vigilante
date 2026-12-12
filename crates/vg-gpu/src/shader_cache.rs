@@ -23,11 +23,23 @@ use vg_shader::resource::RootIndexedView;
 use vg_shader::{HwStage, RootType};
 
 static CACHE: OnceLock<Cache> = OnceLock::new();
+/// With `VIGILANTE_CACHE_ARCHIVE=1` (`crate::cache_archive`): the packed cache that
+/// replaces the loose files, or nothing if it could not be opened.
+static ARCHIVE: OnceLock<Option<vg_pipeline::archive::Archive>> = OnceLock::new();
 static HITS: AtomicU64 = AtomicU64::new(0);
 static MISSES: AtomicU64 = AtomicU64::new(0);
 
-/// Keeps translated shaders in `dir` from now on.
+/// Keeps translated shaders in `dir` from now on (with the packed cache on, in the
+/// archive beside it instead: `dir` itself is not read or written).
 pub fn use_shader_cache(dir: PathBuf) {
+    if crate::cache_archive::enabled() {
+        let archive = crate::cache_archive::open(&dir.with_file_name("archive"), "shaders");
+        let _ = ARCHIVE.set(archive);
+        if let Some(Some(archive)) = ARCHIVE.get() {
+            crate::cache_archive::register("shaders", archive);
+        }
+        return;
+    }
     match Cache::open(dir) {
         Ok(cache) => {
             let _ = CACHE.set(cache);
@@ -58,7 +70,11 @@ fn build() -> &'static [u8; 32] {
             );
         }
         let mut hash = blake3::Hasher::new();
-        for source in vg_shader::sources().iter().copied().chain([include_str!("shader_cache.rs")]) {
+        // The text of this file at 3.1.0 is hashed, not the live file (`shader_cache_key.txt`, a frozen
+        // copy): keys of entries cached by 3.1.0, loose or packed by `vigilante shaders migrate`,
+        // stay valid while hooks are added here. `encoding_is_the_one_the_key_names` pins the encoding;
+        // change the encoding and the key text together.
+        for source in vg_shader::sources().iter().copied().chain([include_str!("shader_cache_key.txt")]) {
             hash.update(&(source.len() as u64).to_le_bytes());
             hash.update(source.as_bytes());
         }
@@ -113,6 +129,19 @@ fn translation(
     id: &'static str,
     translate: impl Fn(&[u8]) -> Result<HostShader, String> + Send + Sync,
 ) -> Result<HostShader, String> {
+    if let Some(archive) = ARCHIVE.get() {
+        let Some(archive) = archive else { return translate(container) };
+        return packed(
+            archive,
+            id,
+            build(),
+            vg_shader::emit::host_uses_wave32(),
+            vg_shader::emit::differs_by_diagnostics(container),
+            &vg_shader::emit::rules_for(container),
+            container,
+            translate,
+        );
+    }
     match CACHE.get() {
         Some(cache) => cached(
             cache,
@@ -144,7 +173,7 @@ impl<F: Fn(&[u8]) -> Result<HostShader, String> + Send + Sync> Converter for Tra
     }
     fn version(&self) -> u32 {
         // Version 1 did not distinguish translations made for 32-lane hosts.
-        2
+        CONVERTER_VERSION
     }
     fn convert(&self, input: &[u8]) -> anyhow::Result<Vec<u8>> {
         self.ran.store(true, Ordering::Relaxed);
@@ -153,6 +182,9 @@ impl<F: Fn(&[u8]) -> Result<HostShader, String> + Send + Sync> Converter for Tra
         Ok(encode(&shader))
     }
 }
+
+/// The converter's version, in every key (loose or packed).
+const CONVERTER_VERSION: u32 = 2;
 
 /// The key's bytes before the container: the build, the host wave mode, the
 /// diagnostics mark and the rules.
@@ -204,6 +236,55 @@ fn cached(
     }
     MISSES.fetch_add(1, Ordering::Relaxed);
     (converter.translate)(container)
+}
+
+/// [`cached`] in the packed cache: the very key of the loose entry (so what `vigilante shaders
+/// migrate create` packed from a loose cache is found: the first 16 bytes of the 32-byte key, the
+/// package version inside it as in the loose cache), an entry found is served, one not found is
+/// translated, encoded and queued for the archive's writer: no disk call on this thread. Public so
+/// the migration's round-trip test can drive it.
+#[doc(hidden)]
+pub fn packed(
+    archive: &vg_pipeline::archive::Archive,
+    id: &'static str,
+    build: &[u8; 32],
+    wave32: bool,
+    diagnostics: bool,
+    rules: &[u8; 32],
+    container: &[u8],
+    translate: impl Fn(&[u8]) -> Result<HostShader, String> + Send + Sync,
+) -> Result<HostShader, String> {
+    use vg_pipeline::archive::Lookup;
+    let key = {
+        let looking = vg_tracy::zone!("cache: look up");
+        let input = [&build[..], &[u8::from(wave32)], &[u8::from(diagnostics)], &rules[..], container].concat();
+        let key = vg_pipeline::CacheKey::from_slices(id, CONVERTER_VERSION, &[&input]);
+        drop(looking);
+        vg_pipeline::archive::key_of(key.as_bytes())
+    };
+    let replace = match archive.get(&key, true) {
+        Lookup::Hit(bytes) => {
+            let _zone = vg_tracy::zone!("shader cache: read");
+            if let Some(shader) = decode(&bytes) {
+                HITS.fetch_add(1, Ordering::Relaxed);
+                return Ok(shader);
+            }
+            tracing::debug!(id, "shader cache: archive entry unreadable, translated again");
+            true
+        }
+        Lookup::Damaged => true,
+        Lookup::Absent | Lookup::Untagged => false,
+    };
+    let shader = translate(container)?;
+    let bytes = {
+        let _zone = vg_tracy::zone!("shader cache: encode");
+        encode(&shader)
+    };
+    MISSES.fetch_add(1, Ordering::Relaxed);
+    // What a later run reads back is what this one returns, as with the loose cache.
+    let served = decode(&bytes).unwrap_or(shader);
+    archive.put(key, bytes.into(), replace);
+    Ok(served)
 }
 
 /// Whether the bytes of a loose cache file are a whole translated shader (the check a read does).
@@ -501,5 +582,114 @@ mod entry_check_tests {
         assert!(entry_is_whole(&bytes));
         assert!(!entry_is_whole(&bytes[..bytes.len() - 1]), "a cut entry");
         assert!(!entry_is_whole(&[]) && !entry_is_whole(b"VSH2 not ours"), "an empty or foreign file");
+    }
+}
+
+#[doc(hidden)]
+#[cfg_attr(not(test), allow(dead_code))]
+fn synthetic_shader(tag: u8) -> HostShader {
+    HostShader {
+        stage: HwStage::Ps,
+        dxil: vec![tag; 300],
+        user_data: Vec::new(),
+        samplers: vec![[1, 2, 3, 4]],
+        static_samplers: Vec::new(),
+        root_cbvs: vec![0, 1],
+        root_srvs: Vec::new(),
+        root_uavs: Vec::new(),
+        root_indexed_views: Vec::new(),
+        half_views: Vec::new(),
+        half_accesses: 0,
+        lds_meetings: [0, 0],
+        constant_reads: vec![(1, 2, 3, 4)],
+        slot_views: Vec::new(),
+    }
+}
+
+/// A whole synthetic cache entry (the encoding of a small shader made from `tag`), for the
+/// migration's round-trip test in another crate.
+#[doc(hidden)]
+pub fn synthetic_entry(tag: u8) -> Vec<u8> {
+    encode(&synthetic_shader(tag))
+}
+
+#[cfg(test)]
+mod packed_tests {
+    use super::*;
+    use std::sync::atomic::AtomicU32;
+    use vg_pipeline::archive::Archive;
+
+    use super::synthetic_shader as shader;
+
+    fn scratch(what: &str) -> PathBuf {
+        let dir = std::env::var_os("CARGO_TARGET_DIR").map_or_else(std::env::temp_dir, PathBuf::from).join("archive-tests").join(format!("{what}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn a_translation_is_made_once_and_a_build_of_another_version_misses() {
+        let dir = scratch("shader");
+        let calls = AtomicU32::new(0);
+        let rules = [9u8; 32];
+        let run = |archive: &Archive, build: &[u8; 32], container: &[u8]| {
+            packed(archive, "shader.dxil", build, false, false, &rules, container, |c| {
+                calls.fetch_add(1, Ordering::Relaxed);
+                Ok(shader(c[0]))
+            })
+            .unwrap()
+        };
+        let (this, other) = ([7u8; 32], [8u8; 32]);
+        {
+            let a = Archive::open(&dir, "shaders", "3.1.0").unwrap();
+            assert_eq!(run(&a, &this, &[5, 5, 5]), shader(5));
+            assert_eq!(run(&a, &this, &[5, 5, 5]), shader(5), "a second ask is served, not translated");
+            assert_eq!(calls.load(Ordering::Relaxed), 1);
+        }
+        let b = Archive::open(&dir, "shaders", "3.1.0").unwrap();
+        assert_eq!(run(&b, &this, &[5, 5, 5]), shader(5), "a later run is served");
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+        // The build hash holds the package version: another version's key is another entry.
+        assert_eq!(run(&b, &other, &[5, 5, 5]), shader(5));
+        assert_eq!(calls.load(Ordering::Relaxed), 2, "a different version is a miss");
+        // A translation that fails is not kept.
+        let failed = packed(&b, "shader.dxil", &this, false, false, &rules, &[8], |_| Err("no".to_owned()));
+        assert_eq!(failed, Err("no".to_owned()));
+        drop(b);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The loose key and the packed key are one: the first 16 bytes of the entry's file name.
+    #[test]
+    fn the_packed_key_is_the_loose_entrys_name() {
+        let input = [1u8, 2, 3, 4, 5];
+        let key = vg_pipeline::CacheKey::from_slices("shader.dxil", CONVERTER_VERSION, &[&input]);
+        let hex = key.to_hex();
+        let packed = vg_pipeline::archive::key_of(key.as_bytes());
+        let from_name: Vec<u8> = (0..16).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap()).collect();
+        assert_eq!(packed.to_vec(), from_name);
+        assert_eq!(CONVERTER_VERSION, 2, "the loose entries of 3.1.0 were made with converter version 2");
+    }
+
+    /// What keeps a 3.1.0 cache valid: the build hash takes the frozen copy of this file's 3.1.0
+    /// text and the entries' encoding is the one that text names. Change the encoding and this
+    /// test fails: then make a new key text on purpose (every cached shader is then translated again).
+    #[test]
+    fn encoding_is_the_one_the_key_names() {
+        assert_eq!(
+            blake3::hash(include_str!("shader_cache_key.txt").as_bytes()).to_hex().as_str(),
+            "2f6e70d702c4b35c81c5c729c7070ef98d7699a084c37abf508bf17115219d28",
+            "the frozen key text was edited"
+        );
+        assert_eq!(blake3::hash(&encode(&shader(3))).to_hex().as_str(), "715d73db2623bafe68c3bbc004ed6b40a392bd39901576e2adfcb844cce05463", "the encoding of a shader changed");
+        assert!(decode(&encode(&shader(3))).is_some());
+    }
+
+    #[test]
+    fn the_switch_is_off_without_the_variable() {
+        // `enabled` reads the variable once per process; this test only holds where it is unset.
+        if std::env::var_os("VIGILANTE_CACHE_ARCHIVE").is_none() {
+            assert!(!crate::cache_archive::enabled());
+        }
     }
 }

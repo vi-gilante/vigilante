@@ -375,3 +375,57 @@ fn unframe_blob_reads_what_the_writer_frames() {
     assert_eq!(unframe_blob(&file[..HEADER]), None, "a header alone");
     assert_eq!(unframe_blob(&[]), None);
 }
+
+
+#[test]
+fn archive_keys_come_from_the_32_hex_name_only() {
+    assert_eq!(archive_key(PSO), Some([0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef]));
+    assert_eq!(archive_key("0123"), None);
+    assert_eq!(archive_key("zz23456789abcdef0123456789abcdef"), None);
+}
+
+#[test]
+fn the_packed_cache_serves_what_a_pipeline_stored_and_no_loose_file_is_made() {
+    let scratch = Scratch::new();
+    let open = |dir: &Path| Store {
+        entries: None,
+        shards: None,
+        pending: Arc::default(),
+        archive: Some(vg_pipeline::archive::Archive::open(dir, "scope", "9.9.9").unwrap()),
+    };
+    {
+        let store = open(&scratch.0);
+        assert!(!store.on_disk(PSO));
+        let made = pipeline_in(
+            Some(&store),
+            PSO,
+            "graphics",
+            |cached| {
+                assert!(cached.is_none());
+                Ok(Arc::<[u8]>::from(BLOB_A))
+            },
+            |pso| Ok(pso.clone()),
+        )
+        .unwrap();
+        assert_eq!(&*made, BLOB_A);
+        // Readable at once, before the writer has it on disk.
+        assert!(store.on_disk(PSO));
+        store.archive.as_ref().unwrap().flush(Duration::from_secs(10));
+    }
+    let store = open(&scratch.0);
+    assert!(store.on_disk(PSO));
+    let loaded = pipeline_in(
+        Some(&store),
+        PSO,
+        "graphics",
+        |cached| {
+            assert_eq!(cached, Some(BLOB_A), "the stored blob is handed back");
+            Ok(Arc::<[u8]>::from(cached.unwrap()))
+        },
+        |pso| Ok(pso.clone()),
+    )
+    .unwrap();
+    assert_eq!(&*loaded, BLOB_A);
+    let names: Vec<_> = fs::read_dir(&scratch.0).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert!(names.iter().all(|n| n.starts_with("scope.")), "only the archive's files: {names:?}");
+}
