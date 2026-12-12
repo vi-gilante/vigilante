@@ -1,4 +1,4 @@
-// Kerosene - playing as an animal (0.10.0): attack, jump, sounds and flight for an animal you became in Peds.
+// Kerosene - playing as an animal (0.10.0): attack, jump, sounds and flight for an animal you became (Model Changer or the Ped Spawner).
 //
 // Why: as an animal the game gives you its movement and nothing else; the attack, jump and call buttons do nothing.
 // GTA VI has the animal side of RDR2's task set, so Kerosene drives it from your keys and pad:
@@ -29,7 +29,8 @@ namespace animals {
 namespace {
 bool g_on = true;            // Animal Controls (settings.ini animal_controls)
 bool g_loaded = false;
-uint64_t g_ped = 0, g_model = 0;
+Ped g_ped;                   // by the whole handle: its first half is the same for every ped in this build
+uint64_t g_model = 0;
 bool g_animal = false, g_bird = false, g_water = false, g_dog = false;
 int g_size = 1;              // 0 small, 1 medium, 2 large: damage and hop
 std::string g_name;          // the model's name (crm_dog_boxer_m_00)
@@ -48,7 +49,7 @@ Vector3 g_callAt{};
 // held still: no movement of its own
 double g_lastInput = 0, g_stageAt = 0, g_nextBlock = 0;
 int g_stage = 0;  // 0 still or yours, 1 tasks cleared, 2 cleared at once
-uint64_t g_blocked = 0;  // the ped whose reactions Kerosene blocked
+Ped g_blocked;  // the ped whose reactions Kerosene blocked
 int g_driftLogged = 0;  // 1 cleared, 2 cleared at once: logged once each per animal
 // jump
 double g_jumpCheck = 0;
@@ -81,8 +82,8 @@ constexpr WORD kPadA = 0x1000, kPadB = 0x2000, kPadX = 0x4000, kPadLeftThumb = 0
 // What the ped you control is, read again when it changes.
 void look(const Ped& me) {
     const uint64_t m = game::modelOf(me);
-    if (me.a == g_ped && m == g_model) return;
-    g_ped = me.a;
+    if (me == g_ped && m == g_model) return;
+    g_ped = me;
     g_model = m;
     const models::Model* mm = models::find(models::PEDS, m);
     g_name = mm ? util::lower(mm->name) : std::string();
@@ -315,7 +316,7 @@ void takeOff() {
 // Worker fiber, right after the model change: its animal weapon, and a word about water.
 void becameAnimal(const Ped& me) {
     loadPrefs();
-    g_ped = 0;
+    g_ped = Ped{};
     if (!controlling()) return;
     const uint32_t w = weaponOf(g_name);
     alignas(16) uint64_t cur[2] = {};
@@ -347,13 +348,13 @@ void tick(double now) {
     if (now >= g_nextLook) {
         g_nextLook = now + 0.5;
         look(me);
-    } else if (me.a != g_ped) {
+    } else if (me != g_ped) {
         look(me);
     }
     if (!g_animal) {
         g_padPrev = 0;
-        if (g_blocked == me.a) PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(me, FALSE);  // a human model on the same ped
-        g_blocked = 0;
+        if (g_blocked == me) PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(me, FALSE);  // a human model on the same ped
+        g_blocked = Ped{};
         return;
     }
     // keys and pad, on their press (not with the menu open)
@@ -381,7 +382,7 @@ void tick(double now) {
     if (now >= g_nextBlock) {  // its own reactions (fleeing a shot, a car) don't move it: as for any player
         g_nextBlock = now + 1.0;
         PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(me, TRUE);
-        g_blocked = me.a;
+        g_blocked = me;
     }
     if (att) attack();
     if (jmp && !g_flying && g_pounceUntil == 0 && g_attackUntil == 0) jump();
@@ -472,28 +473,29 @@ void rows(ui::Menu& m) {
                       "and lands), E / pad X calls (barks, growls, hisses). In the air: W / left stick forward, Space and Ctrl or the "
                       "triggers climb and dive, Shift faster. Not while the menu is open."),
              [] { savePrefs(); })
+        .saveAs("Animal Controls")
         .exp()
         .info(i18n::tr("You Are"), i18n::tr("The animal you're playing as, and what it can do."), [] {
             if (!controlling()) return i18n::tr("not an animal");
             return g_label + (g_bird ? " (" + i18n::tr("flies") + ")" : g_water ? " (" + i18n::tr("swims") + ")" : "");
         })
         .action(i18n::tr("Attack"), i18n::tr("Lunge at the ped in front of you and bite, claw or ram it (R / pad B)."), [] {
-            if (!controlling()) return util::notify(i18n::tr("Become an animal in Peds first").c_str());
+            if (!controlling()) return util::notify(i18n::tr("Become an animal in Model Changer first").c_str());
             attack();
         })
         .exp()
         .action(i18n::tr("Jump"), i18n::tr("Jump, or hop for an animal that has no jump of its own (Space / pad A). A bird takes off."), [] {
-            if (!controlling()) return util::notify(i18n::tr("Become an animal in Peds first").c_str());
+            if (!controlling()) return util::notify(i18n::tr("Become an animal in Model Changer first").c_str());
             jump();
         })
         .exp()
         .action(i18n::tr("Call"), i18n::tr("Bark, growl, hiss or cry at the nearest ped (E / pad X)."), [] {
-            if (!controlling()) return util::notify(i18n::tr("Become an animal in Peds first").c_str());
+            if (!controlling()) return util::notify(i18n::tr("Become an animal in Model Changer first").c_str());
             sound();
         })
         .exp()
         .action(i18n::tr("Take Off / Land"), i18n::tr("Birds: into the air, or back down to the ground (Space / pad A; X / pad B lands)."), [] {
-            if (!controlling()) return util::notify(i18n::tr("Become an animal in Peds first").c_str());
+            if (!controlling()) return util::notify(i18n::tr("Become an animal in Model Changer first").c_str());
             takeOff();
         })
         .exp();

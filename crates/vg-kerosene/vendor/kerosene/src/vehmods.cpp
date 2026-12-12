@@ -28,6 +28,16 @@ constexpr uint64_t kAddPartRva = 0x03D1E560;
 const uint8_t kAddPartSig[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53,
                                0x48, 0x81, 0xEC, 0x58, 0x04, 0x00, 0x00, 0x48, 0x89, 0xCE};
 using AddPartFn = void(__fastcall*)(uint64_t comp, uint64_t def, uint32_t flag, uint8_t b);
+// The paint catalog (0.10.2, PR #23 by Marek-Codex; offsets from letilav0/VISE, MIT, static research of this build):
+// g_ModItemCatalog (+0x14 count, +0x18 u32 offsets into the item database) and g_ItemDatabaseBase. An entry is a mod
+// item when its +0x19 byte is 1; +0x20 its hash; a paint when its meta (+0x10, slot hash at +0x0C) names a paint slot,
+// or one of its traits (+0x50 table, ids from +0x71 x4, +0x2C total, +0x70 first) is 0x03, the paint trait.
+constexpr uint64_t kItemDatabaseBaseRva = 0x0AB83EC0;
+constexpr uint64_t kModItemCatalogRva = 0x0AB83EB8;
+constexpr uint64_t kModItemSlotNative = 0xAC7E989CA0303B7Aull;   // (item) -> slot hash
+constexpr uint64_t kPaintRgbNative = 0xCC9674C536710C5Cull;      // (item, int* r, int* g, int* b) -> bool
+constexpr uint32_t kTraitPaint = 0x03u;
+constexpr size_t kMaxPaintCandidates = 65536;
 
 using ResolveFn = uint64_t(__fastcall*)(const void*);
 using CompFn = uint64_t(__fastcall*)(uint32_t);
@@ -35,6 +45,8 @@ using PartGetFn = void(__fastcall*)(uint32_t*, uint32_t, uint32_t);
 
 uint64_t g_base = 0;
 int g_state = 0;
+
+bool pointerLike(uint64_t p) { return p >= 0x10000ull && (p >> 47) == 0; }
 
 bool readable(uint64_t p, size_t n) {
     if (p < 0x10000 || p + n < p) return false;
@@ -128,21 +140,70 @@ uint32_t kit(const Info& info) {
     return k;
 }
 
+namespace {
+// Reads the fitted items in one guarded pass (no C++ objects here: __try can't unwind them). 0.11.0, from Gamen0ut's
+// Police Siren (#70): peek's VirtualQuery per pointer costs about 3 ms a call under larp, so a car's 145 parts took a
+// second that way; heap pointers the game's own component holds are read directly, a fault ending the read.
+int guardedParts(uint64_t comp, uint64_t* defs, uint32_t* hashes, int cap) {
+    __try {
+        const uint32_t n = *reinterpret_cast<const uint32_t*>(comp + 0x304);
+        const uint64_t arr = *reinterpret_cast<const uint64_t*>(comp + 0x308);
+        if (n > uint32_t(cap) || (n && !pointerLike(arr))) return -1;
+        for (uint32_t i = 0; i < n; ++i) {
+            const uint64_t d = reinterpret_cast<const uint64_t*>(arr)[i];
+            if (!pointerLike(d)) return -1;
+            defs[i] = d;
+            hashes[i] = *reinterpret_cast<const uint32_t*>(d + 0x20);
+        }
+        return int(n);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+
+// Every catalog entry is one of the game's item definitions (+0x19 is 1 for a mod item, +0x20 its hash): the address
+// of the one with each hash, or 0.
+bool guardedFindItems(const uint32_t* hashes, int n, uint64_t* out) {
+    __try {
+        const uint64_t cat = *reinterpret_cast<const uint64_t*>(g_base + kModItemCatalogRva);
+        const uint64_t db = *reinterpret_cast<const uint64_t*>(g_base + kItemDatabaseBaseRva);
+        if (!pointerLike(cat) || !pointerLike(db)) return false;
+        const uint32_t count = *reinterpret_cast<const uint32_t*>(cat + 0x14);
+        const uint64_t offsetsAt = *reinterpret_cast<const uint64_t*>(cat + 0x18);
+        if (count == 0 || count > 262144 || !pointerLike(offsetsAt)) return false;
+        const auto* offsets = reinterpret_cast<const uint32_t*>(offsetsAt);
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint32_t off = offsets[i];
+            if (!off) continue;
+            const auto* e = reinterpret_cast<const uint8_t*>(db + off);
+            if (e[0x19] != 1) continue;
+            const uint32_t h = *reinterpret_cast<const uint32_t*>(e + 0x20);
+            for (int k = 0; k < n; ++k) if (h == hashes[k] && !out[k]) out[k] = db + off;
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+}  // namespace
+
 // The parts fitted now: CVehicleModComponent +0x304 count, +0x308 array of item defs, each def's hash at +0x20 (the
 // layout the game's apply-preset routine 0x03815BE0 walks).
 bool parts(const Info& info, std::vector<Part>* out) {
     out->clear();
-    const uint64_t c = info.compC1E;
-    uint32_t n = 0;
-    uint64_t arr = 0;
-    if (!check() || !c || !peek(c + 0x304, &n, 4) || n > 1024 || !peek(c + 0x308, &arr, 8)) return false;
-    if (n && !arr) return false;
-    for (uint32_t i = 0; i < n; ++i) {
-        Part p;
-        if (!peek(arr + 8ull * i, &p.def, 8) || !p.def || !peek(p.def + 0x20, &p.hash, 4)) return false;
-        out->push_back(p);
-    }
+    if (!check() || !info.compC1E) return false;
+    constexpr int kCap = 1024;
+    std::vector<uint64_t> defs(kCap);
+    std::vector<uint32_t> hashes(kCap);
+    const int n = guardedParts(info.compC1E, defs.data(), hashes.data(), kCap);
+    if (n < 0) return false;
+    for (int i = 0; i < n; ++i) out->push_back({defs[size_t(i)], hashes[size_t(i)]});
     return true;
+}
+
+bool findItems(const uint32_t* hashes, int n, uint64_t* out) {
+    for (int k = 0; k < n; ++k) out[k] = 0;
+    return check() && guardedFindItems(hashes, n, out);
 }
 
 bool addPart(const Info& info, uint64_t def) {
@@ -164,6 +225,112 @@ bool addPart(const Info& info, uint64_t def) {
     }
 }
 
+namespace {
+bool paintSlot(uint32_t s) { return s == 0xFDB508CBu || s == 0x96853611u || s == 0x5A3D8325u || s == 0x32A87BF6u; }
+uint8_t toByte(int32_t v) { return uint8_t(v < 0 ? 0 : v > 255 ? 255 : v); }
+
+// Walks the catalog under SEH (no C++ objects here: __try can't unwind them). The item hashes that are paints go to
+// out (at most cap); *total is the catalog's size. False: the catalog couldn't be read.
+bool guardedPaintHashes(uint32_t* out, size_t cap, size_t* found, uint32_t* total) {
+    *found = 0;
+    *total = 0;
+    __try {
+        const uint64_t cat = *reinterpret_cast<const uint64_t*>(g_base + kModItemCatalogRva);
+        const uint64_t db = *reinterpret_cast<const uint64_t*>(g_base + kItemDatabaseBaseRva);
+        if (!pointerLike(cat) || !pointerLike(db)) return false;
+        const uint32_t count = *reinterpret_cast<const uint32_t*>(cat + 0x14);
+        const uint64_t offsetsAt = *reinterpret_cast<const uint64_t*>(cat + 0x18);
+        *total = count;
+        if (count == 0 || count > 262144 || !pointerLike(offsetsAt)) return false;
+        const auto* offsets = reinterpret_cast<const uint32_t*>(offsetsAt);
+        for (uint32_t i = 0; i < count && *found < cap; ++i) {
+            const uint32_t off = offsets[i];
+            if (!off) continue;
+            const auto* e = reinterpret_cast<const uint8_t*>(db + off);
+            if (e[0x19] != 1) continue;  // not a mod item
+            const uint32_t hash = *reinterpret_cast<const uint32_t*>(e + 0x20);
+            if (!hash) continue;
+            bool paint = false;
+            const uint64_t meta = *reinterpret_cast<const uint64_t*>(e + 0x10);
+            if (pointerLike(meta)) paint = paintSlot(*reinterpret_cast<const uint32_t*>(meta + 0x0C));
+            if (!paint) {
+                const uint32_t all = *reinterpret_cast<const uint32_t*>(e + 0x2C);
+                const uint32_t first = e[0x70];
+                const uint64_t traits = *reinterpret_cast<const uint64_t*>(e + 0x50);
+                if (pointerLike(traits) && all > first && all - first <= 64) {
+                    const auto* ids = reinterpret_cast<const uint32_t*>(traits + uint32_t(e[0x71]) * 4u);
+                    for (uint32_t j = 0; j < all - first && !paint; ++j) paint = ids[j] == kTraitPaint;
+                }
+            }
+            if (paint) out[(*found)++] = hash;
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+}  // namespace
+
+// Read once (a second or so of native calls the first time: ~4,000 paints in 1.0.2.1), on the UI fiber. A catalog that
+// can't be read is tried again at most twice, then left empty for the session (the menu says so).
+const std::vector<PaintItem>& paints() {
+    static std::vector<PaintItem> list;
+    static int tries = 0;
+    static bool done = false;
+    if (done || tries >= 3 || !check()) return list;
+    ++tries;
+    std::vector<uint32_t> hashes(kMaxPaintCandidates);
+    size_t found = 0;
+    uint32_t total = 0;
+    if (!guardedPaintHashes(hashes.data(), hashes.size(), &found, &total) || total == 0) {
+        util::log("vmods: the paint catalog couldn't be read (try %d of 3: %u entries, %zu paints)", tries, total, found);
+        return list;
+    }
+    done = true;
+    if (!nativeExists(kPaintRgbNative) || !nativeExists(kModItemSlotNative)) {
+        util::log("vmods: the paint natives aren't in this game: no paint catalog");
+        return list;
+    }
+    size_t perSlot[4] = {};
+    list.reserve(found);
+    for (size_t i = 0; i < found; ++i) {
+        const uint32_t h = hashes[i];
+        alignas(16) int32_t r = 0, g = 0, b = 0;
+        nativeInit(kPaintRgbNative);
+        nativePush64(h);
+        nativePush64(reinterpret_cast<uint64_t>(&r));
+        nativePush64(reinterpret_cast<uint64_t>(&g));
+        nativePush64(reinterpret_cast<uint64_t>(&b));
+        if ((nativeCall()[0] & 0xFF) == 0) continue;  // no colour: not a purchasable paint
+        nativeInit(kModItemSlotNative);
+        nativePush64(h);
+        const uint32_t slot = uint32_t(nativeCall()[0]);
+        if (!paintSlot(slot)) continue;
+        list.push_back({h, slot, toByte(r), toByte(g), toByte(b)});
+        ++perSlot[slot == 0xFDB508CBu ? 0 : slot == 0x96853611u ? 1 : slot == 0x5A3D8325u ? 2 : 3];
+    }
+    util::log("vmods: paint catalog: %u mod catalog entries, %zu paint items, %zu with a colour (primary %zu, secondary %zu, "
+              "third %zu, 0x32A87BF6 %zu)%s", total, found, list.size(), perSlot[0], perSlot[1], perSlot[2], perSlot[3],
+              found >= kMaxPaintCandidates ? " (the candidate list was full: some may be missing)" : "");
+    return list;
+}
+
+const PaintItem* nearestPaint(uint32_t slotHash, int r, int g, int b) {
+    const PaintItem* best = nullptr;
+    int64_t bestDist = INT64_MAX;
+    for (const PaintItem& p : paints()) {
+        if (p.slot != slotHash) continue;
+        const int64_t dr = int64_t(p.r) - r, dg = int64_t(p.g) - g, db = int64_t(p.b) - b;
+        const int64_t d = dr * dr + dg * dg + db * db;
+        if (d < bestDist) {
+            bestDist = d;
+            best = &p;
+            if (!d) break;
+        }
+    }
+    return best;
+}
+
 #else  // the simulator, and builds that aren't MSVC
 bool inspect(const Entity&, Info* out) {
     *out = Info{};
@@ -179,6 +346,15 @@ bool parts(const Info&, std::vector<Part>* out) {
     return false;
 }
 bool addPart(const Info&, uint64_t) { return false; }
+bool findItems(const uint32_t*, int n, uint64_t* out) {
+    for (int k = 0; k < n; ++k) out[k] = 0;
+    return false;
+}
+const std::vector<PaintItem>& paints() {
+    static const std::vector<PaintItem> none;
+    return none;
+}
+const PaintItem* nearestPaint(uint32_t, int, int, int) { return nullptr; }
 #endif
 
 }  // namespace vmods

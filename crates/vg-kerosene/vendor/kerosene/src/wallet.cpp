@@ -31,10 +31,13 @@ const char* text(Result r) {
         case Result::Unsupported: return "not available on this game build";
         case Result::NoPlayer: return "no player character right now";
         case Result::NotReady: return "the inventory isn't ready yet";
-        case Result::NoCashItem: return "no cash item in your wallet (it may be empty at $0): get some money any normal way first";
+        case Result::NoCashItem: return "no cash item in your wallet (it's empty at $0): use Add Cash first, it works from $0";
         case Result::Invalid: return "that amount can't be applied (it has to leave at least $1)";
         case Result::AtLimit: return "already full (the wallet holds at most $20,000)";
         case Result::Faulted: return "the game code faulted; cash editing is off until you restart";
+        case Result::NoOwnWallet: return "this character has no wallet of its own";
+        case Result::Refused: return "the game didn't take the payment";
+        case Result::Unconfirmed: return "the game took the payment, but the balance didn't go up in time";
     }
     return "?";
 }
@@ -71,6 +74,32 @@ const Sig kSigs[] = {
     {uint32_t(kCopy16Rva), {0x48, 0x85, 0xC9, 0x74, 0x08, 0xC5, 0xF8, 0x10, 0x02, 0xC5, 0xF8, 0x11}},
     {uint32_t(kNoopRva), {0xC3, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC}},
     {uint32_t(kEntityFromHandleRva), {0x48, 0x83, 0xEC, 0x28, 0xE8, 0x17, 0x00, 0x00, 0x00, 0x48, 0x85, 0xC0}},
+};
+
+// ---- Paying a character (0.10.1): its own inventory, credited by the game's own transaction call. The method (pay an
+// inventory through its transaction query; the game creates the cash item when there is none) is worldsmith's (worldsmithh
+// and the worldsmith contributors, GPL-3.0-or-later), and woxa99 (pull request #20) found these addresses in 1.0.2.1; the
+// code is Kerosene's own. Checked separately from the wallet above: off on its own if any of these bytes differ.
+constexpr uint64_t kPedEntityRva = 0x0526E340;      // entity* (const 16-byte ped reference*)
+constexpr uint64_t kInventoryCashRva = 0x00B7CA10;  // int64 (inventory*): the cash it holds, 0 without a cash item
+constexpr uint64_t kPayRva = 0x011FC930;            // void (query*, uint32* transaction, uint32 item, int64 amount, uint32 reason, const uint8* flags)
+constexpr uint64_t kNoTransactionRva = 0x0AB3CD80;  // uint32: the transaction id the game uses for "none"
+constexpr uint64_t kQueryOff = 0x198;               // inventory -> its transaction query
+constexpr uint32_t kPayReason = 0xBC9403C8u;        // the reason the game files a cash credit under
+const Sig kPaySigs[] = {
+    {uint32_t(kPedEntityRva), {0x56, 0x48, 0x83, 0xEC, 0x20, 0xE8, 0x86, 0x8F, 0x1C, 0xFB, 0x48, 0x85}},
+    {uint32_t(kInventoryCashRva), {0x48, 0x85, 0xC9, 0x74, 0x10, 0xBA, 0x83, 0x70, 0x40, 0x7C, 0x41, 0xB8}},
+    {uint32_t(kPayRva), {0x4D, 0x85, 0xC9, 0x0F, 0x8F, 0xA7, 0x7E, 0xCC, 0x01, 0x8B, 0x05, 0x41}},
+};
+using PedEntityFn = uint64_t(__fastcall*)(const Ped* ref);
+using InventoryCashFn = int64_t(__fastcall*)(uint64_t inventory);
+using PayFn = void(__fastcall*)(uint64_t query, uint32_t* transaction, uint32_t item, int64_t amount, uint32_t reason, const uint8_t* flags);
+
+// A character's own inventory, as the game files it.
+struct Purse {
+    uint64_t inventory = 0, storage = 0, query = 0;
+    uint32_t id = 0;
+    bool same(const Purse& o) const { return inventory == o.inventory || (query && query == o.query) || (id == o.id && storage == o.storage); }
 };
 
 using BalanceFn = int64_t(__fastcall*)();
@@ -224,6 +253,49 @@ bool guardedWrite64(uint64_t address, int64_t value) {
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
+    }
+}
+
+// The inventory of any ped, from its reference: the game's entity for it, that entity's handle, the inventory filed under it.
+bool guardedPurse(const Ped& who, Purse* out) {
+    *out = Purse{};
+    alignas(16) const Ped ref = who;
+    __try {
+        const uint64_t entity = reinterpret_cast<PedEntityFn>(g_base + kPedEntityRva)(&ref);
+        if (!entity) return true;  // no entity: no purse (not a fault)
+        const uint32_t handle = *reinterpret_cast<const uint32_t*>(entity + kPedHandleOff);
+        if (!handle) return true;
+        const uint64_t inv = reinterpret_cast<EntityFn>(g_base + kEntityFromHandleRva)(handle);
+        if (!inv) return true;
+        out->inventory = inv;
+        out->id = *reinterpret_cast<const uint32_t*>(inv + 0x0C);
+        out->storage = *reinterpret_cast<const uint64_t*>(inv + 0x10);
+        out->query = *reinterpret_cast<const uint64_t*>(inv + kQueryOff);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        *out = Purse{};
+        return false;
+    }
+}
+bool guardedInventoryCash(uint64_t inventory, int64_t* out) {
+    __try {
+        *out = reinterpret_cast<InventoryCashFn>(g_base + kInventoryCashRva)(inventory);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+// 0 taken, 1 inventory not ready, 2 refused (no transaction made), 3 fault.
+int guardedPay(const Purse& p, int64_t amount) {
+    __try {
+        if (!reinterpret_cast<ReadyFn>(g_base + kReadyRva)(p.id, p.storage)) return 1;
+        const uint32_t none = *reinterpret_cast<const uint32_t*>(g_base + kNoTransactionRva);
+        uint32_t transaction = none;
+        const uint8_t flags = 0;
+        reinterpret_cast<PayFn>(g_base + kPayRva)(p.query, &transaction, kMoneyItem, amount, kPayReason, &flags);
+        return transaction != none ? 0 : 2;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 3;
     }
 }
 
@@ -383,6 +455,96 @@ Result balances(int64_t out[4]) {
 Result add(int64_t amount, int64_t* before, int64_t* after, Bucket bucket) { return apply(bucket, false, amount, before, after); }
 Result set(int64_t value, int64_t* before, int64_t* after, Bucket bucket) { return apply(bucket, true, value, before, after); }
 
+namespace {
+int g_payState = 0;  // 0 not checked, 1 usable, -1 not usable
+// The purse of the ped you control, when it's a wallet of its own: an NPC or model you play as that resolves to no inventory, or
+// to your hidden story character's, has none (paying it would pay someone else, or nobody).
+Result ownPurse(const Ped& who, Purse* out) {
+    if (!game::exists(who) || who != game::me()) return Result::NoPlayer;
+    if (!guardedPurse(who, out)) return faulted("finding the character's inventory");
+    if (!out->inventory || !readable(out->query, 8)) return Result::NoOwnWallet;
+    const Ped story = game::basePed();
+    if (story != who && game::exists(story)) {
+        Purse theirs;
+        if (!guardedPurse(story, &theirs)) return faulted("finding the story character's inventory");
+        if (theirs.inventory && out->same(theirs)) return Result::NoOwnWallet;
+    }
+    return Result::Ok;
+}
+}  // namespace
+
+bool creditSupported(std::string* why) {
+    if (!supported(why)) return false;
+    if (!g_payState) {
+        g_payState = 1;
+        for (const Sig& s : kPaySigs) {
+            uint8_t now[12] = {};
+            if (!peek(g_base + s.rva, now, 12) || memcmp(now, s.b, 12) != 0) {
+                util::log("wallet: paying a character is off: the bytes at RVA %08X don't match", s.rva);
+                g_payState = -1;
+                break;
+            }
+        }
+    }
+    if (g_payState < 0 && why) *why = "the game's payment code isn't the expected one";
+    return g_payState > 0;
+}
+
+Result cashOf(const Ped& who, int64_t* cash) {
+    if (g_faulted) return Result::Faulted;
+    if (!creditSupported()) return Result::Unsupported;
+    Purse p;
+    const Result r = ownPurse(who, &p);
+    if (r != Result::Ok) return r;
+    int64_t v = 0;
+    if (!guardedInventoryCash(p.inventory, &v)) return faulted("the character's cash getter");
+    if (v < 0 || v > kMaxCash) return Result::Invalid;
+    if (cash) *cash = v;
+    return Result::Ok;
+}
+
+Result credit(const Ped& who, int64_t amount, int64_t* beforeOut, int64_t* afterOut) {
+    if (g_faulted) return Result::Faulted;
+    if (!creditSupported()) return Result::Unsupported;
+    if (amount < 1) return Result::Invalid;
+    Purse p;
+    Result r = ownPurse(who, &p);
+    if (r != Result::Ok) return r;
+    int64_t before = 0;
+    if (!guardedInventoryCash(p.inventory, &before)) return faulted("the character's cash getter");
+    if (before < 0 || before > kMaxCash) return Result::Invalid;
+    if (beforeOut) *beforeOut = before;
+    if (afterOut) *afterOut = before;
+    if (before >= kWalletCap) return Result::AtLimit;
+    const int64_t pay = std::min(amount, kWalletCap - before);
+    const int paid = guardedPay(p, pay);
+    if (paid == 3) return faulted("the payment call");
+    if (paid == 1) return Result::NotReady;
+    if (paid == 2) return Result::Refused;
+    // The game books it on its own time: wait up to 1.5 s for this same inventory's cash to go up.
+    for (int i = 0; i < 15; ++i) {
+        WAIT(100);
+        Purse now;
+        int64_t v = 0;
+        if (game::me() != who || !guardedPurse(who, &now) || now.inventory != p.inventory) return Result::Unconfirmed;
+        if (!guardedInventoryCash(now.inventory, &v)) return faulted("the character's cash getter");
+        if (v > before && v <= kMaxCash) {
+            if (afterOut) *afterOut = v;
+            // Your story character: the HUD's "wallet updated" message, as after a change through the wallet above.
+            int64_t cash = 0, bank = 0, stash = 0, total = 0;
+            const bool story = who == game::basePed();
+            const bool hud = story && guardedBalance(kCashRva, &cash) && guardedBalance(kBankRva, &bank) &&
+                             guardedBalance(kStashRva, &stash) && guardedBalance(kTotalRva, &total) && guardedHud(total, cash, stash, bank);
+            util::log("wallet: paid %lld to %s: %lld -> %lld after %d ms; HUD message %s", static_cast<long long>(pay),
+                      story ? "your story character" : "the character you control", static_cast<long long>(before), static_cast<long long>(v),
+                      (i + 1) * 100, hud ? "posted" : "not posted");
+            return Result::Ok;
+        }
+    }
+    util::log("wallet: paid %lld, but the cash stayed at %lld", static_cast<long long>(pay), static_cast<long long>(before));
+    return Result::Unconfirmed;
+}
+
 #else  // the simulator, and builds that aren't MSVC: nothing to call
 bool supported(std::string* why) {
     if (why) *why = "needs the MSVC build on Windows";
@@ -393,6 +555,9 @@ Result balances(int64_t*) { return Result::Unsupported; }
 Result read(int64_t*) { return Result::Unsupported; }
 Result add(int64_t, int64_t*, int64_t*, Bucket) { return Result::Unsupported; }
 Result set(int64_t, int64_t*, int64_t*, Bucket) { return Result::Unsupported; }
+bool creditSupported(std::string* why) { return supported(why); }
+Result cashOf(const Ped&, int64_t*) { return Result::Unsupported; }
+Result credit(const Ped&, int64_t, int64_t*, int64_t*) { return Result::Unsupported; }
 #endif
 
 }  // namespace wallet

@@ -20,12 +20,20 @@ pub fn wanted() -> bool {
 
 /// The lists it reads, put in its folder when missing (a file there is the player's to change).
 #[cfg(any(windows, test))]
-const DATA: [(&str, &str); 5] = [
+const DATA: [(&str, &str); 13] = [
     ("locations.txt", include_str!("../vendor/kerosene/data/locations.txt")),
     ("peds.txt", include_str!("../vendor/kerosene/data/peds.txt")),
     ("scenarios.txt", include_str!("../vendor/kerosene/data/scenarios.txt")),
     ("vehicles.txt", include_str!("../vendor/kerosene/data/vehicles.txt")),
     ("weapons.txt", include_str!("../vendor/kerosene/data/weapons.txt")),
+    ("locales/de-DE.ini", include_str!("../vendor/kerosene/data/locales/de-DE.ini")),
+    ("locales/en-US.ini", include_str!("../vendor/kerosene/data/locales/en-US.ini")),
+    ("locales/es-MX.ini", include_str!("../vendor/kerosene/data/locales/es-MX.ini")),
+    ("locales/fr-FR.ini", include_str!("../vendor/kerosene/data/locales/fr-FR.ini")),
+    ("locales/pt-BR.ini", include_str!("../vendor/kerosene/data/locales/pt-BR.ini")),
+    ("locales/ru-RU.ini", include_str!("../vendor/kerosene/data/locales/ru-RU.ini")),
+    ("locales/tr-TR.ini", include_str!("../vendor/kerosene/data/locales/tr-TR.ini")),
+    ("locales/zh-CN.ini", include_str!("../vendor/kerosene/data/locales/zh-CN.ini")),
 ];
 
 #[cfg(any(windows, test))]
@@ -34,6 +42,9 @@ fn write_data(dir: &std::path::Path) -> std::io::Result<()> {
     for (name, text) in DATA {
         let file = dir.join(name);
         if !file.exists() {
+            if let Some(parent) = file.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
             std::fs::write(file, text)?;
         }
     }

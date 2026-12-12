@@ -232,7 +232,7 @@ void save() {
     ini.load(iniPath());  // keep everything else in settings.ini
     for (const BoolKey& b : boolKeys()) ini.seti(b.key, *b.v ? 1 : 0);
     for (const IntKey& i : intKeys()) ini.seti(i.key, *i.v);
-    ini.save(iniPath(), "Kerosene settings");
+    ini.save(iniPath(), "# Kerosene settings (written by the menu; safe to edit while the game is closed)\n");
 }
 
 // ---- scan (4 times a second) ------------------------------------------------------------------
@@ -543,7 +543,7 @@ void drawPeds(Vec3 me) {
         std::string top;
         if (S.pedType) {
             const std::string kind = i18n::tr(kPedCatNames[e.cat]);
-            top = e.hostile ? kind + " (hostile)" : kind;
+            top = e.hostile ? util::fmt("%s (hostile)", kind.c_str()) : kind;
         }
         if (S.pedDistance) top += (top.empty() ? "" : "  ") + metres(d);
         float ty = y - line * 0.6f;
@@ -1327,11 +1327,11 @@ int buildMenu() {
         .val([] {
             const int st = ui::captureState();
             if (!S.hideCapture) return std::string();
-            return std::string(st == 1 ? "Hidden" : st == -1 ? "Refused" : "Waiting");
+            return i18n::tr(st == 1 ? "Hidden" : st == -1 ? "Refused" : "Waiting");
         })
         .toggle("Show In Clean Mode", &S.showInClean,
                 "Keep drawing the visuals while Clean Recording Mode is on. Use it with Hide From Capture, or they will be recorded.", sv)
-        .info("Clean Recording Mode", "Hides everything Kerosene draws (menu closed). Switch it with its hotkey or in Menu Settings.",
+        .info("Clean Recording Mode", "Hides everything Kerosene draws (menu closed). Switch it with its hotkey or in Creator & Freecam.",
               [] { return std::string(ui::settings.cleanMode ? "On" : "Off") + "  (" + ui::keyName(ui::hotkey(ui::Hotkey::CleanMode)) + ")"; });
 
     const int id = ui::create("Visuals");
