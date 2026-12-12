@@ -294,7 +294,13 @@ pub fn answers() -> bool {
 /// `height`: each side the scale taken of the output's, to the nearest
 /// line of the title's grid ([`GRID`]) that is not past the output's.
 pub fn render_size(width: i32, height: i32) -> (i32, i32) {
-    let scale = f64::from(f32::from_bits(taken() as u32));
+    render_size_for(width, height, f32::from_bits(taken() as u32))
+}
+
+/// [`render_size`] for a given `scale` (the f32 that [`ask_scale`] keeps), with no global state: the
+/// launcher shows it beside each upscaler mode.
+pub fn render_size_for(width: i32, height: i32, scale: f32) -> (i32, i32) {
+    let scale = f64::from(scale);
     let side = |output: i32| {
         let lines = (f64::from(output) * scale / f64::from(GRID) + 0.5).floor() as i32;
         lines.min(output / GRID).max(1) * GRID
