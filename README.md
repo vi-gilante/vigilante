@@ -172,7 +172,7 @@ files the user supplies.
 copy of the game. It is not affiliated with or endorsed by the game's
 developer or publisher.
 
-> **VIgilante on Fluxer:** **[https://fluxer.com/channels/1581098586827923456/1581098586827923459](https://fluxer.com/channels/1581098586827923456/1581098586827923459)**
+> **VIgilante on Fluxer:** **[https://fluxer.gg/RkxHg63C](https://fluxer.gg/RkxHg63C)**
 >
 > **Community & Backup Channel (Fluxer):** Join **[https://fluxer.gg/AIsq2bg7](https://fluxer.gg/AIsq2bg7)** for release announcements, AMD/Linux testing, troubleshooting, and backup updates.
 >
