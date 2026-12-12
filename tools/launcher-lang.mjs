@@ -1,4 +1,4 @@
-// Writes apps/larp/src/launcher/lang/<code>.tsv (English text, tab, translation) from the table
+// Writes apps/vigilante/src/launcher/lang/<code>.tsv (English text, tab, translation) from the table
 // below. Run: node tools/launcher-lang.mjs. A text not listed is shown in English.
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

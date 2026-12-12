@@ -247,164 +247,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 
 [[package]]
-name = "larp"
-version = "2.2.8"
-dependencies = [
- "anyhow",
- "blake3",
- "clap",
- "iced-x86",
- "larp-core",
- "larp-game",
- "larp-gpu",
- "larp-hle",
- "larp-kerosene",
- "larp-loader",
- "larp-pe",
- "larp-pipeline",
- "larp-shader",
- "larp-tracy",
- "memchr",
- "tracing",
- "truekeys",
- "walkdir",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-core"
-version = "2.2.8"
-dependencies = [
- "anyhow",
- "thiserror",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "larp-formats"
-version = "2.2.8"
-
-[[package]]
-name = "larp-game"
-version = "2.2.8"
-dependencies = [
- "larp-core",
- "larp-formats",
- "larp-loader",
- "memchr",
- "thiserror",
- "tracing",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-gpu"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "cc",
- "larp-core",
- "larp-formats",
- "larp-pipeline",
- "larp-shader",
- "larp-tracy",
- "tracing",
- "windows",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-hle"
-version = "2.2.8"
-dependencies = [
- "blake3",
- "larp-core",
- "larp-formats",
- "larp-game",
- "larp-gpu",
- "larp-loader",
- "larp-pe",
- "larp-tracy",
- "opus-pure",
- "tracing",
- "truekeys",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-kerosene"
-version = "2.2.8"
-dependencies = [
- "cc",
- "larp-gpu",
- "larp-hle",
- "larp-loader",
- "tracing",
-]
-
-[[package]]
-name = "larp-loader"
-version = "2.2.8"
-dependencies = [
- "anyhow",
- "blake3",
- "iced-x86",
- "larp-core",
- "larp-pe",
- "larp-tracy",
- "thiserror",
- "tracing",
- "windows-sys",
-]
-
-[[package]]
-name = "larp-pe"
-version = "2.2.8"
-dependencies = [
- "object",
- "thiserror",
-]
-
-[[package]]
-name = "larp-pipeline"
-version = "2.2.8"
-dependencies = [
- "anyhow",
- "blake3",
- "larp-core",
- "larp-tracy",
- "tracing",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-shader"
-version = "2.2.8"
-dependencies = [
- "blake3",
- "larp-tracy",
- "thiserror",
- "windows",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-tracy"
-version = "2.2.8"
-dependencies = [
- "tracy-client",
- "tracy-client-sys",
- "windows-sys",
-]
-
-[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -789,6 +631,164 @@ name = "valuable"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
+
+[[package]]
+name = "vg-core"
+version = "2.2.8"
+dependencies = [
+ "anyhow",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "vg-formats"
+version = "2.2.8"
+
+[[package]]
+name = "vg-game"
+version = "2.2.8"
+dependencies = [
+ "memchr",
+ "thiserror",
+ "tracing",
+ "vg-core",
+ "vg-formats",
+ "vg-loader",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "vg-gpu"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "cc",
+ "tracing",
+ "vg-core",
+ "vg-formats",
+ "vg-pipeline",
+ "vg-shader",
+ "vg-tracy",
+ "windows",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "vg-hle"
+version = "2.2.8"
+dependencies = [
+ "blake3",
+ "opus-pure",
+ "tracing",
+ "truekeys",
+ "vg-core",
+ "vg-formats",
+ "vg-game",
+ "vg-gpu",
+ "vg-loader",
+ "vg-pe",
+ "vg-tracy",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "vg-kerosene"
+version = "2.2.8"
+dependencies = [
+ "cc",
+ "tracing",
+ "vg-gpu",
+ "vg-hle",
+ "vg-loader",
+]
+
+[[package]]
+name = "vg-loader"
+version = "2.2.8"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "iced-x86",
+ "thiserror",
+ "tracing",
+ "vg-core",
+ "vg-pe",
+ "vg-tracy",
+ "windows-sys",
+]
+
+[[package]]
+name = "vg-pe"
+version = "2.2.8"
+dependencies = [
+ "object",
+ "thiserror",
+]
+
+[[package]]
+name = "vg-pipeline"
+version = "2.2.8"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "tracing",
+ "vg-core",
+ "vg-tracy",
+ "zlib-rs",
+]
+
+[[package]]
+name = "vg-shader"
+version = "2.2.8"
+dependencies = [
+ "blake3",
+ "thiserror",
+ "vg-tracy",
+ "windows",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "vg-tracy"
+version = "2.2.8"
+dependencies = [
+ "tracy-client",
+ "tracy-client-sys",
+ "windows-sys",
+]
+
+[[package]]
+name = "vigilante"
+version = "2.2.8"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "clap",
+ "iced-x86",
+ "memchr",
+ "tracing",
+ "truekeys",
+ "vg-core",
+ "vg-game",
+ "vg-gpu",
+ "vg-hle",
+ "vg-kerosene",
+ "vg-loader",
+ "vg-pe",
+ "vg-pipeline",
+ "vg-shader",
+ "vg-tracy",
+ "walkdir",
+ "windows-sys",
+ "zlib-rs",
+]
 
 [[package]]
 name = "walkdir"

@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+// Renames the workspace's crates away from the larp name: larp-<x> -> vg-<x> (directories, packages,
+// dependency entries), larp_<x> -> vg_<x> (Rust paths, log targets, filters), apps/larp -> apps/vigilante
+// (the app package `larp` -> `vigilante`; the binary was already `vigilante`).
+//
+// Repeatable: run it on any branch (own checkout, repo root as the argument) before merging the rename.
+// It is idempotent: a second run finds nothing to do.
+//
+//   node tools/rename-larp-to-vg.mjs [repo-root] [--dry-run]
+//
+// What it does NOT touch (on purpose, see docs/decisions/vg-rename.md): LARP_* env var names, functions
+// and C symbols that happen to start with larp_ (larp_kero_*, larp_track_*, ...), file names and thread names
+// such as larp-pipelines-N / larp-image-*.dll / larp-profile-*.log, window class names, user data folders,
+// the legacy larp.exe name, upstream URLs, credits and the history (docs/release-notes, LOGBOOK).
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const args = process.argv.slice(2);
+const dry = args.includes('--dry-run');
+const root = path.resolve(args.find(a => !a.startsWith('--')) || '.');
+
+const CRATES = ['core', 'formats', 'game', 'gpu', 'hle', 'kerosene', 'loader', 'pe', 'pipeline', 'shader', 'tracy'];
+const alt = CRATES.join('|');
+const NEW_APP = 'vigilante';
+
+const git = (...a) => execFileSync('git', ['-c', 'safe.directory=*', ...a], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
+
+// 1. Directories.
+const moves = [];
+for (const c of CRATES) moves.push([`crates/larp-${c}`, `crates/vg-${c}`]);
+moves.push(['apps/larp', `apps/${NEW_APP}`]);
+for (const [from, to] of moves) {
+  if (!fs.existsSync(path.join(root, from))) continue;
+  console.log(`${dry ? 'would move' : 'move'} ${from} -> ${to}`);
+  if (!dry) git('mv', from, to);
+}
+
+// 2. Text.
+const tracked = git('ls-files', '-z', '--cached', '--others', '--exclude-standard').split('\0').filter(Boolean);
+const skipPath = p =>
+  p === 'LICENSE' ||
+  p.startsWith('docs/release-notes/') ||
+  p.startsWith('LOGBOOK/') ||
+  p.startsWith('shaders/replace/') || // shader sources: the packs are made from them and never rebuilt, even a comment would change them
+  p === 'tools/rename-larp-to-vg.mjs' ||
+  /(^|\/)vendor\//.test(p);
+
+const rules = [
+  // C++/Rust mangled names of a crate: the digits before the name are its length.
+  [new RegExp(`(_ZN)(\\d+)larp_(${alt})(?![A-Za-z0-9_])`, 'g'), (m, z, n, c) => `${z}${+n - 2}vg_${c}`],
+  [new RegExp(`(?<![A-Za-z0-9_])larp-(${alt})(?![A-Za-z0-9_-])`, 'g'), 'vg-$1'],
+  [new RegExp(`(?<![A-Za-z0-9_])larp_(${alt})(?![A-Za-z0-9_])`, 'g'), 'vg_$1'],
+  [/(?<![A-Za-z0-9_])apps([\\/]+)larp(?![A-Za-z0-9_.-])/g, `apps$1${NEW_APP}`],
+  [/(-p |--package[ =])larp(?![A-Za-z0-9_.-])/g, `$1${NEW_APP}`],
+  // The package name of the app (Cargo.toml and the lock file).
+  [/^name = "larp"$/gm, `name = "${NEW_APP}"`],
+  // The default log filter's prefix: every target starting `larp` was a crate of ours; now `vg`.
+  [/"info,larp=debug"/g, '"info,vg=debug"'],
+  [/every target starting `larp`/g, 'every target starting `vg`'],
+];
+
+let changedFiles = 0, hits = 0;
+for (const p of tracked) {
+  if (skipPath(p)) continue;
+  const full = path.join(root, p);
+  let buf;
+  try { buf = fs.readFileSync(full); } catch { continue; }
+  if (buf.subarray(0, 8000).includes(0)) continue;
+  const text = buf.toString('utf8');
+  if (!/larp/i.test(text)) continue;
+  let out = text;
+  for (const [re, rep] of rules) {
+    hits += [...out.matchAll(re)].length;
+    out = out.replace(re, rep);
+  }
+  if (out !== text) {
+    changedFiles++;
+    if (!dry) fs.writeFileSync(full, out);
+  }
+}
+console.log(`${dry ? 'would change' : 'changed'} ${changedFiles} files, ${hits} replacements`);
+
+// 3. What is left: every remaining larp token, grouped (read it: all of it is deliberate).
+const left = new Map();
+for (const p of tracked) {
+  if (skipPath(p)) continue;
+  let text;
+  try { text = fs.readFileSync(path.join(root, p)); } catch { continue; }
+  if (text.subarray(0, 8000).includes(0)) continue;
+  for (const m of text.toString('utf8').matchAll(/[A-Za-z0-9_.-]*larp[A-Za-z0-9_.-]*/gi)) left.set(m[0], (left.get(m[0]) || 0) + 1);
+}
+const crateLeft = [...left].filter(([k]) => new RegExp(`^(larp[-_](${alt})\\b)|^apps/larp$`).test(k));
+console.log(`remaining larp tokens: ${left.size} kinds; crate-shaped ones: ${crateLeft.length}`);
+for (const [k, n] of crateLeft) console.log(`  still crate-shaped: ${k} x${n}`);

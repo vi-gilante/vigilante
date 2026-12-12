@@ -112,7 +112,7 @@ function release(outRoot) {
   const listed = execFileSync(tar, ['-tf', zipName], { cwd: out }).toString().split(/\r?\n/).filter(Boolean);
   if (listed.join() !== 'vigilante.exe') throw new Error(`the zip holds ${listed.join(', ')}`);
 
-  // The signature covers the version and the zip's SHA-256 (apps/larp/src/launcher/signature.rs).
+  // The signature covers the version and the zip's SHA-256 (apps/vigilante/src/launcher/signature.rs).
   const message = Buffer.from(`vigilante-update\n${tag}\n${sha256(zip)}\n`);
   const signature = sign('sha256', message, { key: createPrivateKey(readFileSync(keyPath)), dsaEncoding: 'ieee-p1363' });
   writeFileSync(`${zip}.sig`, `${signature.toString('hex')}\n`);
@@ -127,7 +127,7 @@ function release(outRoot) {
   const amd = join(out, 'shader-replace-amd');
   cpSync(join(repo, 'target', 'shader-replace'), amd, { recursive: true, filter: (p) => !p.endsWith('.part') });
   writeFileSync(join(amd, 'amd.txt'), `Replacement shaders for AMD cards, built with VIgilante ${version}.\n`);
-  const folders = readFileSync(join(repo, 'crates', 'larp-core', 'src', 'shader_folders.rs'), 'utf8');
+  const folders = readFileSync(join(repo, 'crates', 'vg-core', 'src', 'shader_folders.rs'), 'utf8');
   const revision = /AMD_REVISION: u32 = (\d+);/.exec(folders)?.[1];
   if (!revision) throw new Error('no AMD_REVISION in shader_folders.rs');
   writeFileSync(join(amd, 'revision.txt'), `${revision}\n`);

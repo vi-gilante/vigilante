@@ -185,7 +185,7 @@ removal of Shift+F10 (the host depends on it, so it stays).
 The launcher speaks English, French, Spanish, German and Russian. The **Language** dropdown on the PLAY page (after
 Check for updates) picks one or **Auto**, kept in `profiles/language.txt`. Auto uses the Windows display
 language when it is one of these, else English. `VIGILANTE_LAUNCHER_LANG=fr` (or `en`, `es`, `de`, `ru`,
-`auto`) in the environment of `vigilante.exe` overrides both. Tables: `apps/larp/src/launcher/lang/<code>.tsv`
+`auto`) in the environment of `vigilante.exe` overrides both. Tables: `apps/vigilante/src/launcher/lang/<code>.tsv`
 (English text, tab, translation; made by `tools/launcher-lang.mjs`). A text with no entry shows in English. Texts with a name or a number in them ("Target: {} · {}") are
 translated by their pieces. Covered: the page names, the PLAY, PROFILES, SETTINGS (labels), MODS, SAVES,
 SETUP pages, the file dialogs and the common messages. Not translated: the long descriptions of the
@@ -215,7 +215,7 @@ Licences: Kerosene is MIT (c) 2026 ACDevkit and the Kerosene contributors; its s
 [ViceHook](https://github.com/0x000NULL/vicehook), MIT (c) 2026 Ethan Aldrich. Native names are from
 ScriptHook VI's NativeDB (CC BY 4.0) and place positions from GTA VI Landmarks Data (CC BY 4.0,
 gtadb.org). Body Shape follows the Modmee Character Editor, built on the research of KLVS and Z-ROX.
-The full notices are in `crates/larp-kerosene/vendor/`.
+The full notices are in `crates/vg-kerosene/vendor/`.
 
 ## 2. PlayStation DualSense / DualSense Edge / DualShock 4
 

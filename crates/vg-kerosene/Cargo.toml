@@ -1,0 +1,16 @@
+[package]
+name = "vg-kerosene"
+description = "Kerosene (MIT), the story-mode menu, built in: off unless VIGILANTE_KEROSENE=1."
+version.workspace = true
+edition = "2021"
+license = "MIT"
+publish.workspace = true
+
+[dependencies]
+vg-gpu.workspace = true
+vg-hle.workspace = true
+vg-loader.workspace = true
+tracing.workspace = true
+
+[build-dependencies]
+cc = "1"

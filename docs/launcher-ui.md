@@ -1,6 +1,6 @@
 # Launcher UI rules
 
-The launcher (`apps/larp/src/launcher/`) draws everything itself. New UI uses
+The launcher (`apps/vigilante/src/launcher/`) draws everything itself. New UI uses
 the shared pieces below; do not draw a second copy of one.
 
 | What | Use | Code |

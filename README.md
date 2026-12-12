@@ -108,7 +108,7 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
 - **Launcher fixes:** the title bar shows the real version (it said v0.1.0); the game is started with no standard input
   and, if Windows refuses with "the request is not supported" (os error 50), once more from vigilante.exe's own folder, and
   the message then says both attempts.
-- **Shader cache kept across releases:** the translated-shader cache key no longer follows the release version (it is larp-gpu's own pinned version, 0.1.0). A release that does not change the translator or its settings keeps every translated shader, so there is no recompile at the first start. 1.0.4 changed the version and so made one; 1.0.5 goes back to the key of 1.0.3 and earlier, whose entries are still on disk.
+- **Shader cache kept across releases:** the translated-shader cache key no longer follows the release version (it is vg-gpu's own pinned version, 0.1.0). A release that does not change the translator or its settings keeps every translated shader, so there is no recompile at the first start. 1.0.4 changed the version and so made one; 1.0.5 goes back to the key of 1.0.3 and earlier, whose entries are still on disk.
 - **Even frame pacing (option, off by default):** `LARP_PACE=1` or the launcher's "Even frame pacing". A present ready early is held back (at most 0.6 of a frame, on a thread of its own, the copy already sent) until the mean frame time has passed, so frames reach the screen at an even beat; not with frame generation, Streamline or Reflex. Aimed at 1% lows; not yet measured on this build. Ported from Darner's pacer by way of Vect/veccnf (GPL-3.0).
 - **Fewer periodic hitches (larp PR #464):** the 5-second resource sweep no longer drains the GPU, freed shadow memory
   goes through the background reaper, and the ray-tracing structure copies use barriers on their own resources.
@@ -314,7 +314,7 @@ Requirements: Windows 10/11 x64, Rust (`1.98+` or latest `stable`), Visual Studi
 
 ```powershell
 $env:RUSTUP_TOOLCHAIN = 'stable'
-cargo build --release -p larp
+cargo build --release -p vigilante
 # Then copy target\release\vigilante.exe into your VIgilante\bin\ folder!
 ```
 
@@ -326,7 +326,7 @@ cargo build --release -p larp
 - **[Darner](https://github.com/tyr0nsur/Darner)** and contributors (`GPL-3.0-or-later`) for DualSense HID, button prompts, `nv-profile`, HDR10, exposure, AMD `amdxc64` fixes, and Z-ROX controller hold.
 - **GIMZZY larp 2.0.0** (`GPL-3.0-or-later`): the `bindings.ini` mouse and keyboard pad, the native 1:1 mouse look and the menu and map pointer behind `LARP_KBM_EXPERIMENTAL=1` (`mnk.rs`, `menumouse.rs`, `mouselook.rs`) are taken from it; they are Darner's code (v2026.12.04.01) carried further, see their headers.
 - **[AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher)** by isaac-btw and contributors (`GPL-2.0-only`): the save archives in [`saves-library/`](saves-library/README.md) are copied from its `saves` folder, and the SAVES page follows its Auto Save idea. Thank you.
-- **[Kerosene](https://github.com/ACDevkit/Kerosene)** by ACDevkit and contributors (MIT) and **[ViceHook](https://github.com/0x000NULL/vicehook)** by Ethan Aldrich (MIT): the Kerosene mod on the MODS tab, notices in [`crates/larp-kerosene/vendor/`](crates/larp-kerosene/vendor/). Body Shape: Modmee, after the research of KLVS and Z-ROX.
+- **[Kerosene](https://github.com/ACDevkit/Kerosene)** by ACDevkit and contributors (MIT) and **[ViceHook](https://github.com/0x000NULL/vicehook)** by Ethan Aldrich (MIT): the Kerosene mod on the MODS tab, notices in [`crates/vg-kerosene/vendor/`](crates/vg-kerosene/vendor/). Body Shape: Modmee, after the research of KLVS and Z-ROX.
 - **[VISE](https://github.com/letilav0/vise)** by letilav0 (MIT): the VISE mod on the MODS tab (downloaded on request, never bundled); see [docs/third-party-vise.md](docs/third-party-vise.md).
 - **[TrueKeys](https://github.com/FiveNine/truekeys)** by FiveNine and contributors (MIT): the TrueKeys mod on the MODS tab.
 - **[MFG Unlocker](https://github.com/dashdogy/MFG-Unlocker)** by dashdogy (Michael Robles) (MIT; its DLL also embeds XeSS frame generation data derived from Intel's XeSS SDK, which is Intel's work under Intel's licence terms, not MIT): not shipped with VIgilante. The launcher's SETUP page downloads release v1.7.3 from its release page on your click, after checking its SHA-256, for the option `VIGILANTE_MFG_UNLOCKER`.

@@ -162,7 +162,7 @@ VIgilante does not require an external launcher, but if you want to build and la
        { "name": "Rust (rustup)", "wingetId": "Rustlang.Rustup", "check": "command:rustup" }
      ],
      "buildCommands": [
-       "cargo build --release -p larp"
+       "cargo build --release -p vigilante"
      ],
      "exe": "target\\release\\larp.exe",
      "launchArgs": "run \"{gameExe}\" --execute",

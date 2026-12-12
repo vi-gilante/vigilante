@@ -44,3 +44,10 @@ If the removed waits per frame are few (the count is the fast answer), stop ther
 - fragile: VISE reads the game TLS at gs:[0x58][0]; in our process that is vigilante.exe's block. Unverified. The log
   line "VISE script ticks" one minute after the build match tells. Game never run.
 - No vise-mnk, no xinput proxy installed. No pt-BR table in the launcher (fr/es/de/ru only).
+
+## 2026-12-12 refactor/vg-rename (in progress)
+- Crates larp-* -> vg-*, paths larp_* -> vg_*, apps/larp -> apps/vigilante (package vigilante) by tools/rename-larp-to-vg.mjs
+  (idempotent; rerun it on another branch before merging). LARP_* env names, larp_kero_* symbols, file/thread names left.
+- Added legacy_targets in vg-core logging.rs so old LARP_LOG=larp_gpu=debug filters still work.
+- Shader cache key hashes source text, so it changes with this rename (it also changes with every version bump).
+- Target dir: D:\VIgilante-release\forks\target-rename (outside the tree). Nothing run, game never started.

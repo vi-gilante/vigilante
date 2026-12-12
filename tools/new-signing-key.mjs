@@ -4,7 +4,7 @@
 //
 // The private key goes to %USERPROFILE%\.vigilante-signing\release-key.pem (or VIGILANTE_SIGNING_KEY):
 // outside the repository, never printed, never overwritten. Only the public half is printed, for
-// PUBLIC_KEYS in apps/larp/src/launcher/signature.rs.
+// PUBLIC_KEYS in apps/vigilante/src/launcher/signature.rs.
 import { generateKeyPairSync, createPrivateKey, createPublicKey } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';

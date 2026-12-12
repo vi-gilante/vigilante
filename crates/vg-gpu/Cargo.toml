@@ -1,0 +1,55 @@
+[package]
+name = "vg-gpu"
+description = "D3D12.X command streams and GPU memory, translated onto host D3D12."
+# The SHADER CACHE VERSION, not the build version. shader_cache.rs hashes this crate version into the
+# key of every translated shader, so changing it makes every shader be translated again (10+ minutes
+# at the next start). It is pinned at 0.1.0, the value the releases up to 1.0.3 had, so the
+# translated shaders already on disk are kept through every release. Bump it only when a change makes
+# cached translations wrong in a way the hashed translator sources do not show. The app version
+# (workspace.package.version, shown in the launcher) moves on its own.
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+blake3.workspace = true
+zlib-rs.workspace = true
+tracing.workspace = true
+vg-core.workspace = true
+vg-tracy.workspace = true
+anyhow.workspace = true
+vg-formats.workspace = true
+vg-pipeline.workspace = true
+vg-shader.workspace = true
+windows-sys = { workspace = true, features = ["Wdk_System_Threading", "Win32_Foundation", "Win32_Security", "Win32_Security_WinTrust", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Performance", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_WindowsProgramming"] }
+windows = { workspace = true, features = [
+    "Win32_Devices_Display",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D_Fxc",
+    "Win32_Graphics_Direct3D12",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# D3D12 Memory Allocator (`d3d12ma/`, `build.rs`).
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+vg-shader = { workspace = true, features = ["host"] }
+
+[features]
+# Debugging switches (frame capture, the host debug layer, per-draw data).
+diagnostics = []
+# NVIDIA's Aftermath (`aftermath.rs`): off in every build unless asked for.
+aftermath = []
+
+[lints]
+workspace = true

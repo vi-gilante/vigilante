@@ -1,0 +1,59 @@
+[package]
+name = "vigilante"
+autobins = false
+description = "Command-line front end: inspect, census, convert, run."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The program is vigilante.exe from 2.0.0 (the package keeps its name: the crates and the lock file know it).
+[[bin]]
+name = "vigilante"
+path = "src/main.rs"
+
+[dependencies]
+vg-core.workspace = true
+vg-pe.workspace = true
+vg-loader.workspace = true
+vg-hle.workspace = true
+# The graphics adapters, listed the way the run lists them (`vg_gpu::adapters`).
+vg-gpu.workspace = true
+vg-shader = { workspace = true, features = ["host"] }
+vg-pipeline.workspace = true
+vg-game.workspace = true
+vg-kerosene.workspace = true
+# The keyboard layouts the MODS tab offers are the ones this crate has.
+truekeys = { path = "../../crates/truekeys" }
+anyhow.workspace = true
+blake3.workspace = true
+iced-x86.workspace = true
+memchr.workspace = true
+clap.workspace = true
+walkdir.workspace = true
+vg-tracy.workspace = true
+tracing.workspace = true
+# The deflate the other crates already use: unpacking the downloaded packages.
+zlib-rs.workspace = true
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_Networking_WinHttp", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_System_Com", "Win32_System_Console", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_Security", "Win32_Security_Cryptography", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust", "Win32_System_Registry", "Win32_System_Threading"] }
+
+[features]
+# Debug-level logs and the debugging switches (frame capture, stack dumps,
+# the host debug layer, scripted keys). Off in a plain release build.
+diagnostics = [
+    "vg-core/diagnostics",
+    "vg-hle/diagnostics",
+    "vg-loader/diagnostics",
+    "vg-shader/diagnostics",
+]
+# A Tracy profiler client (`vg-tracy`): zones, frame marks, plots and
+# thread names for `tracy-profiler` or `tracy-capture` to read. Off in the
+# release and diag builds.
+tracy = ["vg-tracy/tracy"]
+# NVIDIA's Aftermath on Windows (`vg-gpu` `aftermath.rs`, `LARP_AFTERMATH`): built only
+# when asked for (`--features aftermath`).
+aftermath = ["vg-hle/aftermath"]
+
+[lints]
+workspace = true

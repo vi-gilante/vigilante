@@ -11,17 +11,17 @@ publish = false
 
 [workspace.dependencies]
 # Internal crates
-larp-core = { path = "crates/larp-core" }
-larp-pe = { path = "crates/larp-pe" }
-larp-loader = { path = "crates/larp-loader" }
-larp-hle = { path = "crates/larp-hle" }
-larp-gpu = { path = "crates/larp-gpu" }
-larp-shader = { path = "crates/larp-shader" }
-larp-formats = { path = "crates/larp-formats" }
-larp-pipeline = { path = "crates/larp-pipeline" }
-larp-game = { path = "crates/larp-game" }
-larp-tracy = { path = "crates/larp-tracy" }
-larp-kerosene = { path = "crates/larp-kerosene" }
+vg-core = { path = "crates/vg-core" }
+vg-pe = { path = "crates/vg-pe" }
+vg-loader = { path = "crates/vg-loader" }
+vg-hle = { path = "crates/vg-hle" }
+vg-gpu = { path = "crates/vg-gpu" }
+vg-shader = { path = "crates/vg-shader" }
+vg-formats = { path = "crates/vg-formats" }
+vg-pipeline = { path = "crates/vg-pipeline" }
+vg-game = { path = "crates/vg-game" }
+vg-tracy = { path = "crates/vg-tracy" }
+vg-kerosene = { path = "crates/vg-kerosene" }
 
 # External crates
 anyhow = "1.0.104"
@@ -66,18 +66,18 @@ opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"
-# Across crates: every title call enters `larp-hle` and crosses into
-# `larp-gpu`, and without this nothing is inlined over that line.
+# Across crates: every title call enters `vg-hle` and crosses into
+# `vg-gpu`, and without this nothing is inlined over that line.
 lto = "thin"
 
 # The development build: release code generation plus the `diagnostics`
-# feature (`cargo build --profile diag -p larp --features diagnostics`),
+# feature (`cargo build --profile diag -p vigilante --features diagnostics`),
 # kept in its own folder so it does not evict the plain release build.
 [profile.diag]
 inherits = "release"
 
 # The profiling build: release code generation plus the `tracy` feature
-# (`cargo build --profile tracy -p larp --features tracy`), in its own
+# (`cargo build --profile tracy -p vigilante --features tracy`), in its own
 # folder beside release and diag.
 [profile.tracy]
 inherits = "release"
