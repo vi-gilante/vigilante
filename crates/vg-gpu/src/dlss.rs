@@ -120,6 +120,11 @@ fn name(upscaler: u32) -> &'static str {
     }
 }
 
+/// The name of the upscaler that answers now (for the performance panel).
+pub(crate) fn upscaler_name() -> &'static str {
+    name(upscaler())
+}
+
 /// The upscaler of what is asked or taken.
 fn upscaler_of(taken: u64) -> u32 {
     (taken >> UPSCALER_SHIFT) as u32

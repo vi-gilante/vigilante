@@ -14,12 +14,15 @@
 //! shown, the present reads one flag and nothing else is done; nothing runs
 //! on the recording threads.
 
+mod card;
 mod font;
 pub mod perf;
+mod text;
+mod v2;
 pub mod wordmark;
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
 
 /// The colour of a span of text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,6 +125,31 @@ pub type Painter = std::sync::Arc<dyn Fn(u32, u32) -> Option<(u32, u32, Vec<[u8;
 enum Content {
     Panel(Panel),
     Painted(Painter),
+    /// The performance panel's second look ([`v2`]): laid out and drawn at the output's scale.
+    Card(std::sync::Arc<v2::Data>),
+}
+
+/// Whether the corner shows the card (its header carries the VIgilante name, so the label above it is not drawn).
+static CARD_ON: AtomicBool = AtomicBool::new(false);
+/// The output's size as the last present drew it: the upscaler line says it.
+static OUTPUT_W: AtomicU32 = AtomicU32::new(0);
+static OUTPUT_H: AtomicU32 = AtomicU32::new(0);
+/// How much of the frame shows through the card's body, in percent: the settings menu's see-through choice
+/// (`vg_hle::settings`), 20 until the menu's file is read.
+static CARD_SEE: AtomicU8 = AtomicU8::new(20);
+
+/// The settings menu's see-through choice, which the card's body follows as the menu's does (text and bars solid).
+pub fn set_card_see_through(percent: u8) {
+    CARD_SEE.store(percent.min(90), Ordering::Relaxed);
+}
+
+/// The output size of the last present, 0 x 0 before the first.
+pub(crate) fn output_size() -> (u32, u32) {
+    (OUTPUT_W.load(Ordering::Relaxed), OUTPUT_H.load(Ordering::Relaxed))
+}
+
+fn card_on() -> bool {
+    CARD_ON.load(Ordering::Relaxed)
 }
 
 static SLOTS: [Slot; 5] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 5];
@@ -206,11 +234,19 @@ pub fn hide() {
 /// Shows `panel` in the top left corner from the next present on, in place
 /// of the one shown there.
 pub(crate) fn show_in_corner(panel: Panel) {
+    CARD_ON.store(false, Ordering::Relaxed);
     put(Place::Corner, panel);
+}
+
+/// Shows the card in the top left corner from the next present on, in place of what is shown there.
+pub(crate) fn show_card_in_corner(data: v2::Data) {
+    CARD_ON.store(true, Ordering::Relaxed);
+    put_content(Place::Corner, Content::Card(std::sync::Arc::new(data)));
 }
 
 /// Shows no panel in the corner from the next present on.
 pub(crate) fn hide_corner() {
+    CARD_ON.store(false, Ordering::Relaxed);
     take_away(Place::Corner);
 }
 
@@ -631,6 +667,7 @@ fn picture(
     output: (u32, u32),
     squeeze_by: (f32, f32),
     draw: impl FnOnce(&Panel) -> Option<(Picture, u32)>,
+    card: impl FnOnce(&v2::Data) -> Option<(Picture, u32)>,
 ) -> Option<(u64, Picture, u32)> {
     let (number, panel) = {
         let panel = SLOTS[place as usize].panel.lock().unwrap_or_else(|e| e.into_inner());
@@ -643,6 +680,10 @@ fn picture(
     match panel {
         Content::Panel(panel) => {
             let (picture, inset) = draw(&panel)?;
+            Some((number, picture, inset))
+        }
+        Content::Card(data) => {
+            let (picture, inset) = card(&data)?;
             Some((number, picture, inset))
         }
         Content::Painted(paint) => {
@@ -984,7 +1025,7 @@ mod copy {
 
     /// The rows the label takes above the corner's panel; 0 while it is hidden.
     fn label_height() -> u32 {
-        if !SLOTS[Place::Label as usize].shown.load(std::sync::atomic::Ordering::Acquire) {
+        if !SLOTS[Place::Label as usize].shown.load(std::sync::atomic::Ordering::Acquire) || super::card_on() {
             return 0;
         }
         let drawn = DRAWN[Place::Label as usize].lock().unwrap_or_else(|e| e.into_inner());
@@ -1018,6 +1059,8 @@ mod copy {
         let buffers: Vec<ID3D12Resource> = PLACES
             .iter()
             .filter(|&&place| SLOTS[place as usize].shown.load(std::sync::atomic::Ordering::Acquire))
+            // The card carries the name in its header: no label above it.
+            .filter(|&&place| !(place == Place::Label && super::card_on()))
             .filter_map(|&place| record_one(host, list, back, format, texel, width, height, place))
             .collect();
         (!buffers.is_empty()).then_some(buffers)
@@ -1035,6 +1078,8 @@ mod copy {
         height: u32,
         place: Place,
     ) -> Option<ID3D12Resource> {
+        super::OUTPUT_W.store(width, std::sync::atomic::Ordering::Relaxed);
+        super::OUTPUT_H.store(height, std::sync::atomic::Ordering::Relaxed);
         let mut drawn = DRAWN[place as usize].lock().unwrap_or_else(|e| e.into_inner());
         let sq = squeeze_of(width, height);
         let label = if place == Place::Label { label_scale(height) } else { 0.0 };
@@ -1064,7 +1109,26 @@ mod copy {
             };
             Some((squeeze(picture, fx, fy), inset))
         };
-        if let Some((number, picture, inset)) = picture(place, d.number, (width, height), (fx, fy), draw) {
+        let card = |data: &super::v2::Data| {
+            let look = Look::corner(corner_scale(height));
+            let sheet = super::v2::layout(data);
+            let ui = look.scale / 0.75;
+            let (w, h) = ((sheet.width * ui).ceil() as u32, (sheet.height * ui).ceil() as u32);
+            (look.px(CORNER_INSET) * 2 + w <= width && look.px(CORNER_INSET) * 2 + h <= height).then_some(())?;
+            let see = f32::from(super::CARD_SEE.load(std::sync::atomic::Ordering::Relaxed));
+            let (w, h, rgba) = super::v2::raster(&sheet, ui, 1.0 - see / 100.0);
+            // Where the blend pass cannot run the card is copied solid: its pixels over the panels' ground.
+            let pixels = rgba
+                .iter()
+                .map(|px| {
+                    let a = f32::from(px[3]) / 255.0;
+                    std::array::from_fn(|n| (f32::from(px[n]) * a + f32::from(super::BACKGROUND[n]) * (1.0 - a)).round() as u8)
+                })
+                .collect();
+            let picture = super::Picture { width: w, height: h, pixels, rgba: Some(rgba) };
+            Some((squeeze(picture, fx, fy), look.px(CORNER_INSET)))
+        };
+        if let Some((number, picture, inset)) = picture(place, d.number, (width, height), (fx, fy), draw, card) {
             if let Some(rgba) = picture.rgba.as_ref().filter(|_| super::blend::ready(host, format)) {
                 let pitch = u64::from(picture.width) * 4;
                 let (resource, data) = host.upload_buffer(crate::hostmem::Pool::Upload, pitch * u64::from(picture.height))?;
@@ -1082,9 +1146,9 @@ mod copy {
                 };
                 d.buffer = Some((resource, footprint));
                 d.number = number;
-                d.inset = 0;
+                d.inset = inset;
                 d.blend = true;
-                return blended(host, list, back, format, width, height, d);
+                return blended(host, list, back, format, width, height, d, place);
             }
             d.blend = false;
             let pitch = (picture.width as u64 * texel.bytes() as u64)
@@ -1108,7 +1172,7 @@ mod copy {
             d.inset = inset;
         }
         if d.blend {
-            return blended(host, list, back, format, width, height, d);
+            return blended(host, list, back, format, width, height, d, place);
         }
         let (buffer, footprint) = d.buffer.as_ref()?;
         let f = footprint.Footprint;
@@ -1143,7 +1207,8 @@ mod copy {
         Some(buffer.clone())
     }
 
-    /// The painted picture in `d`, blended over the middle of the output.
+    /// The painted picture in `d`, blended over the output where its place is (the menu's: the middle).
+    #[allow(clippy::too_many_arguments)]
     fn blended(
         host: &crate::host::Host,
         list: &ID3D12GraphicsCommandList,
@@ -1152,13 +1217,22 @@ mod copy {
         width: u32,
         height: u32,
         d: &Drawn,
+        place: Place,
     ) -> Option<ID3D12Resource> {
         let (buffer, footprint) = d.buffer.as_ref()?;
         let f = footprint.Footprint;
         if f.Width > width || f.Height > height {
             return None;
         }
-        let at = ((width - f.Width) / 2, (height - f.Height) / 2);
+        let inset = d.inset;
+        let above = if place == Place::Corner { label_height() } else { 0 };
+        let at = match place {
+            Place::Middle => ((width - f.Width) / 2, (height - f.Height) / 2),
+            Place::Label => (inset, inset),
+            Place::Corner => (inset, inset + above),
+            Place::Top => ((width - f.Width) / 2, inset),
+            Place::Side => (width.saturating_sub(f.Width + inset), inset),
+        };
         super::blend::draw(host, list, back, format, (width, height), buffer, f.RowPitch, at, (f.Width, f.Height))
             .then(|| buffer.clone())
     }
