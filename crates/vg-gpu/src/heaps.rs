@@ -215,6 +215,9 @@ fn cut(kind: Kind, len: u64) -> Option<(ID3D12Heap, usize, u64)> {
     Some((h.heap.clone(), i, at))
 }
 
+/// The waits before each new try of a heap the host refused for lack of memory (ms).
+const HEAP_RETRY_MS: [u64; 3] = [50, 150, 400];
+
 /// A heap of `kind` made: the driver call, counted and noted; `None` where the host refuses. With
 /// `latch`, the kind is committed from then on ([`refuse`]); a heap made ahead does not latch.
 #[track_caller]
@@ -239,7 +242,22 @@ fn create(device: &ID3D12Device, kind: Kind, latch: bool) -> Option<ID3D12Heap> 
     let others = BEING_MADE.fetch_add(1, Ordering::Relaxed);
     let began = std::time::Instant::now();
     // SAFETY: plain creation.
-    let made = unsafe { device.CreateHeap(&desc, &mut heap) };
+    let mut made = unsafe { device.CreateHeap(&desc, &mut heap) };
+    // Out of memory is often for a moment only at a card that is nearly full (the system gives
+    // pages back, a heap of another process goes): the call is tried again after a short wait,
+    // three times at most, before the kind is refused (and, with `latch`, committed from then
+    // on for the rest of the run). Only a call that failed is repeated: one that worked is
+    // the same as before. Idea of larp f6c29944, a small version of our own.
+    for (n, wait_ms) in HEAP_RETRY_MS.iter().enumerate() {
+        if !matches!(&made, Err(e) if e.code() == windows::Win32::Foundation::E_OUTOFMEMORY) {
+            break;
+        }
+        tracing::warn!(kind = kind as usize, try_again = n + 1, wait_ms, "heaps: out of memory making a heap: trying again");
+        std::thread::sleep(std::time::Duration::from_millis(*wait_ms));
+        heap = None;
+        // SAFETY: plain creation.
+        made = unsafe { device.CreateHeap(&desc, &mut heap) };
+    }
     BEING_MADE.fetch_sub(1, Ordering::Relaxed);
     if timed() {
         tracing::info!(
