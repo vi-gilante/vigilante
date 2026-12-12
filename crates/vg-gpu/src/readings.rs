@@ -131,7 +131,10 @@ pub(crate) struct VerdictIn {
     pub busy_ms: f64,
     /// The present thread in the frame cap's sleep and inside Present.
     pub wait_ms: f64,
-    /// The present thread working: its frame time less every wait the layer counts.
+    /// NOT measured CPU work: the frame time less every wait the layer counts (lock, card wait in submissions, frame cap,
+    /// Present). Time the thread spends in waits the layer does not count (the title's own fences and events) is in it. It only
+    /// separates "CPU/submit-bound" from "mixed" when the card is under 90% busy; in the first real log (card 95% busy) it was
+    /// the whole frame, so it must not be read as a CPU figure.
     pub work_ms: f64,
 }
 
@@ -883,7 +886,7 @@ pub(crate) fn line(snap: &Snapshot, s: &Second) -> String {
     }
     let _ = write!(
         o,
-        " old_queued_pct={} submit_work_ms={:.2} submit_wait_ms={:.2} lock_ms={:.2} card_wait_ms={:.2} cap_ms={:.2} present_ms={:.2} prepare_ms={:.2}",
+        " old_queued_pct={} present_uncounted_ms={:.2} present_counted_waits_ms={:.2} lock_ms={:.2} card_wait_ms={:.2} cap_ms={:.2} present_ms={:.2} prepare_ms={:.2}",
         if snap.queued_pct.is_nan() { "na".to_owned() } else { format!("{:.1}", snap.queued_pct) },
         snap.work_ms,
         snap.wait_ms,
@@ -1006,7 +1009,8 @@ pub(crate) fn rows_from(s: &Snapshot, level: u32) -> (Vec<Row3>, Vec<Row3>) {
                 top.push(row("1% worst", format!("{:.1} ms (busy {:.1})", g.p99_frame_ms, g.p99_busy_ms), Tint::Value));
                 top.push(row("gfx/comp/copy", format!("{:.1}/{:.1}/n.a. ms", g.queue_ms[0], g.queue_ms[1]), Tint::Dim));
                 top.push(row("idle in/at head", format!("{:.1}/{:.1} ms", g.gap_in_ms, g.gap_head_ms), Tint::Dim));
-                top.push(row("submit work/wait", format!("{:.1}/{:.1} ms", s.work_ms, s.wait_ms), Tint::Dim));
+                // (Not the "working" figure: it is only what no counted wait explains, not CPU work.)
+                top.push(row("counted waits", format!("{:.1} ms", s.wait_ms), Tint::Dim));
             }
         }
         _ => top.push(row("GPU busy", "-".to_owned(), Tint::Dim)),
