@@ -1,5 +1,15 @@
 # Making a release (maintainer)
 
+## This PC's values: `.env`
+
+The tools read personal values (hub, run and build-target folders, user name, machine name, email, where the key and token
+files are) from a git-ignored `.env`, never from tracked files. Once per machine: copy `.env.example` to `.env` in the hub
+root (or the repository root) and fill it in; `node tools/env.mjs keys` shows which keys are set (names only, never values).
+Lookup order and keys: `tools/env.mjs`; reasons: `docs/decisions/0003-local-env-for-personal-values.md`.
+`release.mjs`, `publish.mjs` and the hub's `vig.mjs scan` build the strings they refuse from those values, and stop when the keys are
+missing. Tokens and keys are not in `.env`, only their file locations. Never write a real path, the user name or an email in a
+tracked file, a commit message or release notes: write `$VIG_HUB`, `<run dir>` and so on.
+
 Publishing needs the owner's own word, each time.
 
 1. Branch `release/<version>` from what is to ship. Set the version in `Cargo.toml`
@@ -61,8 +71,8 @@ launchers never take it for an app update), re-uploaded only when the hints chan
 
 ## The signing key
 
-Releases are signed with `%USERPROFILE%\.vigilante-signing\release-key.pem` (`VIGILANTE_SIGNING_KEY` to keep
-it elsewhere). It is never in the repository or on the release server. **Back it up offline.** If it is lost,
+Releases are signed with the key file named by `VIG_RELEASE_KEY_FILE` in `.env` (by default `release-key.pem` in the
+`.vigilante-signing` folder of the user profile; `VIGILANTE_SIGNING_KEY` overrides both). It is never in the repository or on the release server. **Back it up offline.** If it is lost,
 installed launchers refuse every later update and users have to download by hand once, from a build that
 carries a new key. If it is stolen, make a new one (`node tools/new-signing-key.mjs` after moving the old
 file away), list only the new public key in `apps/vigilante/src/launcher/signature.rs`, and publish that build.

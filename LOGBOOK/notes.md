@@ -50,7 +50,7 @@ If the removed waits per frame are few (the count is the fast answer), stop ther
   (idempotent; rerun it on another branch before merging). LARP_* env names, larp_kero_* symbols, file/thread names left.
 - Added legacy_targets in vg-core logging.rs so old LARP_LOG=larp_gpu=debug filters still work.
 - Shader cache key hashes source text, so it changes with this rename (it also changes with every version bump).
-- Target dir: D:\VIgilante-release\forks\target-rename (outside the tree). Nothing run, game never started.
+- Target dir: `$VIG_BUILD_TARGET_DIR` (outside the tree). Nothing run, game never started.
 - Step 2 (same day): LARP_X env names -> VIGILANTE_X in code (script mode --env). envnames::adopt_legacy copies an old
   LARP_X to VIGILANTE_X at start when that is unset and logs one warn line (names only). Drop after the release that ships it plus one.
   Left on purpose: shader macros LARP_VIEW_HEAP_SIZE / LARP_VIEW_HEAP_LAYOUT_INCLUDED (shaders/replace is never edited: packs).
@@ -124,3 +124,9 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 - Gitea release v3.1.0 (tag at dc9321d2, main at df3b8bc8) with VIgilante-3.1.0.zip, its .sig and VIgilante-data-3.1.0.zip; GitHub mirror of main, tag and the exe zip + .sig only (one-off drive-path acceptance, user's word).
 - Finding: Gitea lists assets alphabetically, not by upload order. VIgilante-3.1.0-data.zip sorted before the exe zip and was removed at once; the data zip is now named VIgilante-data-3.1.0.zip. publish.mjs read-back caught it.
 - The pipeline-hints pre-release is built and dry-run clean but NOT published (needs the user's word).
+
+## 2026-12-12 chore/env-paths
+- The 3.1.0 scan flagged hub-folder mentions in tracked text (history keeps them). Now every personal value is in a git-ignored `.env`
+  (hub root; keys in `.env.example`), read by `tools/env.mjs`; release.mjs, publish.mjs, new-signing-key.mjs and the hub's vig.mjs scan
+  build their forbidden strings from it and refuse to run without the keys. Tip lines that held paths now say `$VIG_BUILD_TARGET_DIR`.
+  Decision: docs/decisions/0003. Write keys (`$VIG_HUB`, <run dir>) in notes, never values. Hub `tools/env.mjs` is a copy: keep in step.
