@@ -103,7 +103,8 @@ pub(crate) fn unnamed(tid: u32, start: Option<&str>) -> String {
 
 /// Whether the line is wanted (`VIGILANTE_THREAD_TIMES=0` turns it off).
 fn wanted() -> bool {
-    std::env::var("VIGILANTE_THREAD_TIMES").map_or(true, |v| v != "0")
+    // (The readings take the busiest threads from this line's thread: asked for, it runs.)
+    crate::readings::on() || std::env::var("VIGILANTE_THREAD_TIMES").map_or(true, |v| v != "0")
 }
 
 /// Starts the thread that says the line, once.
@@ -193,6 +194,10 @@ fn run() {
             now.push(Reading { tid, name, user: ft(&user), kernel: ft(&kernel) });
         }
         let shares = tracker.step(&now, (wall.as_nanos() / 100) as u64);
+        if crate::readings::on() {
+            let all: Vec<(String, f64)> = shares.iter().map(|s| (s.name.clone(), s.user + s.kernel)).collect();
+            crate::readings::threads(&all);
+        }
         if !shares.is_empty() {
             tracing::info!("{}", line(&shares));
         }

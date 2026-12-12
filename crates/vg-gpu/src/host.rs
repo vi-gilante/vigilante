@@ -8970,6 +8970,17 @@ impl Host {
         true
     }
 
+    /// Host queue `queue`'s clock against the system's counter at the same
+    /// moment, and its ticks a second (`crate::readings`).
+    pub(crate) fn queue_calibration(&self, queue: usize) -> Option<crate::readings::Cal> {
+        let (mut gpu, mut qpc) = (0, 0);
+        // SAFETY: plain queries of our queue.
+        unsafe {
+            self.queues[queue].GetClockCalibration(&mut gpu, &mut qpc).ok()?;
+            Some(crate::readings::Cal { gpu, qpc, hz: self.queues[queue].GetTimestampFrequency().ok()? })
+        }
+    }
+
     /// What host queue `queue`'s clock reads now, the clock its lists'
     /// timestamps are taken from, and its ticks a second.
     pub(crate) fn queue_clock(&self, queue: usize) -> Option<(u64, u64)> {
@@ -10538,6 +10549,7 @@ impl HostList {
         if let Err(e) = self.open_side(LEASE_LIST, &self.list) {
             fail(format_args!("a host command list did not reset ({e})"));
         }
+        crate::cardzones::opened(self);
     }
 
     /// Once the list's last submission finished, with the list closed: what
@@ -13329,7 +13341,21 @@ impl Meter {
         crate::skinstat::line(frames);
         #[cfg(feature = "diagnostics")]
         crate::nullviews::line(frames);
-        crate::overlay::perf::second(card_clock_line(frames, ms), copy_mb);
+        let queued = card_clock_line(frames, ms);
+        if crate::readings::on() {
+            crate::readings::second(&crate::readings::Second {
+                frames: frames as u32,
+                frame_ms: ms,
+                draws,
+                lock_ms,
+                card_wait_ms: gpu,
+                cap_ms,
+                present_ms,
+                prepare_ms: cpu,
+                queued_pct: queued,
+            });
+        }
+        crate::overlay::perf::second(queued, copy_mb);
         crate::hostmem::second();
         #[cfg(windows)]
         crate::drivercache::second();
