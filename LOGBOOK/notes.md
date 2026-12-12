@@ -105,3 +105,9 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 - Skipped: darner ab62c477 (offset +0x2279daa not verifiable in our tree, no title-assert step-over exists); larp 91bd9f75/vodka 0.3.0 (replacements are compiled once at build time: needs two compiled sets + loader choice); 12-06 translator fixes 1f9a1a64, 9680c0b0, 16cacd1c (patches do not apply to our lower.rs/shader.rs); six-program lane-pair exclusion needs larp #432 IR (existing VIGILANTE_TILED_SHADOW_TOGETHER stays).
 - Shader cache key = translator sources + package version (3.1.0, 3.0.x was 3.0.0) + per-program rules_for: lane-pairs option changes only its 11 programs' keys. Replacement DXIL swaps are not in the translation cache; pipeline blob names hash the code, so the fix gets blobs of its own.
 - Tests: truekeys 60, truekeys-controls 105, vg-core 20, vg-shader 22, vg-gpu 196 ok + 1 known failure (cpusample freeze), vigilante 195.
+
+## 2026-12-12 feat/overlay-v2.1 (on vg-3.1.0 69a3c12a)
+- F3 (v2): fps/ms only (card level 0) > simple > medium > full > off; name-only step removed (`card_next`, tested). The start badge (VIGILANTE_WORDMARK, F2) is untouched; leaving the loop hides it as before.
+- Wordmark in every header: the original badge face (Bahnschrift SemiBold Condensed via GDI `font::rasterize_line`, colour 232,226,244), 31 px; Inter fallback. Baseline = foot of "VI". fragile: needs the Windows font; falls back to Inter without it.
+- Border: 1.5 px, r 12, gradient #ff3d8b (top left) to #4de8ff (bottom right), colour = f(x+y) (true 45 degrees), solid; body #17122a with the F1 see-through. Card height/width rounded up to whole px.
+- Tests: vg-gpu overlay 23 ok. Previews: benchmark\test-vg-3.1.0-ui\preview. Not played.
