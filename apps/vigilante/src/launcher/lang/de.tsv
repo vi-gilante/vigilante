@@ -386,3 +386,41 @@ Installed: v{} in {}	Installiert: v{} in {}
 {} was changed after the install. Nothing is replaced; remove the folder {} to install again.	{} wurde nach der Installation geändert. Nichts wird ersetzt; löschen Sie den Ordner {}, um neu zu installieren.
 vise-menu: vehicles, peds, weapons, world, teleports (F4 or Insert).	vise-menu: Fahrzeuge, Peds, Waffen, Welt, Teleports (F4 oder Einfg).
 It hooks the game's script thread, as Kerosene does: use one of them at a time. While its menu is open the keys still reach the game too. Its mouse and keyboard plugin is not installed: TrueKeys does that. Not played here; many options change your save: keep a backup.	Es greift wie Kerosene in den Skript-Thread des Spiels ein: Benutzen Sie jeweils nur eines. Bei offenem Menü erreichen die Tasten auch das Spiel. Sein Maus-und-Tastatur-Plugin wird nicht installiert: Das erledigt TrueKeys. Hier nicht gespielt; viele Optionen ändern Ihren Spielstand: Sichern Sie ihn.
+Basics	Basis
+NEW	NEU
+Console and window	Konsole und Fenster
+Picture	Bild
+Frame generation	Frame-Generierung
+World	Welt
+View distance	Sichtweite
+also in {}	auch in {}
+Auto (DLSS)	Auto (DLSS)
+Auto (FSR)	Auto (FSR)
+Auto (MVFG)	Auto (MVFG)
+Auto (the layer decides)	Auto (die Schicht entscheidet)
+Native	Nativ
+Ultra quality	Ultra-Qualität
+Quality	Qualität
+Balanced	Ausgewogen
+Performance	Leistung
+Ultra performance	Ultra-Leistung
+{} (x{}, {})	{} (x{}, {})
+{} (x{})	{} (x{})
+Default: {} (x{}, {})	Standard: {} (x{}, {})
+Default: {} (x{})	Standard: {} (x{})
+Recommended memory preset	Empfohlene Speichervorgabe
+A memory preset for this PC's card. It is a suggestion: nothing changes until you press Apply preset, and it sets only the streaming and card memory budgets.	Eine Speichervorgabe für die Karte dieses PCs. Sie ist nur ein Vorschlag: Nichts ändert sich, bis Sie Vorgabe anwenden drücken, und sie setzt nur die Budgets für Streaming und Kartenspeicher.
+Recommended for this PC: {}	Empfohlen für diesen PC: {}
+Recommended for this PC: not known	Empfohlen für diesen PC: unbekannt
+6 GB card or less	Karte mit 6 GB oder weniger
+8 GB card	Karte mit 8 GB
+12 GB card	Karte mit 12 GB
+16 GB card or more	Karte mit 16 GB oder mehr
+Streaming {} · card {} (card {} · RAM {}). Suggestion only: press Apply preset to use it.	Streaming {} · Karte {} (Karte {} · RAM {}). Nur ein Vorschlag: Drücken Sie Vorgabe anwenden, um ihn zu nutzen.
+This profile has these values already.	Dieses Profil hat diese Werte schon.
+The card's memory could not be read, so no preset is suggested.	Der Kartenspeicher ließ sich nicht lesen, daher wird keine Vorgabe vorgeschlagen.
+Apply preset	Vorgabe anwenden
+unknown	unbekannt
+default	Standard
+Frame generator set to MVFG, which is Auto on this card	Generator auf MVFG gestellt, was auf dieser Karte Auto ist
+Memory preset applied ({}): streaming {}, card {}	Speichervorgabe angewendet ({}): Streaming {}, Karte {}

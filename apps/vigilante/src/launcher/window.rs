@@ -198,6 +198,8 @@ enum Action {
     Drop(usize, usize),
     Seg(usize, usize, bool),
     Bindings(usize, usize),
+    /// Basics: set the suggested memory budgets (only on this click).
+    ApplyPreset,
     ProfSel(usize),
     /// SESSIONS page: a row of the list, the chosen session's log, its summary to the clipboard.
     SessRow(usize),

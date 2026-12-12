@@ -22,11 +22,25 @@ fn console_index(p: &Profile) -> usize {
     start("console").map_or(0, |s| s.values.iter().position(|v| v.0 == p.start_value(s)).unwrap_or(0))
 }
 
-fn apply_choice(ui: &mut Ui, g: usize, i: usize, n: usize) {
+pub(super) fn apply_choice(ui: &mut Ui, g: usize, i: usize, n: usize) {
     let item = ui.groups[g].items[i];
+    let basics = ui.groups[g].is_basics();
     let Some(sel) = ui.sel else { return };
-    item.choose(&mut ui.profiles[sel].profile, n);
+    let card = ui.card().cloned();
+    // One change of the profile, one save: the same option as at home, whichever group the row is in.
+    let note = item.choose_in(basics, &mut ui.profiles[sel].profile, n, card.as_ref());
     ui.save_current();
+    if let Some(text) = note {
+        ui.say(text, true);
+    }
+}
+
+/// Basics: the suggested memory budgets, set on the click and only then (nothing else is touched).
+pub(super) fn apply_preset(ui: &mut Ui) {
+    let (Some(sel), Some(preset)) = (ui.sel, ui.memory_preset()) else { return };
+    super::super::detect::apply(&mut ui.profiles[sel].profile, &preset);
+    ui.save_current();
+    ui.say(&format!("Memory preset applied ({}): streaming {}, card {}", preset.name, if preset.stream.is_empty() { "default" } else { preset.stream }, if preset.card.is_empty() { "default" } else { preset.card }), true);
 }
 
 /// The option of row `i` in group `g` is the unlocker, on, with no file for the game to load.
@@ -138,7 +152,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::DisplayCell => {
             with_ui(|ui| {
                 ui.page = Page::Settings;
-                ui.group = 0;
+                ui.group = ui.groups.iter().position(|g| g.name == "Display & Output").unwrap_or(0);
             });
         }
         Action::CacheCell | Action::Row(..) => {}
@@ -164,8 +178,8 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             }
         }
         Action::Drop(g, i) => {
-            let Some(Some((r, item, cur))) = with_ui(|ui| ui.current().map(|s| (rect_of(ui, a), ui.groups[g].items[i], ui.groups[g].items[i].current(&s.profile)))) else { return };
-            if let Some(n) = popup(hwnd, r, &item.options(), Some(cur)) {
+            let Some(Some((r, options, cur))) = with_ui(|ui| ui.current().map(|s| (rect_of(ui, a), ui.groups[g].items[i].options_in(ui.groups[g].is_basics(), &s.profile, ui.card()), ui.groups[g].items[i].current(&s.profile)))) else { return };
+            if let Some(n) = popup(hwnd, r, &options, Some(cur)) {
                 let hint = with_ui(|ui| {
                     apply_choice(ui, g, i, n);
                     mfg_hint(ui, g, i)
@@ -188,6 +202,9 @@ pub(super) fn click(hwnd: HWND, a: Action) {
             }
         }
         Action::Bindings(..) => edit_bindings(hwnd),
+        Action::ApplyPreset => {
+            with_ui(apply_preset);
+        }
         Action::ModPick(n) => {
             with_ui(|ui| ui.msel = n);
         }

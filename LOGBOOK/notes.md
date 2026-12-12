@@ -130,3 +130,6 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
   (hub root; keys in `.env.example`), read by `tools/env.mjs`; release.mjs, publish.mjs, new-signing-key.mjs and the hub's vig.mjs scan
   build their forbidden strings from it and refuse to run without the keys. Tip lines that held paths now say `$VIG_BUILD_TARGET_DIR`.
   Decision: docs/decisions/0003. Write keys (`$VIG_HUB`, <run dir>) in notes, never values. Hub `tools/env.mjs` is a copy: keep in step.
+
+## 2026-12-12 feat/basics-tab (phase 1, in progress)
+- New first settings group "Basics": same Items as the home groups (one source of truth), section titles via Group.heads/place, detect.rs (auto generator, memory preset suggest-only, RAM read), Frame generation summary cell, also-in tag, NEW pill, sidebar pitch 44. Texts appended to the four lang tsv files by hand (launcher-lang.mjs has drifted from the tables: do not rerun it). Not yet compiled/tested when this note was written.

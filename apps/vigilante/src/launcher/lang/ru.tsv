@@ -386,3 +386,41 @@ Installed: v{} in {}	Установлено: v{} в {}
 {} was changed after the install. Nothing is replaced; remove the folder {} to install again.	{} изменён после установки. Ничего не заменяется; удалите папку {}, чтобы установить заново.
 vise-menu: vehicles, peds, weapons, world, teleports (F4 or Insert).	vise-menu: транспорт, пешеходы, оружие, мир, телепорты (F4 или Insert).
 It hooks the game's script thread, as Kerosene does: use one of them at a time. While its menu is open the keys still reach the game too. Its mouse and keyboard plugin is not installed: TrueKeys does that. Not played here; many options change your save: keep a backup.	Подключается к потоку скриптов игры, как Kerosene: используйте что-то одно. При открытом меню клавиши доходят и до игры. Его плагин мыши и клавиатуры не устанавливается: этим занимается TrueKeys. Здесь не играли; многие пункты меняют сохранение: сделайте копию.
+Basics	Основное
+NEW	НОВОЕ
+Console and window	Консоль и окно
+Picture	Изображение
+Frame generation	Генерация кадров
+World	Мир
+View distance	Дальность прорисовки
+also in {}	также в {}
+Auto (DLSS)	Авто (DLSS)
+Auto (FSR)	Авто (FSR)
+Auto (MVFG)	Авто (MVFG)
+Auto (the layer decides)	Авто (решает слой)
+Native	Нативный
+Ultra quality	Ультра-качество
+Quality	Качество
+Balanced	Баланс
+Performance	Производительность
+Ultra performance	Ультра-производительность
+{} (x{}, {})	{} (x{}, {})
+{} (x{})	{} (x{})
+Default: {} (x{}, {})	По умолчанию: {} (x{}, {})
+Default: {} (x{})	По умолчанию: {} (x{})
+Recommended memory preset	Рекомендуемый набор памяти
+A memory preset for this PC's card. It is a suggestion: nothing changes until you press Apply preset, and it sets only the streaming and card memory budgets.	Набор настроек памяти для видеокарты этого ПК. Это только предложение: ничто не меняется, пока вы не нажмёте «Применить набор», и он задаёт лишь бюджеты потоковой подгрузки и памяти карты.
+Recommended for this PC: {}	Рекомендовано для этого ПК: {}
+Recommended for this PC: not known	Рекомендовано для этого ПК: неизвестно
+6 GB card or less	Карта на 6 ГБ или меньше
+8 GB card	Карта на 8 ГБ
+12 GB card	Карта на 12 ГБ
+16 GB card or more	Карта на 16 ГБ или больше
+Streaming {} · card {} (card {} · RAM {}). Suggestion only: press Apply preset to use it.	Подгрузка {} · карта {} (карта {} · ОЗУ {}). Только предложение: нажмите «Применить набор», чтобы использовать его.
+This profile has these values already.	В этом профиле уже эти значения.
+The card's memory could not be read, so no preset is suggested.	Не удалось прочитать память карты, поэтому набор не предлагается.
+Apply preset	Применить набор
+unknown	неизвестно
+default	по умолчанию
+Frame generator set to MVFG, which is Auto on this card	Генератор кадров: MVFG, это Авто для этой карты
+Memory preset applied ({}): streaming {}, card {}	Набор памяти применён ({}): подгрузка {}, карта {}
