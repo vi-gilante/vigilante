@@ -666,6 +666,10 @@ pub fn menu_choices(exe: &Path, stream: Option<u64>, card: Option<u64>) -> (Opti
     let Ok(storage) = cfg.data_subdir(&format!("{:08X}/storage", title.id)) else { return (stream, card) };
     let settings = storage.with_file_name("settings.ini");
     let value = |key: &str| vg_hle::settings::menu_value(&settings, key);
+    // The F3 card's body follows the menu's see-through choice (percent).
+    if let Some(see) = value("see").and_then(|v| v.parse::<u8>().ok()) {
+        vg_gpu::overlay::set_card_see_through(see);
+    }
     let vars: [(&str, &'static str, fn(&str) -> Option<&'static str>); 11] = [
         ("prompts", "VIGILANTE_PROMPTS", |v| match v {
             "xbox" => Some("xbox"),

@@ -84,3 +84,18 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 
 ## 2026-12-12 vg-3.0.3: TrueKeys regression of 3.0.2
 - 3.0.2 play test: title Space/Enter dead, W/LMB, mouse Y. Log: TrueKeys stepped 0.2 s after start (frame_fallback, new 0.3.x) and a raw-mouse thread replaced the host's registration; then Shift+F10 off. Fix: both options off, shipped ini = 3.0.1 + new options off, previous/004, known_good.rs pins. Not tested in game. Package benchmark\test-vg-3.0.3. Report section 7.
+
+## 2026-12-12 feat/overlay-v2 (from vg-3.0.1)
+- F3 panel v2: rounded card in Inter (ab_glyph, ASCII subsets, assets/fonts, notice in THIRD-PARTY-NOTICES.md), default; `VIGILANTE_OVERLAY_STYLE=classic` keeps the 3.0.1 bitmap panel. Code: overlay/v2.rs (layout+raster), card.rs (figures to model), text.rs.
+- F3 loop in v2: name alone, 1, 2, 3, off. The card carries the name, so the separate label is not drawn while it shows.
+- Added `Render WxH > Scale WxH` (dlss::render_size at the last present's output size) and the frame generation line; the (shown fps) stays in the header.
+- Thread names: title threads have no OS description; threadcpu::title_role at the 4 places the profiler names them. Adds one thread-local read per call (list reset, execute, present, frame wait): cost not measured.
+- VRAM CRITICAL at 86% can only be shared growth (128 MB/10 s) or a budget drop (usage rule is 92%); the pressure word now says which. Thresholds unchanged.
+- fragile: the card's Render size is dlss::render_size(output of the last present), the same formula the layer uses to size the title's target; if a title overrides the size elsewhere the line would be off.
+- Opacity: F3 panel had none; the F1 see-through choice now sets the card body's alpha (open question for the user).
+- Not run: the game. Test exe + preview PNGs: benchmark\test-overlay-v2. Report: benchmark\reports\overlay-v2-2026-12-12.md.
+
+## 2026-12-12 vg-3.1.0: vg-3.0.3 + feat/overlay-v2
+- Merge --no-ff of feat/overlay-v2 (507e6d27) into vg-3.0.3 (9530612c). Only conflict: this file (kept both entries). Cargo.lock and THIRD-PARTY-NOTICES.md merged cleanly (lock verified by cargo build).
+- Version label: workspace version was still 3.0.0 through the 3.0.x line (so logs said build='3.0.0'); now 3.1.0 (Cargo.toml; vg-core logs CARGO_PKG_VERSION).
+- Tests: truekeys 60, truekeys-controls 105, vg-core 20, vg-gpu 194 ok + 1 known failure (cpusample freeze lock-line), vigilante 195 ok. Never played. Test exe: benchmark\test-vg-3.1.0.

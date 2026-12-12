@@ -61,10 +61,39 @@ fn level() -> u32 {
     LEVEL.load(Ordering::Relaxed).clamp(1, 3)
 }
 
+/// Which look the panel has: `v2` (the default) or `classic` (the bitmap panel of 3.0.1), by
+/// `VIGILANTE_OVERLAY_STYLE`. `v2` needs its font: without it the classic look is drawn.
+pub fn v2_style() -> bool {
+    static STYLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *STYLE.get_or_init(|| {
+        let classic = std::env::var("VIGILANTE_OVERLAY_STYLE").is_ok_and(|v| v.trim().eq_ignore_ascii_case("classic"));
+        !classic && super::text::available()
+    })
+}
+
 /// The F3 key: shows the panel at level 1 if it is hidden, else goes to the next level, 1, 2, 3,
 /// then hides it after 3 (so 1, 2, 3, hidden, 1 again).
+///
+/// With the `v2` look the VIgilante name alone is a step of the loop: name, 1, 2, 3, nothing, name (F2 still
+/// shows or hides the name by itself).
 pub fn cycle() {
     let shown = toggles() % 2 == 1;
+    if v2_style() {
+        if shown {
+            if level() >= 3 {
+                toggle();
+                super::wordmark::set(false);
+            } else {
+                LEVEL.store(level() + 1, Ordering::Relaxed);
+            }
+        } else if super::wordmark::on() {
+            LEVEL.store(1, Ordering::Relaxed);
+            toggle();
+        } else {
+            super::wordmark::set(true);
+        }
+        return;
+    }
     if shown {
         if level() >= 3 {
             // After the last level the panel goes away.
@@ -204,7 +233,12 @@ mod sampler {
         if s.presents.len() > PRESENT_SAMPLES {
             s.presents.pop_front();
         }
-        super::super::show_in_corner(s.panel());
+        if super::v2_style() {
+            let card = super::super::card::build(&s.inputs());
+            super::super::show_card_in_corner(card);
+        } else {
+            super::super::show_in_corner(s.panel());
+        }
     }
 
     fn span(column: u16, text: impl Into<String>, tone: Tone) -> Span {
@@ -336,7 +370,133 @@ mod sampler {
         line(&r.label, r.value.clone(), tone)
     }
 
+    /// A pool's name in English, for a language Inter has not the letters of.
+    fn english(pool: Pool) -> &'static str {
+        match pool {
+            Pool::Streamed => "streamed textures",
+            Pool::Textures => "texture objects",
+            Pool::Copies => "title memory copies",
+            Pool::FedHeap => "fed graphics heap",
+            Pool::Geometry => "geometry pieces",
+            Pool::RayTracing => "ray tracing",
+            Pool::Bind => "Bind scratch, tables",
+            Pool::FrameGen => "frame generation",
+            Pool::Sharpen => "sharpening",
+            Pool::Upload => "upload, staging",
+            Pool::ReadBack => "read-backs",
+            Pool::Diagnostics => "diagnostics",
+            Pool::AliasPool => "alias pool, shared",
+        }
+    }
+
+    /// A pool's swatch on the card: the launcher's colours, the ones the stacked bar and its rows share.
+    fn card_colour(pool: Pool) -> [u8; 3] {
+        match pool {
+            Pool::Streamed => [92, 235, 255],
+            Pool::Textures => [168, 124, 255],
+            Pool::Copies => [92, 255, 184],
+            Pool::Geometry => [236, 100, 214],
+            Pool::FedHeap => [255, 184, 92],
+            Pool::RayTracing => [255, 79, 163],
+            Pool::Bind => [110, 160, 255],
+            Pool::FrameGen => [244, 124, 206],
+            Pool::Sharpen => [140, 232, 176],
+            Pool::Upload => [168, 196, 92],
+            Pool::ReadBack => [204, 164, 126],
+            Pool::Diagnostics => [164, 164, 196],
+            Pool::AliasPool => [226, 232, 120],
+        }
+    }
+
     impl Sampler {
+        /// The card's figures: what [`Sampler::panel`] draws as text, as numbers.
+        fn inputs(&mut self) -> super::super::card::Inputs {
+            use super::super::card::{FrameGen, Inputs, PoolsIn, Upscale, ascii_name};
+            let mut i = Inputs { level: super::level(), ..Default::default() };
+            let (mut n, mut sum) = (0u32, 0.0f32);
+            for &ms in self.times.iter().rev() {
+                if sum >= RATE_OVER_MS {
+                    break;
+                }
+                (n, sum) = (n + 1, sum + ms);
+            }
+            if n > 0 {
+                i.rate = Some((n as f32 * 1000.0 / sum, sum / n as f32));
+            }
+            let each = crate::dlssfg::generated_each();
+            if let (true, Some(g)) = (each > 0, crate::dlssfg::running()) {
+                let shown = match (self.presents.front(), self.presents.back()) {
+                    (Some(&(t0, c0)), Some(&(t1, c1))) if t1 > t0 => Some(((c1 - c0) as f64 / t1.duration_since(t0).as_secs_f64()) as f32),
+                    _ => None,
+                };
+                i.frame_gen = Some(FrameGen { name: g.name().to_owned(), each, shown });
+            }
+            if crate::dlss::on() {
+                let (w, h) = super::super::output_size();
+                if w > 0 && h > 0 {
+                    let (rw, rh) = crate::dlss::render_size(w as i32, h as i32);
+                    i.upscale = Some(Upscale { name: crate::dlss::upscaler_name(), render: (rw as u32, rh as u32), output: (w, h) });
+                }
+            }
+            self.times_scratch.clear();
+            self.times_scratch.extend(self.times.iter().copied());
+            let median = if self.times_scratch.is_empty() {
+                0.0
+            } else {
+                let mid = self.times_scratch.len() / 2;
+                *self.times_scratch.select_nth_unstable_by(mid, f32::total_cmp).1
+            };
+            i.spike_ms = 1.5 * median;
+            i.times = self.times.iter().rev().take(super::super::v2::GRAPH_SAMPLES).rev().copied().collect();
+            // The last minute: the average over any count of frames, the lows from [`LOWS_LEAST`] on.
+            if !self.minute.is_empty() {
+                i.minute[0] = Some(self.minute_ms / self.minute.len() as f32);
+                i.minute[3] = Some(self.minute.iter().copied().fold(0.0, f32::max));
+            }
+            if self.minute.len() >= LOWS_LEAST {
+                self.minute_scratch.clear();
+                self.minute_scratch.extend(self.minute.iter().copied());
+                let len = self.minute_scratch.len();
+                self.minute_scratch.sort_by(|a, b| b.total_cmp(a));
+                let low = |share: f32| {
+                    let k = ((len as f32 * share).ceil() as usize).clamp(1, len);
+                    self.minute_scratch[..k].iter().sum::<f32>() / k as f32
+                };
+                i.minute[1] = Some(low(0.01));
+                i.minute[2] = Some(low(0.001));
+            }
+            if crate::readings::on() {
+                i.readings = crate::readings::snapshot();
+            }
+            let [busy, copied] = [&BUSY, &COPIED].map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
+            if !busy.is_nan() {
+                i.queued = Some((busy, if copied.is_nan() { 0.0 } else { copied }));
+            }
+            i.private_ram = crate::host::private_resident();
+            if let Some(g) = crate::host::host().and_then(|h| h.video_memory_groups()) {
+                i.vram = Some(g);
+                i.target = crate::cardmem::figures().map_or(g[0][0], |f| f.target());
+                let a = crate::hostmem::now();
+                let name = |translated: &str, english: &str| ascii_name(translated, english);
+                let mut parts: Vec<(String, u64, [u8; 3])> = a
+                    .largest(Place::Card)
+                    .into_iter()
+                    .map(|(p, bytes)| (name(p.name(), english(p)), bytes, card_colour(p)))
+                    .collect();
+                if a.free[Place::Card as usize] > 0 {
+                    parts.push((name(vg_core::i18n::text("perf.heaps_free"), "heaps' free space"), a.free[Place::Card as usize], [112, 132, 162]));
+                }
+                let unnamed = g[0][1].saturating_sub(a.total(Place::Card));
+                if unnamed > 0 {
+                    parts.push((name(vg_core::i18n::text("perf.unnamed_vram"), "named by no pool"), unnamed, [84, 92, 110]));
+                }
+                i.pools = Some(PoolsIn { parts, budget: g[0][0], used: g[0][1] });
+            }
+            let [made, loaded, making, waiting] = crate::pipeline::host_counts();
+            i.pipelines = [made + loaded, making, waiting];
+            i
+        }
+
         fn panel(&mut self) -> Panel {
             // The title's frames: the last second's rate, large, and its
             // frame time; after the rate, in brackets, what the swap chain

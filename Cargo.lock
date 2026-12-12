@@ -3,6 +3,22 @@
 version = 4
 
 [[package]]
+name = "ab_glyph"
+version = "0.2.33"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b197ad61b81eb8cd7e6feaab2e6c3bbca6c3a6f0ab37555c193658a7ff2bffe9"
+dependencies = [
+ "ab_glyph_rasterizer",
+ "owned_ttf_parser",
+]
+
+[[package]]
+name = "ab_glyph_rasterizer"
+version = "0.1.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -349,6 +365,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ccd077a3f06e5fc42b04bb59f70d5fe0cdb2c119eef0e240af7e287180ee23ba"
 
 [[package]]
+name = "owned_ttf_parser"
+version = "0.25.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9940e65afd456f5d960fb31337ddc19f3ab0d29683527145bde9b68d6a1cf17f"
+dependencies = [
+ "ttf-parser",
+]
+
+[[package]]
 name = "pin-project-lite"
 version = "0.2.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -591,7 +616,7 @@ dependencies = [
 
 [[package]]
 name = "truekeys"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "png",
@@ -601,18 +626,24 @@ dependencies = [
 
 [[package]]
 name = "truekeys-controls"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "truekeys-host",
 ]
 
 [[package]]
 name = "truekeys-host"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "tracing",
  "windows-sys",
 ]
+
+[[package]]
+name = "ttf-parser"
+version = "0.25.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
 
 [[package]]
 name = "unicode-ident"
@@ -634,7 +665,7 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "vg-core"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "anyhow",
  "thiserror",
@@ -644,11 +675,11 @@ dependencies = [
 
 [[package]]
 name = "vg-formats"
-version = "3.0.0"
+version = "3.1.0"
 
 [[package]]
 name = "vg-game"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "memchr",
  "thiserror",
@@ -664,6 +695,7 @@ dependencies = [
 name = "vg-gpu"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph",
  "anyhow",
  "blake3",
  "cc",
@@ -680,7 +712,7 @@ dependencies = [
 
 [[package]]
 name = "vg-hle"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "blake3",
  "opus-pure",
@@ -699,7 +731,7 @@ dependencies = [
 
 [[package]]
 name = "vg-kerosene"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "cc",
  "tracing",
@@ -710,7 +742,7 @@ dependencies = [
 
 [[package]]
 name = "vg-loader"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -725,7 +757,7 @@ dependencies = [
 
 [[package]]
 name = "vg-pe"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "object",
  "thiserror",
@@ -733,7 +765,7 @@ dependencies = [
 
 [[package]]
 name = "vg-pipeline"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -745,7 +777,7 @@ dependencies = [
 
 [[package]]
 name = "vg-shader"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "blake3",
  "thiserror",
@@ -757,7 +789,7 @@ dependencies = [
 
 [[package]]
 name = "vg-tracy"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "tracy-client",
  "tracy-client-sys",
@@ -766,7 +798,7 @@ dependencies = [
 
 [[package]]
 name = "vigilante"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "anyhow",
  "blake3",

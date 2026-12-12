@@ -903,6 +903,7 @@ extern "system" fn reset(this: This, allocator: This, pipeline: This) -> HRESULT
         return E_INVALIDARG;
     }
     vg_tracy::title_thread_name("title: records lists");
+    crate::threadcpu::title_role("title: records lists");
     let _zone = vg_tracy::zone!("list: reset");
     // Every submission of the list has run (submissions are waited for).
     // SAFETY: the title passes one of our lists.

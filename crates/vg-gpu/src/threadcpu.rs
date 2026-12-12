@@ -186,7 +186,11 @@ fn run() {
             if ok == 0 || ft(&exited) != 0 {
                 continue;
             }
-            let mut name = if h.name.is_empty() { unnamed(tid, h.start.as_deref()) } else { h.name.clone() };
+            let mut name = if !h.name.is_empty() {
+                h.name.clone()
+            } else {
+                role_name(tid).unwrap_or_else(|| unnamed(tid, h.start.as_deref()))
+            };
             if crate::ecores::moved(tid) {
                 // (Moved to the efficiency cores by `VIGILANTE_BACKGROUND_ECORES`.)
                 name.push_str(" (E)");
@@ -425,5 +429,76 @@ mod tests {
             // SAFETY: handles `threads` made.
             unsafe { windows_sys::Win32::Foundation::CloseHandle(h) };
         }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The title's threads by what they do.
+// ---------------------------------------------------------------------------------------------------------
+
+/// The title's threads the layer's calls run on, by the first role each was seen in: thread id, the role's
+/// name as the profiler is given it (`vg_tracy::title_thread_name`), and the number of that role.
+static ROLES: std::sync::Mutex<Vec<(u32, &'static str, u32)>> = std::sync::Mutex::new(Vec::new());
+
+/// Called by a title thread at each of the layer's calls that has a role (the calls the profiler names the
+/// thread by): the first call on a thread notes it, the rest read one thread-local flag. The title's threads
+/// carry no description of their own, so without this the panel could only say `thread <id>`.
+#[inline]
+pub(crate) fn title_role(role: &'static str) {
+    #[cfg(windows)]
+    {
+        thread_local! {
+            static NOTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        }
+        if NOTED.with(|n| n.replace(true)) {
+            return;
+        }
+        // SAFETY: a plain query.
+        let tid = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
+        let mut roles = ROLES.lock().unwrap_or_else(|e| e.into_inner());
+        let number = roles.iter().filter(|r| r.1 == role).count() as u32 + 1;
+        roles.push((tid, role, number));
+    }
+    #[cfg(not(windows))]
+    let _ = role;
+}
+
+/// The short name of a role for the panel, and whether several threads can have it (`Recorder 2`).
+pub(crate) fn role_label(role: &str, number: u32) -> String {
+    match role {
+        "title: submits" => "Submit".to_owned(),
+        "title: records lists" => format!("Recorder {number}"),
+        "title: presents" => "Title render".to_owned(),
+        "title: waits for frame events" => "Frame events".to_owned(),
+        other => other.trim_start_matches("title: ").to_owned(),
+    }
+}
+
+/// The name of the title's thread `tid` by its role, if the layer saw it in one.
+pub(crate) fn role_name(tid: u32) -> Option<String> {
+    let roles = ROLES.lock().unwrap_or_else(|e| e.into_inner());
+    roles.iter().find(|r| r.0 == tid).map(|r| role_label(r.1, r.2))
+}
+
+#[cfg(test)]
+mod role_tests {
+    use super::*;
+
+    #[test]
+    fn roles_get_short_names_and_recorders_are_numbered() {
+        assert_eq!(role_label("title: submits", 1), "Submit");
+        assert_eq!(role_label("title: records lists", 2), "Recorder 2");
+        assert_eq!(role_label("title: presents", 1), "Title render");
+    }
+
+    #[test]
+    fn a_thread_is_named_after_the_first_role_it_is_seen_in() {
+        let t = std::thread::spawn(|| {
+            title_role("title: records lists");
+            title_role("title: submits");
+            unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() }
+        });
+        let tid = t.join().unwrap();
+        assert!(role_name(tid).is_some_and(|n| n.starts_with("Recorder ")));
     }
 }

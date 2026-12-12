@@ -137,6 +137,8 @@ pub(super) fn see(s: &State) -> u8 {
 /// The see-through set to `to` and kept in the menu's file.
 pub(super) fn set_see(s: &mut State, to: u8) {
     set_value(s, "see", Some(&to.to_string()));
+    // The F3 card's body follows it at once.
+    vg_gpu::overlay::set_card_see_through(to);
 }
 
 /// The other console for the next start.
