@@ -1,3 +1,7 @@
 /target
 **/*.rs.bk
 
+
+# Personal values of this PC (see tools/env.mjs, .env.example)
+/.env
+.env
