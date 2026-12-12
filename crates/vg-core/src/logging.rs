@@ -60,11 +60,32 @@ const DEFAULT: &str = if cfg!(feature = "diagnostics") {
     "info"
 };
 
+/// A filter written for the old crate names (`larp_gpu=debug`, `larp=trace`) still works: the crates are
+/// `vg_*` now, and a profile or a habit that names `larp_*` would otherwise silently match nothing.
+fn legacy_targets(filter: &str) -> String {
+    let mut out = String::with_capacity(filter.len());
+    let mut rest = filter;
+    while let Some(at) = rest.find("larp") {
+        let (before, after) = rest.split_at(at);
+        out.push_str(before);
+        let boundary = before.chars().next_back().is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
+        let tail = &after[4..];
+        if boundary && (tail.is_empty() || tail.starts_with('_') || tail.starts_with('=') || tail.starts_with(',')) {
+            out.push_str("vg");
+        } else {
+            out.push_str("larp");
+        }
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
+}
+
 pub fn init() {
     let filter = std::env::var("LARP_LOG")
         .or_else(|_| std::env::var("RUST_LOG"))
         .ok()
-        .and_then(|v| EnvFilter::try_new(v).ok())
+        .and_then(|v| EnvFilter::try_new(legacy_targets(&v)).ok())
         .unwrap_or_else(|| EnvFilter::new(DEFAULT));
     let _ = tracing_subscriber::registry()
         .with(CAP)
@@ -230,7 +251,17 @@ fn utc_stamp(at: std::time::SystemTime) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_log_name, migrate_old_logs, new_log_name, profile_dirs, utc_stamp, Migrated};
+    use super::{is_log_name, legacy_targets, migrate_old_logs, new_log_name, profile_dirs, utc_stamp, Migrated};
+
+    #[test]
+    fn a_filter_with_the_old_crate_names_is_read_with_the_new_ones() {
+        assert_eq!(legacy_targets("larp_gpu=debug,info"), "vg_gpu=debug,info");
+        assert_eq!(legacy_targets("larp=trace"), "vg=trace");
+        assert_eq!(legacy_targets("info,larp_loader=trace,larp_hle::x=warn"), "info,vg_loader=trace,vg_hle::x=warn");
+        assert_eq!(legacy_targets("vg_gpu=debug,info"), "vg_gpu=debug,info");
+        assert_eq!(legacy_targets("xlarp_gpu=debug"), "xlarp_gpu=debug");
+        assert_eq!(legacy_targets("info"), "info");
+    }
 
     #[test]
     fn only_a_plain_profile_log_name_is_taken_from_the_launcher() {

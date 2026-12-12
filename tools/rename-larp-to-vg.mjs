@@ -6,7 +6,8 @@
 // Repeatable: run it on any branch (own checkout, repo root as the argument) before merging the rename.
 // It is idempotent: a second run finds nothing to do.
 //
-//   node tools/rename-larp-to-vg.mjs [repo-root] [--dry-run]
+//   node tools/rename-larp-to-vg.mjs [repo-root] [--dry-run]        step 1: crates and paths
+//   node tools/rename-larp-to-vg.mjs [repo-root] --env [--dry-run]  step 2: LARP_X -> VIGILANTE_X
 //
 // What it does NOT touch (on purpose, see docs/decisions/vg-rename.md): LARP_* env var names, functions
 // and C symbols that happen to start with larp_ (larp_kero_*, larp_track_*, ...), file names and thread names
@@ -18,6 +19,8 @@ import path from 'node:path';
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry-run');
+// --env: the second step, after the crates are renamed: the LARP_X environment variable names become VIGILANTE_X.
+const envMode = args.includes('--env');
 const root = path.resolve(args.find(a => !a.startsWith('--')) || '.');
 
 const CRATES = ['core', 'formats', 'game', 'gpu', 'hle', 'kerosene', 'loader', 'pe', 'pipeline', 'shader', 'tracy'];
@@ -30,7 +33,7 @@ const git = (...a) => execFileSync('git', ['-c', 'safe.directory=*', ...a], { cw
 const moves = [];
 for (const c of CRATES) moves.push([`crates/larp-${c}`, `crates/vg-${c}`]);
 moves.push(['apps/larp', `apps/${NEW_APP}`]);
-for (const [from, to] of moves) {
+for (const [from, to] of envMode ? [] : moves) {
   if (!fs.existsSync(path.join(root, from))) continue;
   console.log(`${dry ? 'would move' : 'move'} ${from} -> ${to}`);
   if (!dry) git('mv', from, to);
@@ -44,9 +47,15 @@ const skipPath = p =>
   p.startsWith('LOGBOOK/') ||
   p.startsWith('shaders/replace/') || // shader sources: the packs are made from them and never rebuilt, even a comment would change them
   p === 'tools/rename-larp-to-vg.mjs' ||
+  // Step 2 leaves the files that deal with both spellings (migration, compat) to be edited by hand.
+  (envMode && (p.endsWith('/envnames.rs') || p.endsWith('launcher/profile.rs') || p.endsWith('launcher/win_advanced.rs'))) ||
   /(^|\/)vendor\//.test(p);
 
-const rules = [
+// The two shader macros of shaders/replace/view_heap_layout.hlsli are not variables: the packs are made from that file.
+const envRules = [
+  [/(?<![A-Za-z0-9_])LARP_(?!VIEW_HEAP_SIZE|VIEW_HEAP_LAYOUT_INCLUDED)(?=[A-Z0-9])/g, 'VIGILANTE_'],
+];
+const stepRules = [
   // C++/Rust mangled names of a crate: the digits before the name are its length.
   [new RegExp(`(_ZN)(\\d+)larp_(${alt})(?![A-Za-z0-9_])`, 'g'), (m, z, n, c) => `${z}${+n - 2}vg_${c}`],
   [new RegExp(`(?<![A-Za-z0-9_])larp-(${alt})(?![A-Za-z0-9_-])`, 'g'), 'vg-$1'],
@@ -60,6 +69,7 @@ const rules = [
   [/every target starting `larp`/g, 'every target starting `vg`'],
 ];
 
+const rules = envMode ? envRules : stepRules;
 let changedFiles = 0, hits = 0;
 for (const p of tracked) {
   if (skipPath(p)) continue;
