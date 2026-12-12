@@ -294,7 +294,7 @@ fn with_commas(n: u64) -> String {
 }
 
 pub(crate) fn build(i: &Inputs) -> Data {
-    let mut d = Data { level: i.level.clamp(1, 3), ..Default::default() };
+    let mut d = Data { level: i.level.min(3), ..Default::default() };
     if let Some((fps, ms)) = i.rate {
         d.fps = Some(fps);
         d.ms = ms;
@@ -552,7 +552,7 @@ mod tests {
     fn overlay_v2_preview() {
         let Ok(dir) = std::env::var("VIGILANTE_PREVIEW_DIR") else { return };
         std::fs::create_dir_all(&dir).unwrap();
-        for level in 1..=3u32 {
+        for level in 0..=3u32 {
             let sheet = v2::layout(&build(&sample(level)));
             for (name, ui, alpha) in [("", 1.6f32, 0.8f32)] {
                 let (w, h, px) = v2::raster(&sheet, ui, alpha);
