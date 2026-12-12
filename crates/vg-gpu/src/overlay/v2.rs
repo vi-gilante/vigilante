@@ -28,8 +28,18 @@ const PAIR_SIZES: [f32; 3] = [10.5, 9.75, 9.0];
 const PAIR_GAP: f32 = 11.0;
 
 // The launcher's colours (`overlay.rs` and `launcher/theme.rs`).
-const PLUM: [u8; 3] = [24, 17, 40];
-const BORDER: [u8; 3] = [66, 50, 96];
+const PLUM: [u8; 3] = [23, 18, 42];
+/// The card's border: a 1.5 px line from pink at the top left to cyan at the bottom right, at 45 degrees.
+const EDGE_FROM: [u8; 3] = [255, 61, 139];
+const EDGE_TO: [u8; 3] = [77, 232, 255];
+const EDGE_W: f32 = 1.5;
+/// The name's size, as the original badge set it (`wordmark.rs`): its face and its colour, larger.
+const MARK_NAME: &str = "VIgilante";
+const MARK_FACE: &str = "Bahnschrift SemiBold Condensed";
+const MARK_RGB: [u8; 3] = [232, 226, 244];
+const MARK_SIZE: f32 = 31.0;
+/// The gap between the name and the figures of the frames-per-second-only card.
+const COMPACT_GAP: f32 = 16.0;
 const CELL: [u8; 3] = [44, 33, 70];
 const TRACK: [u8; 3] = [54, 42, 82];
 const CYAN: [u8; 3] = [92, 235, 255];
@@ -116,7 +126,7 @@ pub struct Pools {
 /// Everything the card shows.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Data {
-    /// 1 simple, 2 medium, 3 full.
+    /// 0 the frame rate and time alone, 1 simple, 2 medium, 3 full.
     pub level: u32,
     pub fps: Option<f32>,
     pub ms: f32,
@@ -140,7 +150,10 @@ pub struct Data {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Prim {
     /// A rounded rectangle; `ring` draws only its outline of that width; `clip` is a rounded rectangle it is cut to.
-    Round { x: f32, y: f32, w: f32, h: f32, r: f32, rgb: [u8; 3], alpha: f32, ring: f32, clip: Option<[f32; 5]>, panel: bool },
+    /// With `grad` the colour runs from the first to the second along the rectangle's 45 degree diagonal.
+    Round { x: f32, y: f32, w: f32, h: f32, r: f32, rgb: [u8; 3], alpha: f32, ring: f32, clip: Option<[f32; 5]>, panel: bool, grad: Option<[[u8; 3]; 2]> },
+    /// The VIgilante name in the badge's face, its left at `x`, its baseline at `y`, `size` pixels high.
+    Mark { x: f32, y: f32, size: f32, rgb: [u8; 3] },
     /// Text with its baseline at `y`; the texts of one pair share `group`.
     Text { x: f32, y: f32, size: f32, weight: Weight, rgb: [u8; 3], s: String, group: u32 },
 }
@@ -162,11 +175,11 @@ struct Pen {
 
 impl Pen {
     fn round(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, rgb: [u8; 3], alpha: f32) {
-        self.prims.push(Prim::Round { x, y, w, h, r, rgb, alpha, ring: 0.0, clip: None, panel: false });
+        self.prims.push(Prim::Round { x, y, w, h, r, rgb, alpha, ring: 0.0, clip: None, panel: false, grad: None });
     }
 
     fn clipped(&mut self, x: f32, y: f32, w: f32, h: f32, rgb: [u8; 3], alpha: f32, clip: [f32; 5]) {
-        self.prims.push(Prim::Round { x, y, w, h, r: 0.0, rgb, alpha, ring: 0.0, clip: Some(clip), panel: false });
+        self.prims.push(Prim::Round { x, y, w, h, r: 0.0, rgb, alpha, ring: 0.0, clip: Some(clip), panel: false, grad: None });
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -251,16 +264,7 @@ fn pct_text(p: Option<f32>) -> String {
 /// Lays `d` out.
 pub fn layout(d: &Data) -> Sheet {
     let mut pen = Pen { prims: Vec::new(), overflow: Vec::new(), group: 0 };
-    let right = WIDTH - PAD;
-    let content = WIDTH - 2.0 * PAD;
-    // The panel's body is added last in the list but drawn first: it is the first primitive.
-    pen.prims.push(Prim::Round { x: 0.0, y: 0.0, w: WIDTH, h: 0.0, r: RADIUS, rgb: PLUM, alpha: 1.0, ring: 0.0, clip: None, panel: true });
-    pen.prims.push(Prim::Round { x: 0.0, y: 0.0, w: WIDTH, h: 0.0, r: RADIUS, rgb: BORDER, alpha: 1.0, ring: 1.0, clip: None, panel: false });
-
-    // The header: the name at the left, the frame rate large and the frame time at the right.
-    let base = TOP + 25.0;
-    let group = pen.next_group();
-    pen.text(PAD, base, 16.0, Weight::Medium, HEADING, "VIgilante", group);
+    // The frame rate and time alone (level 0) is a small card: the name, a gap and the figures.
     let mut segs: Vec<(String, f32, Weight, [u8; 3])> = Vec::new();
     match d.fps {
         Some(f) => {
@@ -274,8 +278,23 @@ pub fn layout(d: &Data) -> Sheet {
         }
         None => segs.push(("-".into(), 24.0, Weight::Medium, MUTED)),
     }
+    let figures: f32 = segs.iter().map(|s| text::measure(&s.0, s.1, s.2)).sum::<f32>() + 3.5 * segs.len().saturating_sub(1) as f32;
+    let width = if d.level == 0 { (PAD + mark_width(MARK_SIZE) + COMPACT_GAP + figures + PAD).ceil() } else { WIDTH };
+    let right = width - PAD;
+    let content = width - 2.0 * PAD;
+    // The panel's body is added last in the list but drawn first: it is the first primitive.
+    pen.prims.push(Prim::Round { x: 0.0, y: 0.0, w: width, h: 0.0, r: RADIUS, rgb: PLUM, alpha: 1.0, ring: 0.0, clip: None, panel: true, grad: None });
+    // The border: on top of the body's edge, pink at the top left to cyan at the bottom right.
+    pen.prims.push(Prim::Round { x: 0.0, y: 0.0, w: width, h: 0.0, r: RADIUS, rgb: EDGE_FROM, alpha: 1.0, ring: EDGE_W, clip: None, panel: false, grad: Some([EDGE_FROM, EDGE_TO]) });
+
+    // The header: the name at the left, the frame rate large and the frame time at the right.
+    let base = TOP + 25.0;
+    pen.prims.push(Prim::Mark { x: PAD, y: base, size: MARK_SIZE, rgb: MARK_RGB });
     // The figures of a pair of units are close; a gap between the rate and the time.
     pen.run_right(right, base, 3.5, &segs);
+    if d.level == 0 {
+        return finish(pen, width, base + 13.0);
+    }
     let mut y = TOP + 36.0;
     pen.round(PAD, y, content, 2.0, 1.0, CYAN, 0.9);
     y += 10.0;
@@ -436,7 +455,12 @@ pub fn layout(d: &Data) -> Sheet {
             y += pen.flow(PAD, right, y, lines);
         }
     }
-    let height = y + 10.0;
+    finish(pen, width, y + 10.0)
+}
+
+/// The sheet with the body and the border given the card's height.
+fn finish(mut pen: Pen, width: f32, height: f32) -> Sheet {
+    let height = height.ceil();
     for prim in &mut pen.prims {
         if let Prim::Round { h, panel, ring, .. } = prim
             && *h == 0.0
@@ -445,7 +469,48 @@ pub fn layout(d: &Data) -> Sheet {
             *h = height;
         }
     }
-    Sheet { width: WIDTH, height, prims: pen.prims, overflow: pen.overflow }
+    Sheet { width, height, prims: pen.prims, overflow: pen.overflow }
+}
+
+/// The name's ink in the badge's face at `px` pixels: its width, its height, its mask, and the row of its baseline
+/// (the foot of the capitals, which the g's tail does not reach), and the columns and rows the ink spans. `None`
+/// where the face cannot be drawn.
+struct Ink {
+    w: u32,
+    mask: Vec<u8>,
+    x0: u32,
+    x1: u32,
+    y0: u32,
+    y1: u32,
+    base: u32,
+}
+
+fn mark_ink(px: u32) -> Option<Ink> {
+    let (w, h, mask) = super::font::rasterize_line(MARK_NAME, MARK_FACE, px)?;
+    let (wc, hc, caps) = super::font::rasterize_line("VI", MARK_FACE, px)?;
+    let bounds = |m: &[u8], w: u32, h: u32| {
+        let (mut x0, mut x1, mut y0, mut y1) = (w, 0, h, 0);
+        for y in 0..h {
+            for x in 0..w {
+                if m[(y * w + x) as usize] > 24 {
+                    (x0, x1, y0, y1) = (x0.min(x), x1.max(x + 1), y0.min(y), y1.max(y + 1));
+                }
+            }
+        }
+        (x1 > x0).then_some((x0, x1, y0, y1))
+    };
+    let (x0, x1, y0, y1) = bounds(&mask, w, h)?;
+    let (_, _, _, base) = bounds(&caps, wc, hc)?;
+    Some(Ink { w, mask, x0, x1, y0, y1, base })
+}
+
+/// The name's width at `size`: measured once in the face (it is a straight scale), else Inter's.
+fn mark_width(size: f32) -> f32 {
+    static RATIO: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
+    match RATIO.get_or_init(|| mark_ink(96).map(|i| (i.x1 - i.x0) as f32 / 96.0)) {
+        Some(r) => r * size,
+        None => text::measure(MARK_NAME, size * 0.8, Weight::Medium),
+    }
 }
 
 impl Pen {
@@ -507,7 +572,25 @@ pub fn raster(sheet: &Sheet, ui: f32, bg_alpha: f32) -> (u32, u32, Vec<[u8; 4]>)
     let mut c = Canvas { w, h, px: vec![[0.0; 4]; w * h] };
     for prim in &sheet.prims {
         match prim {
-            Prim::Round { x, y, w: pw, h: ph, r, rgb, alpha, ring, clip, panel } => {
+            Prim::Mark { x, y, size, rgb } => {
+                let px = (size * ui).round().max(8.0) as u32;
+                match mark_ink(px) {
+                    Some(ink) => {
+                        // The ink's left edge at `x`, the capitals' foot on the baseline `y`.
+                        let (left, top) = ((x * ui).round() as i32 - ink.x0 as i32, (y * ui).round() as i32 - ink.base as i32);
+                        let h = (ink.mask.len() as u32) / ink.w;
+                        for gy in ink.y0.min(h)..ink.y1.min(h) {
+                            for gx in ink.x0..ink.x1 {
+                                let v = f32::from(ink.mask[(gy * ink.w + gx) as usize]) / 255.0;
+                                c.blend(left + gx as i32, top + gy as i32, *rgb, v);
+                            }
+                        }
+                    }
+                    // Without the face: Inter, medium.
+                    None => text::draw(MARK_NAME, x * ui, y * ui, size * 0.8 * ui, Weight::Medium, |gx, gy, v| c.blend(gx, gy, *rgb, v)),
+                }
+            }
+            Prim::Round { x, y, w: pw, h: ph, r, rgb, alpha, ring, clip, panel, grad } => {
                 let (x, y, pw, ph, r) = (x * ui, y * ui, pw * ui, ph * ui, r * ui);
                 let ring = ring * ui;
                 let a0 = if *panel { bg_alpha } else { *alpha };
@@ -522,7 +605,15 @@ pub fn raster(sheet: &Sheet, ui: f32, bg_alpha: f32) -> (u32, u32, Vec<[u8; 4]>)
                             a *= cover(sdf(fx, fy, k[0] * ui, k[1] * ui, k[2] * ui, k[3] * ui, k[4] * ui));
                         }
                         if a > 0.0 {
-                            c.blend(pxl, py, *rgb, a * a0);
+                            let colour = match grad {
+                                // 45 degrees: the colour is a function of x + y, from the top left corner to the bottom right.
+                                Some([from, to]) => {
+                                    let t = ((fx - x + fy - y) / (pw + ph)).clamp(0.0, 1.0);
+                                    std::array::from_fn(|n| (f32::from(from[n]) + (f32::from(to[n]) - f32::from(from[n])) * t).round() as u8)
+                                }
+                                None => *rgb,
+                            };
+                            c.blend(pxl, py, colour, a * a0);
                         }
                     }
                 }
@@ -607,5 +698,100 @@ mod tests {
         let sheet = layout(&Data { level: 1, fps: Some(23.0), ms: 43.0, ..Default::default() });
         let (_, _, px) = raster(&sheet, 1.0, 1.0);
         assert!(px.iter().filter(|p| p[0] > 200 && p[1] > 200).count() > 80, "the figures are drawn");
+    }
+}
+
+#[cfg(test)]
+mod edge_tests {
+    use super::*;
+
+    fn near(a: [u8; 3], b: [u8; 3], by: i32) -> bool {
+        (0..3).all(|n| (i32::from(a[n]) - i32::from(b[n])).abs() <= by)
+    }
+
+    fn data(level: u32) -> Data {
+        Data { level, fps: Some(60.0), ms: 16.7, ..Default::default() }
+    }
+
+    #[test]
+    fn the_fps_ms_card_is_small_and_has_no_graph_gauges_or_lines() {
+        let s0 = layout(&data(0));
+        let s1 = layout(&data(1));
+        assert!(s0.width < WIDTH - 60.0 && s0.height < 60.0, "{} x {}", s0.width, s0.height);
+        assert!(s0.height < s1.height / 2.0);
+        let texts: Vec<&str> = s0.prims.iter().filter_map(|p| if let Prim::Text { s, .. } = p { Some(s.as_str()) } else { None }).collect();
+        assert_eq!(texts, ["60", "fps", "16.7", "ms"]);
+        assert!(s0.prims.iter().any(|p| matches!(p, Prim::Mark { .. })), "the name is in it");
+        assert!(s0.overflow.is_empty());
+        // The name on the left of the figures, fps big and ms smaller.
+        let sizes: Vec<f32> = s0.prims.iter().filter_map(|p| if let Prim::Text { size, .. } = p { Some(*size) } else { None }).collect();
+        assert!(sizes[0] > sizes[2] && sizes[2] > sizes[1]);
+    }
+
+    /// The border's own pixels: the nearest to the top left corner are pink, the nearest to the bottom right cyan,
+    /// at every level (heights differ), and they sit at the card's real corners.
+    #[test]
+    fn the_border_runs_from_pink_at_the_top_left_to_cyan_at_the_bottom_right_at_every_level() {
+        for level in 0..=3 {
+            let sheet = layout(&data(level));
+            let ui = 2.0;
+            let (w, h, px) = raster(&sheet, ui, 0.8);
+            assert_eq!((w as f32 / ui).ceil(), sheet.width.ceil(), "level {level}");
+            assert_eq!((h as f32 / ui).ceil(), sheet.height.ceil(), "level {level}");
+            // The ring's pixels: opaque ones in the outer 2 pixels.
+            let edge = |x: u32, y: u32| x < 3 || y < 3 || x + 3 >= w || y + 3 >= h;
+            let mut first = None;
+            let mut last = None;
+            for y in 0..h {
+                for x in 0..w {
+                    let p = px[(y * w + x) as usize];
+                    if edge(x, y) && p[3] == 255 {
+                        if first.is_none() {
+                            first = Some(p);
+                        }
+                        last = Some(p);
+                    }
+                }
+            }
+            let (first, last) = (first.expect("a border pixel"), last.expect("a border pixel"));
+            let (f, l) = ([first[0], first[1], first[2]], [last[0], last[1], last[2]]);
+            assert!(near(f, EDGE_FROM, 40), "level {level}: top left {f:?} is not pink");
+            assert!(near(l, EDGE_TO, 40), "level {level}: bottom right {l:?} is not cyan");
+            // Every corner of the card has its edge: the middle of each side is covered.
+            let at = |x: u32, y: u32| px[(y * w + x) as usize][3];
+            assert!(at(w / 2, 0) > 200 && at(w / 2, h - 1) > 200 && at(0, h / 2) > 200 && at(w - 1, h / 2) > 200, "level {level}: a side is open");
+            // The corner is rounded: its very pixel is clear.
+            assert_eq!(at(0, 0), 0);
+            assert_eq!(at(w - 1, h - 1), 0);
+        }
+    }
+
+    #[test]
+    fn the_border_changes_smoothly_along_the_diagonal() {
+        let sheet = layout(&data(2));
+        let (w, h, px) = raster(&sheet, 1.0, 1.0);
+        // Along the top edge, from the corner to the right: the blue share never falls and steps are small.
+        let row = 0;
+        let mut prev = None;
+        for x in 14..(w - 14) {
+            let p = px[(row * w + x) as usize];
+            if p[3] < 250 {
+                continue;
+            }
+            if let Some(q) = prev {
+                assert!(i32::from(p[2]) - i32::from(q) >= -1 && (i32::from(p[2]) - i32::from(q)).abs() <= 3, "x {x}");
+            }
+            prev = Some(p[2]);
+        }
+        assert!(prev.is_some() && h > 100);
+    }
+
+    #[test]
+    fn the_body_is_the_plum_and_follows_the_see_through() {
+        let sheet = layout(&data(1));
+        let (w, h, px) = raster(&sheet, 1.0, 0.5);
+        let mid = px[(h / 2 * w + 8) as usize];
+        assert_eq!([mid[0], mid[1], mid[2]], PLUM);
+        assert_eq!(mid[3], 128);
     }
 }

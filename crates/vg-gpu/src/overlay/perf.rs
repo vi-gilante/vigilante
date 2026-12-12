@@ -61,6 +61,16 @@ fn level() -> u32 {
     LEVEL.load(Ordering::Relaxed).clamp(1, 3)
 }
 
+/// The card's level: 0 the frame rate and time alone, then 1 simple, 2 medium, 3 full.
+fn card_level() -> u32 {
+    LEVEL.load(Ordering::Relaxed).min(3)
+}
+
+/// The level the next F3 gives the v2 card: hidden -> 0, then 1, 2, 3, then `None` (hide it).
+fn card_next(shown: bool, level: u32) -> Option<u32> {
+    if !shown { Some(0) } else if level >= 3 { None } else { Some(level + 1) }
+}
+
 /// Which look the panel has: `v2` (the default) or `classic` (the bitmap panel of 3.0.1), by
 /// `VIGILANTE_OVERLAY_STYLE`. `v2` needs its font: without it the classic look is drawn.
 pub fn v2_style() -> bool {
@@ -74,23 +84,23 @@ pub fn v2_style() -> bool {
 /// The F3 key: shows the panel at level 1 if it is hidden, else goes to the next level, 1, 2, 3,
 /// then hides it after 3 (so 1, 2, 3, hidden, 1 again).
 ///
-/// With the `v2` look the VIgilante name alone is a step of the loop: name, 1, 2, 3, nothing, name (F2 still
-/// shows or hides the name by itself).
+/// With the `v2` look the loop starts one step lower: the frame rate and time alone (card level 0), then the
+/// card's simple, middle and full levels, then nothing. There is no step of the name alone any more (F2 and the
+/// F1 menu still show or hide the badge by themselves; going off here also takes it away).
 pub fn cycle() {
     let shown = toggles() % 2 == 1;
     if v2_style() {
-        if shown {
-            if level() >= 3 {
+        match card_next(shown, card_level()) {
+            Some(next) => {
+                LEVEL.store(next, Ordering::Relaxed);
+                if !shown {
+                    toggle();
+                }
+            }
+            None => {
                 toggle();
                 super::wordmark::set(false);
-            } else {
-                LEVEL.store(level() + 1, Ordering::Relaxed);
             }
-        } else if super::wordmark::on() {
-            LEVEL.store(1, Ordering::Relaxed);
-            toggle();
-        } else {
-            super::wordmark::set(true);
         }
         return;
     }
@@ -203,7 +213,7 @@ mod sampler {
                 minute: VecDeque::new(),
                 minute_ms: 0.0,
                 refreshed: None,
-                level: super::level(),
+                level: super::card_level(),
                 presents: VecDeque::with_capacity(PRESENT_SAMPLES + 1),
                 times_scratch: Vec::with_capacity(GRAPH + 1),
                 minute_scratch: Vec::new(),
@@ -223,11 +233,11 @@ mod sampler {
             }
         }
         s.last = now;
-        let level_changed = s.level != super::level();
+        let level_changed = s.level != super::card_level();
         if !level_changed && s.refreshed.is_some_and(|at| now.duration_since(at) < REFRESH) {
             return;
         }
-        s.level = super::level();
+        s.level = super::card_level();
         s.refreshed = Some(now);
         s.presents.push_back((now, PRESENTS.load(Ordering::Relaxed)));
         if s.presents.len() > PRESENT_SAMPLES {
@@ -412,7 +422,7 @@ mod sampler {
         /// The card's figures: what [`Sampler::panel`] draws as text, as numbers.
         fn inputs(&mut self) -> super::super::card::Inputs {
             use super::super::card::{FrameGen, Inputs, PoolsIn, Upscale, ascii_name};
-            let mut i = Inputs { level: super::level(), ..Default::default() };
+            let mut i = Inputs { level: super::card_level(), ..Default::default() };
             let (mut n, mut sum) = (0u32, 0.0f32);
             for &ms in self.times.iter().rev() {
                 if sum >= RATE_OVER_MS {
@@ -659,5 +669,35 @@ mod sampler {
             }
             Panel { columns: COLUMNS, rows }
         }
+    }
+}
+
+#[cfg(test)]
+mod cycle_tests {
+    use super::card_next;
+
+    /// F3 on the v2 card: hidden -> fps/ms only (0) -> simple (1) -> medium (2) -> full (3) -> hidden. No step of the
+    /// name alone.
+    #[test]
+    fn the_cycle_goes_fps_ms_simple_medium_full_off() {
+        let mut shown = false;
+        let mut level = 3;
+        let mut seen = Vec::new();
+        for _ in 0..5 {
+            match card_next(shown, level) {
+                Some(next) => {
+                    shown = true;
+                    level = next;
+                    seen.push(Some(next));
+                }
+                None => {
+                    shown = false;
+                    seen.push(None);
+                }
+            }
+        }
+        assert_eq!(seen, [Some(0), Some(1), Some(2), Some(3), None]);
+        // And around again from hidden.
+        assert_eq!(card_next(false, 3), Some(0));
     }
 }
