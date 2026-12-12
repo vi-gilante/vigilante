@@ -298,9 +298,20 @@ const COUNTS: usize = 9;
 
 static COUNT: [AtomicU64; COUNTS] = [const { AtomicU64::new(0) }; COUNTS];
 
+/// The same counts, never reset: `line` takes [`COUNT`] to 0 every 30 s, and the readings
+/// (`crate::readings`) take their own differences.
+static TOTAL: [AtomicU64; COUNTS] = [const { AtomicU64::new(0) }; COUNTS];
+
 /// Counts `n` of `what` (one of the constants above).
 pub(crate) fn add(what: usize, n: u64) {
     COUNT[what].fetch_add(n, Relaxed);
+    TOTAL[what].fetch_add(n, Relaxed);
+}
+
+/// Since the start, never reset: looks, looks over the target, kept textures dropped, textures placed in a
+/// heap made past the target, textures given a heap of their own.
+pub(crate) fn totals() -> [u64; 5] {
+    [LOOKS, LOOKS_OVER, KEPT_DROPPED, PAST_TARGET, OWN_HEAP].map(|i| TOTAL[i].load(Relaxed))
 }
 
 /// The budget's part of the account's line (`crate::hostmem` `line`), with

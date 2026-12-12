@@ -135,6 +135,7 @@ mod titleviews;
 pub mod planes;
 mod stall;
 mod threadcpu;
+mod readings;
 #[cfg(windows)]
 mod cpusample;
 mod ecores;

@@ -112,7 +112,15 @@ pub(crate) fn times() -> bool {
 /// Whether lists take timestamps at all in this run.
 #[inline(always)]
 fn on() -> bool {
-    vg_tracy::ON || times()
+    vg_tracy::ON || times() || crate::readings::on()
+}
+
+/// Whether the lists take only the two timestamps of `VIGILANTE_READINGS` (the first mark, at the list's
+/// start, and the close): the readings alone, no sums and no profiler. A list then keeps no more marks
+/// and does not build their names.
+#[inline(always)]
+fn lean() -> bool {
+    !vg_tracy::ON && !times() && crate::readings::on()
 }
 
 /// Whether a draw is marked by its pipeline and not by its targets.
@@ -121,10 +129,25 @@ pub(crate) fn draws_by_pipeline() -> bool {
     times()
 }
 
+/// A host list was opened for recording: with the readings alone, its first timestamp, so that what the
+/// title records before a first draw (clears, copies, barriers) and lists with no draw at all are in its
+/// span. (The sums keep their first mark at the first draw or dispatch, as before.)
+pub(crate) fn opened(list: &HostList) {
+    if lean() {
+        own(list, START);
+    }
+}
+
 /// Marks a list keeps: one timestamp each and one at the close. By
 /// pipeline a list marks far more often than for the profiler's zones.
 fn limit() -> usize {
-    if times() { 4095 } else { 255 }
+    if times() {
+        4095
+    } else if lean() {
+        1
+    } else {
+        255
+    }
 }
 
 /// Marks not taken since the last report because their list was full.
@@ -263,6 +286,10 @@ pub(crate) fn mark(list: &HostList, what: u64, name: impl FnOnce() -> Cow<'stati
     if !on() {
         return;
     }
+    // The readings alone keep a list's first mark only: a later one is not even named.
+    if lean() && list.zones.key.load(Ordering::Relaxed) != 0 {
+        return;
+    }
     let scope = SCOPE.get();
     let key = (what ^ scope.map_or(0, |s| (s.as_ptr() as u64).rotate_left(32))) | 1;
     if list.zones.key.load(Ordering::Relaxed) != key {
@@ -287,7 +314,7 @@ fn marked(
     zones.key.store(key, Ordering::Relaxed);
     let mut m = zones.marks();
     if m.marks.is_empty() {
-        m.on = times() || vg_tracy::connected();
+        m.on = times() || vg_tracy::connected() || crate::readings::on();
         if m.on && m.stamps.is_none() {
             m.stamps = stamps(limit() as u32 + 2);
             m.on = m.stamps.is_some();
@@ -392,7 +419,7 @@ static SPARE: Mutex<Vec<Layer>> = Mutex::new(Vec::new());
 /// goes to the graphics queue at once, ahead of the submission's lists;
 /// else it runs among them. [`layer_close`] takes its last.
 pub(crate) fn layer(list: &ID3D12GraphicsCommandList, ahead: bool, name: &'static str) {
-    if !on() || !(times() || vg_tracy::connected()) {
+    if !on() || !(times() || vg_tracy::connected() || crate::readings::on()) {
         return;
     }
     let spare = SPARE.lock().unwrap_or_else(|e| e.into_inner()).pop();
@@ -629,6 +656,10 @@ fn landed_on(queue: usize, zones: &OnList, sent: Sending) {
     // SAFETY: the mapped buffer the list's run copied `closed` timestamps
     // into; the run is over.
     let t = unsafe { std::slice::from_raw_parts(stamps.at, m.closed + usize::from(m.probed)) };
+    if crate::readings::on() {
+        // The list's span on its queue's clock: its first timestamp to its close (not the read-back probe's).
+        crate::readings::span(queue, t[0], t[m.closed - 1], m.marks[0].name.as_ref() == crate::readings::PRESENT_COPY);
+    }
     if times() {
         sum(queue, &m.marks, t);
         // The list's end: its close, or behind the read-back a close that

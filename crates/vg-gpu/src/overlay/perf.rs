@@ -324,6 +324,18 @@ mod sampler {
         }
     }
 
+    /// A row of the readings' block (`crate::readings`).
+    fn readings_row(r: &crate::readings::Row3) -> Row {
+        use crate::readings::Tint;
+        let tone = match r.tint {
+            Tint::Dim => Tone::Dim,
+            Tint::Value => Tone::Value,
+            Tint::Warn => Tone::Rgb([236, 206, 76]),
+            Tint::Bad => Tone::Fixed,
+        };
+        line(&r.label, r.value.clone(), tone)
+    }
+
     impl Sampler {
         fn panel(&mut self) -> Panel {
             // The title's frames: the last second's rate, large, and its
@@ -437,20 +449,30 @@ mod sampler {
             }
             // The card's last second, from the frame line.
             let [busy, copied] = [&BUSY, &COPIED].map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
+            // With `VIGILANTE_READINGS=1` this number is labelled for what it is (the share of the second in
+            // which something of ours was queued, not work: `crate::readings`) and the honest readings follow.
+            let readings = crate::readings::on();
+            let (readings_top, readings_mem) = if readings { crate::readings::rows(super::level()) } else { Default::default() };
             if !busy.is_nan() {
-                rows.push(line("GPU", format!("{busy:.0}%  {copied:.0} MB/frame"), Tone::Value));
+                rows.push(line(if readings { "queued" } else { "GPU" }, format!("{busy:.0}%  {copied:.0} MB/frame"), Tone::Value));
             }
+            rows.extend(readings_top.iter().map(readings_row));
             // Memory: the process's private memory in the PC's physical
             // memory (`crate::host::private_resident`); the card's own memory in
             // use, the target the layer aims to stay under
             // (`crate::cardmem`) and the budget, then that memory by the
             // layer's pools ([`memory`]); and the PC's memory shared with
             // the card once it is used.
-            rows.push(line("RAM", format!("{:.1} GB", gb(crate::host::private_resident())), Tone::Value));
+            if !readings {
+                rows.push(line("RAM", format!("{:.1} GB", gb(crate::host::private_resident())), Tone::Value));
+            }
+            rows.extend(readings_mem.iter().map(readings_row));
             if let Some(g) = crate::host::host().and_then(|h| h.video_memory_groups()) {
                 let over = |group: [u64; 4]| if group[1] > group[0] { Tone::Fixed } else { Tone::Value };
                 let target = crate::cardmem::figures().map_or(g[0][0], |f| f.target());
-                rows.push(line("VRAM", format!("{:.1} / {:.1} / {:.1} GB", gb(g[0][1]), gb(target), gb(g[0][0])), over(g[0])));
+                if !readings {
+                    rows.push(line("VRAM", format!("{:.1} / {:.1} / {:.1} GB", gb(g[0][1]), gb(target), gb(g[0][0])), over(g[0])));
+                }
                 if super::level() >= 3 {
                     memory(&mut rows, g[0][0], g[0][1]);
                 }
