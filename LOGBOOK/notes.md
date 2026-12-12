@@ -119,3 +119,8 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 ## 2026-12-12 vg-3.1.0 publish prep (nothing published)
 - tools: `datazip.mjs` (pack + verify, selfcheck), `release.mjs` (data zip, `--hints`, `--reuse-build`, `hints` subcommand), `publish.mjs` (upload order exe zip, .sig, data zip; stops if the first .zip is not the exe zip; `hints` subcommand for the pipeline-hints pre-release; selfcheck). Decision 0002: hints stay outside git. No program source changed, no new exe: the played candidate's exe (87f3ea1a) was reused through `--reuse-build`.
 - Release folder built with the data zip. Dry run of publish STOPPED: Gitea main (d807feb0, three README-only commits) is not in this branch; `vig.mjs scan` is not clean (old "personal drive paths" hits in history and LOGBOOK). Waiting for the user. Report: benchmark\reports\vg-3.1.0-published-2026-12-12.md.
+
+## 2026-12-12 vg-3.1.0 published
+- Gitea release v3.1.0 (tag at dc9321d2, main at df3b8bc8) with VIgilante-3.1.0.zip, its .sig and VIgilante-data-3.1.0.zip; GitHub mirror of main, tag and the exe zip + .sig only (one-off drive-path acceptance, user's word).
+- Finding: Gitea lists assets alphabetically, not by upload order. VIgilante-3.1.0-data.zip sorted before the exe zip and was removed at once; the data zip is now named VIgilante-data-3.1.0.zip. publish.mjs read-back caught it.
+- The pipeline-hints pre-release is built and dry-run clean but NOT published (needs the user's word).
