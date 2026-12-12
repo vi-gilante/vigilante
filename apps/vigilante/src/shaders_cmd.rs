@@ -372,6 +372,7 @@ fn auto_import_bundled_hints_with(
     scan: impl FnOnce(&[PathBuf], &HashSet<u64>) -> HashMap<u64, Vec<u8>>,
 ) -> Result<bool> {
     if candidates.is_empty() {
+        tracing::info!("hints: no recording (*.hints) found in <exe folder>\\hints, <exe folder>, <one folder up>\\hints or <one folder up>, or VIGILANTE_SHADERS_HINTS is off");
         return Ok(false);
     }
 
