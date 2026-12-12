@@ -379,11 +379,13 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
         super::created::note_quad(&base.key);
     }
     if p.made.get().is_none() {
+        let (class, began) = (usize::from(!p.warmed.load(Ordering::Relaxed)), Instant::now());
         // Every wait of a title thread for a pipeline is between `ask` and `waited`.
         let asked = super::times::ask(&p.trace, p.queue_state.load(Ordering::Relaxed) == MAKING);
         start(p, REQUESTED);
         if skips_while_made(p, frame) {
             note_skip();
+            FIRST_USE[2].note(Duration::ZERO);
             super::times::skipped(&asked, "draw skipped (compile async)", !holding_input());
             return None;
         }
@@ -408,6 +410,7 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
             }
         }
         super::times::waited(asked, &p.times_name(), frame, p.made.get().is_some(), !holding_input(), making_now(), waiting());
+        FIRST_USE[class].note(began.elapsed());
     }
     p.made.get()?.as_ref()
 }
@@ -518,6 +521,7 @@ pub(crate) fn ready_quad(p: &Arc<Pending>) -> Option<&HostPipeline> {
             start(p, REQUESTED);
         }
         super::times::skipped(&asked, "base pipeline drawn (quad async)", !holding_input());
+        FIRST_USE[2].note(Duration::ZERO);
         return None;
     }
     p.made.get()?.as_ref()
@@ -883,6 +887,57 @@ fn make_here(p: &Pending) {
 
 /// Pipelines made by the title's threads that waited for them ([`claim`]).
 static MADE_HERE: AtomicU64 = AtomicU64::new(0);
+
+/// A draw or dispatch that found its pipeline not made: what it cost, since the last report
+/// ([`first_use_report`]). Counts of such draws and dispatches, not of distinct pipelines.
+struct FirstUse {
+    n: AtomicU64,
+    ns: AtomicU64,
+    longest_ns: AtomicU64,
+}
+
+impl FirstUse {
+    const fn new() -> Self {
+        Self { n: AtomicU64::new(0), ns: AtomicU64::new(0), longest_ns: AtomicU64::new(0) }
+    }
+
+    fn note(&self, waited: Duration) {
+        let ns = u64::try_from(waited.as_nanos()).unwrap_or(u64::MAX);
+        self.n.fetch_add(1, Ordering::Relaxed);
+        self.ns.fetch_add(ns, Ordering::Relaxed);
+        self.longest_ns.fetch_max(ns, Ordering::Relaxed);
+    }
+
+    /// (count, milliseconds in all, longest in milliseconds), and starts again.
+    fn take(&self) -> (u64, f64, f64) {
+        let n = self.n.swap(0, Ordering::Relaxed);
+        let ns = self.ns.swap(0, Ordering::Relaxed);
+        let longest = self.longest_ns.swap(0, Ordering::Relaxed);
+        (n, ns as f64 / 1e6, longest as f64 / 1e6)
+    }
+}
+
+/// 0: a pipeline made before and released (its blob on disk), made again by the first draw with it.
+/// 1: a pipeline not made at all when the draw asked (not in the list of an earlier run, or its blob refused).
+/// 2: draws skipped while the pipeline is made (`VIGILANTE_COMPILE_ASYNC`, quad async): counted, no wait.
+static FIRST_USE: [FirstUse; 3] = [const { FirstUse::new() }; 3];
+
+/// Says, in one `info` line, the first uses since the last report (every report of the frame line), when
+/// there were any: how many draws or dispatches found their pipeline not made, the time they waited in all and
+/// the longest, and the count per 1000 frames of the interval (`frames`).
+pub(crate) fn first_use_report(frames: f64) {
+    let [(a, a_ms, a_max), (b, b_ms, b_max), (c, _, _)] = [FIRST_USE[0].take(), FIRST_USE[1].take(), FIRST_USE[2].take()];
+    if a + b + c == 0 {
+        return;
+    }
+    let per = |n: u64| if frames > 0.0 { n as f64 * 1000.0 / frames } else { 0.0 };
+    tracing::info!(
+        "pipelines at first use, this interval ({frames:.0} frames): {a} made again from their blob ({a_ms:.1} ms in all, longest {a_max:.1} ms, {:.1} per 1000 frames); {b} not made when asked ({b_ms:.1} ms in all, longest {b_max:.1} ms, {:.1} per 1000 frames); {c} draws skipped while their pipeline is made ({:.1} per 1000 frames)",
+        per(a),
+        per(b),
+        per(c),
+    );
+}
 /// Title threads making a pipeline now ([`make_here`]), workers making one
 /// now, and workers started ([`workers`]).
 static HERE_NOW: AtomicU64 = AtomicU64::new(0);
@@ -2304,5 +2359,22 @@ mod tests {
         assert_ne!(hashes[0], hashes[1]);
         assert_ne!(hashes[1], hashes[2]);
         assert_ne!(hashes[0], hashes[2]);
+    }
+}
+
+#[cfg(test)]
+mod first_use_tests {
+    use super::*;
+
+    #[test]
+    fn first_uses_are_summed_and_taken_once() {
+        let f = FirstUse::new();
+        f.note(Duration::from_millis(3));
+        f.note(Duration::from_millis(7));
+        let (n, ms, longest) = f.take();
+        assert_eq!(n, 2);
+        assert!((ms - 10.0).abs() < 0.01 && (longest - 7.0).abs() < 0.01, "{ms} {longest}");
+        // Taken: the next interval starts at zero.
+        assert_eq!(f.take(), (0, 0.0, 0.0));
     }
 }

@@ -65,3 +65,6 @@ If the removed waits per frame are few (the count is the fast answer), stop ther
   shaders_cmd now logs one tracing line with the import counts. Recording union (115,857) vs current (88,870): same 15,028 shader sets,
   +26,987 records whose blend/depth-stencil1 values come from the DropIt-test and vodka-home caches (values our build never emits).
   Test folder benchmark\test-vg-3.0.0\hints\ holds the 3.0.0-labelled union; hints-alt\ the current-only file. Analysis script: forks\scratch\hints-diff.mjs.
+
+## 2026-12-12 first-use counter
+vg-gpu make.rs: FIRST_USE counters (blob re-make, not made when asked, skipped draws), said by first_use_report from the frame line report. Test first_uses_are_summed_and_taken_once passes; release build ok.

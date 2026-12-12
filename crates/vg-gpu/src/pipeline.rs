@@ -659,6 +659,11 @@ pub fn timing() -> bool {
     times::on()
 }
 
+/// The first uses of pipelines since the last report, said in a line (`make::first_use_report`).
+pub(crate) fn first_use_report(frames: f64) {
+    make::first_use_report(frames);
+}
+
 /// Host pipelines queued and not made yet.
 pub(crate) fn making() -> u64 {
     make::waiting()

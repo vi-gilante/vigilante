@@ -13504,6 +13504,7 @@ impl Meter {
                  asleep in its frame cap {cap_ms:.1} ms, inside Present {present_ms:.1} ms (longest {present_max:.1})",
                 making = crate::pipeline::making(),
             );
+            crate::pipeline::first_use_report(frames);
             crate::cardzones::report();
             crate::shadow::memory_line();
             if let Some(report) = ON_EVERY_REPORT.get() {
