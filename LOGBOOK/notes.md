@@ -71,3 +71,7 @@ vg-gpu make.rs: FIRST_USE counters (blob re-make, not made when asked, skipped d
 
 ## 2026-12-12 hints test + settings handoff
 First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 blob re-makes; one compile-async skip burst at 14:51:55 (1 pipeline, not in cache). Re-export hints from local cache to cover it (shaders export --from). View distance / traffic / crowd settings (draw_scale, crowd_density, traffic_density in user settings.ini) have no code here; handed to session vg3-upstream (worktree from this branch).
+
+## 2026-12-12 vg-3.0.1
+- Ported: draw_scale/crowd_density/traffic_density (zeref a55161f6), VISE pin v0.4.0 (audited), TrueKeys 0.1.10 phone + pool aiming (0.2.2/0.3.0), merged feat/honest-readings.
+- Not ported: larp/Darner/vodka commits since 12-09, TrueKeys 0.2.x-0.4.2 rest, Kerosene 0.11.0-alpha, VISE main. Test exe + README: benchmark\test-vg-3.0.1. Never played.
