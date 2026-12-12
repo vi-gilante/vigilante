@@ -115,3 +115,7 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 ## 2026-12-12 vg-3.1.0 release candidate
 - Merged feat/overlay-v2.1 (merge 70b15a6d). Tests: truekeys 60, truekeys-controls 105, vg-core 20, vg-shader 22, vg-gpu 201 ok + 1 known failure (cpusample freeze), vigilante 195. Full workspace not run.
 - docs/release-notes/3.1.0.md written (release.mjs needs it). Built with tools/release.mjs (publishes nothing) to benchmark\rc-vg-3.1.0\3.1.0; hints + shader-replace-fixes copied beside it (release.mjs does not ship them). Exe scan clean. Not played. Report: benchmark\reports\vg-3.1.0-rc-2026-12-12.md.
+
+## 2026-12-12 vg-3.1.0 publish prep (nothing published)
+- tools: `datazip.mjs` (pack + verify, selfcheck), `release.mjs` (data zip, `--hints`, `--reuse-build`, `hints` subcommand), `publish.mjs` (upload order exe zip, .sig, data zip; stops if the first .zip is not the exe zip; `hints` subcommand for the pipeline-hints pre-release; selfcheck). Decision 0002: hints stay outside git. No program source changed, no new exe: the played candidate's exe (87f3ea1a) was reused through `--reuse-build`.
+- Release folder built with the data zip. Dry run of publish STOPPED: Gitea main (d807feb0, three README-only commits) is not in this branch; `vig.mjs scan` is not clean (old "personal drive paths" hits in history and LOGBOOK). Waiting for the user. Report: benchmark\reports\vg-3.1.0-published-2026-12-12.md.

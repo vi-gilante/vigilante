@@ -38,12 +38,12 @@ Keep `vigilante.pdb` of each release: it matches that program only.
 `vigilante.exe` it gives `hints\` and `shader-replace-fixes\` there. It is attached to the release after the exe zip and its `.sig`,
 is in `SHA256SUMS.txt`, is not signed, and is not mirrored to GitHub. The hints file is not in git
 (`docs/decisions/0002-hints-outside-git.md`): give it with `--hints <file>` or `VIGILANTE_HINTS`; the current one is kept at
-`D:\VIgilante-release\hints\`.
+`hints\` in the release hub folder (outside any repository).
 
 **New hints between exe releases** (no new exe, no commit). They go on the pre-release tagged `pipeline-hints` (a pre-release, so
 launchers never take it for an app update), re-uploaded only when the hints change:
 
-1. Record or collect the new hints file (`LRPSHD01` header). Keep it in `D:\VIgilante-release\hints\` under a name that says what it is.
+1. Record or collect the new hints file (`LRPSHD01` header). Keep it in `hints\` in the release hub folder (outside any repository) under a name that says what it is.
 2. `node tools/release.mjs hints --out <folder> --hints <file>` makes `<folder>\pipeline-hints\pipeline-hints.zip`
    (`manifest.txt` and `hints\<file>`), checked against its manifest.
 3. `node tools/publish.mjs hints "<what changed>" --out <folder>` checks and says what it would do: make the pre-release,

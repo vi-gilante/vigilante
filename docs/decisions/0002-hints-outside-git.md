@@ -7,7 +7,7 @@ Status: decided 2026-12-12 with the 3.1.0 release. Not yet used by the launcher.
 The pipeline hints file (`pipelines-<version>.hints`, about 1.5 MB, binary, header `LRPSHD01`) is **not tracked in git**.
 `tools/release.mjs` takes it from `--hints <file>` or the environment variable `VIGILANTE_HINTS`, checks its header and size,
 and packs it into `VIgilante-<version>-data.zip`. The maintainer keeps the current file on the release PC
-(`D:\VIgilante-release\hints\`), and the published `pipeline-hints.zip` of the `pipeline-hints` pre-release is the public copy.
+(`hints\` in the release hub folder (outside any repository)), and the published `pipeline-hints.zip` of the `pipeline-hints` pre-release is the public copy.
 
 Why not in git: each update is another 1.5 MB blob in every clone and in the GitHub mirror, a hints file is a recording
 made by playing (it is data, not source), and `vig.mjs scan` already flags blobs over 1.5 MB. The file changes between exe
