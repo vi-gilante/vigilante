@@ -94,7 +94,7 @@ fn the_report_splits_each_group_and_keeps_waits_apart() {
 #[test]
 fn symbols_are_tidied() {
     assert_eq!(tidy("vg_gpu::host::submitted::h0123456789abcdef"), "vg_gpu::host::submitted");
-    assert_eq!(tidy("_ZN8larp_gpu4host9submitted17h0123456789abcdefE"), "vg_gpu::host::submitted");
+    assert_eq!(tidy("_ZN6vg_gpu4host9submitted17h0123456789abcdefE"), "vg_gpu::host::submitted");
     assert_eq!(tidy("alloc::vec::Vec<u8,alloc::alloc::Global>::push"), "alloc::vec::Vec::push");
     assert_eq!(tidy("NtWaitForSingleObject"), "NtWaitForSingleObject");
 }

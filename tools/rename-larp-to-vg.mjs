@@ -57,7 +57,7 @@ const envRules = [
 ];
 const stepRules = [
   // C++/Rust mangled names of a crate: the digits before the name are its length.
-  [new RegExp(`(_ZN)(\\d+)larp_(${alt})(?![A-Za-z0-9_])`, 'g'), (m, z, n, c) => `${z}${+n - 2}vg_${c}`],
+  [new RegExp(`(_ZN)(\\d+)larp_(${alt})(?![A-Za-z_])`, 'g'), (m, z, n, c) => `${z}${+n - 2}vg_${c}`],
   [new RegExp(`(?<![A-Za-z0-9_])larp-(${alt})(?![A-Za-z0-9_-])`, 'g'), 'vg-$1'],
   [new RegExp(`(?<![A-Za-z0-9_])larp_(${alt})(?![A-Za-z0-9_])`, 'g'), 'vg_$1'],
   [/(?<![A-Za-z0-9_])apps([\\/]+)larp(?![A-Za-z0-9_.-])/g, `apps$1${NEW_APP}`],
