@@ -1060,5 +1060,33 @@ pub(crate) fn rows_from(s: &Snapshot, level: u32) -> (Vec<Row3>, Vec<Row3>) {
     (top, mem)
 }
 
+/// The newest reading (what the panel is made from), if a second has passed with the readings on.
+pub(crate) fn snapshot() -> Option<Snapshot> {
+    SNAPSHOT.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// What the pressure word of the panel says: the level and WHY it is that level, so that a critical
+/// level at 86% of the budget is not a riddle. `used_pct` is the card's memory in use over its budget,
+/// `growth` the shared memory's growth over [`GROWTH_SECONDS`] seconds.
+pub(crate) fn pressure_text(level: Pressure, why: u8, used_pct: f64, growth: u64) -> String {
+    let word = match level {
+        Pressure::Ok => "OK",
+        Pressure::High => "High",
+        Pressure::Critical => "Critical",
+    };
+    let mut reasons: Vec<String> = Vec::new();
+    if why & WHY_USAGE != 0 {
+        let at = if level == Pressure::Critical && used_pct >= CRITICAL_AT * 100.0 { CRITICAL_AT } else { HIGH_AT };
+        reasons.push(format!("used {used_pct:.0}% >= {:.0}%", at * 100.0));
+    }
+    if why & WHY_NONLOCAL != 0 {
+        reasons.push(format!("shared +{} MB/{GROWTH_SECONDS} s", growth >> 20));
+    }
+    if why & WHY_BUDGET_DROP != 0 {
+        reasons.push("budget lowered by the system".to_owned());
+    }
+    if reasons.is_empty() { word.to_owned() } else { format!("{word}: {}", reasons.join(", ")) }
+}
+
 #[cfg(test)]
 mod tests;
