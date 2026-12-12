@@ -1,5 +1,5 @@
 //! Shareable shader/pipeline recording export, inspection, import, and offline
-//! precompilation (`larp shaders ...`).
+//! precompilation (`vigilante shaders ...`).
 
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
@@ -109,7 +109,7 @@ fn export(output: &Path, from: &[PathBuf], no_local: bool, build: Option<String>
 
     if rec.pipelines.is_empty() {
         bail!(
-            "no recorded pipelines found (play the game first so larp records pipelines into \
+            "no recorded pipelines found (play the game first so VIgilante records pipelines into \
              your cache, or pass --from <file>)"
         );
     }
@@ -351,8 +351,8 @@ const IMPORTED_HINTS_FILE: &str = "imported-hints.txt";
 /// (or named by `VIGILANTE_SHADERS_HINTS`) and automatically imports any that have
 /// not yet been applied to `<cache_dir>/pipelines/`.
 ///
-/// Called automatically at startup by `larp run --execute` (before shader/pipeline
-/// warmup begins) and by `larp shaders precompile` when no explicit file is given.
+/// Called automatically at startup by `vigilante run --execute` (before shader/pipeline
+/// warmup begins) and by `vigilante shaders precompile` when no explicit file is given.
 /// Already-imported `.hints` files are skipped in <1 ms by checking their 48-byte
 /// `LRPSHD01` header checksum against `<cache_dir>/pipelines/imported-hints.txt`.
 pub fn auto_import_bundled_hints(

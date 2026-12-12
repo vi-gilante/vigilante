@@ -144,7 +144,7 @@ Saves are **100% compatible** across Darner, VIctory, FoxHound, and VIgilante be
 
 ---
 
-## 5. Using `larp` Inside AmericasLauncher (Optional)
+## 5. Using `vigilante` Inside AmericasLauncher (Optional)
 
 VIgilante does not require an external launcher, but if you want to build and launch this fork from **AmericasLauncher** (credit to `u/xI_AM_AFRICAx`):
 

@@ -700,7 +700,7 @@ pub fn menu_choices(exe: &Path, stream: Option<u64>, card: Option<u64>) -> (Opti
 
 /// `VIGILANTE_TITLE_WATCHDOG=0`: the title's watchdog is told to quit. It ends
 /// the process when its heartbeat has not changed for 30 one-second ticks,
-/// by writing to address 0 (`+0x23cf683`, which reads as a crash); larp
+/// by writing to address 0 (`+0x23cf683`, which reads as a crash); VIgilante
 /// feeds the heartbeat while a draw waits for its pipeline, but a stall
 /// elsewhere (stream-in, a long driver call) still trips it. In
 /// VIctory-NVIDIA every run on an RTX 5060 Laptop that ended at

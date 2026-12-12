@@ -1,9 +1,9 @@
 //! The new look's rows for what the layer reads at its start from
 //! elsewhere than the settings file: the start options kept in the menu's
-//! own file (read by `larp run` before the title starts, the environment
+//! own file (read by `vigilante run` before the title starts, the environment
 //! and the command line going first), the mouse and camera lines of
 //! `controls.ini` (read by `crate::modules::gameinput`), and NVIDIA's
-//! shader heap (read at the start, set by `larp nv-profile` as
+//! shader heap (read at the start, set by `vigilante nv-profile` as
 //! Administrator).
 
 use std::path::PathBuf;
@@ -193,7 +193,7 @@ pub(super) fn fixed(i: usize) -> bool {
     }
 }
 
-/// The variables `larp run` set from the menu's file (not fixed by the user).
+/// The variables `vigilante run` set from the menu's file (not fixed by the user).
 static SET_BY_MENU: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 
 /// Notes that `var` was set from the menu's file at the start.
@@ -233,8 +233,8 @@ pub(super) fn set(s: &mut State, i: usize, to: usize) {
 
 // ---------------------------------------------------------------- restart
 
-/// Starts larp again with the same command line and ends this run. The
-/// variables `larp run` set from the menu's file are left out, so the new
+/// Starts VIgilante again with the same command line and ends this run. The
+/// variables `vigilante run` set from the menu's file are left out, so the new
 /// run reads that file again. False if the new run could not be started.
 pub(super) fn restart() -> bool {
     let Ok(exe) = std::env::current_exe() else { return false };
@@ -262,7 +262,7 @@ pub(super) fn restart() -> bool {
 /// (none: the driver's default, 512).
 static HEAP: Mutex<Option<Option<u32>>> = Mutex::new(None);
 
-/// The shader heap as `larp run` read it at the start.
+/// The shader heap as `vigilante run` read it at the start.
 pub fn shader_heap_is(read: Option<Option<u32>>) {
     *HEAP.lock().unwrap_or_else(|e| e.into_inner()) = read;
 }
@@ -271,10 +271,10 @@ pub(super) fn heap() -> Option<Option<u32>> {
     *HEAP.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The sizes `larp nv-profile` sets.
+/// The sizes `vigilante nv-profile` sets.
 pub(super) const HEAPS: [u32; 2] = [1024, 2048];
 
-/// The heap's size asked of `larp nv-profile` in this run, if any.
+/// The heap's size asked of `vigilante nv-profile` in this run, if any.
 static ASKED: Mutex<Option<u32>> = Mutex::new(None);
 
 pub(super) fn asked() -> Option<u32> {
@@ -293,12 +293,12 @@ unsafe extern "system" {
     ) -> isize;
 }
 
-/// Runs `larp nv-profile --mb <mb>` as Administrator (Windows asks first)
+/// Runs `vigilante nv-profile --mb <mb>` as Administrator (Windows asks first)
 /// for larp.exe and the title's executable. True if it was started.
 pub(super) fn set_heap(mb: u32) -> bool {
     let Ok(exe) = std::env::current_exe() else { return false };
     let mut params = format!("nv-profile --mb {mb}");
-    // `larp run <title exe> ...`: the title's executable by its name.
+    // `vigilante run <title exe> ...`: the title's executable by its name.
     if let Some(title) = std::env::args().nth(2).as_deref().and_then(|a| std::path::Path::new(a).file_name().map(|n| n.to_string_lossy().into_owned()))
         && title.to_ascii_lowercase().ends_with(".exe")
     {

@@ -89,7 +89,7 @@ function release(outRoot) {
     CFLAGS: trim,
     CXXFLAGS: trim,
   };
-  execFileSync('cargo', ['build', '--release', '-p', 'larp'], { cwd: repo, env, stdio: 'inherit' });
+  execFileSync('cargo', ['build', '--release', '-p', 'vigilante'], { cwd: repo, env, stdio: 'inherit' });
   const built = join(targetDir, 'release', 'vigilante.exe');
   must(built);
 
@@ -117,7 +117,7 @@ function release(outRoot) {
   const signature = sign('sha256', message, { key: createPrivateKey(readFileSync(keyPath)), dsaEncoding: 'ieee-p1363' });
   writeFileSync(`${zip}.sig`, `${signature.toString('hex')}\n`);
   // Checked by the program's own code with its own built-in key.
-  execFileSync('cargo', ['test', '-q', '-p', 'larp', 'the_release_on_disk_is_signed', '--', '--ignored'], {
+  execFileSync('cargo', ['test', '-q', '-p', 'vigilante', 'the_release_on_disk_is_signed', '--', '--ignored'], {
     cwd: repo,
     env: { ...process.env, VIGILANTE_VERIFY_ZIP: zip, VIGILANTE_VERIFY_TAG: tag },
     stdio: 'inherit',

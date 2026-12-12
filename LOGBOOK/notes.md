@@ -57,3 +57,7 @@ If the removed waits per frame are few (the count is the fast answer), stop ther
 - Step 3 (script --names): larp_x symbols (incl. C shim/vendor externs larp_kero_*, larp_d3d12ma_*), larp-x thread/temp names,
   Larp* launcher window classes -> vg_/vg-/Vigilante*. Kept: larp-image-*.dll, larp-profile-*.log, larp-logs-N.zip (existing
   installs), host window class "larp", Larp\ folders, larp.exe, .larp-root, upstream names/URLs, prose.
+- 3.0.0 (same branch): LARP_ env compat, old-profile and old-log migrations, larp\mods and larp\mfg lookups removed; larp-image-* -> vg-image-*;
+  host window class vigilante/title VIgilante; .larp-root -> .vg-root; prose larp -> VIgilante (script --prose). Version 3.0.0, notes in docs/release-notes/3.0.0.md.
+  Found: tools/release.mjs (-p larp) and launcher-lang.mjs (apps/larp) named the old package/dir in array form: fixed.
+  Kept game-facing names (adapter "larp console GPU", Streamline engine "larp 0.1", gameinput id, dstorage magic, D3DCompile name).

@@ -1,6 +1,6 @@
 //! Rule #1, enforced at runtime: game-derived data never lands in the repo.
 //!
-//! Everything larp produces from the user's files (converted assets,
+//! Everything VIgilante produces from the user's files (converted assets,
 //! prepared images, shader caches, crash dumps) is as much "from the game"
 //! as the files themselves. Every tool that writes such output must call
 //! [`ensure_outside_repo`] on the destination first.
@@ -8,12 +8,12 @@
 use std::path::{Component, Path, PathBuf};
 
 /// Marker file at the root of the source tree.
-pub const ROOT_MARKER: &str = ".larp-root";
+pub const ROOT_MARKER: &str = ".vg-root";
 
 #[derive(Debug, thiserror::Error)]
 pub enum PolicyError {
     #[error(
-        "refusing to use {path} for game-derived data: it is inside the larp source tree \
+        "refusing to use {path} for game-derived data: it is inside the VIgilante source tree \
          ({root}). Keep game files, caches and outputs outside the repository"
     )]
     InsideRepo { path: PathBuf, root: PathBuf },
@@ -24,7 +24,7 @@ pub enum PolicyError {
     },
 }
 
-/// Returns `Ok` only if `path` is outside every larp source tree.
+/// Returns `Ok` only if `path` is outside every VIgilante source tree.
 ///
 /// `path` does not have to exist yet. It is refused when one of its ancestors
 /// contains the [`ROOT_MARKER`] file: the tree this program was built from and

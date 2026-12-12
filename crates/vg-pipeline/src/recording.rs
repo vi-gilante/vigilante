@@ -1,6 +1,6 @@
 //! Shareable shader & pipeline recordings (no copyrighted game code).
 //!
-//! During gameplay, `larp` records every pipeline the title creates under
+//! During gameplay, `vigilante` records every pipeline the title creates under
 //! `<cache_dir>/pipelines/`:
 //!
 //! - `created-pipelines.bin` (`VICPSOS1`): pipeline recipes — each record holds
@@ -301,7 +301,7 @@ impl Recording {
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         ensure!(
             bytes.len() >= RECORDING_HEADER,
-            "file is too short to be a larp shader recording"
+            "file is too short to be a VIgilante shader recording"
         );
         ensure!(
             &bytes[..8] == RECORDING_MAGIC,
@@ -393,7 +393,7 @@ impl Recording {
             .with_context(|| format!("reading header of {}", path.display()))?;
         ensure!(
             &header[..8] == RECORDING_MAGIC,
-            "not a larp shader recording (missing LRPSHD01 header)"
+            "not a VIgilante shader recording (missing LRPSHD01 header)"
         );
         let mut checksum = [0u8; 32];
         checksum.copy_from_slice(&header[8..40]);

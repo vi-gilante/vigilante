@@ -1,4 +1,4 @@
-//! The pre-warm box: a small window in the launcher's look that runs `larp shaders precompile`
+//! The pre-warm box: a small window in the launcher's look that runs `vigilante shaders precompile`
 //! and shows its progress. Launch (once it is done) starts the game; Skip stops the compile and
 //! starts the game at once, so the game's own warm-up does the rest; Esc or the close key stops
 //! it and does not start the game.

@@ -25,8 +25,8 @@ Use this guide to diagnose any startup error, exit code, or mid-game crash in se
     ```
     *(Use `--mb 1024` on 8 GB cards.)* Verify it applied by running `& "C:\path\to\Larp\bin\larp.exe" nv-profile`.
   - Make sure **Resizable BAR** is enabled in BIOS and Windows **Hardware-Accelerated GPU Scheduling (HAGS)** is on.
-- **NVIDIA, removal minutes into play with the shader heap already set:** the log line `no breadcrumbs (... 0x887A0004)` in older builds is *not* the reason (it only means device-removed data was off); the reason is the `0x887A0005` after it. To find which part of the layer goes with the removal, run one change at a time from a `cmd` window in the `VIgilante` folder, each until it crashes or clearly outlasts the usual time:
-  1. `set VIGILANTE_D3D12_DRED=1` — no change in behaviour; the log then names the command and faulting address. Attach that `play.log` to the issue. If it says no list was in flight and no page fault, the device was removed outside larp's command lists: check the shader heap above first.
+- **NVIDIA, removal minutes into play with the shader heap already set:** the log line `no breadcrumbs (... 0x887A0004)` in older builds is *not* the reason (it only means device-removed data was off); the reason is the `0x887A0005` after it. To find which part of the layer goes with the removal, run one change at a time from a `cmd` window in the `vigilante` folder, each until it crashes or clearly outlasts the usual time:
+  1. `set VIGILANTE_D3D12_DRED=1` — no change in behaviour; the log then names the command and faulting address. Attach that `play.log` to the issue. If it says no list was in flight and no page fault, the device was removed outside VIgilante's command lists: check the shader heap above first.
   2. `set VIGILANTE_BYTE_VIEWS=0` — buffer views by element instead of the 1.620 byte-offset views.
   3. `set VIGILANTE_SHADER_REPLACE=0` — no replacement shaders (first start rebuilds the affected pipelines).
   Then `series-s.cmd`. The first switch that makes the removal go away names the suspect. The log also names Windows' TDR settings (`TdrLevel`, `TdrDelay`, `TdrDdiDelay`), and warns when a GPU hang would freeze the PC or blue-screen it instead of ending the run with a device removal.
@@ -48,7 +48,7 @@ Use this guide to diagnose any startup error, exit code, or mid-game crash in se
 
 ### C. `exit -1073740791` (`WaterTarget: no host copy of the texture; stopping`)
 - Also check your Windows **commit limit**: this title allocates far beyond physical RAM. Press `Win+R`, run `SystemPropertiesPerformance.exe` → Advanced → Virtual memory: use **System managed size**, or a custom pagefile of at least **2× your physical RAM**, on an SSD with free space. A small/disabled pagefile on 16–32 GB machines is a known cause of this exit (and of multi-second freezes while Windows expands commit).
-- **Cause:** `larp` could not allocate the host D3D12 texture/readback copy for `WaterTarget` at startup.
+- **Cause:** `vigilante` could not allocate the host D3D12 texture/readback copy for `WaterTarget` at startup.
 - **Fix 1 (90% of cases — Laptops & Desktop CPUs with iGPUs like Ryzen 7000/9000 or Intel non-F):**
   - Windows routed `larp.exe` to your integrated Radeon/Intel graphics instead of your dedicated GPU!
   - Go to **Windows Settings > System > Display > Graphics**, click **Add desktop app**, browse to `Larp\bin\larp.exe`, and set it to **High Performance**.
@@ -88,7 +88,7 @@ Use this guide to diagnose any startup error, exit code, or mid-game crash in se
 
 Whenever the game exits with **`-2147483645`**, open **`Larp\data\7952987A\crashes.log`** in Notepad and look at `#0` at the end of the file:
 ```text
-larp: unhandled exception 0x80000003 at larp-image-b99f876b74d4a77f.dll+0x3e42541
+vigilante: unhandled exception 0x80000003 at vg-image-b99f876b74d4a77f.dll+0x3e42541
 ```
 Match the **`+0x...`** offset after `dll` to the table below:
 
@@ -120,7 +120,7 @@ Match the **`+0x...`** offset after `dll` to the table below:
 ### `+0x4dcbc9d` — Crashes About 15 Seconds After Launch (`Frame: 82`)
 - **Registers:** `rax = 0x17fb0`, `rbx = 0x50`, `rsi = r8 = 0x6c0`
 - **Exact Cause:** The game could not set up your default playback device (it uses Windows spatial audio, `ISpatialAudioClient`, on it) and went on without an audio output. In that mode its audio mix takes the audio stream lock and returns without giving it back (a bug in the game that a console never reaches). The audio thread then waits on that lock forever, nothing empties the effect command buffers the game fills every tick, and the game breaks when one is full.
-- **Fix:** Fixed in larp: the game's early return now goes through its own unlocking exit, so the game keeps running. It has no sound while it has no output, and the log says so (`audio: the title found no audio output it could use`); it may stay silent until the playback device changes or you restart the game. What may help: on the one PC where this was seen, the default playback device had never had its spatial sound set, and setting it once (**Settings → System → Sound → your device → Spatial sound → Windows Sonic for Headphones**, then back to **Off** if you like) made the game's setup succeed from then on. Which step of the setup failed there is not known.
+- **Fix:** Fixed in VIgilante: the game's early return now goes through its own unlocking exit, so the game keeps running. It has no sound while it has no output, and the log says so (`audio: the title found no audio output it could use`); it may stay silent until the playback device changes or you restart the game. What may help: on the one PC where this was seen, the default playback device had never had its spatial sound set, and setting it once (**Settings → System → Sound → your device → Spatial sound → Windows Sonic for Headphones**, then back to **Off** if you like) made the game's setup succeed from then on. Which step of the setup failed there is not known.
 
 ### `+0x2215c35` or `+0x23cf683` — Freeze for 30 Seconds Followed by Crash
 - **Exact Cause:** The title's 30-second hang watchdog fired because the main loop stalled (usually heavy first-time shader compilation or disk I/O stall).
@@ -160,7 +160,7 @@ Match the **`+0x...`** offset after `dll` to the table below:
 
 ---
 
-## 5. How to Report a Bug Properly (`larp zip-logs`)
+## 5. How to Report a Bug Properly (`vigilante zip-logs`)
 
 If your issue isn't solved above, bundle your logs safely in one click (this **automatically strips your Windows username** from all paths!):
 

@@ -25,6 +25,9 @@ const envMode = args.includes('--env');
 // --names: the third step: what is left in code that is ours and no outside program or old install depends on:
 // larp_x identifiers and symbols, larp-x thread and temp names, Larp<Capital> window classes.
 const namesMode = args.includes('--names');
+// --prose: the fourth step: the word larp in comments and docs that means our own old app becomes VIgilante / vigilante <command>.
+// Lines that credit or compare with another project, name old install paths or the larp.exe name are left.
+const proseMode = args.includes('--prose');
 const root = path.resolve(args.find(a => !a.startsWith('--')) || '.');
 
 const CRATES = ['core', 'formats', 'game', 'gpu', 'hle', 'kerosene', 'loader', 'pe', 'pipeline', 'shader', 'tracy'];
@@ -37,7 +40,7 @@ const git = (...a) => execFileSync('git', ['-c', 'safe.directory=*', ...a], { cw
 const moves = [];
 for (const c of CRATES) moves.push([`crates/larp-${c}`, `crates/vg-${c}`]);
 moves.push(['apps/larp', `apps/${NEW_APP}`]);
-for (const [from, to] of envMode || namesMode ? [] : moves) {
+for (const [from, to] of envMode || namesMode || proseMode ? [] : moves) {
   if (!fs.existsSync(path.join(root, from))) continue;
   console.log(`${dry ? 'would move' : 'move'} ${from} -> ${to}`);
   if (!dry) git('mv', from, to);
@@ -81,7 +84,14 @@ const namesRules = [
   [/(?<![A-Za-z0-9_])Larp(?=(Launcher|Prompt|Popup|Prewarm|UpdateBox|Msg|Files)\b|[A-Za-z]*Test)/g, 'Vigilante'],
 ];
 const vendorRules = [namesRules[0]];
-const rules = envMode ? envRules : namesMode ? namesRules : stepRules;
+const CREDIT = /GIMZZY|gamingwithhomie|codeberg|larp-amd|larp-support|[Dd]arner|VIctory|Victory|DropItLikeItsHot|vodka|Vect\b|veccnf|ACDevkit|Kerosene|GPL|licen[cs]e|credit|ported|fork|upstream|larp\.exe|[\\/.]larp|larp[\\/]|larp-|larp_/;
+const proseRules = [
+  [/(?<=`)larp(?=[` '])/g, 'vigilante'],
+  [/(?<=--bin )larp\b/g, 'vigilante'],
+  [/(?<![A-Za-z0-9_.\\\/"'-])larp (?=(run|shaders|launcher|translate|census|inspect|zip-logs|convert|mods?)\b)/g, 'vigilante '],
+  [/(?<![A-Za-z0-9_.\\\/"'-])larp(?![A-Za-z0-9_\-\\\/])(?!\.[a-z])/g, 'VIgilante'],
+];
+const rules = envMode ? envRules : namesMode ? namesRules : proseMode ? proseRules : stepRules;
 let changedFiles = 0, hits = 0;
 for (const p of tracked) {
   if (skipPath(p)) continue;
@@ -94,7 +104,7 @@ for (const p of tracked) {
   // Lines that talk about both spellings on purpose (the compat code, its tests, its notes) are left as written.
   const both = /parse_added\(|legacy_targets\(|old crate names|older `LARP_X`|old LARP_X/;
   let out = text.split('\n').map(line => {
-    if (both.test(line)) return line;
+    if (both.test(line) || (proseMode && CREDIT.test(line))) return line;
     for (const [re, rep] of namesMode && /(^|\/)vendor\//.test(p) ? vendorRules : rules) {
       hits += [...line.matchAll(re)].length;
       line = line.replace(re, rep);

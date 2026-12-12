@@ -165,7 +165,7 @@ pub fn install(title: Title, in_flight: fn(usize, usize) -> bool, budget: Option
     ASKED.store(budget.unwrap_or(0), Relaxed);
 }
 
-/// The budget the launch asked for (`larp run --stream-budget`) takes
+/// The budget the launch asked for (`vigilante run --stream-budget`) takes
 /// the place of the title's, with the category budgets lowered in its
 /// ratio.
 ///

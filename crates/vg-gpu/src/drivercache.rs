@@ -59,7 +59,7 @@ pub(crate) fn second() {
             return;
         }
         let _ = std::thread::Builder::new()
-            .name("larp driver cache trim".into())
+            .name("vg driver cache trim".into())
             .spawn(move || run(every));
     });
 }

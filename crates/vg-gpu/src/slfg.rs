@@ -16,7 +16,7 @@
 //!   [`crate::dlssfg`] takes at the title's upscaler dispatch, and with
 //!   constants made from the same camera. Reflex's sleep and PCL markers
 //!   ([`crate::reflex`]) go through Streamline (DLSS-G needs them).
-//! - `ngx` (the default, on Windows and under Wine alike): larp's own path, NGX's frame generation
+//! - `ngx` (the default, on Windows and under Wine alike): VIgilante's own path, NGX's frame generation
 //!   evaluated by the layer and paced by its own thread ([`crate::dlssfg`]).
 //!
 //! `VIGILANTE_STREAMLINE_DIR` names the folder; without it the first of
@@ -64,7 +64,7 @@ macro_rules! once {
 }
 
 /// Whether DLSS frame generation goes through Streamline: only with
-/// `VIGILANTE_FG_BACKEND=streamline` (or `sl`). Unset or anything else: larp's
+/// `VIGILANTE_FG_BACKEND=streamline` (or `sl`). Unset or anything else: VIgilante's
 /// own NGX path, on Windows and under Wine alike.
 pub fn backend_streamline() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -198,7 +198,7 @@ pub(crate) fn init() {
         match load_and_init() {
             Ok(()) => {}
             Err(why) => {
-                tracing::warn!("Streamline frame generation (VIGILANTE_FG_BACKEND=streamline): {why}; larp's own present stays");
+                tracing::warn!("Streamline frame generation (VIGILANTE_FG_BACKEND=streamline): {why}; VIgilante's own present stays");
                 let _ = WHY_NOT.set(why);
             }
         }

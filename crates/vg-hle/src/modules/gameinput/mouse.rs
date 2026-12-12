@@ -1,10 +1,10 @@
-//! Full Mouse & Keyboard support for `larp` (`VIGILANTE_CONTROLS=auto|mnk|pad`).
+//! Full Mouse & Keyboard support for `vigilante` (`VIGILANTE_CONTROLS=auto|mnk|pad`).
 //!
 //! - Raw Input (`WM_INPUT`) mouse look mapped smoothly to the right analog stick
 //! - Mouse buttons: LMB = Right Trigger (Shoot/Gas), RMB = Left Trigger (Aim/Brake),
 //!   MMB = Right Stick Click, XButton1 = LB, XButton2 = RB
 //! - Scroll wheel (`WM_MOUSEWHEEL`) for weapon/radio cycling (`VIGILANTE_WHEEL_SENS`, `VIGILANTE_WHEEL_SCROLL_INVERT`)
-//! - Natural PC GTA keybinds + customizable `controls.ini` beside `larp`
+//! - Natural PC GTA keybinds + customizable `controls.ini` beside `vigilante`
 //! - Auto cursor capture on window click (when in `mnk` mode or no controller used),
 //!   auto release on focus loss, `F1` menu open, or `Alt+Tab`
 //! - On the world map the mouse is let go and drives the map (`crate::mapmouse`:
@@ -512,7 +512,7 @@ fn build_config() -> Bindings {
             if only { Vec::new() } else { vec![default] }
         };
 
-        // Supports both larp controls.ini names (sprint, jump, enter_vehicle, ...)
+        // Supports both VIgilante controls.ini names (sprint, jump, enter_vehicle, ...)
         // and Darner bindings.ini names (A, X, Y, B, LB, RB, LS, RS, Menu, View, DpadUp, MoveUp, ...),
         // including comma-separated multi-key binds (e.g. `A = Shift, Enter`).
         let mut buttons: Vec<(u8, u32)> = Vec::new();

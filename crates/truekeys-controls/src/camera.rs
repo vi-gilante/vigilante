@@ -241,7 +241,7 @@ const LOOK_HEAD: [u8; 18] = [0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x4
 /// The bytes after them, checked so a hook longer than the copied head is noticed.
 const LOOK_NEXT: [u8; 6] = [0xC5, 0xF8, 0x29, 0x7C, 0x24, 0x30];
 /// The stock look function reached past any hook on its entry: the head copied, then a jump back
-/// to the rest (0 = not made). A host's own mouse camera hooked there (larp's direct camera) would
+/// to the rest (0 = not made). A host's own mouse camera hooked there (VIgilante's direct camera) would
 /// otherwise add its turn to the plug-in's; through this it doesn't while the plug-in is on.
 static BYPASS: AtomicUsize = AtomicUsize::new(0);
 /// The step: go past hooks now (the plug-in on with camera = native); else the hooked entry, so the

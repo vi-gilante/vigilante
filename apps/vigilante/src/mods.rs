@@ -1,10 +1,10 @@
-//! Native mod DLL/ASI loader and MFG Unlocker loader for `larp`.
+//! Native mod DLL/ASI loader and MFG Unlocker loader for `vigilante`.
 //!
 //! - `VIGILANTE_MFG_UNLOCKER=1` or `VIGILANTE_MFG_UNLOCKER_DLL=<path>`: loads MFG Unlocker (`winmm.dll`)
 //!   before the D3D12 device or Streamline initializes, unlocking DLSS Frame Generation / MFG
 //!   on RTX 30-series GPUs.
 //! - Built-in `mods\` loader: loads every `.dll` / `.asi` in `<vg-root>\mods`, `<exe-dir>\mods`,
-//!   and `%LOCALAPPDATA%\VIgilante\mods` (and the older `%LOCALAPPDATA%\larp\mods`) (deduplicated by filename). Set `VIGILANTE_NO_MODS=1` to disable.
+//!   and `%LOCALAPPDATA%\VIgilante\mods` (deduplicated by filename). Set `VIGILANTE_NO_MODS=1` to disable.
 //! - A `winmm.dll` proxy beside `larp.exe`: `winmm.dll` is delay-loaded (`build.rs`), so it is
 //!   loaded here, first, by its full path, instead of while Windows starts the process (the
 //!   log and the run summary say which `winmm.dll` was loaded and from where).
@@ -47,7 +47,7 @@ fn load_library(_path: &Path) -> Result<(), u32> {
 /// Where the loader looks for the unlocker's `winmm.dll`, in this order: `mfg\` beside `vigilante.exe`
 /// (in the package layout that is `bin\mfg`), `mfg\` one folder up (the package root, beside `bin\`),
 /// then `%LOCALAPPDATA%\VIgilante\mfg` (needs no admin rights; where the launcher's download goes), and
-/// the older `larp\mfg` and `darner\mfg`. The first one that is a file is the one loaded.
+/// the older `darner\mfg`. The first one that is a file is the one loaded.
 pub fn mfg_candidates(exe_dir: Option<&Path>, local: Option<&Path>) -> Vec<PathBuf> {
     let mut candidates = Vec::new();
     if let Some(bin_dir) = exe_dir {
@@ -58,7 +58,6 @@ pub fn mfg_candidates(exe_dir: Option<&Path>, local: Option<&Path>) -> Vec<PathB
     }
     if let Some(local) = local {
         candidates.push(local.join("VIgilante").join("mfg").join("winmm.dll"));
-        candidates.push(local.join("larp").join("mfg").join("winmm.dll"));
         candidates.push(local.join("darner").join("mfg").join("winmm.dll"));
     }
     candidates
@@ -124,7 +123,6 @@ pub fn load_mods() {
     }
     if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
         dirs.push(local.join("VIgilante").join("mods"));
-        dirs.push(local.join("larp").join("mods"));
     }
 
     let mut seen_names: HashSet<String> = HashSet::new();

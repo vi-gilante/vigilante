@@ -716,7 +716,7 @@ pub(crate) fn read(count: u32, groups: *const u8, read: &mut Read) {
 impl Read {
     /// `VIGILANTE_BARRIER_DEDUP=1` (off by default): an entry the same as an
     /// earlier one of the call is recorded once (DelusionFix 1.5.2, by way of
-    /// CNF's larp source of 2026-12-07).
+    /// CNF's VIgilante source of 2026-12-07).
     fn dedup_globals(&mut self) {
         if self.kept.len() > 1 {
             self.kept.retain(|g| self.seen_globals.insert(*g));

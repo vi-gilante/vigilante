@@ -264,7 +264,7 @@ pub(crate) fn report(frames: f64) {
     crate::memory::report(frames);
 }
 
-/// The title's programs that walk structures (`image_bvh*`): larp hash,
+/// The title's programs that walk structures (`image_bvh*`): VIgilante hash,
 /// name.
 #[cfg(feature = "diagnostics")]
 const WALKERS: [(&str, &str); 13] = [

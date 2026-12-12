@@ -1,9 +1,9 @@
 //! The launcher: what `vigilante.exe` shows when it is started without a
-//! command (or as `larp launcher`). A pre-game window that lists named
+//! command (or as `vigilante launcher`). A pre-game window that lists named
 //! profiles, edits one's start settings, and starts the title with it.
 //!
 //! The design follows ReVictory's launcher (a profile list, an editor for
-//! the choices, a launch button); the code is written for larp's own
+//! the choices, a launch button); the code is written for VIgilante's own
 //! settings model and shares none of theirs. See `profile.rs` for what a
 //! profile is and how it reaches `settings.ini`, the menu file and
 //! `controls.ini`, and `window.rs` for the window.
@@ -56,7 +56,7 @@ pub struct Live {
 }
 
 /// Where the live files of `title_exe` are: `settings.ini` and the menu
-/// file beside the title's saves (as `larp run` finds them), `controls.ini`
+/// file beside the title's saves (as `vigilante run` finds them), `controls.ini`
 /// where the layer looks for it.
 pub fn live_files(title_exe: &Path) -> Result<Live> {
     let dir = title_exe.parent().unwrap_or(Path::new("."));
@@ -188,7 +188,7 @@ fn flag_name(a: &str) -> &str {
     a.split('=').next().unwrap_or(a)
 }
 
-/// Whether `larp run` shows the launcher first: not when the launcher
+/// Whether `vigilante run` shows the launcher first: not when the launcher
 /// started it (`from_launcher`: VIGILANTE_FROM_LAUNCHER set), not when it is
 /// switched off (`opt`: VIGILANTE_LAUNCHER=0 / off / false / no, or the off
 /// file), and only with a desktop to show it on.
@@ -295,7 +295,7 @@ fn has_desktop() -> bool {
     unsafe { GetSystemMetrics(SM_CMONITORS) > 0 }
 }
 
-/// For `larp run <exe> --execute ...` started without the launcher: the
+/// For `vigilante run <exe> --execute ...` started without the launcher: the
 /// launcher's own window instead, or `None` to go on and run the title.
 #[cfg(windows)]
 pub fn before_run(exe: &Path) -> Option<Result<()>> {
@@ -315,13 +315,13 @@ pub fn title_in(dir: &Path) -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
-/// Writes the profile into the live files and starts `larp run <title>
+/// Writes the profile into the live files and starts `vigilante run <title>
 /// --execute` in a console of its own. Returns once it has started.
 pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) -> Result<std::process::Child> {
     launch_as(profile, title_exe, original, false)
 }
 
-/// `larp shaders precompile` with the profile's environment, in a console window of its own (its
+/// `vigilante shaders precompile` with the profile's environment, in a console window of its own (its
 /// progress shows there): the recorded pipelines of earlier runs compiled before the game starts,
 /// so its start does not wait for them.
 pub fn prewarm(profile: &Profile, title_exe: &Path, original: Option<&[String]>) -> Result<std::process::Child> {

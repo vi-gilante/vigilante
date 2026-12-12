@@ -24,7 +24,7 @@ fn the_switches_are_read() {
 fn synthetic_modules() -> Modules {
     Modules::of(&[
         (0x1000, 0x2000, "vigilante.exe", Kind::Ours),
-        (0x7000_0000, 0x10000, "larp-image-00112233.dll", Kind::Title),
+        (0x7000_0000, 0x10000, "vg-image-00112233.dll", Kind::Title),
         (0x5000, 0x1000, "ntdll.dll", Kind::Named),
         (0x9000, 0x1000, "nvwgf2umx.dll", Kind::Plain),
     ])
@@ -158,13 +158,13 @@ fn an_address_is_in_one_module_or_none() {
     let m = Modules::of(&[
         (0x5000, 0x1000, "ntdll.dll", Kind::Named),
         (0x1000, 0x2000, "larp.exe", Kind::Ours),
-        (0x3000, 0x800, "larp-image-1.dll", Kind::Title),
+        (0x3000, 0x800, "vg-image-1.dll", Kind::Title),
     ]);
     let name = |a| m.find(a).map(|i| m.all[i].name.as_str());
     assert_eq!(name(0xfff), None);
     assert_eq!(name(0x1000), Some("larp.exe"));
     assert_eq!(name(0x2fff), Some("larp.exe"));
-    assert_eq!(name(0x3000), Some("larp-image-1.dll"));
+    assert_eq!(name(0x3000), Some("vg-image-1.dll"));
     assert_eq!(name(0x3800), None);
     assert_eq!(name(0x5fff), Some("ntdll.dll"));
     assert_eq!(name(0x6000), None);
@@ -176,14 +176,14 @@ fn what_is_looked_into_goes_by_folder() {
     let f = Folders::new(Some(r"c:\cache\images"), &[r"c:\windows", r"c:\larp"]);
     assert_eq!(f.kind(r"C:\larp\larp.exe", true), Kind::Ours);
     assert_eq!(
-        f.kind(r"C:\cache\images\larp-image-0011.dll", false),
+        f.kind(r"C:\cache\images\vg-image-0011.dll", false),
         Kind::Title
     );
     assert_eq!(
         f.kind(r"C:\Cache\Images\middleware.dll", false),
         Kind::Title
     );
-    assert_eq!(f.kind(r"D:\larp-image-0011.dll", false), Kind::Title);
+    assert_eq!(f.kind(r"D:\vg-image-0011.dll", false), Kind::Title);
     assert_eq!(f.kind(r"C:\Windows\System32\ntdll.dll", false), Kind::Named);
     assert_eq!(
         f.kind(r"C:\Windows\System32\DriverStore\nv\nvwgf2umx.dll", false),
@@ -199,7 +199,7 @@ fn what_is_looked_into_goes_by_folder() {
 fn threads_are_grouped_by_name_or_where_they_began() {
     let m = Modules::of(&[
         (0x1000, 0x2000, "larp.exe", Kind::Ours),
-        (0x7000_0000, 0x1000, "larp-image-1.dll", Kind::Title),
+        (0x7000_0000, 0x1000, "vg-image-1.dll", Kind::Title),
         (0x5000, 0x1000, "ntdll.dll", Kind::Named),
     ]);
     let at = |i: usize, address: u64| Some((&m.all[i], address));

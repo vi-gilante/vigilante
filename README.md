@@ -4,7 +4,7 @@ A fork of larp that also takes in anything found in other forks and upstreams th
 
 VIgilante is the launcher, menu and fixes on top of larp (below: the larp README it is built from). The upstreams it follows are listed at the end.
 
-> **Tested status:** VIgilante 2.2.1 is **tested on NVIDIA** (Windows, DX12 GPU with DLSS); **2.2.8 has not
+> **Tested status:** VIgilante 2.2.1 is **tested on NVIDIA** (Windows, DX12 GPU with DLSS); **3.0.0 has not
 > been played yet**. **AMD is
 > experimental**: one RX 6750 XT test ran for about 5 minutes without a crash, at about 18 fps with freezes,
 > and the picture has not been confirmed. Intel is untested. Send logs (see below).
@@ -55,7 +55,7 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
 - **Saves page (1.1.3):** load a game save from the `saves-library` folder (copied from AmericasLauncher) or any `.zip`; what is there is copied to `saves-backups` first, and a backup can be restored. **Live log (1.1.3):** tick "Keep the launcher open while the game runs" on PLAY and the banner shows the game's log. **Updates (1.1.3):** the launcher looks for a newer version at every start and on PLAY. **ADVANCED (1.1.3):** type to search, and narrow by group.
 - **Setup page (standalone launcher):** a fourth tab, SETUP.
   - *Folders:* choose the VIgilante home, the shader cache and the saves folder (Browse, or Default to reset). The choices are
-    kept in `launcher-paths.ini` beside `vigilante.exe` and become `VIGILANTE_CACHE_DIR`, `VIGILANTE_DATA_DIR` and the folder larp
+    kept in `launcher-paths.ini` beside `vigilante.exe` and become `VIGILANTE_CACHE_DIR`, `VIGILANTE_DATA_DIR` and the folder VIgilante
     runs from; `logs\play.log` goes in the home. Moving the home moves the cache and saves with it unless they were
     chosen themselves. The game folder is the footer's title, shown here too.
   - *First run:* LAUNCH asks before it makes anything that is missing (the folders, `logs`, a default `options.ini`;
@@ -99,7 +99,7 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
 - **F3 cycle (1.0.10):** F3 shows the performance overlay at level 1, then 2, 3, hidden, and 1 again; Shift+F3 is gone.
 - **Launcher self-update:** SETUP > Check for update asks the project's releases for the newest version. If it is newer, it asks before downloading, replaces `vigilante.exe` (the old one stays as `vigilante.exe.old` until the next start) and the new one runs the next time the launcher is opened. Nothing is checked or downloaded unasked.
 - **Profile export / import:** the PROFILES page has Export… (the selected profile to an .ini file, with its picture settings, start options, controls and `VIGILANTE_` variables) and Import… (adds a profile from such a file under a free name).
-- **Pre-warm cache before launch (option, off by default):** the launcher's Engine & Memory group. With it on, LAUNCH opens a box in the launcher's style with a progress bar while `larp shaders precompile` compiles the pipelines recorded in earlier runs (with the profile's environment). The game starts by itself when it reaches 100% (after a clean finish); **Launch** is there if it stopped on an error; **Skip** stops it and starts the game at once, so the game's own warm-up does the rest; Esc backs out. A failure is said and the game can start anyway.
+- **Pre-warm cache before launch (option, off by default):** the launcher's Engine & Memory group. With it on, LAUNCH opens a box in the launcher's style with a progress bar while `vigilante shaders precompile` compiles the pipelines recorded in earlier runs (with the profile's environment). The game starts by itself when it reaches 100% (after a clean finish); **Launch** is there if it stopped on an error; **Skip** stops it and starts the game at once, so the game's own warm-up does the rest; Esc backs out. A failure is said and the game can start anyway.
 - **Environment variables win over controls.ini (1.0.9):** `VIGILANTE_MOUSE_SENS`, `VIGILANTE_MOUSE_INVERT_Y`, `VIGILANTE_WHEEL_SCROLL_INVERT`, `VIGILANTE_VEHICLE_AUTO_CENTER` and `VIGILANTE_KEYBOARD_DRIVING`, when set (the ADVANCED page, a script), are no longer overridden by the same line in controls.ini.
 - **Launcher drop-downs work by mouse (1.0.9):** a click chooses, a click elsewhere or Esc closes, and nothing is left drawn behind.
 - **Overlay panels fit longer translations (1.0.9):** a panel widens when a row's text would run into the right-aligned text (the French pipeline cache title over its count).
@@ -110,7 +110,7 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   the message then says both attempts.
 - **Shader cache kept across releases:** the translated-shader cache key no longer follows the release version (it is vg-gpu's own pinned version, 0.1.0). A release that does not change the translator or its settings keeps every translated shader, so there is no recompile at the first start. 1.0.4 changed the version and so made one; 1.0.5 goes back to the key of 1.0.3 and earlier, whose entries are still on disk.
 - **Even frame pacing (option, off by default):** `VIGILANTE_PACE=1` or the launcher's "Even frame pacing". A present ready early is held back (at most 0.6 of a frame, on a thread of its own, the copy already sent) until the mean frame time has passed, so frames reach the screen at an even beat; not with frame generation, Streamline or Reflex. Aimed at 1% lows; not yet measured on this build. Ported from Darner's pacer by way of Vect/veccnf (GPL-3.0).
-- **Fewer periodic hitches (larp PR #464):** the 5-second resource sweep no longer drains the GPU, freed shadow memory
+- **Fewer periodic hitches (VIgilante PR #464):** the 5-second resource sweep no longer drains the GPU, freed shadow memory
   goes through the background reaper, and the ray-tracing structure copies use barriers on their own resources.
 - **Long-frame log:** the `slow frame:` line in the profile log starts at 50 ms and says where the frame's time went:
   preparing submissions, waiting for the GPU, title memory copies, copy-back, plus draws, pipelines being made, compiles
@@ -131,16 +131,16 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
 - **Loading is not compiling:** the top overlay says "Loading cached pipelines" while a batch comes from the cache and
   "Compiling pipelines" when it is compiled; the log line when the queue is ready says how many were loaded from the
   cache and how many compiled.
-- **Upstream larp fixes** merged up to 2026-12-06 (d16 integer views, one-time pipelines never budget-dropped, DXIL
+- **Upstream VIgilante fixes** merged up to 2026-12-06 (d16 integer views, one-time pipelines never budget-dropped, DXIL
   validator, both descriptor heap sizes, native pipeline blobs scoped to the adapter and driver, the crash
   diagnostics `VIGILANTE_STACKS_AT_KILL=1` and `VIGILANTE_TITLE_WATCHDOG=0`, `VIGILANTE_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
-## Install (2.2.8)
+## Install (3.0.0)
 
-1. Take a working `Larp\` folder (see the larp quick start below) and stop every running `vigilante.exe`.
-2. Download `VIgilante-2.2.8.zip` from the
-   [2.2.8 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v2.2.8) and replace
+1. Take a working `Larp\` folder (see the VIgilante quick start below) and stop every running `vigilante.exe`.
+2. Download `VIgilante-3.0.0.zip` from the
+   [3.0.0 release](https://git.gtahub.st/johnders/VIgilante/releases/tag/v3.0.0) and replace
    `VIgilante\bin\vigilante.exe` with the one inside. Keep it in `bin` beside the shader folder.
 3. NVIDIA only: run `vigilante.exe nv-profile --mb 2048` once as administrator (or use the launcher's button).
 4. The first start after updating rebuilds the native pipeline cache (about 4 minutes): it is scoped to the adapter and
@@ -162,7 +162,7 @@ The one exe runs on NVIDIA and AMD; "NVIDIA" in the name is the tested status, n
 
 ---
 
-# larp (Community Enhanced Fork)
+# VIgilante (Community Enhanced Fork)
 
 A modified version of [VIctory](https://github.com/Marvisak/VIctory), a
 compatibility layer that runs an Xbox Series title natively on Windows from
@@ -193,7 +193,7 @@ developer or publisher.
 
 ## Original Stock Source vs. Enhanced Fork
 
-Both the **untouched original `larp` release (`1c2a608`)** and our **Community Enhanced Fork** are preserved in this repository:
+Both the **untouched original `vigilante` release (`1c2a608`)** and our **Community Enhanced Fork** are preserved in this repository:
 
 | Version | Branch / Release | Direct Source ZIP |
 |---|---|---|
@@ -236,7 +236,7 @@ Both the **untouched original `larp` release (`1c2a608`)** and our **Community E
 
 ---
 
-## Reporting Bugs (`larp zip-logs`)
+## Reporting Bugs (`vigilante zip-logs`)
 
 If you hit an issue not covered above, generate a sanitized log archive (your **Windows username is automatically stripped**):
 
@@ -255,6 +255,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Phone Call & Voice Audio Fix (`xapu.dll` + `acphal.dll` + XMA2)** — full `DECODE_CONVERT_OPUS` and `CONVERT_PCM` sample-rate/pitch conversion, unaligned output safety, `ApuHeapGetState`, and XMA2 overlap-buffer carry/resume so in-game phone calls play cleanly.
 - **Custom Output Resolution Fix (`1440p` / `1080p` / `936p` / `720p`)** — prevents the `System Init` Frame 0 (`+0x247AF2D`) assert when setting custom output resolutions in `settings.ini` or `F1`.
 
+- **v3.0.0** — the code is renamed from larp to VIgilante: crates `vg-*`, the app package `vigilante`, the environment variables only `VIGILANTE_X` (the old `LARP_X` are no longer read), the old-log and old-profile migrations and the `larp\mods` and `larp\mfg` lookups are gone, and the cache image files are now `vg-image-*.dll` (the old ones are rebuilt, and can be deleted). Not played, not measured. Notes: `docs/release-notes/3.0.0.md`.
 - **v2.2.8** — two optional third-party additions, both off by default and never played: a SETUP-page download of MFG Unlocker v1.7.3 (size and SHA-256 pinned) and VISE v0.3.2 as an entry on the MODS tab (pinned download, loaded by the layer; one of VISE or Kerosene at a time). No Default profile value changed. Notes: `docs/release-notes/2.2.8.md`.
 - **v2.2.7** — TrueKeys (MODS tab, off by default) brought up to upstream 0.1.9: the world map answers W A S D again where two Windows clocks drift, a trigger pressure meter (tap Alt, mouse up / down), Settings with the mouse, scope zoom on the wheel, the vehicle camera stays where you look, Rest on Backspace, horn on G, H for the wardrobe. An unchanged `truekeys.ini` is updated, an edited one is left alone. Includes everything of 2.2.6. No Default profile value changed.
 - **v2.2.6** — Opt-in Scoped copy barrier (SETTINGS > Engine & Memory, off by default; measured as no significant gain on an RTX 4070). Launcher: a SESSIONS tab (track record of every play session: fps over time, percentiles, the profile used), the PLAY Profile card shows the profile again, the graphics card pill sits on the banner above the profile pill, the update button and language box fit their words. No Default profile value changed.
@@ -271,8 +272,8 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **v2.0.14** — Run logs go into a `logs` folder in your VIgilante folder and are named `vigilante-profile-<time>.log`; at the launcher's start, your existing `larp-*.log` files are moved there (renamed, never deleted or overwritten) and the status line says how many. The `larp.exe` copy beside `vigilante.exe` is no longer kept or updated (an old one on disk is left alone and ignored). Visible texts say VIgilante, not larp. New opt-in `VIGILANTE_BACKGROUND_ECORES=1`: on a CPU with efficiency cores (Intel hybrid), the Direct3D background workers and the pipeline threads are moved to them so they stop competing with the title's threads; it does nothing on other CPUs. Advanced: the texture-ahead memory (MB), seconds and maximum rows are pick-lists. The version is part of the shader cache key, so the first start recompiles shaders once.
 - **v2.0.13** — Launcher: the window is 20% bigger (1344 x 864) and uses the room on the Play, Settings and Profiles pages. New Default profile `Default - Series X - 1440p - Benchmark` (40 fps, DLSS Quality, LICM 2, PACE 1, overlay off): the profile that rendered cleanly in the colour tests. The run log gains, once a second, where the title's time goes outside "preparing" (submission-lock wait, frame-cap sleep, time in Present) and a line of CPU time by thread (`VIGILANTE_THREAD_TIMES=0` turns it off). New opt-in texture-ahead options, all off: `VIGILANTE_TEXTURE_AHEAD_CARD`, `_BIG`, `_DEEP`, `_LET_GO_S`. Known and not understood: with the `Default - Series X - 1440p - High` profile some builds showed posterised colours that the Benchmark profile did not; the cause is not found yet. The version number is part of the shader cache key, so the first start recompiles shaders once.
 - **v2.0.12** — Launcher: the Setup page scrolls with the mouse wheel, so every component (including Replacement shaders and Streamline) can be reached. The version is part of the shader cache key, so the first start recompiles shaders once.
-- **v2.0.11** — Fixes the black terrain, banded colours and missing ground that 2.0.9 and 2.0.10 could show: larp's "compact placed view shapes" change is taken out again (the bisect: with only that change reverted the picture is right). Launcher: derived profiles. A profile can be based on another (`base = <name>` in its file) and holds only what it overrides, so the Default profiles can keep improving while your own profiles follow them. The Settings page shows "Based on X, N overrides", an Overrides/All filter, an override chip with the base value and a reset on each changed row; the Profiles page lists derived profiles under their base and has New from this, Change base and Make standalone.
-- **v2.0.10** — Launcher: the update check, saves list and downloads use a built-in WinHTTP client instead of curl.exe (fixes "curl.exe is not available ... os error 50"). New Setup component "Replacement shaders": downloads or repairs the shader-replace folder from the release page, and the "Not running" box offers it when the game stops with "no replacement shaders". The DLSS SR marker in the CARD_TIMES log line. The larp changes to the DirectStorage store and to the retained descriptor bitmaps, tried after 2.0.9, are not in: a run with them looked worse and they are held back until checked.
+- **v2.0.11** — Fixes the black terrain, banded colours and missing ground that 2.0.9 and 2.0.10 could show: VIgilante's "compact placed view shapes" change is taken out again (the bisect: with only that change reverted the picture is right). Launcher: derived profiles. A profile can be based on another (`base = <name>` in its file) and holds only what it overrides, so the Default profiles can keep improving while your own profiles follow them. The Settings page shows "Based on X, N overrides", an Overrides/All filter, an override chip with the base value and a reset on each changed row; the Profiles page lists derived profiles under their base and has New from this, Change base and Make standalone.
+- **v2.0.10** — Launcher: the update check, saves list and downloads use a built-in WinHTTP client instead of curl.exe (fixes "curl.exe is not available ... os error 50"). New Setup component "Replacement shaders": downloads or repairs the shader-replace folder from the release page, and the "Not running" box offers it when the game stops with "no replacement shaders". The DLSS SR marker in the CARD_TIMES log line. The VIgilante changes to the DirectStorage store and to the retained descriptor bitmaps, tried after 2.0.9, are not in: a run with them looked worse and they are held back until checked.
 - **v2.0.9** — CPU-side trims from larp, always on and with no change in what is drawn: compact title-memory copy indices, borrowed release ranges and mip layouts, per-frame fault scratch and cached idle copy candidates, a lock-free range set for heap queries, views indexed by compact hashes, compact placed view shapes, and fewer clones in the ray-tracing live holds. New opt-in switches: VIGILANTE_REFLEX_SLEEP=0 (skip the driver's pre-tick Reflex sleep) and VIGILANTE_MOVREL_WATERFALL=1 (a translator lever from Darner).
 - **v2.0.8** — ports from Darner and veccnf, each opt-in: VIGILANTE_TITLE_PRIORITY_MAX (the title's threads held at a priority at most), VIGILANTE_SCREEN_EARLY (passes over the screen made first), VIGILANTE_POOL_SMALL (small textures of the alias pool at 4 KiB steps), VIGILANTE_LICM 1-3 (loop-invariant code motion in the shader translator) and VIGILANTE_WINDOW_POOL (card-mapped window buffers kept for reuse). The twelve Default profiles turn on the first two. VIGILANTE_PERF_OVERLAY=off/false/no now really mean off, and the overlay key is F3 in the texts.
 - **v2.0.7** — a progress box over the launcher while an update downloads (bytes, a bar, then unpacking and putting it in place), and while the save library is fetched (the SAVES page no longer freezes the first time it is opened: the fetch runs on its own thread).
@@ -287,7 +288,7 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **v1.3.0** — mouse and keyboard: the GIMZZY 2.0.0 stack (`bindings.ini` pad, native 1:1 look, menu and map pointer) is now the default (`VIGILANTE_KBM_EXPERIMENTAL=0` brings the old one back); keyboard driving (W/S gas and brake, Shift/Ctrl lean, Space handbrake); the F1 menu takes the mouse; the F1 sensitivity and aim sensitivity scale the native look. The Series X Default profile uses DLSS quality. No shader recompile.
 - **v1.2.2** — launcher: a Show log button brings back a hidden live log; the Default profiles skip the intro (`VIGILANTE_SKIP_INTRO=1`) and no longer set `VIGILANTE_QUAD_ASYNC` (a suspected cause of blocky shadows in the first minute). Engine unchanged.
 - **v1.2.1** — launcher: two shipped Default profiles (Series S Medium, Series X High) with the smooth-play options, replaced at every update (a note on the Profiles page and on a change); the self-update restarts the launcher into the new version. Engine unchanged from 1.2.0.
-- **v1.2.0** — engine, all new behaviour opt-in and off by default: `VIGILANTE_PREMAKE_DRAWN` (+ `VIGILANTE_DRAWN_KEEP_MAX`, `VIGILANTE_PREMAKE_EXTRA`) makes and keeps the pipelines draws asked for in earlier runs while warming up; `VIGILANTE_TEXTURE_AHEAD` and `VIGILANTE_SCRATCH_AHEAD` keep texture copies and list scratch made ahead; `VIGILANTE_QUAD_ASYNC`, `VIGILANTE_DRIVER_CACHE_TRIM`, `VIGILANTE_MEMORY_ORPHANS` (from larp, #468) and `VIGILANTE_STALL_SAMPLE_MS` (stall stacks). No cache-key change: the pipeline cache is kept. Every variable is on the ADVANCED page.
+- **v1.2.0** — engine, all new behaviour opt-in and off by default: `VIGILANTE_PREMAKE_DRAWN` (+ `VIGILANTE_DRAWN_KEEP_MAX`, `VIGILANTE_PREMAKE_EXTRA`) makes and keeps the pipelines draws asked for in earlier runs while warming up; `VIGILANTE_TEXTURE_AHEAD` and `VIGILANTE_SCRATCH_AHEAD` keep texture copies and list scratch made ahead; `VIGILANTE_QUAD_ASYNC`, `VIGILANTE_DRIVER_CACHE_TRIM`, `VIGILANTE_MEMORY_ORPHANS` (from VIgilante, #468) and `VIGILANTE_STALL_SAMPLE_MS` (stall stacks). No cache-key change: the pipeline cache is kept. Every variable is on the ADVANCED page.
 - **v1.1.3** — launcher only: SAVES page (load a save archive with a backup first; `saves-library/` credits AmericasLauncher), keep the launcher open with a live log, update check at every start and on PLAY, ADVANCED search box and group filter, drop-downs on the monitor the launcher is on, themed message boxes and file pickers. No shader recompile.
 - **v1.1.2** — input batch (#146 pad/KB+M ownership + short taps, #134 opt-in keyboard driving, #136 key-cap prompts in auto, #144 output-size HUD compositing), FG pacing judder fix (#186); AMD/Linux branches add PR #183 wide-heap (2M) lighting/water/facial replacement shaders (``bin\shader-replace\heap-2097152``) — use the UPDATE zip so the new shaders land too.
 - **v1.1.1 Hotfix** — wave64 stall-guard retry fixes the 3 refused lighting pipelines (`CS_CalcRasterClassificationListCounts`) broken since v1.0.10 on 32-lane hosts (NVIDIA + Linux/Proton), faster pipeline prewarm (only previously-used variants), Wine/Proton fixes (worker stack, sparse, guard), Streamline FG backend (opt-in `VIGILANTE_FG_BACKEND=streamline`), DittoSR upscaler/frame generator, device-removal diagnostics (`VIGILANTE_D3D12_DRED=1`, `VIGILANTE_BYTE_VIEWS=0`, `VIGILANTE_SHADER_REPLACE=0`). **Note:** shader-translator changes mean one full shader recompile on first launch after updating — after that the cache is reused.
@@ -297,14 +298,14 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **Full Mouse & Keyboard Support (`VIGILANTE_CONTROLS=auto|mnk|pad`)** — Raw Input (`WM_INPUT`) mouse look, LMB/RMB triggers, MMB/XButton1/XButton2, scroll-wheel cycling, sensitivity/invert options, and custom `controls.ini`.
 - **Native DualSense / DualSense Edge / DualShock 4 HID** (USB & Bluetooth) with rumble, lightbar (`VIGILANTE_DS_LIGHTBAR=RRGGBB|off`), **adaptive triggers** (`VIGILANTE_DS_TRIGGERS=1`), and trigger rumble (`VIGILANTE_DS_TRIGGER_RUMBLE=1`).
 - **PlayStation & PC Keyboard Button Prompts** (`VIGILANTE_PROMPTS=auto|playstation|keys|xbox`).
-- **Auto NVIDIA Shader Heap Fix (`larp nv-profile`)** — sets `0x001ABC0F` (`1024` or `2048` MiB) via NVAPI without NVIDIA Profile Inspector.
+- **Auto NVIDIA Shader Heap Fix (`vigilante nv-profile`)** — sets `0x001ABC0F` (`1024` or `2048` MiB) via NVAPI without NVIDIA Profile Inspector.
 - **AMD `amdxc64` Crash Fixes** — includes both the DXIL `size_view_handle` non-uniform buffer query fix and automatic skip of `cad3ecfdcdcf2a7d` on AMD GPUs (`VIGILANTE_LEAVE_OUT` also supported).
 - **MFG Unlocker support (`VIGILANTE_MFG_UNLOCKER=1`, off by default)** — loads the third-party MFG Unlocker DLL, which shows DLSS frame generation on cards where it is otherwise hidden (RTX 20/30 series, some 40-series setups; not needed where the game already lists it). The launcher's SETUP page can download it (v1.7.3, SHA-256 checked); not tested in the game yet.
 - **Built-in `mods\` DLL/ASI Loader + Z-ROX Controller Hold (`VIGILANTE_TRAINER=1`)**.
 - **Display Mode, Refresh Rate & Dark Title Bar** (`VIGILANTE_DISPLAY_MODE=borderless|fullscreen|windowed`, `VIGILANTE_DISPLAY_REFRESH=<Hz>`, `VIGILANTE_DARK_TITLE=auto|1|0`).
 - **Live Exposure / Brightness Slider (`VIGILANTE_EXPOSURE` + `F1` Menu)** (`-2.0` to `+2.0` EV live).
 - **Native HDR10 Output (`VIGILANTE_HDR=1`)** (`DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020`).
-- **Startup Hardware & Driver Advisor** + **One-Click Log Packager (`larp zip-logs`)** + **DirectStorage & Preload Thread Tuning** (`VIGILANTE_DSTORAGE_WORKERS`, `VIGILANTE_DSTORAGE_STAGING_MB`, `VIGILANTE_PRELOAD_THREADS`).
+- **Startup Hardware & Driver Advisor** + **One-Click Log Packager (`vigilante zip-logs`)** + **DirectStorage & Preload Thread Tuning** (`VIGILANTE_DSTORAGE_WORKERS`, `VIGILANTE_DSTORAGE_STAGING_MB`, `VIGILANTE_PRELOAD_THREADS`).
 
 ---
 

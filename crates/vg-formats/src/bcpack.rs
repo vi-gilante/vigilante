@@ -35,7 +35,7 @@ const LOW: u32 = 1 << 24;
 /// Input bytes per schedule round.
 const ROUND_BYTES: usize = 8;
 
-/// The tables larp ships with (see [`Tables::parse`]).
+/// The tables VIgilante ships with (see [`Tables::parse`]).
 const BUILTIN: &[u8] = include_bytes!("bcpack-tables.bin");
 
 /// What decides this decoder's output: its source and its tables. The
@@ -128,7 +128,7 @@ impl Reader<'_> {
 }
 
 impl Tables {
-    /// The tables larp ships with.
+    /// The tables VIgilante ships with.
     pub fn builtin() -> Result<Tables, Error> {
         Tables::parse(BUILTIN)
     }

@@ -1,6 +1,6 @@
 //! The VIgilante name in the output's top left corner, on top of the performance panel
 //! ([`super::perf`]) or alone while that is hidden. Shown from the start unless
-//! `VIGILANTE_WORDMARK=0` (or the F1 menu's file says so, which `larp run` turns into it); F2 and
+//! `VIGILANTE_WORDMARK=0` (or the F1 menu's file says so, which `vigilante run` turns into it); F2 and
 //! the F1 menu switch it (`vg_hle`).
 //!
 //! Drawn once per output into a buffer of its own, so a present copies a small picture and does

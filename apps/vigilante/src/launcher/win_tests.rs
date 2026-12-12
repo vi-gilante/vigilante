@@ -26,7 +26,7 @@ fn test_ui(scale: f32) -> Ui {
 fn fill_log(ui: &mut Ui, lines: usize) {
     ui.show_log = true;
     ui.log_head = "GAME RUNNING".to_owned();
-    ui.log.push((1..=lines).map(|n| format!("2026-12-08T10:00:00Z  INFO larp: line number {n} of the test log")));
+    ui.log.push((1..=lines).map(|n| format!("2026-12-08T10:00:00Z  INFO VIgilante: line number {n} of the test log")));
 }
 
 /// Paints the window; with `VIGILANTE_TEST_SHOTS` set, also writes it there as `name`.bmp.

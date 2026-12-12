@@ -72,7 +72,7 @@ const NAMED: [&str; 8] = [
 ];
 
 /// What the prepared copies of the title's images are called (`vg_loader::prepare`).
-const TITLE: &str = "larp-image";
+const TITLE: &str = "vg-image";
 
 /// The folders whose modules may be walked through, the first with the title's images.
 pub(super) struct Folders {

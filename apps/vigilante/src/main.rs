@@ -1,4 +1,4 @@
-//! `larp`: the command-line front end.
+//! `vigilante`: the command-line front end.
 //!
 //! Every command reads the user's own files and writes only to stdout or to
 //! the user's cache directory (outside the repository).
@@ -48,7 +48,7 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Open the launcher window: profiles, start settings and Launch. This
-    /// is also what plain `larp` does.
+    /// is also what plain `vigilante` does.
     Launcher,
     /// Summarise one PE image: headers, sections, imports, TLS, build id.
     Inspect {
@@ -183,14 +183,8 @@ enum Console {
 }
 
 fn main() -> Result<()> {
-    // An old LARP_X in the environment becomes VIGILANTE_X (when that is not set): before anything reads the
-    // environment, one thread.
-    let old_names = vg_core::envnames::adopt_legacy();
     agility::choose();
     vg_core::logging::init();
-    if !old_names.is_empty() {
-        tracing::warn!("deprecated environment names in use (read as VIGILANTE_ ones, to be dropped): {}", old_names.join(", "));
-    }
     vg_tracy::thread_name("vg-main");
     vg_tracy::wait_for_profiler();
     let cli = Cli::parse();

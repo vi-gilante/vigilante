@@ -753,7 +753,7 @@ pub unsafe fn action_state_in(base: usize, pad_rva: usize, id: usize) -> Option<
 // --- Mapper per-source lookups (srclookup.rs: the wheel's LB-only mappings) ---------------------------------
 
 /// The world map's camera fetch (worldmap.rs), if the map's functions are the supported build's.
-/// A host's own map mouse on the same two calls (larp's) is taken over: both would move the map's
+/// A host's own map mouse on the same two calls (VIgilante's) is taken over: both would move the map's
 /// cursor. Returns how many calls were taken from another mod.
 pub fn install_map(base: usize, size: usize) -> Result<usize, String> {
     if !crate::worldmap::functions_match(base, size) {
@@ -778,7 +778,7 @@ pub fn install_look(base: usize, size: usize) -> Result<(), String> {
 }
 
 /// The vehicle camera's auto-center (camera.rs): its one call site. A host's own hook on the
-/// same call (larp's auto-center switch) is taken over: ours does that work. Returns how many calls
+/// same call (VIgilante's auto-center switch) is taken over: ours does that work. Returns how many calls
 /// were taken from another mod.
 pub fn install_auto_center(base: usize, size: usize) -> Result<usize, String> {
     if !crate::camera::auto_center_matches(base) {

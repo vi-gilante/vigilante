@@ -280,7 +280,7 @@ mod tests {
         assert!(is_background("vg-pipelines-4"));
         assert!(!is_background("vg-thread-times"));
         assert!(!is_background("vg-texture-ahead"));
-        assert!(!is_background("thread 29544 @larp-image-b99f876b74d4a77f.dll+0x2215ea0"));
+        assert!(!is_background("thread 29544 @vg-image-b99f876b74d4a77f.dll+0x2215ea0"));
         assert!(!is_background(""));
     }
 

@@ -1,7 +1,7 @@
 //! What makes the launcher stand on its own: where the VIgilante folders are
 //! (home, shader cache, saves), the folders and files a first run needs,
 //! and the upscaler components (DLSS, Streamline, FSR, the D3D12 runtime)
-//! that can be fetched into the folders larp looks in.
+//! that can be fetched into the folders VIgilante looks in.
 //!
 //! The logic is plain data and `std`, so it is tested here; the window
 //! (`win_setup.rs`) only shows it and asks before anything is created or
@@ -22,8 +22,8 @@ use vg_core::shader_folders;
 /// The file beside `vigilante.exe` that holds the chosen folders.
 pub const PATHS_FILE: &str = "launcher-paths.ini";
 
-/// The folders larp works in. `home` holds `logs`, `options.ini` and
-/// `game-dir.txt` and is where larp runs from; `cache` the shaders and
+/// The folders VIgilante works in. `home` holds `logs`, `options.ini` and
+/// `game-dir.txt` and is where VIgilante runs from; `cache` the shaders and
 /// pipelines (deletable); `data` saves, settings and crash logs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Paths {
@@ -145,7 +145,7 @@ impl Paths {
         std::fs::write(bin.join(PATHS_FILE), self.to_text())
     }
 
-    /// The variables larp reads for these folders (`VIGILANTE_CACHE_DIR`, `VIGILANTE_DATA_DIR`).
+    /// The variables VIgilante reads for these folders (`VIGILANTE_CACHE_DIR`, `VIGILANTE_DATA_DIR`).
     pub fn env(&self) -> [(&'static str, &Path); 2] {
         [("VIGILANTE_CACHE_DIR", &self.cache), ("VIGILANTE_DATA_DIR", &self.data)]
     }
@@ -284,7 +284,7 @@ pub struct Component {
     pub id: &'static str,
     pub name: &'static str,
     pub about: &'static str,
-    /// The folder under `bin` that larp is pointed at.
+    /// The folder under `bin` that VIgilante is pointed at.
     pub folder: &'static str,
     pub files: &'static [&'static str],
     pub source: Source,

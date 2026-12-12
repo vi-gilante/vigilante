@@ -242,7 +242,7 @@ mod tests {
         assert!(parse_release("{}").is_err());
     }
 
-    /// Asks the real releases (network): `cargo test -p vigilante --bin larp live_latest -- --ignored --nocapture`.
+    /// Asks the real releases (network): `cargo test -p vigilante --bin vigilante live_latest -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn live_latest() {

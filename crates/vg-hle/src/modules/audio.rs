@@ -33,7 +33,7 @@ pub fn timing_probe() {
     if !tracing::enabled!(tracing::Level::TRACE) {
         return;
     }
-    let _ = std::thread::Builder::new().name("larp timing probe".into()).spawn(|| {
+    let _ = std::thread::Builder::new().name("vg timing probe".into()).spawn(|| {
         loop {
             std::thread::sleep(std::time::Duration::from_secs(1));
             let at = Instant::now();
@@ -980,7 +980,7 @@ fn wake_decoder() {
                 .map_or(1, |p| p.clamp(-2, 2));
             tracing::info!(priority, "XMA decoder: thread (VIGILANTE_XMA_PRIORITY)");
             std::thread::Builder::new()
-                .name("larp XMA decoder".into())
+                .name("vg XMA decoder".into())
                 .spawn(move || {
                     #[cfg(windows)]
                     if priority != 0 {

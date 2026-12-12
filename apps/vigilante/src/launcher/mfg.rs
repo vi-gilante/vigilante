@@ -404,7 +404,7 @@ mod tests {
         let (exe, local) = (d.join("root").join("bin"), d.join("local"));
         std::fs::create_dir_all(&exe).unwrap();
         let (portable, mine) = (exe.join("mfg").join("winmm.dll"), target(&local));
-        let (up, later) = (exe.parent().unwrap().join("mfg").join("winmm.dll"), local.join("larp").join("mfg").join("winmm.dll"));
+        let (up, later) = (exe.parent().unwrap().join("mfg").join("winmm.dll"), local.join("darner").join("mfg").join("winmm.dll"));
         let put = |p: &Path, bytes: &[u8]| {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, bytes).unwrap();

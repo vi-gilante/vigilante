@@ -9,7 +9,7 @@
 //! names in `VIGILANTE_SHADER_ROOTS`, and `..\..` from the executable (the
 //! build tree: the executable is `target\<target>\<profile>\larp.exe`,
 //! and the build compiles the replacements into `target\shader-replace`).
-//! `larp run` and `translate` stop at their start, with the folders
+//! `vigilante run` and `translate` stop at their start, with the folders
 //! they looked for, when none is found or it cannot be read ([`open`]):
 //! the programs the layer runs are those with their replacements.
 //!
@@ -196,7 +196,7 @@ fn file(hash: &str, stage: &str) -> Option<&'static File> {
     Some(file)
 }
 
-/// Reads the folder, once. Called at the start of `larp run` and
+/// Reads the folder, once. Called at the start of `vigilante run` and
 /// `translate`, before any program is translated; each stops on the error,
 /// which names the folders looked for.
 pub fn open() -> Result<(), String> {

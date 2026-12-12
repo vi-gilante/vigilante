@@ -194,9 +194,9 @@ pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
     wscroll::main_bar(g, ui, track, view);
 }
 
-/// A valid variable name: `VIGILANTE_` (or the older `LARP_`) and upper-case letters, digits, underscores.
+/// A valid variable name: `VIGILANTE_` and upper-case letters, digits, underscores.
 pub(super) fn valid_name(name: &str) -> bool {
-    let prefix = if name.starts_with(vg_core::envnames::NEW) { vg_core::envnames::NEW } else { vg_core::envnames::LEGACY };
+    let prefix = vg_core::envnames::NEW;
     name.len() > prefix.len() && name.starts_with(prefix) && name.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
 }
 
@@ -205,7 +205,7 @@ pub(super) fn parse_added(text: &str) -> Option<(String, String)> {
     let (name, value) = text.split_once('=').map_or((text, "1"), |(n, v)| (n, v));
     let name = name.trim().to_ascii_uppercase();
     let value = value.trim();
-    (valid_name(&name) && !value.is_empty()).then(|| (vg_core::envnames::new_name(&name), value.to_owned()))
+    (valid_name(&name) && !value.is_empty()).then(|| (name, value.to_owned()))
 }
 
 pub(super) fn edit_row(hwnd: HWND, i: usize) {
@@ -329,13 +329,13 @@ mod tests {
 
     #[test]
     fn added_variables_are_checked() {
-        assert_eq!(parse_added("larp_foo=2"), Some(("VIGILANTE_FOO".to_owned(), "2".to_owned())));
-        assert_eq!(parse_added(" LARP_BAR "), Some(("VIGILANTE_BAR".to_owned(), "1".to_owned())));
+        assert_eq!(parse_added("vigilante_foo=2"), Some(("VIGILANTE_FOO".to_owned(), "2".to_owned())));
+        assert_eq!(parse_added(" VIGILANTE_BAR "), Some(("VIGILANTE_BAR".to_owned(), "1".to_owned())));
+        assert_eq!(parse_added("LARP_BAR"), None);
         assert_eq!(parse_added("PATH=x"), None);
-        assert_eq!(parse_added("LARP_=1"), None);
         assert_eq!(parse_added("VIGILANTE_=1"), None);
         assert_eq!(parse_added("vigilante_x=3"), Some(("VIGILANTE_X".to_owned(), "3".to_owned())));
-        assert_eq!(parse_added("LARP_A B=1"), None);
-        assert_eq!(parse_added("LARP_A="), None);
+        assert_eq!(parse_added("VIGILANTE_A B=1"), None);
+        assert_eq!(parse_added("VIGILANTE_A="), None);
     }
 }

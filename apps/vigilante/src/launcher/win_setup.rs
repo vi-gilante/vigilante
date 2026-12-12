@@ -1,4 +1,4 @@
-//! The SETUP page: where larp's folders are, what a first run creates, and
+//! The SETUP page: where VIgilante's folders are, what a first run creates, and
 //! the upscaler components that can be fetched. Nothing is created or
 //! downloaded without a click or an answer to a question.
 

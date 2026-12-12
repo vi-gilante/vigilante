@@ -1,4 +1,4 @@
-//! `larp zip-logs`: bundles the latest logs and settings into a single `.zip`
+//! `vigilante zip-logs`: bundles the latest logs and settings into a single `.zip`
 //! with the Windows username stripped out for safe bug reporting.
 
 use std::fs::{self, File};
@@ -114,7 +114,7 @@ pub fn run() -> Result<()> {
         }
     };
 
-    // 1. logs\*.log beside larp
+    // 1. logs\*.log beside VIgilante
     // (the profile logs a run writes, `vigilante-profile-*.log`, are in the logs folder; the ones of
     // earlier versions, `larp-profile-*.log`, may still lie beside the binary)
     for dir in [root.join("logs"), bin_dir.join("logs"), bin_dir.to_path_buf()] {
@@ -125,7 +125,7 @@ pub fn run() -> Result<()> {
                 if profiles_only
                     && !p.file_name().is_some_and(|n| {
                         let n = n.to_string_lossy();
-                        n.starts_with("vigilante-profile-") || n.starts_with("larp-profile-")
+                        n.starts_with("vigilante-profile-")
                     })
                 {
                     continue;

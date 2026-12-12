@@ -18,9 +18,9 @@
 //! name ([`places`]): blobs written before this are not read.
 //!
 //! So is a [`GENERATION`]: blobs with static samplers written before it
-//! (larp 1.2.2 to 1.2.6-rc.1, whose names had none) are not read either, and
+//! (VIgilante 1.2.2 to 1.2.6-rc.1, whose names had none) are not read either, and
 //! their pipelines are compiled again, once, in the same order and places.
-//! Only larp's own blob names change: the serialized root signatures stay
+//! Only VIgilante's own blob names change: the serialized root signatures stay
 //! byte for byte the same, so the driver's own shader cache still serves
 //! what it holds, and pipelines without static samplers, AMD, Intel and Wine
 //! are as before.
@@ -268,7 +268,7 @@ mod tests {
         assert_eq!(distinct.len(), TITLE.len());
     }
 
-    /// A blob written by larp 1.2.2 to 1.2.6-rc.1 was named by
+    /// A blob written by VIgilante 1.2.2 to 1.2.6-rc.1 was named by
     /// `"sampler places"` and the places alone. With the [`GENERATION`] after
     /// the tag, the same root signature names another blob, so those are
     /// never read; a blob with no static samplers keeps its name. (The old

@@ -104,7 +104,7 @@ fn ours(modules: &[Module], rva: u32, name: &mut Namer) -> String {
 fn title_at(modules: &[Module], module: u16, rva: u32) -> String {
     let name = modules.get(usize::from(module)).map_or("", |m| m.name.as_str());
     let block = rva / TITLE_BLOCK * TITLE_BLOCK;
-    if name.starts_with("larp-image") {
+    if name.starts_with("vg-image") {
         format!("title+{block:#x}")
     } else {
         format!("title:{}+{block:#x}", short(name))

@@ -114,7 +114,7 @@ pub(crate) fn viewport(
 mod tests {
     use super::{virtual_hud_said, virtual_size};
 
-    /// cmd keeps the space in `set VIGILANTE_EXPERIMENTAL_VIRTUAL_HUD=1 && larp ...`.
+    /// cmd keeps the space in `set VIGILANTE_EXPERIMENTAL_VIRTUAL_HUD=1 && VIgilante ...`.
     #[test]
     fn the_virtual_hud_switch_ignores_surrounding_whitespace() {
         for on in ["1", "1 ", " 1", "1\r\n"] {
