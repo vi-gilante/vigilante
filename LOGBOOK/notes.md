@@ -75,3 +75,13 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 ## 2026-12-12 vg-3.0.1
 - Ported: draw_scale/crowd_density/traffic_density (zeref a55161f6), VISE pin v0.4.0 (audited), TrueKeys 0.1.10 phone + pool aiming (0.2.2/0.3.0), merged feat/honest-readings.
 - Not ported: larp/Darner/vodka commits since 12-09, TrueKeys 0.2.x-0.4.2 rest, Kerosene 0.11.0-alpha, VISE main. Test exe + README: benchmark\test-vg-3.0.1. Never played.
+
+## 2026-12-12 feat/overlay-v2 (from vg-3.0.1)
+- F3 panel v2: rounded card in Inter (ab_glyph, ASCII subsets, assets/fonts, notice in THIRD-PARTY-NOTICES.md), default; `VIGILANTE_OVERLAY_STYLE=classic` keeps the 3.0.1 bitmap panel. Code: overlay/v2.rs (layout+raster), card.rs (figures to model), text.rs.
+- F3 loop in v2: name alone, 1, 2, 3, off. The card carries the name, so the separate label is not drawn while it shows.
+- Added `Render WxH > Scale WxH` (dlss::render_size at the last present's output size) and the frame generation line; the (shown fps) stays in the header.
+- Thread names: title threads have no OS description; threadcpu::title_role at the 4 places the profiler names them. Adds one thread-local read per call (list reset, execute, present, frame wait): cost not measured.
+- VRAM CRITICAL at 86% can only be shared growth (128 MB/10 s) or a budget drop (usage rule is 92%); the pressure word now says which. Thresholds unchanged.
+- fragile: the card's Render size is dlss::render_size(output of the last present), the same formula the layer uses to size the title's target; if a title overrides the size elsewhere the line would be off.
+- Opacity: F3 panel had none; the F1 see-through choice now sets the card body's alpha (open question for the user).
+- Not run: the game. Test exe + preview PNGs: benchmark\test-overlay-v2. Report: benchmark\reports\overlay-v2-2026-12-12.md.
