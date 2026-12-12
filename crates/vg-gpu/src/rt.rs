@@ -229,6 +229,19 @@ fn switched_off() -> bool {
     std::env::var_os("VIGILANTE_RT").is_some_and(|v| v == "0")
 }
 
+/// `VIGILANTE_RT_COUNTERS_VRAM=1` (off by default): the counters' buffer is made in the card's memory
+/// instead of system memory. Only where nothing reads it: a build with the diagnostics' report
+/// (`diagnostics`) keeps it in system memory whatever this says, as the report reads it by its
+/// mapping. What the shaders compute does not depend on the buffer: they add to it and read
+/// nothing of it back into their results (the counters' dwords are written, never read, by the
+/// replacements and by the translated sites).
+fn counters_in_vram() -> bool {
+    if cfg!(feature = "diagnostics") {
+        return false;
+    }
+    std::env::var_os("VIGILANTE_RT_COUNTERS_VRAM").is_some_and(|v| v == "1")
+}
+
 fn make_ready() -> Option<Ready> {
     let _zone = vg_tracy::zone!("ray tracing: set-up");
     if switched_off() {
@@ -265,10 +278,22 @@ fn make_ready() -> Option<Ready> {
     };
     tracing::info!(mb = size >> 20, "host ray tracing: on, the triangles' positions are copied into a pool");
     let dwords = COUNTS_DWORDS;
-    let (counts, data) = host.shared_buffer(crate::hostmem::Pool::RayTracing, u64::from(dwords) * 4)?;
+    let bytes = u64::from(dwords) * 4;
+    let (counts, data) = if counters_in_vram() {
+        // Nothing in this build reads the counters (the report that does is the diagnostics
+        // build's), so their buffer goes to the card's memory: the atomics of the shaders
+        // stay on the card instead of crossing the bus to system memory. A buffer of the
+        // card is zero at its creation; no mapping.
+        tracing::info!("host ray tracing: the counters' buffer is in the card's memory (VIGILANTE_RT_COUNTERS_VRAM=1)");
+        (host.uav_buffer(crate::hostmem::Pool::RayTracing, bytes)?, std::ptr::null_mut::<u8>())
+    } else {
+        let (counts, data) = host.shared_buffer(crate::hostmem::Pool::RayTracing, bytes)?;
+        // SAFETY: the mapping of a buffer of that many bytes.
+        unsafe { std::ptr::write_bytes(data, 0, dwords as usize * 4) };
+        (counts, data)
+    };
     crate::host::name(&counts, || "host ray tracing counts".into());
-    // SAFETY: the mapping of a buffer of that many bytes.
-    unsafe { std::ptr::write_bytes(data, 0, dwords as usize * 4) };
+    let _ = data;
     let empty = make_empty(host, &device)?;
     Some(Ready {
         device,
