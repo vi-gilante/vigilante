@@ -45,7 +45,7 @@ If the removed waits per frame are few (the count is the fast answer), stop ther
   line "VISE script ticks" one minute after the build match tells. Game never run.
 - No vise-mnk, no xinput proxy installed. No pt-BR table in the launcher (fr/es/de/ru only).
 
-## 2026-12-12 refactor/vg-rename (in progress)
+## 2026-12-12 refactor/vg-rename 
 - Crates larp-* -> vg-*, paths larp_* -> vg_*, apps/larp -> apps/vigilante (package vigilante) by tools/rename-larp-to-vg.mjs
   (idempotent; rerun it on another branch before merging). LARP_* env names, larp_kero_* symbols, file/thread names left.
 - Added legacy_targets in vg-core logging.rs so old LARP_LOG=larp_gpu=debug filters still work.
@@ -130,3 +130,6 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
   (hub root; keys in `.env.example`), read by `tools/env.mjs`; release.mjs, publish.mjs, new-signing-key.mjs and the hub's vig.mjs scan
   build their forbidden strings from it and refuse to run without the keys. Tip lines that held paths now say `$VIG_BUILD_TARGET_DIR`.
   Decision: docs/decisions/0003. Write keys (`$VIG_HUB`, <run dir>) in notes, never values. Hub `tools/env.mjs` is a copy: keep in step.
+
+## 2026-12-12 feat/basics-tab (phase 1, in progress)
+- New first settings group "Basics": same Items as the home groups (one source of truth), section titles via Group.heads/place, detect.rs (auto generator, memory preset suggest-only, RAM read), Frame generation summary cell, also-in tag, NEW pill, sidebar pitch 44. Texts appended to the four lang tsv files by hand (launcher-lang.mjs has drifted from the tables: do not rerun it). Compiled, 216 launcher tests pass; report in benchmark/reports/basics-tab-p1-2026-12-12.md.
