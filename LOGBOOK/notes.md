@@ -111,3 +111,7 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 - Wordmark in every header: the original badge face (Bahnschrift SemiBold Condensed via GDI `font::rasterize_line`, colour 232,226,244), 31 px; Inter fallback. Baseline = foot of "VI". fragile: needs the Windows font; falls back to Inter without it.
 - Border: 1.5 px, r 12, gradient #ff3d8b (top left) to #4de8ff (bottom right), colour = f(x+y) (true 45 degrees), solid; body #17122a with the F1 see-through. Card height/width rounded up to whole px.
 - Tests: vg-gpu overlay 23 ok. Previews: benchmark\test-vg-3.1.0-ui\preview. Not played.
+
+## 2026-12-12 vg-3.1.0 release candidate
+- Merged feat/overlay-v2.1 (merge 70b15a6d). Tests: truekeys 60, truekeys-controls 105, vg-core 20, vg-shader 22, vg-gpu 201 ok + 1 known failure (cpusample freeze), vigilante 195. Full workspace not run.
+- docs/release-notes/3.1.0.md written (release.mjs needs it). Built with tools/release.mjs (publishes nothing) to benchmark\rc-vg-3.1.0\3.1.0; hints + shader-replace-fixes copied beside it (release.mjs does not ship them). Exe scan clean. Not played. Report: benchmark\reports\vg-3.1.0-rc-2026-12-12.md.
