@@ -86,6 +86,8 @@ mod halves;
 pub mod hdr;
 pub(crate) mod hudless;
 mod host;
+#[cfg(test)]
+mod fastmap_tests;
 #[cfg(windows)]
 mod drivercache;
 #[cfg(windows)]

@@ -133,3 +133,7 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 
 ## 2026-12-12 feat/basics-tab (phase 1, in progress)
 - New first settings group "Basics": same Items as the home groups (one source of truth), section titles via Group.heads/place, detect.rs (auto generator, memory preset suggest-only, RAM read), Frame generation summary cell, also-in tag, NEW pill, sidebar pitch 44. Texts appended to the four lang tsv files by hand (launcher-lang.mjs has drifted from the tables: do not rerun it). Compiled, 216 launcher tests pass; report in benchmark/reports/basics-tab-p1-2026-12-12.md.
+
+## 2026-12-12 perf/cpu-hasher-profile
+- Item 1: the per-list maps already used KeyHasher (FastMap). Moved the remaining SipHash maps of the record/submit path to it (HostHeap::changed, list WAITED, memory.rs by_shadow/heaps/refused, copyback Kepts, card-fetch sets in host.rs), capacity up front for card fetch sets and Touch::of. Tests in fastmap_tests.rs; ignored timing test `fastmap_timing`.
+- Item 2: profile `release-fast` (fat LTO, codegen-units 1). panic=abort NOT enabled: 10 catch_unwind sites rely on unwinding. Report: benchmark\reports\perf-cpu-2026-12-12.md. Nothing played.
