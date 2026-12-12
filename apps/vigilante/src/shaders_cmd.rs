@@ -385,6 +385,7 @@ fn auto_import_bundled_hints_with(
         .map(str::to_owned)
         .collect();
 
+    let found_files = candidates.len();
     let mut pending: Vec<(PathBuf, String)> = Vec::new();
     for path in candidates {
         match Recording::read_header_checksum(&path) {
@@ -401,6 +402,7 @@ fn auto_import_bundled_hints_with(
     }
 
     if pending.is_empty() {
+        tracing::info!(files = found_files, "hints: every recording found is already imported, nothing to apply");
         return Ok(false);
     }
 
@@ -472,6 +474,18 @@ fn auto_import_bundled_hints_with(
     };
 
     let report = recording::apply_to_cache_dir(&pipelines_dir, &merged, &containers)?;
+    tracing::info!(
+        files = found_files,
+        recordings = decoded_bundles.len(),
+        recorded_pipelines = merged.pipelines.len(),
+        shaders_wanted = needed.len(),
+        shaders_found_in_game_files = containers.len(),
+        pipelines_applied = report.pipelines_added,
+        already_cached = report.pipelines_resolved,
+        missing_from_game_files = report.pipelines_missing_shader,
+        quad_variants_added = report.quads_added,
+        "hints: recordings applied to the pipeline cache (the pipelines they add are compiled by the warm-up)"
+    );
     println!(
         "hints          imported {} pipeline(s) ({} already resolved, {} missing shaders, {} quad variants added)",
         report.pipelines_added,
