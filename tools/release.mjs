@@ -164,7 +164,7 @@ function release(outRoot, hintsFile, reuse) {
   execFileSync(tar, ['-a', '-cf', join('..', 'shader-replace-amd.zip'), ...readdirSync(amd)], { cwd: amd });
 
   // Hints and the fixed shader programs, for a manual copy beside vigilante.exe (the launcher does not fetch them yet).
-  const dataName = `VIgilante-${version}-data.zip`;
+  const dataName = `VIgilante-data-${version}.zip`;
   const dataZip = packData({ out, stageName: 'data', zipName: dataName, hints: [hintsFile], fixes: join(repo, 'target', 'shader-replace-fixes') });
   const dataProblems = verifyData(dataZip);
   if (dataProblems.length) throw new Error(`${dataName}: ${dataProblems.join('; ')}`);

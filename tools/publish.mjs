@@ -9,7 +9,8 @@
 //   node tools/publish.mjs hints "<note>" --out <folder> --publish    makes or updates it (see docs/making-a-release.md)
 //   node tools/publish.mjs selfcheck                                  checks this script's own rules, no network
 //
-// Assets of a release go up in this order: VIgilante-<v>.zip, its .sig, then VIgilante-<v>-data.zip. Installed
+// Gitea lists a release's assets alphabetically, not in upload order, so the data zip is named VIgilante-data-<v>.zip (it must sort after
+// VIgilante-<v>.zip). Upload order:  VIgilante-<v>.zip, its .sig, then VIgilante-data-<v>.zip. Installed
 // launchers take the FIRST .zip of the latest release as the update (update.rs::parse_release).
 //
 // The token is read from VIGILANTE_GITEA_TOKEN or %USERPROFILE%\.vigilante-signing\gitea-token. It is sent
@@ -191,7 +192,7 @@ async function main() {
   const tag = `v${version}`;
   const out = join(outRoot, version);
   const zipName = `VIgilante-${version}.zip`;
-  const dataName = `VIgilante-${version}-data.zip`;
+  const dataName = `VIgilante-data-${version}.zip`;
   // This order is the upload order: the exe zip first, its .sig, then the data zip.
   const assets = [zipName, `${zipName}.sig`, dataName];
 
@@ -263,6 +264,11 @@ async function main() {
     });
   }
   if (!dated(release)) stop('the server dated the release 1970');
+  if (release.body !== notes) {
+    // The text of an existing release follows RELEASE-NOTES.md (a re-run after a fix).
+    release = await call(`/releases/${release.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: notes }) });
+    console.log('release text updated');
+  }
   git('fetch', '-q', '--force', remote, `refs/tags/${tag}:refs/tags/${tag}`);
   if (git('rev-parse', `${tag}^{commit}`) !== commit) stop(`${tag} is not at ${commit.slice(0, 8)}`);
   console.log(`${tag} is at ${commit.slice(0, 8)}`);

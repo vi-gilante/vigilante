@@ -11,14 +11,14 @@ Publishing needs the owner's own word, each time.
    **stops if the program holds a user name, a folder of this PC, its name or an email**, packs `vigilante.exe`
    alone into the zip, signs it, checks the signature with the key built into the program, and writes
    `RELEASE-NOTES.md` with the SHA-256 values into `<release folder>\<version>` (`--out`, or the `VIGILANTE_RELEASE_OUT` environment variable), with
-   `shader-replace-amd.zip` (the replacement shaders for AMD cards) and `VIgilante-<version>-data.zip` (see below). It publishes nothing.
+   `shader-replace-amd.zip` (the replacement shaders for AMD cards) and `VIgilante-data-<version>.zip` (see below). It publishes nothing.
    `--reuse-build <folder>` takes the exe, pdb, zip and `.sig` of an earlier build of the same source (a played candidate) instead of
    building, after the same checks, so the exe that was played is the one that ships.
 4. `node tools/publish.mjs "<short title>"` checks the package and the branch and sends nothing. With
    `--publish` it pushes `main` (fast-forward only), makes the release and its tag `v<version>` (do not push the tag
    yourself: such a release is dated 1970 by the server and launchers do not see it) with
    `VIgilante-<version>.zip`, its `.sig` (without it launchers from 2.1.1 on refuse the update) and then
-   `VIgilante-<version>-data.zip`, in that order, and downloads all three again to compare. It stops if the first `.zip` of the latest
+   `VIgilante-data-<version>.zip`, in that order, and downloads all three again to compare. It stops if the first `.zip` of the latest
    release is not the exe zip: installed launchers take that one as the update. It needs a Gitea token: `node tools/publish.mjs save-token`, once.
 5. The replacement shaders are two **pre-releases** (pre-releases, so launchers never take them for a new
    version): `shader-replace-nvidia` (NVIDIA and Intel) and `shader-replace-amd`, each with a zip of its own
@@ -33,7 +33,10 @@ Keep `vigilante.pdb` of each release: it matches that program only.
 
 **The launcher does not download any of this yet (planned for 3.1.1).** Users copy the zip's contents beside `vigilante.exe`.
 
-`VIgilante-<version>-data.zip` holds `manifest.txt` (SHA-256 of every file), `hints\pipelines-<version>.hints` and
+Gitea lists assets alphabetically, not in upload order: that is why the data zip is `VIgilante-data-<version>.zip`, which sorts after the exe zip
+(`VIgilante-<version>-data.zip` sorted first and would have been taken as the update).
+
+`VIgilante-data-<version>.zip` holds `manifest.txt` (SHA-256 of every file), `hints\pipelines-<version>.hints` and
 `shader-replace-fixes\local-shadow\...` (needed by `VIGILANTE_LOCAL_SHADOW_FIX=1`, which is off by default). Unzipped beside
 `vigilante.exe` it gives `hints\` and `shader-replace-fixes\` there. It is attached to the release after the exe zip and its `.sig`,
 is in `SHA256SUMS.txt`, is not signed, and is not mirrored to GitHub. The hints file is not in git
