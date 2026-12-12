@@ -985,6 +985,7 @@ pub(crate) fn cache_dir() -> Option<&'static std::path::PathBuf> {
     blobs::dir()
 }
 pub(crate) use blobs::{WindowsIdentity, set_windows_identity};
+pub use blobs::unframe_blob;
 mod created;
 pub(crate) mod host;
 mod make;

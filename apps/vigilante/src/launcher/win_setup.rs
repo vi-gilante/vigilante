@@ -7,12 +7,62 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 
 
 use super::super::mfg::{self, Plan, Status};
+use super::super::migrate::{self, Phase};
 use super::super::setup::{self, COMPONENTS, DIRS};
 use super::super::update;
 use super::*;
 
 /// Posted to the window when the installer has something to say.
 pub(super) const WM_SETUP: u32 = 0x8002;
+/// Posted when the cache-archive row's scan or run has something to say.
+pub(super) const WM_MIGRATE: u32 = 0x8003;
+static MIG_MAIN: AtomicIsize = AtomicIsize::new(0);
+
+fn post_mig() {
+    // SAFETY: the window handle of this process; a failed post is harmless.
+    unsafe { PostMessageW(MIG_MAIN.load(Ordering::SeqCst) as HWND, WM_MIGRATE, 0, 0) };
+}
+
+/// The first time the SETUP page is opened: a read-only look at the cache, on a thread of its own.
+pub(super) fn mig_scan_first(hwnd: HWND) {
+    MIG_MAIN.store(hwnd as isize, Ordering::SeqCst);
+    with_ui(|ui| {
+        if ui.mig.phase == Phase::Unchecked {
+            let cache = ui.paths.get(setup::Dir::Cache).to_path_buf();
+            ui.mig.start_scan(cache, post_mig);
+        }
+    });
+}
+
+/// The row's buttons. Nothing starts without a click, and the move asks first.
+fn mig_click(hwnd: HWND, a: Action) {
+    MIG_MAIN.store(hwnd as isize, Ordering::SeqCst);
+    let cache = with_ui(|ui| ui.paths.get(setup::Dir::Cache).to_path_buf()).unwrap_or_default();
+    match a {
+        Action::MigScan => {
+            with_ui(|ui| ui.mig.start_scan(cache, post_mig));
+        }
+        Action::MigCancel => {
+            with_ui(|ui| ui.mig.cancel());
+        }
+        Action::MigStart => {
+            let Some(Some(p)) = with_ui(|ui| match &ui.mig.phase {
+                Phase::Ready(p) => Some(p.clone()),
+                _ => None,
+            }) else { return };
+            // MB_OKCANCEL | MB_ICONQUESTION. The sentence is translated whole, then shown.
+            let text = super::super::i18n::tr(&migrate::ask_text(&p, crate::archive_migrate::free_space(&cache.join(crate::archive_migrate::ARCHIVE_DIR)))).into_owned();
+            if ask_yes_no(hwnd, &text, &super::super::i18n::tr(migrate::TITLE), 0x1 | 0x20) != 1 {
+                return;
+            }
+            let started = with_ui(|ui| ui.mig.start_run(&p, &cache, post_mig)).unwrap_or(Ok(()));
+            if let Err(e) = started {
+                with_ui(|ui| ui.mig.phase = Phase::Failed(e));
+            }
+        }
+        _ => {}
+    }
+}
 
 struct Progress {
     text: String,
@@ -324,6 +374,7 @@ pub(super) fn click(hwnd: HWND, a: Action) {
                 Err(e) => ui.say(&format!("Not made: {e:#}"), false),
             });
         }
+        Action::MigScan | Action::MigStart | Action::MigCancel => mig_click(hwnd, a),
         Action::Install(n) => {
             let Some(c) = COMPONENTS.get(n) else { return };
             if with_ui(|ui| ui.installing.is_some()) == Some(true) {
@@ -416,6 +467,64 @@ pub(super) fn offer_mfg(hwnd: HWND) {
     }
 }
 
+/// Height of the cache-archive block (its heading, its row and the space before it).
+const MIG_BLOCK: i32 = 10 + 24 + 100;
+
+/// The cache-archive heading and row at `y`: what is there, what is proposed, and the buttons for it.
+fn mig_row(g: &mut G, ui: &Ui, y: i32, top: i32, bottom: i32) {
+    g.line(g.r(28, y, W - 56, 22), g.f.small, migrate::SECTION, theme::ACCENT_FROM, 0);
+    let y = y + 24;
+    let live = y >= top && y + 92 <= bottom;
+    let r = g.r(28, y, W - 56, 92);
+    g.round(r, 8, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.line(g.r(44, y + 6, 300, 22), g.f.bold, migrate::TITLE, theme::MARK, 0);
+    let wide = W - 56 - 16 - 290;
+    let again = |g: &mut G, y: i32| g.button(g.r(W - 28 - 130 - 8, y + 10, 130, 34), "Check again", Action::MigScan, false, live);
+    let m = &ui.mig;
+    match &m.phase {
+        Phase::Unchecked | Phase::Scanning => g.line(g.r(44, y + 34, wide, 20), g.f.small, migrate::CHECKING, theme::DIM, 0),
+        Phase::Ready(p) => {
+            g.line(g.r(44, y + 34, wide, 20), g.f.small, &migrate::counts_text(p), theme::VALUE, 0);
+            g.line(g.r(44, y + 55, wide, 20), g.f.small, &migrate::estimate_text(p), theme::DIM, 0);
+            if !p.other.is_empty() {
+                g.line(g.r(44, y + 72, wide, 18), g.f.small, &migrate::other_text(p), theme::DIM, 0);
+            }
+            g.button(g.r(W - 28 - 130 - 8 - 130 - 8, y + 10, 130, 34), "Migrate", Action::MigStart, true, live);
+            again(g, y);
+        }
+        Phase::UpToDate { .. } => {
+            g.line(g.r(44, y + 34, wide, 20), g.f.small, migrate::NOTHING, theme::NOW, 0);
+            again(g, y);
+        }
+        Phase::Running => {
+            let (done, total) = (m.shared.done.load(std::sync::atomic::Ordering::Relaxed), m.shared.total.load(std::sync::atomic::Ordering::Relaxed));
+            g.line(g.r(44, y + 34, wide, 20), g.f.small, &migrate::running_text(done, total), theme::VALUE, 0);
+            // The bar: a dark track, a pink-to-cyan fill, the percent at its right.
+            let track = g.r(44, y + 60, wide - 70, 14);
+            g.round(track, 7, Some(theme::TITLE_BAND), Some(theme::BORDER));
+            let frac = if total > 0 { (done as f32 / total as f32).clamp(0.0, 1.0) } else { 0.0 };
+            let width = ((track.right - track.left) as f32 * frac) as i32;
+            if width > g.s(10) {
+                g.grad_round(RECT { right: track.left + width, ..track }, 7, theme::ACCENT_FROM, theme::ACCENT_TO);
+            }
+            g.line(g.r(44 + wide - 60, y + 56, 60, 22), g.f.bold, &format!("{}%", (frac * 100.0).round() as i32), theme::VALUE, DT_RIGHT);
+            g.button(g.r(W - 28 - 130 - 8, y + 10, 130, 34), "Cancel", Action::MigCancel, false, live);
+        }
+        Phase::Done { added, skipped } => {
+            g.line(g.r(44, y + 34, wide, 20), g.f.small, &migrate::done_text(*added, *skipped), theme::NOW, 0);
+            again(g, y);
+        }
+        Phase::Stopped => {
+            g.line(g.r(44, y + 34, wide, 20), g.f.small, migrate::STOPPED, theme::DIM, 0);
+            again(g, y);
+        }
+        Phase::Failed(why) => {
+            g.line(g.r(44, y + 34, wide, 20), g.f.small, &migrate::failed_text(why), theme::LATER, 0);
+            again(g, y);
+        }
+    }
+}
+
 fn row(g: &mut G, y: i32) -> RECT {
     let r = g.r(28, y, W - 56, 50);
     g.round(r, 8, Some(theme::TITLE_BAND), Some(theme::BORDER));
@@ -434,7 +543,7 @@ pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
 
     // Below the header the page scrolls (the wheel moves `sscroll`).
     let (top, bottom) = (106, H - FOOT - 8);
-    let content = 132 + (DIRS.len() as i32 + 1) * 56 + 10 + 24 + COMPONENTS.len() as i32 * 54 + 30;
+    let content = 132 + (DIRS.len() as i32 + 1) * 56 + 10 + 24 + COMPONENTS.len() as i32 * 54 + 30 + MIG_BLOCK;
     ui.sscroll = ui.sscroll.clamp(0, (content - bottom).max(0));
     let off = ui.sscroll;
     let rgn = g.clip(g.r(0, top, W, bottom - top));
@@ -501,6 +610,10 @@ pub(super) fn page_setup(g: &mut G, ui: &mut Ui) {
         let _ = r;
         y += 54;
     }
+    // The cache archive: proposed, never started by itself.
+    y += 10;
+    mig_row(g, ui, y, top, bottom);
+    y += MIG_BLOCK - 10;
     if let Some(t) = &ui.installing {
         g.line(g.r(28, y + 2, W - 56, 22), g.f.bold, t, theme::VALUE, 0);
     }

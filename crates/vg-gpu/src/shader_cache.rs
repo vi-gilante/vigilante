@@ -206,6 +206,11 @@ fn cached(
     (converter.translate)(container)
 }
 
+/// Whether the bytes of a loose cache file are a whole translated shader (the check a read does).
+pub fn entry_is_whole(bytes: &[u8]) -> bool {
+    decode(bytes).is_some()
+}
+
 const MAGIC: &[u8; 4] = b"VSH1";
 const STAGES: [HwStage; 8] = [
     HwStage::Ls,
@@ -464,4 +469,37 @@ fn page_boundary_shader_cache_replays_dispatch() {
     });
     assert_eq!(counts(), (before.0 + 1, before.1 + 1), "warm dispatch must load from disk");
     std::fs::remove_dir_all(dir).expect("remove test shader cache");
+}
+
+#[cfg(test)]
+mod entry_check_tests {
+    use super::*;
+
+    fn shader() -> HostShader {
+        HostShader {
+            stage: HwStage::Ps,
+            dxil: vec![7; 300],
+            user_data: Vec::new(),
+            samplers: vec![[1, 2, 3, 4]],
+            static_samplers: Vec::new(),
+            root_cbvs: vec![0, 1],
+            root_srvs: Vec::new(),
+            root_uavs: Vec::new(),
+            root_indexed_views: Vec::new(),
+            half_views: Vec::new(),
+            half_accesses: 0,
+            lds_meetings: [0, 0],
+            constant_reads: vec![(1, 2, 3, 4)],
+            slot_views: Vec::new(),
+        }
+    }
+
+    /// The migration tool (`vigilante shaders migrate`) trusts this check on loose cache files.
+    #[test]
+    fn a_whole_loose_entry_passes_the_migration_check_and_a_cut_or_foreign_one_does_not() {
+        let bytes = encode(&shader());
+        assert!(entry_is_whole(&bytes));
+        assert!(!entry_is_whole(&bytes[..bytes.len() - 1]), "a cut entry");
+        assert!(!entry_is_whole(&[]) && !entry_is_whole(b"VSH2 not ours"), "an empty or foreign file");
+    }
 }

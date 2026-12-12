@@ -359,3 +359,19 @@ fn sharded_store_persists_many_entries_in_parallel_and_reopens_warm() {
         assert_eq!(&*loaded, expected.as_slice());
     }
 }
+
+/// The migration tool (`vigilante shaders migrate`) reads loose blob files with `unframe_blob`: it must take exactly
+/// what the writer's `header` frames, and nothing cut or altered.
+#[test]
+fn unframe_blob_reads_what_the_writer_frames() {
+    let blob = b"a driver blob, long enough to have a body".to_vec();
+    let mut file = header(&blob).to_vec();
+    file.extend_from_slice(&blob);
+    assert_eq!(unframe_blob(&file), Some(&blob[..]));
+    assert_eq!(unframe_blob(&file[..file.len() - 1]), None, "a cut file");
+    let mut altered = file.clone();
+    altered[HEADER + 3] ^= 0x40;
+    assert_eq!(unframe_blob(&altered), None, "a changed byte");
+    assert_eq!(unframe_blob(&file[..HEADER]), None, "a header alone");
+    assert_eq!(unframe_blob(&[]), None);
+}

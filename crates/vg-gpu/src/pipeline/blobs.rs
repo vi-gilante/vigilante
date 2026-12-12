@@ -500,6 +500,16 @@ fn header(blob: &[u8]) -> [u8; HEADER] {
     header
 }
 
+/// The blob inside a loose cache file's bytes (its header and hash checked), or nothing if the file
+/// is not whole. The same check as a read of the cache does; the packed cache's migration uses it.
+pub fn unframe_blob(bytes: &[u8]) -> Option<&[u8]> {
+    let whole = bytes.len() > HEADER
+        && &bytes[..8] == TAG
+        && u64::from_le_bytes(bytes[8..16].try_into().unwrap_or_default()) == (bytes.len() - HEADER) as u64
+        && bytes[16..HEADER] == blake3::hash(&bytes[HEADER..]).as_bytes()[..16];
+    whole.then(|| &bytes[HEADER..])
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WarmMode {
     Off,

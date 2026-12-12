@@ -79,6 +79,8 @@ pub(super) struct Ui {
     pub(super) escroll: i32,
     /// The SETUP page's scroll offset.
     pub(super) sscroll: i32,
+    /// The SETUP page's cache-archive row (what the cache holds, the proposal, the run).
+    pub(super) mig: super::super::migrate::Model,
     pub(super) search: super::wfield::Input,
     pub(super) eonly: bool,
     /// The search box has the keyboard, and the group the list is narrowed to (empty: all).

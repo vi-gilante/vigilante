@@ -50,6 +50,12 @@ pub enum ShadersAction {
         #[arg(long)]
         jobs: Option<usize>,
     },
+    /// Move the cache between loose files and the packed archive format: create one archive from the
+    /// loose cache, import an archive from another build or machine, verify or list one. Dry run first.
+    Migrate {
+        #[command(subcommand)]
+        action: crate::migrate_cmd::MigrateAction,
+    },
     /// Precompile recorded shaders and host D3D12 pipelines offline into your
     /// local cache so the game launches with precompiled shaders.
     Precompile {
@@ -79,6 +85,7 @@ pub fn run(action: ShadersAction) -> Result<()> {
             build,
         } => export(&output, &from, no_local, build),
         ShadersAction::Info { file } => info(&file),
+        ShadersAction::Migrate { action } => crate::migrate_cmd::run(action),
         ShadersAction::Import { file, paths, jobs } => import_recording(&file, paths, jobs),
         ShadersAction::Precompile {
             file,

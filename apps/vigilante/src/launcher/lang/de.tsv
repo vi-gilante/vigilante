@@ -424,3 +424,19 @@ unknown	unbekannt
 default	Standard
 Frame generator set to MVFG, which is Auto on this card	Generator auf MVFG gestellt, was auf dieser Karte Auto ist
 Memory preset applied ({}): streaming {}, card {}	Speichervorgabe angewendet ({}): Streaming {}, Karte {}
+Cache archive	Cache-Archiv
+CACHE ARCHIVE (many small cache files kept as a few large ones; nothing moves until you click)	CACHE-ARCHIV (viele kleine Cache-Dateien als wenige große; nichts wird verschoben, bevor Sie klicken)
+Looking at the cache for files that could move into the archive...	Der Cache wird auf Dateien geprüft, die ins Archiv wandern könnten...
+Nothing to move: the cache files are all in the archive, or there are none.	Nichts zu verschieben: Alle Cache-Dateien sind im Archiv, oder es gibt keine.
+Stopped. What was written is kept; Migrate continues from there.	Angehalten. Das Geschriebene bleibt; Migrieren macht dort weiter.
+{} files ({}) are not in an archive yet: {} shaders, {} pipelines.	{} Dateien ({}) sind noch in keinem Archiv: {} Shader, {} Pipelines.
+Moving them takes about {}; translating and compiling them again takes the order of {} (an estimate, not measured on this PC).	Das Verschieben dauert etwa {}; erneutes Übersetzen und Kompilieren dauert in der Größenordnung von {} (eine Schätzung, auf diesem PC nicht gemessen).
+Archives of earlier versions ({}) hold {} entries: they can be added to this version without copying data.	Archive früherer Versionen ({}) enthalten {} Einträge: Sie lassen sich dieser Version ohne Kopieren von Daten hinzufügen.
+Moving into the archive  {} / {}	Verschieben ins Archiv  {} / {}
+Done: {} entries added to the archive, {} left out. Your cache files were not changed.	Fertig: {} Einträge ins Archiv aufgenommen, {} ausgelassen. Ihre Cache-Dateien wurden nicht verändert.
+The migration stopped: {}	Die Migration wurde beendet: {}
+{} of free space is needed (this drive has {}).	Es werden {} freier Speicher benötigt (dieses Laufwerk hat {}).
+About {} of free space is needed.	Es werden etwa {} freier Speicher benötigt.
+Move {} files ({}) into the cache archive?\n\nYour cache files are only read: none is changed or deleted. The archive is built beside and put in place at the end.\n\n{}\nIt takes about {} (an estimate). Close the game first. You can stop it at any time and run it again later.	{} Dateien ({}) ins Cache-Archiv verschieben?\n\nIhre Cache-Dateien werden nur gelesen: keine wird geändert oder gelöscht. Das Archiv wird daneben aufgebaut und am Ende an Ort und Stelle gebracht.\n\n{}\nEs dauert etwa {} (eine Schätzung). Schließen Sie vorher das Spiel. Sie können jederzeit abbrechen und es später erneut starten.
+Migrate	Migrieren
+Check again	Erneut prüfen
