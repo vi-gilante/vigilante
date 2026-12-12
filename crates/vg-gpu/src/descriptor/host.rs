@@ -298,7 +298,7 @@ pub(crate) fn probe_view_limit() {
         // RX 7800 XT), and it is the size everything here was tried with.
         // `VIGILANTE_VIEW_HEAP=wide` takes the larger heap where the card allows it.
         let narrow = vg_shader::emit::host_is_amd()
-            && !std::env::var("LARP_VIEW_HEAP").is_ok_and(|v| v.trim().eq_ignore_ascii_case("wide"));
+            && !std::env::var("VIGILANTE_VIEW_HEAP").is_ok_and(|v| v.trim().eq_ignore_ascii_case("wide"));
         let views = if !narrow && missing_wide_variants == 0 && fits(UNCAPPED_VIEWS) {
             UNCAPPED_VIEWS
         } else {
@@ -2191,7 +2191,7 @@ impl HostHeap {
     }
 
     /// What a shader that picks title slot `index` of this view heap reads
-    /// there, in a line (diagnostics, `LARP_DUMP_DRAW_BYTES` `slot@`):
+    /// there, in a line (diagnostics, `VIGILANTE_DUMP_DRAW_BYTES` `slot@`):
     /// whether the host slot is null (it holds no resource: a null view,
     /// which reads zeros), else the resource it views (dimension, size,
     /// levels, format); the view it was made from, and whether that is the

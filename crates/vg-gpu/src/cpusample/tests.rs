@@ -14,11 +14,11 @@ fn the_switches_are_read() {
         asked(&|name| set.iter().find(|s| s.0 == name).map(|s| s.1.to_owned())).map(|a| (a.hz, a.every.as_secs()))
     };
     assert_eq!(of(&[]), None);
-    assert_eq!(of(&[("LARP_CPU_SAMPLE", "0")]), None);
-    assert_eq!(of(&[("LARP_CPU_SAMPLE", "x")]), None);
-    assert_eq!(of(&[("LARP_CPU_SAMPLE", "1")]), Some((100.0, 10)));
-    assert_eq!(of(&[("LARP_CPU_SAMPLE", "99999")]), Some((1000.0, 10)));
-    assert_eq!(of(&[("LARP_CPU_SAMPLE", "250"), ("LARP_CPU_SAMPLE_EVERY", "30")]), Some((250.0, 30)));
+    assert_eq!(of(&[("VIGILANTE_CPU_SAMPLE", "0")]), None);
+    assert_eq!(of(&[("VIGILANTE_CPU_SAMPLE", "x")]), None);
+    assert_eq!(of(&[("VIGILANTE_CPU_SAMPLE", "1")]), Some((100.0, 10)));
+    assert_eq!(of(&[("VIGILANTE_CPU_SAMPLE", "99999")]), Some((1000.0, 10)));
+    assert_eq!(of(&[("VIGILANTE_CPU_SAMPLE", "250"), ("VIGILANTE_CPU_SAMPLE_EVERY", "30")]), Some((250.0, 30)));
 }
 
 fn synthetic_modules() -> Modules {
@@ -119,12 +119,12 @@ fn functions_get_their_names() {
     assert_eq!(symbols.check(&modules), "yes");
 }
 
-/// Names in a built executable beside its `.pdb` (`LARP_TEST_SYMBOL_EXE=<path>`): most of the
+/// Names in a built executable beside its `.pdb` (`VIGILANTE_TEST_SYMBOL_EXE=<path>`): most of the
 /// functions its `.pdata` lists get one.
 #[test]
-#[ignore = "needs a built executable: LARP_TEST_SYMBOL_EXE"]
+#[ignore = "needs a built executable: VIGILANTE_TEST_SYMBOL_EXE"]
 fn a_built_executable_has_names() {
-    let path = std::env::var("LARP_TEST_SYMBOL_EXE").expect("LARP_TEST_SYMBOL_EXE");
+    let path = std::env::var("VIGILANTE_TEST_SYMBOL_EXE").expect("VIGILANTE_TEST_SYMBOL_EXE");
     let data = std::fs::read(&path).unwrap();
     let long = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap()) as usize;
     let short = |at: usize| u16::from_le_bytes(data[at..at + 2].try_into().unwrap()) as usize;

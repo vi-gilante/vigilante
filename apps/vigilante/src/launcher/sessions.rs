@@ -845,7 +845,7 @@ pub(crate) mod tests {
 
     /// A few lines as a run writes them (made by hand; real logs hold paths and are not committed).
     const LOG: &str = "\
-2026-12-09T17:15:14.698475Z  INFO vg_core::logging: profile: this run's log is written to the file (LARP_PROFILE_LOG=0 turns it off) file=X build=\"2.2.5\" card_times=\"\"
+2026-12-09T17:15:14.698475Z  INFO vg_core::logging: profile: this run's log is written to the file (VIGILANTE_PROFILE_LOG=0 turns it off) file=X build=\"2.2.5\" card_times=\"\"
 2026-12-09T17:15:14.937567Z  INFO vg_gpu::host: host device: selected high-performance adapter adapter=NVIDIA GeForce RTX 4070 vendor=0x10de
 2026-12-09T17:15:15.565755Z  INFO vg_gpu::cardmem: card memory: budget 10240 MB (--card-budget); the lower of it and the system's holds
 2026-12-09T17:15:15.598866Z  INFO vigilante::hooks: hook: UI memory pool patched for custom resolution width=2560 height=1440 pool_mb=94

@@ -21,7 +21,7 @@ pub fn run(
     // A title that relaunched itself: the old process must be gone first.
     vg_hle::modules::lifecycle::wait_for_previous();
     // This run's log, with the card's time by what ran, in a file beside the binary
-    // (`LARP_PROFILE_LOG=0`: none). Before the title's threads exist: it sets a switch.
+    // (`VIGILANTE_PROFILE_LOG=0`: none). Before the title's threads exist: it sets a switch.
     if execute && let Some(path) = vg_core::logging::start_profile_file() {
         println!("profile log    {}", path.display());
     }
@@ -116,7 +116,7 @@ pub fn run(
         dlls: &dlls,
     };
     // The title's Bink exports go through the movie skipper when
-    // LARP_SKIP_BINK / LARP_SKIP_INTRO ask for it (bound as before otherwise).
+    // VIGILANTE_SKIP_BINK / VIGILANTE_SKIP_INTRO ask for it (bound as before otherwise).
     let with_dlls = vg_hle::modules::bink::SkipMovies { inner: &with_dlls };
     let show = |name: &str, report: BindReport| {
         println!(
@@ -141,16 +141,16 @@ pub fn run(
     }
     // Native PlayStation button prompts (Cross / Circle / Square / Triangle / L1-R2 / Touchpad)
     // and PC Keyboard key-cap prompts:
-    //   LARP_PROMPTS=auto (default), chosen once at start:
-    //     LARP_CONTROLS=mnk                      -> keyboard key caps
+    //   VIGILANTE_PROMPTS=auto (default), chosen once at start:
+    //     VIGILANTE_CONTROLS=mnk                      -> keyboard key caps
     //     a DualSense/DS4 pad is connected       -> PlayStation prompts
-    //     LARP_CONTROLS=pad, or an XInput pad    -> stock Xbox prompts
+    //     VIGILANTE_CONTROLS=pad, or an XInput pad    -> stock Xbox prompts
     //     no controller at all                   -> keyboard key caps
-    //   LARP_PROMPTS=playstation|ps|dualsense: force PlayStation prompts
-    //   LARP_PROMPTS=keys|keycaps|keyboard|kb: force PC keyboard key-cap prompts
-    //   LARP_PROMPTS=xbox: keep stock Xbox prompts
+    //   VIGILANTE_PROMPTS=playstation|ps|dualsense: force PlayStation prompts
+    //   VIGILANTE_PROMPTS=keys|keycaps|keyboard|kb: force PC keyboard key-cap prompts
+    //   VIGILANTE_PROMPTS=xbox: keep stock Xbox prompts
     {
-        let prompts_env = std::env::var("LARP_PROMPTS").ok();
+        let prompts_env = std::env::var("VIGILANTE_PROMPTS").ok();
         let env_lc = prompts_env.as_deref().map(|s| s.trim().to_ascii_lowercase());
         let style = match env_lc.as_deref() {
             Some("xbox") => None,
@@ -255,11 +255,11 @@ pub fn run(
     crate::hooks::settings(&hash, image.base());
     crate::hooks::first_person(&hash, image.base());
     crate::hooks::rain_height_range(&hash, image.base());
-    // The TrueKeys mod (`LARP_TRUEKEYS=1`). With it in, the layer's own mouse hooks stay out.
+    // The TrueKeys mod (`VIGILANTE_TRUEKEYS=1`). With it in, the layer's own mouse hooks stay out.
     // SAFETY: the mapped title image; no title thread runs yet.
     unsafe { vg_hle::modules::gameinput::truekeys_mod::install(&hash, image.base()) };
     let truekeys = vg_hle::modules::gameinput::truekeys_mod::installed();
-    // The Kerosene mod (`LARP_KEROSENE=1`): its files go in a folder beside the program.
+    // The Kerosene mod (`VIGILANTE_KEROSENE=1`): its files go in a folder beside the program.
     if vg_kerosene::wanted() {
         match std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("kerosene"))) {
             // SAFETY: the mapped title image; no title thread runs yet.
@@ -285,7 +285,7 @@ pub fn run(
     crate::hooks::speech(&hash, image.base());
     crate::hooks::video_planes(&hash, image.base());
     crate::heap_events::heap_events(&hash, image.base());
-    // Direct 1:1 mouse camera (`LARP_MOUSE_CAMERA=direct`), before the title runs.
+    // Direct 1:1 mouse camera (`VIGILANTE_MOUSE_CAMERA=direct`), before the title runs.
     // SAFETY: the mapped title image; no title thread runs yet.
     if !truekeys && !vg_hle::modules::gameinput::kbm_experimental() {
         unsafe { vg_hle::mousehook::install(image.base()) };
@@ -353,7 +353,7 @@ fn bvh_builder(image: &vg_loader::LoadedImage, hash: &str) -> Result<()> {
     Ok(())
 }
 
-/// Unless `LARP_UPSCALER=off`: the title's FidelityFX upscaler is answered
+/// Unless `VIGILANTE_UPSCALER=off`: the title's FidelityFX upscaler is answered
 /// by DLSS, FSR or DittoSR (`vg_gpu::dlss`, `vg_gpu::fsr`): the four
 /// FidelityFX imports go to the layer and the title's upscaler pick is
 /// detoured to the FidelityFX path. Everything is checked first (the build's
@@ -411,7 +411,7 @@ fn dlss(hash: &str, image: &vg_loader::LoadedImage) -> Result<()> {
     // never called.
     for (symbol, entry) in imports {
         image.hook_import(DLL, symbol, entry)?;
-        tracing::debug!("hook: {symbol} (LARP_UPSCALER)");
+        tracing::debug!("hook: {symbol} (VIGILANTE_UPSCALER)");
     }
     if crate::hooks::upscaler_mode(image.base(), &mode) {
         // Frame generation goes by the upscaler dispatch's inputs.
@@ -559,8 +559,8 @@ impl LoaderLock {
     }
 }
 
-/// The prompt style `LARP_PROMPTS=auto` picks, once at start: key caps when
-/// mouse & keyboard is asked for (`LARP_CONTROLS=mnk`) or no controller is
+/// The prompt style `VIGILANTE_PROMPTS=auto` picks, once at start: key caps when
+/// mouse & keyboard is asked for (`VIGILANTE_CONTROLS=mnk`) or no controller is
 /// connected, PlayStation symbols for a DualSense/DS4, else the stock Xbox
 /// prompts (`None`).
 fn auto_prompt_style() -> Option<vg_game::prompts::Style> {
@@ -582,7 +582,7 @@ fn auto_prompt_style() -> Option<vg_game::prompts::Style> {
             Some(vg_game::prompts::Style::PlayStation) => "PlayStation",
             None => "Xbox",
         },
-        "prompts: LARP_PROMPTS=auto picked the button style"
+        "prompts: VIGILANTE_PROMPTS=auto picked the button style"
     );
     style
 }
@@ -666,22 +666,22 @@ pub fn menu_choices(exe: &Path, stream: Option<u64>, card: Option<u64>) -> (Opti
     let settings = storage.with_file_name("settings.ini");
     let value = |key: &str| vg_hle::settings::menu_value(&settings, key);
     let vars: [(&str, &'static str, fn(&str) -> Option<&'static str>); 11] = [
-        ("prompts", "LARP_PROMPTS", |v| match v {
+        ("prompts", "VIGILANTE_PROMPTS", |v| match v {
             "xbox" => Some("xbox"),
             "playstation" => Some("playstation"),
             "keys" => Some("keys"),
             _ => None,
         }),
-        ("ds_triggers", "LARP_DS_TRIGGERS", |v| (v == "1").then_some("1")),
-        ("mfg_unlocker", "LARP_MFG_UNLOCKER", |v| (v == "1").then_some("1")),
-        ("perf_overlay", "LARP_PERF_OVERLAY", |v| (v == "1").then_some("1")),
-        ("wordmark", "LARP_WORDMARK", |v| (v == "0").then_some("0")),
-        ("even_pace", "LARP_PACE", |v| (v == "1").then_some("1")),
-        ("live_frame_log", "LARP_DEBUG_LIVE_STREAM_LOG_FRAME", |v| (v == "1").then_some("1")),
-        ("advisor", "LARP_NO_ADVISOR", |v| (v == "0").then_some("1")),
-        ("ray_tracing", "LARP_RT", |v| (v == "0").then_some("0")),
-        ("stretch", "LARP_STRETCH", |v| (v == "1").then_some("1")),
-        ("display_mode", "LARP_DISPLAY_MODE", |v| (v == "borderless").then_some("borderless")),
+        ("ds_triggers", "VIGILANTE_DS_TRIGGERS", |v| (v == "1").then_some("1")),
+        ("mfg_unlocker", "VIGILANTE_MFG_UNLOCKER", |v| (v == "1").then_some("1")),
+        ("perf_overlay", "VIGILANTE_PERF_OVERLAY", |v| (v == "1").then_some("1")),
+        ("wordmark", "VIGILANTE_WORDMARK", |v| (v == "0").then_some("0")),
+        ("even_pace", "VIGILANTE_PACE", |v| (v == "1").then_some("1")),
+        ("live_frame_log", "VIGILANTE_DEBUG_LIVE_STREAM_LOG_FRAME", |v| (v == "1").then_some("1")),
+        ("advisor", "VIGILANTE_NO_ADVISOR", |v| (v == "0").then_some("1")),
+        ("ray_tracing", "VIGILANTE_RT", |v| (v == "0").then_some("0")),
+        ("stretch", "VIGILANTE_STRETCH", |v| (v == "1").then_some("1")),
+        ("display_mode", "VIGILANTE_DISPLAY_MODE", |v| (v == "borderless").then_some("borderless")),
     ];
     for (key, var, to) in vars {
         if std::env::var_os(var).is_some() {
@@ -698,7 +698,7 @@ pub fn menu_choices(exe: &Path, stream: Option<u64>, card: Option<u64>) -> (Opti
     (stream.or_else(|| budget("stream_budget")), card.or_else(|| budget("card_budget")))
 }
 
-/// `LARP_TITLE_WATCHDOG=0`: the title's watchdog is told to quit. It ends
+/// `VIGILANTE_TITLE_WATCHDOG=0`: the title's watchdog is told to quit. It ends
 /// the process when its heartbeat has not changed for 30 one-second ticks,
 /// by writing to address 0 (`+0x23cf683`, which reads as a crash); larp
 /// feeds the heartbeat while a draw waits for its pipeline, but a stall
@@ -708,14 +708,14 @@ pub fn menu_choices(exe: &Path, stream: Option<u64>, card: Option<u64>) -> (Opti
 /// set again every half second, as the title may clear it while it starts.
 /// Off by default: with it a real hang stays a hang instead of ending.
 fn quiet_title_watchdog(base: usize, hash: &blake3::Hash) {
-    if !std::env::var("LARP_TITLE_WATCHDOG").is_ok_and(|v| v.trim() == "0") {
+    if !std::env::var("VIGILANTE_TITLE_WATCHDOG").is_ok_and(|v| v.trim() == "0") {
         return;
     }
     let Some(flag) = vg_loader::watchdog_quit_flag(base, hash) else {
-        eprintln!("LARP_TITLE_WATCHDOG=0: the title's watchdog is not where it is in 1.0.2.1; left alone");
+        eprintln!("VIGILANTE_TITLE_WATCHDOG=0: the title's watchdog is not where it is in 1.0.2.1; left alone");
         return;
     };
-    eprintln!("LARP_TITLE_WATCHDOG=0: the title's 30 s watchdog is told to quit");
+    eprintln!("VIGILANTE_TITLE_WATCHDOG=0: the title's 30 s watchdog is told to quit");
     let started = std::thread::Builder::new().name("larp-watchdog-off".to_owned()).spawn(move || loop {
         // SAFETY: a byte of the image's writable data (the flag the
         // watchdog reads), found by `watchdog_quit_flag`.
@@ -724,7 +724,7 @@ fn quiet_title_watchdog(base: usize, hash: &blake3::Hash) {
         std::thread::sleep(std::time::Duration::from_millis(500));
     });
     if let Err(error) = started {
-        eprintln!("LARP_TITLE_WATCHDOG=0: the title's watchdog could not be told to quit: {error}");
+        eprintln!("VIGILANTE_TITLE_WATCHDOG=0: the title's watchdog could not be told to quit: {error}");
     }
 }
 
@@ -736,7 +736,7 @@ mod native_ultrawide_tests {
     fn native_ultrawide_modes_are_explicit_startup_choices() {
         let setting = SETTINGS
             .iter()
-            .find(|s| s.env == Some("LARP_RESOLUTION"))
+            .find(|s| s.env == Some("VIGILANTE_RESOLUTION"))
             .expect("resolution setting exists");
         assert!(matches!(setting.when, When::Start(_)));
         for (label, expected) in [

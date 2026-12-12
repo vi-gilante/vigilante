@@ -6,7 +6,7 @@
 //! (`vg-hle` `placement.rs`) binds the title's threads to the better cores and leaves every other thread free
 //! on all of them, so these workers take processors from the title's threads while the efficiency cores idle.
 //!
-//! `LARP_BACKGROUND_ECORES=1` (off by default) moves them: once a second a thread of its own walks this
+//! `VIGILANTE_BACKGROUND_ECORES=1` (off by default) moves them: once a second a thread of its own walks this
 //! process's threads, and each one named `D3D Background Thread ...` or `larp-pipelines-...` that nothing has
 //! placed is given the efficiency cores as its CPU set (`SetThreadSelectedCpuSets`: the scheduler prefers
 //! them, and a thread is not stuck there if they are all busy). Nothing else is touched: not the title's
@@ -14,7 +14,7 @@
 //! affinity narrower than the process's. A processor with one kind of core, or with fewer than
 //! [`MIN_ECORES`] efficiency cores, gets one line in the log and nothing is moved.
 //!
-//! `LARP_BACKGROUND_LOWPRIO=1` (off by default) also puts those threads one step below normal priority, on any
+//! `VIGILANTE_BACKGROUND_LOWPRIO=1` (off by default) also puts those threads one step below normal priority, on any
 //! processor.
 
 use std::collections::HashSet;
@@ -107,7 +107,7 @@ fn flag(name: &str) -> bool {
 pub(crate) fn start() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let (cores, low) = (flag("LARP_BACKGROUND_ECORES"), flag("LARP_BACKGROUND_LOWPRIO"));
+        let (cores, low) = (flag("VIGILANTE_BACKGROUND_ECORES"), flag("VIGILANTE_BACKGROUND_LOWPRIO"));
         if !cores && !low {
             return;
         }
@@ -157,14 +157,14 @@ fn run(cores: bool, low: bool) {
         match efficient(&sets) {
             Some(ids) => {
                 tracing::info!(
-                    "background cores: LARP_BACKGROUND_ECORES=1; {} efficiency cores found (processors {}): the D3D background threads and the layer's pipeline workers are given them as their CPU set",
+                    "background cores: VIGILANTE_BACKGROUND_ECORES=1; {} efficiency cores found (processors {}): the D3D background threads and the layer's pipeline workers are given them as their CPU set",
                     ids.len(),
                     listed(&sets, &ids)
                 );
                 Some(ids)
             }
             None => {
-                tracing::info!("background cores: this CPU has no efficiency cores (or fewer than {MIN_ECORES}); LARP_BACKGROUND_ECORES is ignored");
+                tracing::info!("background cores: this CPU has no efficiency cores (or fewer than {MIN_ECORES}); VIGILANTE_BACKGROUND_ECORES is ignored");
                 None
             }
         }
@@ -325,7 +325,7 @@ mod tests {
             return; // (not a hybrid host: nothing to move to)
         }
         // SAFETY: the test sets the variables before any other thread reads them.
-        unsafe { std::env::set_var("LARP_BACKGROUND_ECORES", "1") };
+        unsafe { std::env::set_var("VIGILANTE_BACKGROUND_ECORES", "1") };
         let (tx, rx) = std::sync::mpsc::channel();
         let worker = {
             let tx = tx.clone();

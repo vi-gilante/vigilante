@@ -110,7 +110,7 @@
 //! host texture of a description and first level is one shape,
 //! `crate::texevents::handle_shape`; the kind and `shifted` change only
 //! where the read's bytes lie, which the detiling undoes). That is a
-//! premise, checked by `LARP_KEPT_CHECK` ([`kept_check`]).
+//! premise, checked by `VIGILANTE_KEPT_CHECK` ([`kept_check`]).
 //!
 //! The store ([`Store`], under the handles' lock) indexes every complete
 //! such texture on the card by its name, with its users: the handles that
@@ -224,7 +224,7 @@
 //! name; a name found with another description than the change's (the name
 //! does not name one texture); a read made for a change answered from the
 //! store; levels detiled again that differ from what filled the found
-//! texture (`LARP_KEPT_CHECK`); no budget reported for the card.
+//! texture (`VIGILANTE_KEPT_CHECK`); no budget reported for the card.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -1736,7 +1736,7 @@ pub(crate) fn submission() {
     with_mips(|m| m.store.trim());
 }
 
-/// Diagnostics builds with `LARP_KEPT_CHECK=1` (read once): a change
+/// Diagnostics builds with `VIGILANTE_KEPT_CHECK=1` (read once): a change
 /// answered from the store is still read and detiled as before, and the
 /// hash of each piece it detiles is compared with the hash of what filled
 /// the found texture there ([`Stored::hashes`], made at its fill and
@@ -1746,7 +1746,7 @@ fn kept_check() -> bool {
     #[cfg(feature = "diagnostics")]
     {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        *ON.get_or_init(|| std::env::var_os("LARP_KEPT_CHECK").is_some_and(|v| v == "1"))
+        *ON.get_or_init(|| std::env::var_os("VIGILANTE_KEPT_CHECK").is_some_and(|v| v == "1"))
     }
     #[cfg(not(feature = "diagnostics"))]
     false
@@ -2537,7 +2537,7 @@ const PREMISE_NAMES: [&str; PREMISES] = [
     "a mip texture with no name (no file record for its texinfo, or the texinfo before its file's table): never kept",
     "a name found in the store with another description than the change's (the name does not name one texture)",
     "a read made for a change answered from the store",
-    "a piece of a found texture detiled again differs from what filled it (LARP_KEPT_CHECK; expected 0)",
+    "a piece of a found texture detiled again differs from what filled it (VIGILANTE_KEPT_CHECK; expected 0)",
     "no budget reported for the card's memory (nothing is kept)",
 ];
 /// Since the start, in every build.

@@ -105,7 +105,7 @@ If your PC has both an Intel/AMD integrated GPU and a dedicated NVIDIA/AMD GPU, 
 
 > [!NOTE]
 > **Do I always launch via `series-s.cmd` or `series-x.cmd`?**
-> Yes! Do **not** double-click `larp.exe` directly — `series-s.cmd` and `series-x.cmd` set `LARP_CACHE_DIR`, `LARP_DATA_DIR`, `LARP_DLSS_PATH`, and `LARP_FSR_PATH`. You can right-click `series-s.cmd` or `series-x.cmd` and click **Send to > Desktop (create shortcut)** for one-click launching.
+> Yes! Do **not** double-click `larp.exe` directly — `series-s.cmd` and `series-x.cmd` set `VIGILANTE_CACHE_DIR`, `VIGILANTE_DATA_DIR`, `VIGILANTE_DLSS_PATH`, and `VIGILANTE_FSR_PATH`. You can right-click `series-s.cmd` or `series-x.cmd` and click **Send to > Desktop (create shortcut)** for one-click launching.
 
 ### Step 5 — Wait for Shader Precompilation at Startup!
 On first launch (or after clearing `Larp\cache`), **all keyboard, mouse, and controller input is intentionally held** until the pipeline compilation counter at the top of the window reaches 100%. Once `play.log` prints:
@@ -170,4 +170,4 @@ VIgilante does not require an external launcher, but if you want to build and la
      "recommended": {}
    }
    ```
-4. Note that when launching outside `Larp\bin\`, you must also point `LARP_SHADER_REPLACE`, `LARP_DLSS_PATH`, and `LARP_FSR_PATH` to the folders from the VIgilante runtime package.
+4. Note that when launching outside `Larp\bin\`, you must also point `VIGILANTE_SHADER_REPLACE`, `VIGILANTE_DLSS_PATH`, and `VIGILANTE_FSR_PATH` to the folders from the VIgilante runtime package.

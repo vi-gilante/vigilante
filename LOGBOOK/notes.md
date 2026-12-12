@@ -51,3 +51,6 @@ If the removed waits per frame are few (the count is the fast answer), stop ther
 - Added legacy_targets in vg-core logging.rs so old LARP_LOG=larp_gpu=debug filters still work.
 - Shader cache key hashes source text, so it changes with this rename (it also changes with every version bump).
 - Target dir: D:\VIgilante-release\forks\target-rename (outside the tree). Nothing run, game never started.
+- Step 2 (same day): LARP_X env names -> VIGILANTE_X in code (script mode --env). envnames::adopt_legacy copies an old
+  LARP_X to VIGILANTE_X at start when that is unset and logs one warn line (names only). Drop after the release that ships it plus one.
+  Left on purpose: shader macros LARP_VIEW_HEAP_SIZE / LARP_VIEW_HEAP_LAYOUT_INCLUDED (shaders/replace is never edited: packs).

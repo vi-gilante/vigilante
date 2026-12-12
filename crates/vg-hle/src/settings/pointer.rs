@@ -5,7 +5,7 @@
 //! the buttons at the foot. The wheel moves the row picked. A right click is back.
 //!
 //! The keys of the "Keys" tab are written to the file of the mouse and keyboard in use
-//! (`bindings.ini`, or `controls.ini` with `LARP_KBM_EXPERIMENTAL=0`) and read again at once;
+//! (`bindings.ini`, or `controls.ini` with `VIGILANTE_KBM_EXPERIMENTAL=0`) and read again at once;
 //! while a row waits for its key, the next key, mouse button or wheel notch is the binding.
 
 use windows_sys::Win32::Foundation::HWND;

@@ -9,7 +9,7 @@
 //! A thread of its own ([`start`]) wakes once a second at a low priority. The list of this process's threads
 //! is walked with `NtGetNextThread` every [`REFRESH`] seconds (a toolhelp snapshot would list every thread of
 //! the machine, and costs about 35 ms); each second it reads `GetThreadTimes` of each thread it holds a
-//! handle to, a call of under a microsecond each. `LARP_THREAD_TIMES=0` turns it off.
+//! handle to, a call of under a microsecond each. `VIGILANTE_THREAD_TIMES=0` turns it off.
 
 use std::collections::HashMap;
 
@@ -101,9 +101,9 @@ pub(crate) fn unnamed(tid: u32, start: Option<&str>) -> String {
     }
 }
 
-/// Whether the line is wanted (`LARP_THREAD_TIMES=0` turns it off).
+/// Whether the line is wanted (`VIGILANTE_THREAD_TIMES=0` turns it off).
 fn wanted() -> bool {
-    std::env::var("LARP_THREAD_TIMES").map_or(true, |v| v != "0")
+    std::env::var("VIGILANTE_THREAD_TIMES").map_or(true, |v| v != "0")
 }
 
 /// Starts the thread that says the line, once.
@@ -187,7 +187,7 @@ fn run() {
             }
             let mut name = if h.name.is_empty() { unnamed(tid, h.start.as_deref()) } else { h.name.clone() };
             if crate::ecores::moved(tid) {
-                // (Moved to the efficiency cores by `LARP_BACKGROUND_ECORES`.)
+                // (Moved to the efficiency cores by `VIGILANTE_BACKGROUND_ECORES`.)
                 name.push_str(" (E)");
             }
             now.push(Reading { tid, name, user: ft(&user), kernel: ft(&kernel) });

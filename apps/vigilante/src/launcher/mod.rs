@@ -69,12 +69,12 @@ pub fn live_files(title_exe: &Path) -> Result<Live> {
     Ok(Live { menu: settings.with_file_name("menu_style.ini"), settings, controls: controls_path() })
 }
 
-/// `controls.ini` as `vg-hle` looks for it: `LARP_CONTROLS_INI`, one
+/// `controls.ini` as `vg-hle` looks for it: `VIGILANTE_CONTROLS_INI`, one
 /// beside the VIgilante folder's root, one beside vigilante.exe, one in the current
 /// folder; else the place beside vigilante.exe where it would be made.
 fn controls_path() -> PathBuf {
     let mut places = Vec::new();
-    if let Ok(p) = std::env::var("LARP_CONTROLS_INI")
+    if let Ok(p) = std::env::var("VIGILANTE_CONTROLS_INI")
         && !p.trim().is_empty()
     {
         places.push(PathBuf::from(p.trim()));
@@ -131,7 +131,7 @@ pub fn apply(profile: &Profile, live: &Live) -> Result<()> {
     Ok(())
 }
 
-/// The game folder: `LARP_GAME_DIR`, else `game-dir.txt` in the VIgilante folder
+/// The game folder: `VIGILANTE_GAME_DIR`, else `game-dir.txt` in the VIgilante folder
 /// (the one above `bin`), as the package's scripts read it.
 pub fn game_dir() -> Option<PathBuf> {
     if let Ok(cfg) = vg_core::Config::load()
@@ -189,8 +189,8 @@ fn flag_name(a: &str) -> &str {
 }
 
 /// Whether `larp run` shows the launcher first: not when the launcher
-/// started it (`from_launcher`: LARP_FROM_LAUNCHER set), not when it is
-/// switched off (`opt`: LARP_LAUNCHER=0 / off / false / no, or the off
+/// started it (`from_launcher`: VIGILANTE_FROM_LAUNCHER set), not when it is
+/// switched off (`opt`: VIGILANTE_LAUNCHER=0 / off / false / no, or the off
 /// file), and only with a desktop to show it on.
 pub fn should_show(from_launcher: Option<&str>, opt: Option<&str>, off_file: bool, desktop: bool) -> bool {
     let from = from_launcher.is_some_and(|v| !v.trim().is_empty() && v.trim() != "0");
@@ -301,7 +301,7 @@ fn has_desktop() -> bool {
 pub fn before_run(exe: &Path) -> Option<Result<()>> {
     #[cfg(windows)]
     let desktop = has_desktop();
-    if !should_show(std::env::var("LARP_FROM_LAUNCHER").ok().as_deref(), std::env::var("LARP_LAUNCHER").ok().as_deref(), skipped(), desktop) {
+    if !should_show(std::env::var("VIGILANTE_FROM_LAUNCHER").ok().as_deref(), std::env::var("VIGILANTE_LAUNCHER").ok().as_deref(), skipped(), desktop) {
         return None;
     }
     let raw: Vec<String> = std::env::args().skip(1).collect();
@@ -341,11 +341,11 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
         Some(orig) => cmd.args(run_args(title_exe, orig, &[])),
         None => cmd.arg("run").arg(title_exe).arg("--execute"),
     };
-    cmd.env("LARP_FROM_LAUNCHER", "1");
-    if std::env::var_os("LARP_GAME_DIR").is_none()
+    cmd.env("VIGILANTE_FROM_LAUNCHER", "1");
+    if std::env::var_os("VIGILANTE_GAME_DIR").is_none()
         && let Some(d) = original.and_then(|_| title_exe.parent().map(Path::to_path_buf)).or_else(game_dir)
     {
-        cmd.env("LARP_GAME_DIR", d);
+        cmd.env("VIGILANTE_GAME_DIR", d);
     }
     // As the package's launch.ps1 starts it: from the VIgilante folder (the one above `bin`), not from
     // the game's folder (a process started with that as its folder failed with "the request is
@@ -359,7 +359,7 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
         for (var, dir) in chosen.env() {
             cmd.env(var, dir);
         }
-        for (var, sub) in [("LARP_DLSS_PATH", "dlss"), ("LARP_FSR_PATH", "fsr")] {
+        for (var, sub) in [("VIGILANTE_DLSS_PATH", "dlss"), ("VIGILANTE_FSR_PATH", "fsr")] {
             if std::env::var_os(var).is_none() {
                 cmd.env(var, bin.join(sub));
             }
@@ -370,26 +370,26 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
         // The game looks for the replacement shaders beside its executable. With vigilante.exe out of
         // the package's `bin`, name the VIgilante home's folders too; the game picks by its card.
         if let Ok(roots) = std::env::join_paths(shader_places(&bin, root).into_iter().skip(1)) {
-            cmd.env("LARP_SHADER_ROOTS", roots);
+            cmd.env("VIGILANTE_SHADER_ROOTS", roots);
         }
         let logs = chosen.logs();
         // The run's profile log goes to the same `logs` folder as play.log.
-        if std::env::var_os("LARP_LOGS_DIR").is_none() {
-            cmd.env("LARP_LOGS_DIR", &logs);
+        if std::env::var_os("VIGILANTE_LOGS_DIR").is_none() {
+            cmd.env("VIGILANTE_LOGS_DIR", &logs);
         }
-        if std::env::var_os("LARP_LIVE_FRAME_FILE").is_none() {
-            cmd.env("LARP_LIVE_FRAME_FILE", logs.join("frames-live.csv"));
+        if std::env::var_os("VIGILANTE_LIVE_FRAME_FILE").is_none() {
+            cmd.env("VIGILANTE_LIVE_FRAME_FILE", logs.join("frames-live.csv"));
         }
         // The run's log gets a name the launcher knows, and the profile as it is now is kept under it
         // (`sessions\<log>.profile.ini`, for the SESSIONS page), so a later edit of the profile does
         // not change what a past session used. A start does not wait for the record.
         if !prewarm
-            && std::env::var_os("LARP_PROFILE_LOG_NAME").is_none()
+            && std::env::var_os("VIGILANTE_PROFILE_LOG_NAME").is_none()
             && !profile.env.get("VIGILANTE_PROFILE_LOG").is_some_and(|v| v.trim() == "0")
             && let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
         {
             let name = sessions::log_name_at(now.as_secs() as i64);
-            cmd.env("LARP_PROFILE_LOG_NAME", &name);
+            cmd.env("VIGILANTE_PROFILE_LOG_NAME", &name);
             let _ = sessions::write_record(&root.join("sessions"), &name, profile, env!("CARGO_PKG_VERSION"));
         }
         if !prewarm

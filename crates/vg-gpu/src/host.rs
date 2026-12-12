@@ -115,7 +115,7 @@ pub(crate) struct Host {
     /// The size of a render target descriptor, for the slots of the
     /// threads' own view heaps ([`TargetViews`]; the depth heap has one).
     rtv_size: u32,
-    /// With `LARP_D3D12_DEBUG` set: the debug layer's messages.
+    /// With `VIGILANTE_D3D12_DEBUG` set: the debug layer's messages.
     messages: Option<ID3D12InfoQueue>,
     presenter: Mutex<Option<Presenter>>,
     /// The adapter the device is on, for its memory budget
@@ -745,14 +745,14 @@ pub(crate) fn started() -> u64 {
     STARTED.load(Ordering::Acquire)
 }
 
-/// `LARP_NOTE_BUFFERS=1`: whether host objects of 1 MiB or more are
+/// `VIGILANTE_NOTE_BUFFERS=1`: whether host objects of 1 MiB or more are
 /// logged as they are made and as they go ([`note_buffer`], [`note_texture`]).
 fn notes_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_NOTE_BUFFERS").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var_os("VIGILANTE_NOTE_BUFFERS").is_some_and(|v| v == "1"))
 }
 
-/// `LARP_NOTE_BUFFERS=1`: a log line for each host buffer of 1 MiB or
+/// `VIGILANTE_NOTE_BUFFERS=1`: a log line for each host buffer of 1 MiB or
 /// more as it is made (what it is for, its size, its address on the card),
 /// and one as the host destroys it ([`Gone`]), to name the objects whose
 /// memory a fault report's address lay in: the report lists every range
@@ -767,7 +767,7 @@ pub(crate) fn note_buffer(what: &'static str, buffer: &ID3D12Resource, size: u64
     Gone::attach(buffer, what, format!("size={size} at={at:#x}"));
 }
 
-/// `LARP_NOTE_BUFFERS=1`: as [`note_buffer`], for a host texture of 1 MiB
+/// `VIGILANTE_NOTE_BUFFERS=1`: as [`note_buffer`], for a host texture of 1 MiB
 /// or more (by the host's allocation size). D3D12 gives a texture no address
 /// on the card: the fault report names its range by the image's size, levels
 /// and format, so its line gives those.
@@ -1138,7 +1138,7 @@ fn bury(finished: u64) {
 }
 
 /// Immediately offloads an already-settled release-only object to `larp-reaper`
-/// when `LARP_OPT_RELEASE_HELD` is active and within budget; else drops inline.
+/// when `VIGILANTE_OPT_RELEASE_HELD` is active and within budget; else drops inline.
 pub(crate) fn reap_now<T: Send + 'static>(bytes: usize, object: T) {
     if crate::perf_flags::opt_release_held()
         && bytes <= REAPER_BYTE_BUDGET
@@ -1765,7 +1765,7 @@ pub(crate) fn frame_thread() {
 }
 
 /// Ends the run on a host GPU failure: what failed, the removal reason and
-/// the debug layer's first error, if any (`LARP_D3D12_DEBUG=1` names
+/// the debug layer's first error, if any (`VIGILANTE_D3D12_DEBUG=1` names
 /// the command, on a D3D12 that has the layer).
 pub(crate) fn fail(what: std::fmt::Arguments) -> ! {
     let mut text = what.to_string();
@@ -1780,7 +1780,7 @@ pub(crate) fn fail(what: std::fmt::Arguments) -> ! {
         match host.log_messages() {
             Some(first) => text.push_str(&format!("; debug layer: {first}")),
             None if host.messages.is_none() => text.push_str(
-                "; no debug layer messages (LARP_D3D12_DEBUG=1, where the D3D12 has the layer; \
+                "; no debug layer messages (VIGILANTE_D3D12_DEBUG=1, where the D3D12 has the layer; \
                  vkd3d-proton has none, and reports a fault in its own log with VKD3D_CONFIG=fault and \
                  VKD3D_DEBUG=err)",
             ),
@@ -1920,11 +1920,11 @@ pub fn preferred_card_is_amd() -> bool {
 }
 
 /// The adapter the run's device is made on. The one the user chose (`VIGILANTE_GPU`, read as
-/// `LARP_GPU`, the launcher's GPU option; see `adapters::select`), else the one Windows prefers,
+/// `VIGILANTE_GPU`, the launcher's GPU option; see `adapters::select`), else the one Windows prefers,
 /// passing over a virtual one when there is a hardware one (`adapters::automatic`). Every adapter
 /// is logged with what it is, so a run says what it could pick.
 fn host_adapter(factory: &IDXGIFactory6) -> Option<IDXGIAdapter1> {
-    let want = std::env::var("LARP_GPU").ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty() && !v.eq_ignore_ascii_case("auto"));
+    let want = std::env::var("VIGILANTE_GPU").ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty() && !v.eq_ignore_ascii_case("auto"));
     let (mut handles, about): (Vec<_>, Vec<_>) = crate::adapters::handles(factory).into_iter().unzip();
     for (n, a) in about.iter().enumerate() {
         tracing::info!(
@@ -2004,18 +2004,18 @@ fn create() -> windows::core::Result<Host> {
     unsafe {
         // The debug layer under its switch, in every build: a fault that
         // shows only at a release build's frame times is looked for there.
-        let debug = std::env::var_os("LARP_D3D12_DEBUG").is_some();
+        let debug = std::env::var_os("VIGILANTE_D3D12_DEBUG").is_some();
         if debug {
             let mut layer: Option<ID3D12Debug> = None;
             match D3D12GetDebugInterface(&mut layer) {
                 Ok(()) => layer.iter().for_each(|l| l.EnableDebugLayer()),
-                Err(e) => tracing::warn!(error = %e, "D3D12 debug layer: not available (LARP_D3D12_DEBUG)"),
+                Err(e) => tracing::warn!(error = %e, "D3D12 debug layer: not available (VIGILANTE_D3D12_DEBUG)"),
             }
-            // GPU-based validation (`LARP_D3D12_GBV`): out-of-range
+            // GPU-based validation (`VIGILANTE_D3D12_GBV`): out-of-range
             // descriptor heap indices and the like become messages naming
             // the command instead of page faults. Without state tracking
             // (directly indexed textures are not transitioned).
-            if std::env::var_os("LARP_D3D12_GBV").is_some()
+            if std::env::var_os("VIGILANTE_D3D12_GBV").is_some()
                 && let Some(l) = &layer
             {
                 if let Ok(d1) = l.cast::<ID3D12Debug1>() {
@@ -2026,7 +2026,7 @@ fn create() -> windows::core::Result<Host> {
                         D3D12_GPU_BASED_VALIDATION_FLAGS_DISABLE_STATE_TRACKING,
                     );
                 }
-                tracing::debug!("D3D12 debug layer: GPU-based validation on (LARP_D3D12_GBV)");
+                tracing::debug!("D3D12 debug layer: GPU-based validation on (VIGILANTE_D3D12_GBV)");
             }
         }
         // Device-removed data (the command that faulted, the faulting
@@ -2038,12 +2038,12 @@ fn create() -> windows::core::Result<Host> {
             {
                 dred.SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
                 dred.SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
-                tracing::info!("device-removed data on (LARP_D3D12_DRED): breadcrumbs and page faults");
+                tracing::info!("device-removed data on (VIGILANTE_D3D12_DRED): breadcrumbs and page faults");
             } else {
-                tracing::warn!("device-removed data asked (LARP_D3D12_DRED) but this D3D12 gave no settings for it");
+                tracing::warn!("device-removed data asked (VIGILANTE_D3D12_DRED) but this D3D12 gave no settings for it");
             }
         }
-        // Streamline, only on explicit opt-in (`LARP_FG_BACKEND=streamline`):
+        // Streamline, only on explicit opt-in (`VIGILANTE_FG_BACKEND=streamline`):
         // loaded before the device. Unset, nothing of it is loaded or run.
         if crate::slfg::backend_streamline() {
             crate::slfg::init();
@@ -2078,7 +2078,7 @@ fn create() -> windows::core::Result<Host> {
         // Before anything else has a static sampler.
         crate::pipeline::samplers::prime(&device);
         crate::tdr::log();
-        // Before anything is made with it (`LARP_MEM_OWNERS`).
+        // Before anything is made with it (`VIGILANTE_MEM_OWNERS`).
         crate::memhook::install(&device);
         #[cfg(feature = "aftermath")]
         crate::aftermath::initialize(&device);
@@ -2099,7 +2099,7 @@ fn create() -> windows::core::Result<Host> {
             tracing::info!(min = o1.WaveLaneCountMin, max = o1.WaveLaneCountMax, "host device: wave lanes");
             // `VIGILANTE_HOST_MAX_WAVE` (32 or 64, a width the card runs) asks for the forms of
             // that width: an AMD card runs both. Unset, the card's widest, as before.
-            let lanes = std::env::var("LARP_HOST_MAX_WAVE")
+            let lanes = std::env::var("VIGILANTE_HOST_MAX_WAVE")
                 .ok()
                 .and_then(|v| v.trim().parse::<u32>().ok())
                 .filter(|&n| n >= o1.WaveLaneCountMin && n <= o1.WaveLaneCountMax && n.is_power_of_two())
@@ -2340,7 +2340,7 @@ pub(crate) struct HostList {
     /// (for device-removed data without marker texts), with the host GPU
     /// range a copy reads.
     notes: Mutex<Vec<Note>>,
-    /// With `LARP_GPU_TIMING`: a GPU timestamp before each noted command
+    /// With `VIGILANTE_GPU_TIMING`: a GPU timestamp before each noted command
     /// and at the end, and where they are read back.
     #[cfg(feature = "diagnostics")]
     stamps: OnceLock<Option<(ID3D12QueryHeap, ID3D12Resource)>>,
@@ -2847,7 +2847,7 @@ fn record_twin_copy(
     }
 }
 
-/// Whether device-removed data is on (`LARP_D3D12_DRED`, in every
+/// Whether device-removed data is on (`VIGILANTE_D3D12_DRED`, in every
 /// build): the runtime keeps each list's commands by kind and how far the
 /// card came in it, and names what a faulting address lies in. A diagnostics
 /// build notes every command for it ([`HostList::note_op`]); a build
@@ -2856,7 +2856,7 @@ fn record_twin_copy(
 /// the card stood in.
 pub(crate) fn dred_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_D3D12_DRED").is_some())
+    *ON.get_or_init(|| std::env::var_os("VIGILANTE_D3D12_DRED").is_some())
 }
 
 /// Indirect mesh dispatches since the last frame line: the largest group
@@ -2875,12 +2875,12 @@ static BUDGET_SPENT: [std::sync::atomic::AtomicU64; 2] = [const { std::sync::ato
 static CLAMP_NOTES: [std::sync::atomic::AtomicU64; 2] = [const { std::sync::atomic::AtomicU64::new(0) }; 2];
 
 /// Whether each list of a submission runs and is timed on its own, slow
-/// ones logged with their commands (`LARP_GPU_TIMING`, diagnostics
-/// builds; the commands are noted with `LARP_D3D12_DRED` on).
+/// ones logged with their commands (`VIGILANTE_GPU_TIMING`, diagnostics
+/// builds; the commands are noted with `VIGILANTE_D3D12_DRED` on).
 #[cfg(feature = "diagnostics")]
 fn timing() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_GPU_TIMING").is_some())
+    *ON.get_or_init(|| std::env::var_os("VIGILANTE_GPU_TIMING").is_some())
 }
 
 /// [`timing`] for the other modules.
@@ -2925,7 +2925,7 @@ pub(crate) fn heap_kind(resource: &ID3D12Resource) -> String {
 /// Whether host objects are named: with device-removed data on, whose
 /// report names the allocations a page fault hit; with NVIDIA's Aftermath
 /// on (`crate::aftermath`, a build with the `aftermath` feature), whose dump names the resource a faulting
-/// address lay in, alive or destroyed; or with `LARP_NAME_OBJECTS` set
+/// address lay in, alive or destroyed; or with `VIGILANTE_NAME_OBJECTS` set
 /// (in every build), for a report taken outside the program: the same dump
 /// through Nsight's crash-dump monitor (under vkd3d-proton the names reach
 /// the driver only with `debug_utils` in `VKD3D_CONFIG`).
@@ -2940,7 +2940,7 @@ fn aftermath_wanted() -> bool {
 pub(crate) fn names_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        dred_on() || aftermath_wanted() || std::env::var_os("LARP_NAME_OBJECTS").is_some()
+        dred_on() || aftermath_wanted() || std::env::var_os("VIGILANTE_NAME_OBJECTS").is_some()
     })
 }
 
@@ -3130,12 +3130,12 @@ fn new_chunk(host: &Host, size: u64) -> Option<Chunk> {
     })
 }
 
-/// `LARP_SCRATCH_AHEAD=<MiB>`: that many MiB of full-size scratch chunks are kept made ahead by a
+/// `VIGILANTE_SCRATCH_AHEAD=<MiB>`: that many MiB of full-size scratch chunks are kept made ahead by a
 /// thread of its own, so a list that needs one does not make it (a card-mapped buffer took up to a
 /// second to make on the recording thread). Also the most kept while no list holds them, if above 128.
 fn scratch_ahead_mb() -> u64 {
     static N: OnceLock<u64> = OnceLock::new();
-    *N.get_or_init(|| std::env::var("LARP_SCRATCH_AHEAD").ok().and_then(|v| v.parse().ok()).unwrap_or(0))
+    *N.get_or_init(|| std::env::var("VIGILANTE_SCRATCH_AHEAD").ok().and_then(|v| v.parse().ok()).unwrap_or(0))
 }
 
 fn spare_most() -> u64 {
@@ -3922,7 +3922,7 @@ impl Drop for Deferred {
 }
 
 /// Whether a queue's submissions go to the card without a wait for each:
-/// always but in the timing run (`LARP_GPU_TIMING`, which waits for
+/// always but in the timing run (`VIGILANTE_GPU_TIMING`, which waits for
 /// every list on its own).
 ///
 /// Every submission was prepared, sent, waited for and copied back before
@@ -4021,7 +4021,7 @@ impl Drop for Deferred {
 /// when it runs, not when the list is submitted).
 pub(crate) fn late() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_GPU_TIMING").is_none())
+    *ON.get_or_init(|| std::env::var_os("VIGILANTE_GPU_TIMING").is_none())
 }
 
 /// Told when something joins [`LINE`], for the thread that lands flights
@@ -6771,7 +6771,7 @@ impl Host {
     /// behind every compute flight the card may still run: the layer copies
     /// it back behind its writers, and no rule of the title's read so far
     /// orders a CPU write into it against that.
-    /// Unified path (`LARP_OPT_COPY_BATCH`): drains disjoint `pieces_send`,
+    /// Unified path (`VIGILANTE_OPT_COPY_BATCH`): drains disjoint `pieces_send`,
     /// `small_send` (non-readback), and `heapfeed` copies into a single
     /// `copy_send_refs` submission with zero per-copy COM clones and batched retirement.
     fn small_and_heap_send(&self, number: u64) {
@@ -9944,7 +9944,7 @@ impl Host {
             working(was_working);
             return Some((submitted, sent));
         }
-        // Diagnostics: each list on its own, timed (`LARP_GPU_TIMING`).
+        // Diagnostics: each list on its own, timed (`VIGILANTE_GPU_TIMING`).
         #[cfg(feature = "diagnostics")]
         let groups: Vec<&[Option<ID3D12CommandList>]> = if timing() {
             firsts
@@ -10153,7 +10153,7 @@ impl Host {
         None
     }
 
-    /// With `LARP_D3D12_DRED`: the faulting address and the allocations
+    /// With `VIGILANTE_D3D12_DRED`: the faulting address and the allocations
     /// it lies in (by the names we give them) or the title memory copy just
     /// below it; for each list that did not finish, the command it stopped
     /// at and what the draws and dispatches in flight there run (the whole
@@ -10207,7 +10207,7 @@ impl Host {
                 // (0x887A0004), which reads like the removal's reason: it is not.
                 Err(_) if !dred_on() => {
                     text.push_str(
-                        "; no breadcrumbs: device-removed data is off (LARP_D3D12_DRED=1 records the command \
+                        "; no breadcrumbs: device-removed data is off (VIGILANTE_D3D12_DRED=1 records the command \
                          each list stopped at and the faulting address)",
                     );
                     return text;
@@ -12113,7 +12113,7 @@ struct Gathered {
     to: usize,
     /// The ranges to bring up to date exactly (`Step::Exact`).
     exact: Vec<(usize, usize)>,
-    /// With `LARP_ASK_WHY=1`: the plain refreshes (address, bytes, who
+    /// With `VIGILANTE_ASK_WHY=1`: the plain refreshes (address, bytes, who
     /// asked) and the exact ones (`crate::askwhy`), in order.
     #[cfg(feature = "diagnostics")]
     members: Vec<(usize, usize, Ask)>,
@@ -12484,7 +12484,7 @@ fn flights_of(line: &Line) -> Vec<&Flight> {
 /// pipelines (the title's programs it binds, and of the layer's own passes
 /// the host ray-tracing builds and position copies) and, for the
 /// first `noted` flights in a diagnostics build, the commands it noted
-/// (`LARP_D3D12_DRED`). `what` heads every line; `error` says them as
+/// (`VIGILANTE_D3D12_DRED`). `what` heads every line; `error` says them as
 /// errors, else as warnings.
 fn say_flights(flights: &[&Flight], what: &str, noted: usize, error: bool) {
     macro_rules! say {
@@ -12956,7 +12956,7 @@ struct Presenter {
     ahead: Vec<(HostList, u64)>,
     hwnd: HWND,
     meter: Meter,
-    /// Presents shown at an even pace ([`pace`], `LARP_PACE=1`).
+    /// Presents shown at an even pace ([`pace`], `VIGILANTE_PACE=1`).
     pace: pace::Pace,
 }
 
@@ -13910,10 +13910,10 @@ impl Host {
                 tracing::warn!(error = %e, "window: DXGI still handles Alt+Enter (its full-screen state shows nothing)");
             }
             SHOWN_IN.store(hwnd.0 as usize, Ordering::Release);
-            // Apply startup display mode (`LARP_DISPLAY_MODE=borderless|fullscreen|windowed`)
+            // Apply startup display mode (`VIGILANTE_DISPLAY_MODE=borderless|fullscreen|windowed`)
             // asynchronously via PostMessageW to the window thread so we never deadlock the
             // Win32 message loop from the render thread (Issue #31 & Wine PR #23).
-            let display_mode = std::env::var("LARP_DISPLAY_MODE")
+            let display_mode = std::env::var("VIGILANTE_DISPLAY_MODE")
                 .or_else(|_| std::env::var("DARNER_DISPLAY_MODE"))
                 .unwrap_or_default()
                 .trim()
@@ -14321,7 +14321,7 @@ impl Host {
 
     /// [`Host::card_mapped_buffer`], with `uav` one shaders may also write
     /// (unordered access). Uses `D3D12_HEAP_TYPE_GPU_UPLOAD` when advertised,
-    /// or opt-in NVAPI CPU-visible VRAM (`nvapi_cvv = on` / `LARP_CVV=1`) on
+    /// or opt-in NVAPI CPU-visible VRAM (`nvapi_cvv = on` / `VIGILANTE_CVV=1`) on
     /// discrete NVIDIA cards whose BAR1 exceeds 256 MiB (e.g. RTX 20 Turing
     /// with expanded BAR1 or Windows 10 / pre-24H2 RTX 30/40/50 with ReBAR).
     pub(crate) fn card_mapped_buffer_as(
@@ -14630,7 +14630,7 @@ impl Host {
 
 /// For adapters without device-removed data (the software one): the last
 /// commands each list of the failed submission noted (with
-/// `LARP_D3D12_DRED`).
+/// `VIGILANTE_D3D12_DRED`).
 fn last_notes(runs: &[&HostList]) -> String {
     let mut text = String::new();
     for (i, r) in runs.iter().enumerate() {

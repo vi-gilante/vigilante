@@ -9,7 +9,7 @@
 //! kept textures / budget), what of the card's memory each of the layer's
 //! pools holds (`crate::hostmem`), and the host pipelines made and being
 //! made. Toggled with F3 (`vg_hle`'s
-//! gameinput), shown from the start with `LARP_PERF_OVERLAY=1`. The
+//! gameinput), shown from the start with `VIGILANTE_PERF_OVERLAY=1`. The
 //! settings menu, in the middle, shows beside it.
 //!
 //! Hidden, a present reads one atomic here. Shown, each of the title's
@@ -32,8 +32,8 @@ fn toggles() -> u32 {
         return t;
     }
     // Off for 0, off, false, no (any case) or nothing: only a word that asks for it shows the panel.
-    let on = std::env::var("LARP_PERF_OVERLAY").is_ok_and(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "" | "0" | "off" | "false" | "no"));
-    if let Some(l) = std::env::var("LARP_PERF_LEVEL").ok().and_then(|v| v.trim().parse::<u32>().ok()) {
+    let on = std::env::var("VIGILANTE_PERF_OVERLAY").is_ok_and(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "" | "0" | "off" | "false" | "no"));
+    if let Some(l) = std::env::var("VIGILANTE_PERF_LEVEL").ok().and_then(|v| v.trim().parse::<u32>().ok()) {
         LEVEL.store(l.clamp(1, 3), Ordering::Relaxed);
     }
     let _ = TOGGLES.compare_exchange(UNREAD, u32::from(on), Ordering::AcqRel, Ordering::Acquire);
@@ -54,7 +54,7 @@ pub fn toggle() {
 /// How much the panel shows: 1 the frame rate (and the rate frame generation presents at, while
 /// it runs); 2 that with the frame graph, the lows and the basic figures (card busy, RAM, VRAM,
 /// pipelines); 3 everything, with the card's memory by pool. Shown from the start
-/// (`LARP_PERF_OVERLAY=1`) it is 3, or `LARP_PERF_LEVEL`.
+/// (`VIGILANTE_PERF_OVERLAY=1`) it is 3, or `VIGILANTE_PERF_LEVEL`.
 static LEVEL: AtomicU32 = AtomicU32::new(3);
 
 fn level() -> u32 {

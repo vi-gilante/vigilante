@@ -26,15 +26,15 @@ Use this guide to diagnose any startup error, exit code, or mid-game crash in se
     *(Use `--mb 1024` on 8 GB cards.)* Verify it applied by running `& "C:\path\to\Larp\bin\larp.exe" nv-profile`.
   - Make sure **Resizable BAR** is enabled in BIOS and Windows **Hardware-Accelerated GPU Scheduling (HAGS)** is on.
 - **NVIDIA, removal minutes into play with the shader heap already set:** the log line `no breadcrumbs (... 0x887A0004)` in older builds is *not* the reason (it only means device-removed data was off); the reason is the `0x887A0005` after it. To find which part of the layer goes with the removal, run one change at a time from a `cmd` window in the `VIgilante` folder, each until it crashes or clearly outlasts the usual time:
-  1. `set LARP_D3D12_DRED=1` — no change in behaviour; the log then names the command and faulting address. Attach that `play.log` to the issue. If it says no list was in flight and no page fault, the device was removed outside larp's command lists: check the shader heap above first.
-  2. `set LARP_BYTE_VIEWS=0` — buffer views by element instead of the 1.620 byte-offset views.
-  3. `set LARP_SHADER_REPLACE=0` — no replacement shaders (first start rebuilds the affected pipelines).
+  1. `set VIGILANTE_D3D12_DRED=1` — no change in behaviour; the log then names the command and faulting address. Attach that `play.log` to the issue. If it says no list was in flight and no page fault, the device was removed outside larp's command lists: check the shader heap above first.
+  2. `set VIGILANTE_BYTE_VIEWS=0` — buffer views by element instead of the 1.620 byte-offset views.
+  3. `set VIGILANTE_SHADER_REPLACE=0` — no replacement shaders (first start rebuilds the affected pipelines).
   Then `series-s.cmd`. The first switch that makes the removal go away names the suspect. The log also names Windows' TDR settings (`TdrLevel`, `TdrDelay`, `TdrDdiDelay`), and warns when a GPU hang would freeze the PC or blue-screen it instead of ending the run with a device removal.
 - **On AMD GPUs (e.g., RX 6700 XT / 6900 XT / 7000 / 9000):**
   - Launch with **`series-s.cmd`** first (Series X mode allocates significantly larger heaps and ray-tracing pools).
   - Delete `Larp\cache` after updating drivers or `larp.exe`.
   - In `options.ini`, set `stream_budget = 2500` (for 8–12 GB cards) to prevent VRAM eviction hangs during world entry.
-- **Which D3D12 runtime runs:** larp.exe asks Windows for the Agility SDK runtime in `bin\D3D12\` (1.620). If that `D3D12Core.dll` is missing, or is another version, larp uses Windows' own runtime or the file's version, and says so in the log (`D3D12 runtime: asking Windows for SDK version ...`). To bisect a device removal, `set LARP_AGILITY=0` runs on Windows' own D3D12 runtime instead (it also turns byte-offset buffer views off).
+- **Which D3D12 runtime runs:** larp.exe asks Windows for the Agility SDK runtime in `bin\D3D12\` (1.620). If that `D3D12Core.dll` is missing, or is another version, larp uses Windows' own runtime or the file's version, and says so in the log (`D3D12 runtime: asking Windows for SDK version ...`). To bisect a device removal, `set VIGILANTE_AGILITY=0` runs on Windows' own D3D12 runtime instead (it also turns byte-offset buffer views off).
 
 ### B. `exit -1073741819` (`0xC0000005`) on AMD RX 9060 XT / RX 9070 / RX 9070 XT
 - **Cause:** AMD's `amdxc64.dll` shader compiler had two null-pointer crashes on RDNA 3/4 drivers:
@@ -44,7 +44,7 @@ Use this guide to diagnose any startup error, exit code, or mid-game crash in se
   1. Download the latest **`larp.exe`** from [`v2026.12.05-enhanced-v2`](https://github.com/gamingwithhomie/larp/releases/tag/v2026.12.05-enhanced-v2) (or newer) and place it in `Larp\bin\larp.exe`.
   2. **Delete the entire `Larp\cache` folder** (mandatory — otherwise previously cached DXIL before the translator fix will still be fed to `amdxc64.dll`!).
   3. Launch `series-s.cmd`.
-  4. If a specific new shader hash still faults on an experimental AMD driver, you can skip it via `$env:LARP_LEAVE_OUT = '<16-char-hex-hash>'`.
+  4. If a specific new shader hash still faults on an experimental AMD driver, you can skip it via `$env:VIGILANTE_LEAVE_OUT = '<16-char-hex-hash>'`.
 
 ### C. `exit -1073740791` (`WaterTarget: no host copy of the texture; stopping`)
 - Also check your Windows **commit limit**: this title allocates far beyond physical RAM. Press `Win+R`, run `SystemPropertiesPerformance.exe` → Advanced → Virtual memory: use **System managed size**, or a custom pagefile of at least **2× your physical RAM**, on an SSD with free space. A small/disabled pagefile on 16–32 GB machines is a known cause of this exit (and of multi-second freezes while Windows expands commit).
@@ -58,7 +58,7 @@ Use this guide to diagnose any startup error, exit code, or mid-game crash in se
   - Close VRAM-heavy background apps (web browsers, Wallpaper Engine, hardware-accelerated overlays).
 
 ### D. `Error: no replacement shaders: none of these folders exists`
-- **Cause:** You ran `larp.exe` outside the VIgilante runtime folder (or compiled from source and ran `target\release\larp.exe` directly without `LARP_SHADER_REPLACE`).
+- **Cause:** You ran `larp.exe` outside the VIgilante runtime folder (or compiled from source and ran `target\release\larp.exe` directly without `VIGILANTE_SHADER_REPLACE`).
 - **Fix:** Copy `larp.exe` into your full VIgilante package's **`Larp\bin\`** folder (right beside `shader-replace\`, `dlss\`, and `fsr\`), and start the game via `series-s.cmd` or `series-x.cmd`.
 
 ### E. Command Prompt Opens and Closes Immediately
@@ -124,7 +124,7 @@ Match the **`+0x...`** offset after `dll` to the table below:
 
 ### `+0x2215c35` or `+0x23cf683` — Freeze for 30 Seconds Followed by Crash
 - **Exact Cause:** The title's 30-second hang watchdog fired because the main loop stalled (usually heavy first-time shader compilation or disk I/O stall).
-- **To see what stalled:** `set LARP_STACKS_AT_KILL=1` prints every thread's stack at the kill. **To ride out a stall:** `set LARP_TITLE_WATCHDOG=0` tells the watchdog to quit (a real hang then no longer ends by itself).
+- **To see what stalled:** `set VIGILANTE_STACKS_AT_KILL=1` prints every thread's stack at the kill. **To ride out a stall:** `set VIGILANTE_TITLE_WATCHDOG=0` tells the watchdog to quit (a real hang then no longer ends by itself).
 - **Fix:** Simply relaunch — already-compiled pipeline blobs in `Larp\cache` are kept, so the next start picks up right where it left off.
 
 ---
@@ -148,7 +148,7 @@ Match the **`+0x...`** offset after `dll` to the table below:
   - Use the **Linux/Proton release zip** and the `linux/` scripts inside it (see `README-LINUX.txt` in the zip) — do not use `configure.cmd`/`series-x.cmd` on Linux (Windows PowerShell wrappers). Scripts are LF; if an old zip gives `env: 'bash\r'`, re-download the current zip.
   - Black world/models but UI fine on Linux = Wine's stub `d3dcompiler_47.dll`: run `linux/setup.sh` (installs Microsoft's real one) or `winetricks -q d3dcompiler_47`.
 - **`controls.ini` Seems Ignored / Wrong Keys:**
-  - The log (`logs\play.log`) now tells you exactly: search `controls.ini` — either `loaded custom controls.ini path=... entries=N` or `no controls.ini found (default keybinds in use)` listing every path searched. Put `controls.ini` next to `options.ini` (the `Larp\` folder root), or set `LARP_CONTROLS_INI` to its full path. In-game, **F10 → Controls** (v1.1.3+) edits and saves it live.
+  - The log (`logs\play.log`) now tells you exactly: search `controls.ini` — either `loaded custom controls.ini path=... entries=N` or `no controls.ini found (default keybinds in use)` listing every path searched. Put `controls.ini` next to `options.ini` (the `Larp\` folder root), or set `VIGILANTE_CONTROLS_INI` to its full path. In-game, **F10 → Controls** (v1.1.3+) edits and saves it live.
 - **Pipelines Compile Again on Every Launch (Same Version):**
   - Check the release's **Shader/pipeline cache** label first (NONE updates never recompile). If it still recompiles: (1) you are launching from a different folder than last time — `cache\` lives in the `Larp\` folder, so don't alternate between two extracts; (2) something deletes `cache\` (antivirus cleanup, extracting updates over the folder with "delete extra files"); (3) you updated across a FULL-cache release. Copy `cache\` + `data\` + `game-dir.txt` when moving folders.
 - **Stuck in First-Person View After an Update:**
@@ -156,7 +156,7 @@ Match the **`+0x...`** offset after `dll` to the table below:
 - **Pixelated / Blocky Shadows (Worse Above 1080p):**
   - Try in order: in-game RT Local Shadows on **Low**, `series-s.cmd` (its shadow setup differs), and F10 *Texture detail* at full. If the blocks appear only while pipelines are still compiling at launch and clear after a minute, that's pipeline warm-up, not settings. Still blocky afterwards? Attach `zip-logs` — we need the first `refused`/`dropped` lines.
 - **Stutter Every Few Seconds (Good Average FPS):**
-  - Launch with `LARP_PIPELINE_WAIT_MS=8` (new shaders stop hitching the frame), keep the Windows pagefile on an SSD with room, and try Frame Generation **Off** to compare (FG adds latency; if it feels worse with FG on, say so in the report — pacing data is in the F9 panel). v1.1.3 also reduces CPU overhead (#185) — check you're current.
+  - Launch with `VIGILANTE_PIPELINE_WAIT_MS=8` (new shaders stop hitching the frame), keep the Windows pagefile on an SSD with room, and try Frame Generation **Off** to compare (FG adds latency; if it feels worse with FG on, say so in the report — pacing data is in the F9 panel). v1.1.3 also reduces CPU overhead (#185) — check you're current.
 
 ---
 

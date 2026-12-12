@@ -1,4 +1,4 @@
-//! Mouse and keyboard as a pad, from `bindings.ini` (`LARP_MNK_BINDINGS`,
+//! Mouse and keyboard as a pad, from `bindings.ini` (`VIGILANTE_MNK_BINDINGS`,
 //! the file's path; unset or a file that does not read: off). Ported from
 //! Darner's `mnk.rs` (v2026.12.04.01): keys and mouse buttons press the
 //! pad's buttons, triggers and left stick as the file binds them; the
@@ -695,7 +695,7 @@ pub(crate) fn rebind(name: &str, vk: Option<u8>) -> Result<(), String> {
     Ok(())
 }
 
-/// With `LARP_KBM_EXPERIMENTAL=1` and no `LARP_MNK_BINDINGS`: `bindings.ini` beside larp.exe, written from
+/// With `VIGILANTE_KBM_EXPERIMENTAL=1` and no `VIGILANTE_MNK_BINDINGS`: `bindings.ini` beside larp.exe, written from
 /// the default (`bindings.default.ini`) when it is not there.
 fn default_file() -> Option<std::ffi::OsString> {
     // Tests do not write beside their own executable.
@@ -709,9 +709,9 @@ fn default_file() -> Option<std::ffi::OsString> {
     Some(path.into_os_string())
 }
 
-/// The file in use (`LARP_MNK_BINDINGS`, else the one beside the executable).
+/// The file in use (`VIGILANTE_MNK_BINDINGS`, else the one beside the executable).
 fn file() -> Option<PathBuf> {
-    std::env::var_os("LARP_MNK_BINDINGS").or_else(default_file).map(PathBuf::from)
+    std::env::var_os("VIGILANTE_MNK_BINDINGS").or_else(default_file).map(PathBuf::from)
 }
 
 fn read(path: &Path) -> Result<Bindings, String> {
@@ -941,7 +941,7 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
     let moving = axes[2..6].iter().any(|a| *a != 0.0);
     let sprint_wanted = ui == UiMode::None && moving && b.sprint.iter().copied().any(held);
     let sprint_buttons = lock_sprint().step(sprint_wanted, now, b.sprint_mode);
-    // Keyboard driving (`crate::vehicle`, on unless `LARP_KEYBOARD_DRIVING=0`): in the driver's seat of a car,
+    // Keyboard driving (`crate::vehicle`, on unless `VIGILANTE_KEYBOARD_DRIVING=0`): in the driver's seat of a car,
     // boat or bike W and S are gas and brake, A and D steer, Shift and Ctrl lean (the left stick up and down),
     // Space is the handbrake (A) and the left mouse button is RB; the keys' on-foot jobs (sprint, crouch) rest.
     let driving = ui == UiMode::None && crate::vehicle::keyboard_driving() && crate::vehicle::seat() == crate::vehicle::Seat::Driver;

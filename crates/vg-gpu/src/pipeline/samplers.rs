@@ -92,10 +92,10 @@ unsafe impl Send for Made {}
 /// Set by [`prime`] where the order matters (NVIDIA, native Windows).
 static MADE: OnceLock<Mutex<Made>> = OnceLock::new();
 
-/// (`LARP_SAMPLER_ORDER=1`, off by default; VIGILANTE_SAMPLER_ORDER) Off, no
+/// (`VIGILANTE_SAMPLER_ORDER=1`, off by default; VIGILANTE_SAMPLER_ORDER) Off, no
 /// sampler is made here and blob names are as before.
 fn wanted() -> bool {
-    std::env::var("LARP_SAMPLER_ORDER").is_ok_and(|v| v.trim() == "1")
+    std::env::var("VIGILANTE_SAMPLER_ORDER").is_ok_and(|v| v.trim() == "1")
 }
 
 /// Makes the title's samplers in their order. Called right after the device
@@ -353,7 +353,7 @@ mod tests {
     /// Needs an NVIDIA card on native Windows, with the option on: every
     /// listed sampler is accepted and has its index as its place.
     #[test]
-    #[ignore = "needs an NVIDIA card on native Windows and LARP_SAMPLER_ORDER=1"]
+    #[ignore = "needs an NVIDIA card on native Windows and VIGILANTE_SAMPLER_ORDER=1"]
     fn places_are_the_lists() {
         let device = &crate::host::host().expect("a device").device;
         assert!(wanted() && !crate::host::on_wine() && nvidia(device));

@@ -24,7 +24,7 @@
 //! Pieces of [`PIECE`] bytes with a pause between keep page faults of other
 //! threads from waiting on the working set's lock for long.
 //!
-//! `LARP_DRIVER_CACHE_TRIM`: seconds between looks; unset or 0 for none (off by default in
+//! `VIGILANTE_DRIVER_CACHE_TRIM`: seconds between looks; unset or 0 for none (off by default in
 //! VIgilante). From the GIMZZY fix build (aldnatael/CNF-GIMZZY-AldnataelFIX), GPL-3.0.
 
 use std::time::Duration;
@@ -35,7 +35,7 @@ const PIECE: usize = 64 << 20;
 
 /// Seconds between looks, 0 for none.
 fn every() -> u64 {
-    std::env::var("LARP_DRIVER_CACHE_TRIM")
+    std::env::var("VIGILANTE_DRIVER_CACHE_TRIM")
         .ok()
         .and_then(|v| v.trim().parse().ok())
         .unwrap_or(0)
@@ -54,7 +54,7 @@ pub(crate) fn second() {
         let every = every();
         if every == 0 {
             tracing::info!(
-                "driver shader cache: left in the working set (LARP_DRIVER_CACHE_TRIM unset or 0)"
+                "driver shader cache: left in the working set (VIGILANTE_DRIVER_CACHE_TRIM unset or 0)"
             );
             return;
         }

@@ -590,7 +590,7 @@ struct Guards {
 }
 
 /// How long a block the title writes again soon after it was guarded is
-/// left open (`LARP_GUARD_HOT=<ms>`; 20 under Wine unless set, off
+/// left open (`VIGILANTE_GUARD_HOT=<ms>`; 20 under Wine unless set, off
 /// elsewhere; `0`: off). Ported from the Darner fork (`DARNER_GUARD_HOT`,
 /// commit de5c6f678): a write fault that opens a block within that time of
 /// its guarding makes it rest that long unguarded. Meanwhile every
@@ -605,7 +605,7 @@ struct Guards {
 fn hot() -> Option<std::time::Duration> {
     static HOT: std::sync::OnceLock<Option<std::time::Duration>> = std::sync::OnceLock::new();
     *HOT.get_or_init(|| {
-        let given = std::env::var("LARP_GUARD_HOT").ok().and_then(|v| v.trim().parse::<f64>().ok());
+        let given = std::env::var("VIGILANTE_GUARD_HOT").ok().and_then(|v| v.trim().parse::<f64>().ok());
         let ms = match given {
             Some(ms) => ms,
             None if crate::host::on_wine() => 20.0,

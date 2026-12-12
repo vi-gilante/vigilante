@@ -1,4 +1,4 @@
-//! (`LARP_PATCH_ZERO=1`, off by default; VIGILANTE_PATCH_ZERO) The title's zeroing loop made code
+//! (`VIGILANTE_PATCH_ZERO=1`, off by default; VIGILANTE_PATCH_ZERO) The title's zeroing loop made code
 //! of the host's own.
 //!
 //! On a processor without `clzero` the loop (`clzero; add rax, 40h; cmp rax, reg; jb`) faults at
@@ -50,7 +50,7 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 
 /// Reads the switch; before the title runs.
 pub(crate) fn init() {
-    let on = std::env::var("LARP_PATCH_ZERO").is_ok_and(|v| v.trim() == "1");
+    let on = std::env::var("VIGILANTE_PATCH_ZERO").is_ok_and(|v| v.trim() == "1");
     ON.store(on, Ordering::Relaxed);
     if on {
         tracing::info!("zeroing loops: made native code at their first trap (VIGILANTE_PATCH_ZERO)");

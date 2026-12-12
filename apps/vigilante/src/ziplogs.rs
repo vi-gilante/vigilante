@@ -148,7 +148,7 @@ pub fn run() -> Result<()> {
     }
 
     // 3. data\*\crashes.log & settings.ini
-    let data_dir = std::env::var_os("LARP_DATA_DIR")
+    let data_dir = std::env::var_os("VIGILANTE_DATA_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("data"));
     if let Ok(rd) = fs::read_dir(&data_dir) {

@@ -1,6 +1,6 @@
 //! Ported from veccnf (Vect/veccnf `host/pace.rs`, itself Darner's `host\pace.rs`).
 //!
-//! Presents shown at an even pace (`LARP_PACE=1`; off by default, so presents come as they
+//! Presents shown at an even pace (`VIGILANTE_PACE=1`; off by default, so presents come as they
 //! did): one that is ready early is held back, by a thread of its own,
 //! until the frames' mean time since the one before it has passed.
 //!
@@ -41,10 +41,10 @@
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// Whether presents are paced: only in a run with `LARP_PACE=1` (an option, off by default).
+/// Whether presents are paced: only in a run with `VIGILANTE_PACE=1` (an option, off by default).
 pub(super) fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_PACE").is_ok_and(|v| !matches!(v.trim(), "" | "0")))
+    *ON.get_or_init(|| std::env::var("VIGILANTE_PACE").is_ok_and(|v| !matches!(v.trim(), "" | "0")))
 }
 
 /// Whether a present that is ready now may be held: pacing is on, and
@@ -153,7 +153,7 @@ impl Pace {
             return;
         }
         tracing::info!(
-            "presents shown at an even pace (LARP_PACE=1) in the last 5 s: {held} of {all} held back, \
+            "presents shown at an even pace (VIGILANTE_PACE=1) in the last 5 s: {held} of {all} held back, \
              {:.1} ms each in the mean, {early} of them shown when the next one came; the presents were ready \
              {:.1} ms apart in the mean",
             ns as f64 / held as f64 / 1e6,

@@ -970,7 +970,7 @@ fn view(s: &State) -> View {
                 vec![t("look.console.next").to_owned()]
             };
             if super::extra::fixed(i) {
-                let first = o.first.unwrap_or("").replace("LARP_", "VIGILANTE_");
+                let first = o.first.unwrap_or("");
                 notes.push(vg_core::i18n::format("look.start.fixed_by", &[&first]));
             }
             (
@@ -2050,11 +2050,11 @@ mod tests {
         assert!(px.iter().any(|p| p[3] == 204));
     }
 
-    /// A picture of the look in `LARP_MENU_SHOT` (a .ppm file), to compare with Darner's.
+    /// A picture of the look in `VIGILANTE_MENU_SHOT` (a .ppm file), to compare with Darner's.
     #[test]
-    #[ignore = "writes a picture; run with LARP_MENU_SHOT"]
+    #[ignore = "writes a picture; run with VIGILANTE_MENU_SHOT"]
     fn look_picture() {
-        let Some(path) = std::env::var_os("LARP_MENU_SHOT") else { return };
+        let Some(path) = std::env::var_os("VIGILANTE_MENU_SHOT") else { return };
         let (w, h, px) = paint(&sample(false), 1920, 1080).unwrap();
         let mut ppm = format!("P6\n{w} {h}\n255\n").into_bytes();
         for p in px {

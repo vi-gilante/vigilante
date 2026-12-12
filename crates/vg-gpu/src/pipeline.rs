@@ -180,9 +180,9 @@ impl Shader {
                     done = Ok(t);
                     without = true;
                 }
-                // `LARP_SHADER_SAVE=<dir>`: each shader as the title gave it (`.cdxil`) and as
+                // `VIGILANTE_SHADER_SAVE=<dir>`: each shader as the title gave it (`.cdxil`) and as
                 // translated (`.dxil`), by the hash crash reports name it with
-                if let Some(dir) = std::env::var_os("LARP_SHADER_SAVE") {
+                if let Some(dir) = std::env::var_os("VIGILANTE_SHADER_SAVE") {
                     let dir = std::path::PathBuf::from(dir);
                     let _ = std::fs::create_dir_all(&dir);
                     let stem = format!("{}.{}", self.hash, self.stage);
@@ -649,12 +649,12 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
     make::ready_quad(p.quad.get_or_init(|| make::shared(make::Pending::quad_of(&p.host))))
 }
 
-/// The title opened or read the file at `path`: named in the lines of `LARP_PIPE_TIMES`.
+/// The title opened or read the file at `path`: named in the lines of `VIGILANTE_PIPE_TIMES`.
 pub fn note_file(path: &str) {
     times::note_file(path);
 }
 
-/// Whether `LARP_PIPE_TIMES` is on (so a caller need not build a name when it is not).
+/// Whether `VIGILANTE_PIPE_TIMES` is on (so a caller need not build a name when it is not).
 pub fn timing() -> bool {
     times::on()
 }
@@ -689,7 +689,7 @@ fn parse_skip_hashes(value: &str) -> Vec<String> {
             } else {
                 tracing::warn!(
                     hash,
-                    "LARP_SKIP_PIPELINES: expects 16-digit shader hashes, this one is ignored"
+                    "VIGILANTE_SKIP_PIPELINES: expects 16-digit shader hashes, this one is ignored"
                 );
                 None
             }
@@ -700,7 +700,7 @@ fn parse_skip_hashes(value: &str) -> Vec<String> {
 fn skipped_shader(shaders: &[Arc<Shader>]) -> Option<&str> {
     static HASHES: OnceLock<Vec<String>> = OnceLock::new();
     let hashes = HASHES.get_or_init(|| {
-        let value = std::env::var("LARP_SKIP_PIPELINES").unwrap_or_default();
+        let value = std::env::var("VIGILANTE_SKIP_PIPELINES").unwrap_or_default();
         parse_skip_hashes(&value)
     });
     if hashes.is_empty() {

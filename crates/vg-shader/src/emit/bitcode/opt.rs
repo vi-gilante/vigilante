@@ -37,7 +37,7 @@
 //!   writable view of memory its read-only views lie in (one of the whole
 //!   graphics heap, where its constants are).
 //!
-//! Which passes run is `emit::shader_opt()` (`LARP_SHADER_OPT`), part of
+//! Which passes run is `emit::shader_opt()` (`VIGILANTE_SHADER_OPT`), part of
 //! the translation and so of the shader cache's key.
 
 use std::collections::HashMap;
@@ -67,7 +67,7 @@ pub const FIXED: u32 = 64;
 /// `v_readfirstlane_b32`).
 pub const FIRST: u32 = 32;
 /// Loop-invariant code motion: pure, non-trapping instructions that do not change from one round of a loop to
-/// the next leave it for the block before it. Opt-in (`LARP_LICM`, not part of [`ALL`]): ported from Darner,
+/// the next leave it for the block before it. Opt-in (`VIGILANTE_LICM`, not part of [`ALL`]): ported from Darner,
 /// where it took 2.8 ms of an RTX 2080 Ti's frame in one scene, and not measured here yet.
 pub const LICM: u32 = 128;
 /// With [`LICM`]: a constant buffer row at a constant index may also leave a loop from a block that runs only
@@ -76,12 +76,12 @@ pub const LICM_CBUF: u32 = 1 << 10;
 /// With [`LICM_CBUF`]: descriptor handles too (making one reads nothing until it is used).
 pub const LICM_HANDLES: u32 = 1 << 11;
 /// Not a pass over the module: waterfall loops over an M0 register index are proven and run once per lane
-/// (`resource.rs`, `LARP_MOVREL_WATERFALL=1`). A bit here so the shader cache keys it with the rest.
+/// (`resource.rs`, `VIGILANTE_MOVREL_WATERFALL=1`). A bit here so the shader cache keys it with the rest.
 pub const MOVREL: u32 = 1 << 12;
-/// The opt-in bits: asked for with `LARP_LICM` or `LARP_MOVREL_WATERFALL`, or in `LARP_SHADER_OPT` by number.
+/// The opt-in bits: asked for with `VIGILANTE_LICM` or `VIGILANTE_MOVREL_WATERFALL`, or in `VIGILANTE_SHADER_OPT` by number.
 pub const OPT_IN: u32 = LICM | LICM_CBUF | LICM_HANDLES | MOVREL | LEGACY_MIN;
 /// Not a pass over the module: a legacy product (`v_mul_legacy_f32`, 0 times anything is 0) tests
-/// `min(|a|, |b|) == 0` with one compare instead of two and an or (`lower.rs`, `LARP_LEGACY_MIN=1`; from Darner).
+/// `min(|a|, |b|) == 0` with one compare instead of two and an or (`lower.rs`, `VIGILANTE_LEGACY_MIN=1`; from Darner).
 pub const LEGACY_MIN: u32 = 1 << 13;
 /// The passes over the module.
 pub const MODULE: u32 = DEAD | FOLD | REUSE | FACTS | LOADS | FIXED;

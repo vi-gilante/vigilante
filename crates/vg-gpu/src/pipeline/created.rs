@@ -195,11 +195,11 @@ pub(crate) fn note_quad(key: &str) {
     }
 }
 
-/// `LARP_PREMAKE_DRAWN=1`: the pipelines a draw asked for are noted (file `drawn-pipelines.txt`) and the
+/// `VIGILANTE_PREMAKE_DRAWN=1`: the pipelines a draw asked for are noted (file `drawn-pipelines.txt`) and the
 /// next start makes and keeps them while it warms up, so a draw does not create them on the title's thread.
 pub(crate) fn premake_drawn() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_PREMAKE_DRAWN").is_ok_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var("VIGILANTE_PREMAKE_DRAWN").is_ok_and(|v| v == "1"))
 }
 
 const DRAWN_FILE: &str = "drawn-pipelines.txt";
@@ -736,10 +736,10 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "offline timing: LARP_LIST_BENCH_DIR is a private, populated pipeline cache"]
+    #[ignore = "offline timing: VIGILANTE_LIST_BENCH_DIR is a private, populated pipeline cache"]
     fn compare_listed_shader_resolution() {
         use std::time::Instant;
-        let Some(dir) = std::env::var_os("LARP_LIST_BENCH_DIR").map(std::path::PathBuf::from) else { return };
+        let Some(dir) = std::env::var_os("VIGILANTE_LIST_BENCH_DIR").map(std::path::PathBuf::from) else { return };
         let recipes = parse(&std::fs::read(dir.join(FILE)).unwrap()).0;
         let bytes = std::fs::read(dir.join(SHADERS_FILE)).unwrap();
         let mut expected = None;

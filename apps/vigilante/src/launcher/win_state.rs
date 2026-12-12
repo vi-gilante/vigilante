@@ -126,7 +126,7 @@ impl Ui {
     /// choice, else the launcher's environment, else the default one.
     pub(super) fn card(&self) -> Option<&vg_gpu::adapters::Adapter> {
         use vg_gpu::adapters::{automatic, select};
-        let profile = self.current().and_then(|s| ["VIGILANTE_GPU", "LARP_GPU"].iter().find_map(|k| s.profile.env.get(*k)).map(|v| v.trim().to_owned())).filter(|v| !v.is_empty());
+        let profile = self.current().and_then(|s| ["VIGILANTE_GPU", "VIGILANTE_GPU"].iter().find_map(|k| s.profile.env.get(*k)).map(|v| v.trim().to_owned())).filter(|v| !v.is_empty());
         let want = profile.or_else(|| Some(self.gpu_pick.clone()).filter(|v| !v.is_empty())).or_else(|| std::env::var("VIGILANTE_GPU").ok());
         want.and_then(|w| select(&w, &self.adapters)).or_else(|| automatic(&self.adapters)).and_then(|i| self.adapters.get(i))
     }

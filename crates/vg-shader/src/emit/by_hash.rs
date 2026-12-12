@@ -438,7 +438,7 @@ fn stripped_gone_of(h: u64) -> bool {
 
 /// The six tiled shadow programs (`CS_ShadowRenderTiledCascades*CB`, `*PPPC`, `MiscAlphaPPPC`). By default
 /// each host thread runs two console lanes of them ([`Rule::LanePairs`], in [`WHOLE`]); with
-/// `LARP_TILED_SHADOW_TOGETHER=1` they take the stripped form that keeps the 64 console lanes of a wave
+/// `VIGILANTE_TILED_SHADOW_TOGETHER=1` they take the stripped form that keeps the 64 console lanes of a wave
 /// together instead. GIMZZY larp 2.0.0 made that its default after dark blocks on foliage, fences and clothes
 /// went away in play (an RTX 4080 under Proton); here it is a switch, off, until it is seen on this
 /// build. It changes the shader cache key of these programs: they are made again.
@@ -451,11 +451,11 @@ pub(super) const TILED_SHADOWS: [u64; 6] = [
     0xbe6ce5d849d51127,
 ];
 
-/// `LARP_TILED_SHADOW_TOGETHER=1`.
+/// `VIGILANTE_TILED_SHADOW_TOGETHER=1`.
 fn tiled_shadows_together() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        ["VIGILANTE_TILED_SHADOW_TOGETHER", "LARP_TILED_SHADOW_TOGETHER"]
+        ["VIGILANTE_TILED_SHADOW_TOGETHER", "VIGILANTE_TILED_SHADOW_TOGETHER"]
             .iter()
             .find_map(|k| std::env::var(k).ok())
             .is_some_and(|v| v.trim() == "1")

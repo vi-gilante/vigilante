@@ -20,9 +20,9 @@
 //! heap's free end) pass [`waste_limit`], buffers are committed again, as before, until enough
 //! heaps have gone. Buffers over [`MOST`] are committed too.
 //!
-//! From veccnf (c5c3d132). **Switches.** `LARP_ZEROED_HEAPS=1` turns it on (here it is off: every such buffer
+//! From veccnf (c5c3d132). **Switches.** `VIGILANTE_ZEROED_HEAPS=1` turns it on (here it is off: every such buffer
 //! is committed, as before; veccnf has it on).
-//! `LARP_ZEROED_HEAPS_WASTE_MB=<MB>` (default 512): the bytes left unused in heaps kept alive.
+//! `VIGILANTE_ZEROED_HEAPS_WASTE_MB=<MB>` (default 512): the bytes left unused in heaps kept alive.
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
@@ -39,14 +39,14 @@ const STEP: u64 = 64 << 10;
 
 fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_ZEROED_HEAPS").is_ok_and(|v| v.trim() == "1"))
+    *ON.get_or_init(|| std::env::var("VIGILANTE_ZEROED_HEAPS").is_ok_and(|v| v.trim() == "1"))
 }
 
 /// The bytes heaps kept alive may leave unused before buffers are committed again.
 fn waste_limit() -> u64 {
     static LIMIT: OnceLock<u64> = OnceLock::new();
     *LIMIT.get_or_init(|| {
-        std::env::var("LARP_ZEROED_HEAPS_WASTE_MB").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(512) << 20
+        std::env::var("VIGILANTE_ZEROED_HEAPS_WASTE_MB").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(512) << 20
     })
 }
 
@@ -210,7 +210,7 @@ pub(crate) fn take(device: &ID3D12Device, size: u64) -> Option<(ID3D12Heap, u64,
                     waste_mb = waste >> 20,
                     limit_mb = waste_limit() >> 20,
                     "zeroed heaps: their unused bytes are past the limit: such buffers committed until heaps go \
-                     (said once; LARP_ZEROED_HEAPS_WASTE_MB)"
+                     (said once; VIGILANTE_ZEROED_HEAPS_WASTE_MB)"
                 );
             }
             return None;
@@ -256,7 +256,7 @@ pub(crate) fn take(device: &ID3D12Device, size: u64) -> Option<(ID3D12Heap, u64,
                 heap_mb = HEAP >> 20,
                 most_mb = MOST >> 20,
                 "zeroed heaps: the card's copies of title memory and of buffer objects are placed in zeroed heaps \
-                 of ours, not committed one by one (LARP_ZEROED_HEAPS=0: committed)"
+                 of ours, not committed one by one (VIGILANTE_ZEROED_HEAPS=0: committed)"
             );
         });
     }

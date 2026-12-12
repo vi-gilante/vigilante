@@ -51,7 +51,7 @@ diagnostics = [
 # thread names for `tracy-profiler` or `tracy-capture` to read. Off in the
 # release and diag builds.
 tracy = ["vg-tracy/tracy"]
-# NVIDIA's Aftermath on Windows (`vg-gpu` `aftermath.rs`, `LARP_AFTERMATH`): built only
+# NVIDIA's Aftermath on Windows (`vg-gpu` `aftermath.rs`, `VIGILANTE_AFTERMATH`): built only
 # when asked for (`--features aftermath`).
 aftermath = ["vg-hle/aftermath"]
 

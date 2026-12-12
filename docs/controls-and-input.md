@@ -2,7 +2,7 @@
 
 ---
 
-## 1. Mouse & Keyboard (`LARP_CONTROLS=auto|mnk|pad`)
+## 1. Mouse & Keyboard (`VIGILANTE_CONTROLS=auto|mnk|pad`)
 
 **Which file binds the keys.** The default mouse and keyboard reads `bindings.ini` beside `vigilante.exe`; F1 > Keys writes it, and the changes work at once (the key pictures on screen change at the next start). It binds the pad's controls: `I` `K` `J` `L` look, `E` and the right arrow are D-pad right, `C` and the middle button are right stick click. That file is the only place its keys are read from. An older `bindings.ini` is brought up to date once, at the first start: keys set in `controls.ini` are copied in where `bindings.ini` had its defaults, and the old file is kept as `bindings.ini.before-2.1.1`. After a key change, **Restart** at the end of F1 > Keys updates the pictures. The mouse settings of F1 > Controls (sensitivity, invert, wheel, keyboard driving) stay in `controls.ini`. The table and the `controls.ini` key lines below describe the older mouse and keyboard (`VIGILANTE_KBM_EXPERIMENTAL=0`).
 
@@ -11,7 +11,7 @@ Stock `larp` only supported keyboard-as-gamepad buttons with no mouse input. Our
 ### Capturing & Releasing the Mouse
 - In `auto`, an active physical controller takes priority. Keyboard/mouse mapping returns after the last active pad has been idle for 300 ms, or immediately when it disconnects. `mnk` keeps the configured bindings available regardless of past controller input.
 - While captured, a sampled short button/trigger press remains available to the next current pad reading for up to 100 ms. This does not change key bindings, extend mouse movement or generate repeated presses.
-- **Capture mouse:** Wait for startup shader compilation to finish, then **left-click inside the game window** (when no controller is active, or anytime when `LARP_CONTROLS=mnk`).
+- **Capture mouse:** Wait for startup shader compilation to finish, then **left-click inside the game window** (when no controller is active, or anytime when `VIGILANTE_CONTROLS=mnk`).
 - **Release mouse:** Press **`F1`** (opens the settings overlay) or **`Alt+Tab`** out of the window.
 
 ### Default PC Keyboard & Mouse Bindings
@@ -38,12 +38,12 @@ Stock `larp` only supported keyboard-as-gamepad buttons with no mouse input. Our
 | **Pause / Map** | `Esc` / `P` / `M` | Menu / Start |
 | **VIgilante Settings Menu** | **`F1`** | — |
 | **VIgilante label** (above the performance overlay, on by default) | **`F2`** (shows or hides it; the choice is kept. Also in the F1 menu; `VIGILANTE_WORDMARK=0` starts without it) | — |
-| **VIgilante Performance Overlay** | **`F3`** (shows it at level 1, then 1 > 2 > 3 > hidden > 1: fps only with frame generation; fps, graph, lows and basic stats; everything. `LARP_PERF_LEVEL=1-3` sets the level shown at start) | — |
+| **VIgilante Performance Overlay** | **`F3`** (shows it at level 1, then 1 > 2 > 3 > hidden > 1: fps only with frame generation; fps, graph, lows and basic stats; everything. `VIGILANTE_PERF_LEVEL=1-3` sets the level shown at start) | — |
 | **Borderless Window Toggle** | **`Alt + Enter`** | — |
 
 ### Optional Vehicle Controls (off by default)
-- **Keyboard driving** (`keyboard_driving = 1` in `controls.ini`, or `LARP_KEYBOARD_DRIVING=1`): in the driver's seat (not aircraft), `W` / `S` are gas / brake, `Shift` / `Ctrl` lean, and the right / left mouse buttons are `LB` / `RB`.
-- **No vehicle camera auto-center** (`vehicle_auto_center = 0`, or `LARP_VEHICLE_AUTO_CENTER=0`): in a vehicle the camera stays where you left it.
+- **Keyboard driving** (`keyboard_driving = 1` in `controls.ini`, or `VIGILANTE_KEYBOARD_DRIVING=1`): in the driver's seat (not aircraft), `W` / `S` are gas / brake, `Shift` / `Ctrl` lean, and the right / left mouse buttons are `LB` / `RB`.
+- **No vehicle camera auto-center** (`vehicle_auto_center = 0`, or `VIGILANTE_VEHICLE_AUTO_CENTER=0`): in a vehicle the camera stays where you left it.
 
 Both need build 1.0.2.1 (checked at start) and change nothing when left off.
 
@@ -52,12 +52,12 @@ Both need build 1.0.2.1 (checked at start) and change nothing when left off.
 1. Copy [`docs/controls.example.ini`](controls.example.ini) into your main **`Larp\`** folder and rename it to **`controls.ini`** (next to `options.ini`).
 2. Edit any key or sensitivity value and restart the game.
 
-**Mouse buttons, wheel, several keys and look keys** (ported from Darner's `bindings.ini`): any control takes a comma-separated list, and `Mouse1`–`Mouse5`, `WheelUp` and `WheelDown` are keys like any other, e.g. `dpad_left = LEFT, WheelUp`, `rt = Mouse1`. `lookup`, `lookdown`, `lookleft` and `lookright` push the right stick from the keyboard (default `I` `J` `K` `L`). With `bindings_only = 1` (or `LARP_BINDINGS_ONLY=1`; off by default) the file replaces the built-in keys instead of adding to them: the hard-wired mouse buttons, wheel, `1`–`4` and `I J K L` then do nothing unless the file binds them. See [`controls.example.ini`](controls.example.ini).
+**Mouse buttons, wheel, several keys and look keys** (ported from Darner's `bindings.ini`): any control takes a comma-separated list, and `Mouse1`–`Mouse5`, `WheelUp` and `WheelDown` are keys like any other, e.g. `dpad_left = LEFT, WheelUp`, `rt = Mouse1`. `lookup`, `lookdown`, `lookleft` and `lookright` push the right stick from the keyboard (default `I` `J` `K` `L`). With `bindings_only = 1` (or `VIGILANTE_BINDINGS_ONLY=1`; off by default) the file replaces the built-in keys instead of adding to them: the hard-wired mouse buttons, wheel, `1`–`4` and `I J K L` then do nothing unless the file binds them. See [`controls.example.ini`](controls.example.ini).
 
 ### Showing PC Key-Cap Button Prompts In-Game
-With `LARP_PROMPTS=auto` (the default) key caps are chosen at start when `LARP_CONTROLS=mnk` is set or no controller is connected. To force them anyway (for example with a pad plugged in), set in `Larp\bin\launch.ps1`:
+With `VIGILANTE_PROMPTS=auto` (the default) key caps are chosen at start when `VIGILANTE_CONTROLS=mnk` is set or no controller is connected. To force them anyway (for example with a pad plugged in), set in `Larp\bin\launch.ps1`:
 ```powershell
-$env:LARP_PROMPTS = 'keys'
+$env:VIGILANTE_PROMPTS = 'keys'
 ```
 
 ---
@@ -223,12 +223,12 @@ Enhanced `larp.exe` includes **native HID support** over **both USB and Bluetoot
 
 1. **Close DS4Windows and Steam completely** before launching! Both tools intercept or create virtual Xbox controllers that conflict with native HID polling.
 2. Connect your DualSense or DualShock 4 via USB or Bluetooth and launch `series-s.cmd` or `series-x.cmd`.
-3. **PlayStation Prompts** (`Cross`, `Circle`, `Square`, `Triangle`, `L1`–`R2`, `Touchpad`) activate **automatically** when `LARP_PROMPTS=auto` detects a PlayStation controller.
-4. **Adaptive Triggers** (`LARP_DS_TRIGGERS=1`) are enabled by default in `launch.ps1`.
+3. **PlayStation Prompts** (`Cross`, `Circle`, `Square`, `Triangle`, `L1`–`R2`, `Touchpad`) activate **automatically** when `VIGILANTE_PROMPTS=auto` detects a PlayStation controller.
+4. **Adaptive Triggers** (`VIGILANTE_DS_TRIGGERS=1`) are enabled by default in `launch.ps1`.
 5. **Optional Customization** (in `Larp\bin\launch.ps1`):
-   - `$env:LARP_DS_LIGHTBAR = 'FF0080'` (hex RGB color, or `'off'` to turn off the LED bar)
-   - `$env:LARP_DS_TRIGGER_RUMBLE = '1'` (mirrors game rumble motors onto adaptive triggers)
-   - `$env:LARP_PROMPTS = 'xbox'` (if you prefer Xbox ABXY icons on a PlayStation pad)
+   - `$env:VIGILANTE_DS_LIGHTBAR = 'FF0080'` (hex RGB color, or `'off'` to turn off the LED bar)
+   - `$env:VIGILANTE_DS_TRIGGER_RUMBLE = '1'` (mirrors game rumble motors onto adaptive triggers)
+   - `$env:VIGILANTE_PROMPTS = 'xbox'` (if you prefer Xbox ABXY icons on a PlayStation pad)
 
 ---
 
@@ -238,5 +238,5 @@ Enhanced `larp.exe` loads `.dll` and `.asi` mods natively at startup — no `xin
 
 1. Create a **`mods`** folder inside your `Larp\` folder (`Larp\mods\`).
 2. Drop your trainer `.dll` or `.asi` (e.g., `worldsmith.dll`) into `Larp\mods\`.
-3. **Z-ROX Controller Hold (`LARP_TRAINER=1`):** When `LARP_TRAINER=1` is set, `larp.exe` maps the shared Z-ROX memory page (`0x5A52_4F58_0000`) so navigating the Z-ROX menu on a gamepad pauses D-Pad / A / B / LB / RB inputs in-game automatically.
-4. Set `$env:LARP_NO_MODS = '1'` if you want to temporarily boot with all mods disabled.
+3. **Z-ROX Controller Hold (`VIGILANTE_TRAINER=1`):** When `VIGILANTE_TRAINER=1` is set, `larp.exe` maps the shared Z-ROX memory page (`0x5A52_4F58_0000`) so navigating the Z-ROX menu on a gamepad pauses D-Pad / A / B / LB / RB inputs in-game automatically.
+4. Set `$env:VIGILANTE_NO_MODS = '1'` if you want to temporarily boot with all mods disabled.

@@ -253,7 +253,7 @@ type File = *mut c_void;
 
 // kernel32 and its file API sets.
 
-/// The title opens `path`: named in the lines of `LARP_PIPE_TIMES`.
+/// The title opens `path`: named in the lines of `VIGILANTE_PIPE_TIMES`.
 fn note_opened(path: *const u16) {
     if path.is_null() || !vg_gpu::pipeline::timing() {
         return;

@@ -54,7 +54,7 @@ fn build() -> &'static [u8; 32] {
         if limit != vg_shader::emit::DEFAULT_LOOP_LIMIT {
             tracing::info!(
                 limit,
-                "LARP_SHADER_LOOP_LIMIT: translated loops stop sooner"
+                "VIGILANTE_SHADER_LOOP_LIMIT: translated loops stop sooner"
             );
         }
         let mut hash = blake3::Hasher::new();

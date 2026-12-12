@@ -1,7 +1,7 @@
 //! AMD's FidelityFX runtime on the host: the loader
 //! `amd_fidelityfx_loader_dx12.dll` and the effect libraries beside it
 //! (`amd_fidelityfx_upscaler_dx12.dll`, `amd_fidelityfx_framegeneration_dx12.dll`),
-//! from the folder `LARP_FSR_PATH` names. FSR upscaling ([`crate::dlss`])
+//! from the folder `VIGILANTE_FSR_PATH` names. FSR upscaling ([`crate::dlss`])
 //! and FSR frame generation ([`crate::dlssfg`]) call it through [`api`].
 //!
 //! The runtime is loaded and called by function pointer, not linked:
@@ -14,7 +14,7 @@
 //!
 //! A second runtime of the same API is DittoSR ([`Library::Ditto`]): one
 //! DLL, `amd_fidelityfx_dx12.dll` of its build, from the folder
-//! `LARP_DITTOSR_PATH` names, else `dittosr\` beside `larp.exe`. It answers
+//! `VIGILANTE_DITTOSR_PATH` names, else `dittosr\` beside `larp.exe`. It answers
 //! the upscaler itself and, with `frame_gen=1` in the `dittosr.ini` beside
 //! it, frame generation with a context of its own (prepare and dispatch
 //! alone, as [`crate::fsrfg`] drives it). Without AMD's DLL beside it (as
@@ -347,7 +347,7 @@ pub fn provider(library: Library, context: &mut Context) -> Option<String> {
 }
 
 /// Loads a runtime once the host device is made: AMD's from
-/// `LARP_FSR_PATH`, DittoSR's from `LARP_DITTOSR_PATH` (else `dittosr\`
+/// `VIGILANTE_FSR_PATH`, DittoSR's from `VIGILANTE_DITTOSR_PATH` (else `dittosr\`
 /// beside `larp.exe`). Ok: the line to print, with the versions offered on
 /// this device; Err: why it is not there. Calling again returns the first
 /// answer.
@@ -362,11 +362,11 @@ fn library_path(library: Library) -> Result<String, String> {
     match library {
         Library::Amd => {
             let folder =
-                named("LARP_FSR_PATH").ok_or("LARP_FSR_PATH unset (the folder of amd_fidelityfx_loader_dx12.dll)")?;
+                named("VIGILANTE_FSR_PATH").ok_or("VIGILANTE_FSR_PATH unset (the folder of amd_fidelityfx_loader_dx12.dll)")?;
             Ok(format!(r"{}\amd_fidelityfx_loader_dx12.dll", folder.trim_end_matches(['\\', '/'])))
         }
         Library::Ditto => {
-            let folder = match named("LARP_DITTOSR_PATH") {
+            let folder = match named("VIGILANTE_DITTOSR_PATH") {
                 Some(folder) => folder,
                 None => {
                     let exe = std::env::current_exe().map_err(|e| format!("the executable's folder is not known ({e})"))?;
@@ -450,9 +450,9 @@ fn load(library: Library) -> Result<String, String> {
 mod tests {
     use super::*;
 
-    /// With a card and AMD's runtime: `LARP_FSR_PATH=<folder> cargo test -p vg-gpu -- --ignored fsr_offers`.
+    /// With a card and AMD's runtime: `VIGILANTE_FSR_PATH=<folder> cargo test -p vg-gpu -- --ignored fsr_offers`.
     #[test]
-    #[ignore = "needs a card and AMD's FidelityFX DLLs in LARP_FSR_PATH"]
+    #[ignore = "needs a card and AMD's FidelityFX DLLs in VIGILANTE_FSR_PATH"]
     fn fsr_offers_an_upscaler_from_a_folder_of_its_own() {
         let line = prepare(Library::Amd).expect("the runtime loads");
         println!("{line}");

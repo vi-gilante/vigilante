@@ -1,12 +1,12 @@
 //! Our own compiled shaders in place of the translator's output, chosen by
 //! the title program's hash (the binding contract: `shaders/replace/README.md`).
 //!
-//! The folder ([`folder`]) is `LARP_SHADER_REPLACE=<folder>` when that is
+//! The folder ([`folder`]) is `VIGILANTE_SHADER_REPLACE=<folder>` when that is
 //! set, else the one for the card the run uses
 //! ([`vg_core::shader_folders`]: `shader-replace-nvidia`,
 //! `shader-replace-amd` or the older `shader-replace`), looked for in the
 //! executable's folder (a distribution's layout), the folders the launcher
-//! names in `LARP_SHADER_ROOTS`, and `..\..` from the executable (the
+//! names in `VIGILANTE_SHADER_ROOTS`, and `..\..` from the executable (the
 //! build tree: the executable is `target\<target>\<profile>\larp.exe`,
 //! and the build compiles the replacements into `target\shader-replace`).
 //! `larp run` and `translate` stop at their start, with the folders
@@ -204,7 +204,7 @@ pub fn open() -> Result<(), String> {
         .get_or_init(|| {
             if switched_off() {
                 tracing::info!(
-                    "shader replacements: off (LARP_SHADER_REPLACE=0), every shader is the translation's"
+                    "shader replacements: off (VIGILANTE_SHADER_REPLACE=0), every shader is the translation's"
                 );
                 return Ok(HashMap::new());
             }
@@ -215,11 +215,11 @@ pub fn open() -> Result<(), String> {
         .map_err(Clone::clone)
 }
 
-/// `LARP_SHADER_REPLACE=0` (or `off`): no replacement is read and every
+/// `VIGILANTE_SHADER_REPLACE=0` (or `off`): no replacement is read and every
 /// shader is the translation's, to tell a fault that goes with a
 /// replacement from one that does not without moving the folder.
 fn switched_off() -> bool {
-    std::env::var("LARP_SHADER_REPLACE").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "none"))
+    std::env::var("VIGILANTE_SHADER_REPLACE").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "none"))
 }
 
 /// The usable files, read by [`open`] at the start.
@@ -235,17 +235,17 @@ pub(super) fn missing_wide_variants() -> usize {
         .map_or(0, |files| files.values().filter(|file| file.wide.is_none()).count())
 }
 
-/// The replacements' folder: `LARP_SHADER_REPLACE` when set (and not
+/// The replacements' folder: `VIGILANTE_SHADER_REPLACE` when set (and not
 /// [`switched_off`]), else the best one for the card the run uses.
 fn folder() -> Result<PathBuf, String> {
-    if let Some(dir) = std::env::var_os("LARP_SHADER_REPLACE") {
+    if let Some(dir) = std::env::var_os("VIGILANTE_SHADER_REPLACE") {
         return Ok(PathBuf::from(dir));
     }
     let exe = std::env::current_exe()
         .map_err(|e| format!("no replacement shaders: the executable's folder is not known ({e})"))?;
     let at = exe.parent().unwrap_or(Path::new("."));
     let mut places = vec![at.to_path_buf()];
-    if let Some(roots) = std::env::var_os("LARP_SHADER_ROOTS") {
+    if let Some(roots) = std::env::var_os("VIGILANTE_SHADER_ROOTS") {
         places.extend(std::env::split_paths(&roots));
     }
     places.extend(at.parent().and_then(Path::parent).map(Path::to_path_buf));
@@ -253,7 +253,7 @@ fn folder() -> Result<PathBuf, String> {
     let Some((dir, state)) = shader_folders::find(&places, amd) else {
         let looked: Vec<String> = places.iter().map(|d| d.join(shader_folders::name(amd)).display().to_string()).collect();
         return Err(format!(
-            "no replacement shaders: none of these folders exists: {} (open the launcher's Setup page to install them, or LARP_SHADER_REPLACE=<folder> names another)",
+            "no replacement shaders: none of these folders exists: {} (open the launcher's Setup page to install them, or VIGILANTE_SHADER_REPLACE=<folder> names another)",
             looked.join(", ")
         ));
     };
@@ -667,12 +667,12 @@ fn with_views(host: &HostShader, views: &[View]) -> Result<HostShader, String> {
 
 /// Checks whether the `191ecaed66eea3b1` replacement shader should be skipped
 /// on native Windows NVIDIA drivers in the affected `616.00..621.00` range
-/// (issue #249 compiler OOM), unless overridden via `LARP_NVIDIA_SHADOW_REPLACE`.
+/// (issue #249 compiler OOM), unless overridden via `VIGILANTE_NVIDIA_SHADOW_REPLACE`.
 fn skip_nvidia_shadow_oom(hash: &str, stage: &str) -> bool {
     if stage != "compute" || hash != "191ecaed66eea3b1" {
         return false;
     }
-    match std::env::var("LARP_NVIDIA_SHADOW_REPLACE").ok().as_deref().map(str::trim) {
+    match std::env::var("VIGILANTE_NVIDIA_SHADOW_REPLACE").ok().as_deref().map(str::trim) {
         Some("1") => return false,
         Some("0") => return true,
         _ => {}
@@ -684,7 +684,7 @@ fn skip_nvidia_shadow_oom(hash: &str, stage: &str) -> bool {
         tracing::warn!(
             hash,
             driver = format_args!("{}.{:02}", version / 100, version % 100),
-            "shader replacement skipped on NVIDIA 616.x driver to avoid compiler OOM (#249); falling back to translated shader (set LARP_NVIDIA_SHADOW_REPLACE=1 to force)"
+            "shader replacement skipped on NVIDIA 616.x driver to avoid compiler OOM (#249); falling back to translated shader (set VIGILANTE_NVIDIA_SHADOW_REPLACE=1 to force)"
         );
         return true;
     }

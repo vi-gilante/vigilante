@@ -3550,7 +3550,7 @@ impl State {
         }
     }
 
-    /// `LARP_FAST_HEAP_TABLES=0` disables the early `(list.id(), heaps)` cache
+    /// `VIGILANTE_FAST_HEAP_TABLES=0` disables the early `(list.id(), heaps)` cache
     /// check in `heap_buffers` and `view_shifts` (default: on).
     #[inline]
     fn fast_heap_tables() -> bool {
@@ -4228,7 +4228,7 @@ impl State {
         CELLS_READ.with(|c| c.set((std::ptr::from_ref(list) as usize, target, after)));
     }
 
-    /// With `LARP_DUMP_DRAW_BYTES`, in a frame whose targets are dumped,
+    /// With `VIGILANTE_DUMP_DRAW_BYTES`, in a frame whose targets are dumped,
     /// after the draw's line in the frame's operations and before the draw:
     /// for each stage whose hash the switch names, the views its program
     /// reads, with where the host holds each one's bytes, to
@@ -4652,7 +4652,7 @@ impl State {
         text
     }
 
-    /// `LARP_WATCH_PICKS` (`crate::pickwatch`): for a stage of `p` that
+    /// `VIGILANTE_WATCH_PICKS` (`crate::pickwatch`): for a stage of `p` that
     /// is the watched program, the slots it picks by the indices in its
     /// table, each with what the host heap holds there now, and the four
     /// floats of its constants.

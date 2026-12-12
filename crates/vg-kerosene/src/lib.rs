@@ -11,7 +11,7 @@
 pub mod panel;
 
 /// The variable that switches it on: `1`.
-pub const VARIABLE: &str = "LARP_KEROSENE";
+pub const VARIABLE: &str = "VIGILANTE_KEROSENE";
 
 /// Whether it is asked for.
 pub fn wanted() -> bool {

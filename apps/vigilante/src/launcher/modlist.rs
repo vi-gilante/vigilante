@@ -274,10 +274,9 @@ mod tests {
         assert_eq!(p.env.keys().map(String::as_str).collect::<Vec<_>>(), ["VIGILANTE_VISE", "VIGILANTE_VISE_MENU", "VIGILANTE_VISE_VFS"]);
         let back = Profile::from_text(&p.to_text(), "x");
         assert_eq!(back.env, p.env);
-        // The layer reads the older names, copied from these at start.
-        let pairs = vg_core::envnames::legacy_pairs(back.env.clone());
-        let get = |n: &str| pairs.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone());
-        assert_eq!(get("LARP_VISE").as_deref(), Some("1"));
+        // The layer reads these names as they are.
+        let get = |n: &str| back.env.get(n).cloned();
+        assert_eq!(get("VIGILANTE_VISE").as_deref(), Some("1"));
         assert!(crate::vise::enabled_in(&get));
         assert_eq!(crate::vise::wanted(&get), ["vise-luau.asi", "vise-vfs.asi"]);
         // Switched off again, the profile is as it was before.
@@ -291,7 +290,7 @@ mod tests {
         assert!(!crate::vise::enabled_in(&|_: &str| None));
         // Every setting maps to one of the layer's plugins, by name.
         for s in m.settings {
-            assert!(crate::vise::PLUGINS.iter().any(|pl| vg_core::envnames::legacy_name(s.env) == pl.env), "{}", s.env);
+            assert!(crate::vise::PLUGINS.iter().any(|pl| s.env == pl.env), "{}", s.env);
         }
     }
 

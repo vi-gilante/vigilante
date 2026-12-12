@@ -1,4 +1,4 @@
-//! (`LARP_SLOW_FRAMES=<ms>`, off by default; VIGILANTE_SLOW_FRAMES) What the threads do in the slow
+//! (`VIGILANTE_SLOW_FRAMES=<ms>`, off by default; VIGILANTE_SLOW_FRAMES) What the threads do in the slow
 //! frames, beside what they do in the others: the threads are looked at a hundred times a second,
 //! each look is put down to the frame it fell in, and every 30 seconds the log says, in lines that
 //! begin "slow frames:", the places that take more time in a frame over `<ms>` (`1`: 55) than in an
@@ -58,11 +58,11 @@ pub(crate) fn presented() {
 }
 
 fn start() {
-    let Some(threshold) = parse(std::env::var("LARP_SLOW_FRAMES").ok().as_deref()) else {
+    let Some(threshold) = parse(std::env::var("VIGILANTE_SLOW_FRAMES").ok().as_deref()) else {
         return;
     };
-    if std::env::var_os("LARP_STACKS").is_some_and(|v| !v.is_empty()) {
-        tracing::warn!("slow frames: not started beside LARP_STACKS (two samplers could stop each other)");
+    if std::env::var_os("VIGILANTE_STACKS").is_some_and(|v| !v.is_empty()) {
+        tracing::warn!("slow frames: not started beside VIGILANTE_STACKS (two samplers could stop each other)");
         return;
     }
     LAST_US.store(crate::host::now_us(), Relaxed);

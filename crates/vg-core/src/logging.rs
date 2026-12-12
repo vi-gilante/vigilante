@@ -1,7 +1,7 @@
 //! One tracing setup for every binary.
 //!
-//! Filter with `LARP_LOG` (falls back to `RUST_LOG`), e.g.
-//! `LARP_LOG=vg_loader=trace,info`. A plain release build logs info
+//! Filter with `VIGILANTE_LOG` (falls back to `RUST_LOG`), e.g.
+//! `VIGILANTE_LOG=vg_loader=trace,info`. A plain release build logs info
 //! and above whatever the filter asks for; a build with the `diagnostics`
 //! feature can log every level and by default logs the layer's own debug
 //! lines too.
@@ -23,7 +23,7 @@
 //!   counters, once-per-kind notes, the debugging switches' states, and
 //!   events that come at most a few hundred times a run.
 //! - `trace`: one line per object, call or frame beyond that; shown only
-//!   when `LARP_LOG` asks for it.
+//!   when `VIGILANTE_LOG` asks for it.
 //!
 //! # Form
 //!
@@ -52,7 +52,7 @@ const CAP: LevelFilter = if cfg!(feature = "diagnostics") {
     LevelFilter::INFO
 };
 
-/// The filter without `LARP_LOG`: info, and in a diagnostics build the
+/// The filter without `VIGILANTE_LOG`: info, and in a diagnostics build the
 /// debug lines of the layer's own crates (every target starting `vg`).
 const DEFAULT: &str = if cfg!(feature = "diagnostics") {
     "info,vg=debug"
@@ -82,7 +82,7 @@ fn legacy_targets(filter: &str) -> String {
 }
 
 pub fn init() {
-    let filter = std::env::var("LARP_LOG")
+    let filter = std::env::var("VIGILANTE_LOG")
         .or_else(|_| std::env::var("RUST_LOG"))
         .ok()
         .and_then(|v| EnvFilter::try_new(legacy_targets(&v)).ok())
@@ -131,23 +131,23 @@ impl std::io::Write for ProfileSink {
 /// Starts the profile file for a run of the title: every log line (the frame line with its fps
 /// and the milliseconds of preparing, copying and GPU time, the card's time by what ran, the
 /// pipeline, memory and compile reports) goes to `vigilante-profile-<UTC date and time>.log` in the
-/// `logs` folder (`LARP_LOGS_DIR`, which the launcher sets to the VIgilante home's `logs`; else
+/// `logs` folder (`VIGILANTE_LOGS_DIR`, which the launcher sets to the VIgilante home's `logs`; else
 /// `logs` beside the running binary; made on first use), so it can be sent as it is. The card's time by what ran
-/// (`LARP_CARD_TIMES`) costs frame time (timestamps on every list, every Sleep call of the title
-/// wrapped), so it is switched on only by `LARP_PROFILE_LOG=full` or by setting `LARP_CARD_TIMES`
+/// (`VIGILANTE_CARD_TIMES`) costs frame time (timestamps on every list, every Sleep call of the title
+/// wrapped), so it is switched on only by `VIGILANTE_PROFILE_LOG=full` or by setting `VIGILANTE_CARD_TIMES`
 /// itself. Returns the file's path.
 ///
-/// `LARP_PROFILE_LOG=0` turns it off, `full` adds the card's time by what ran. If the binary's folder cannot be written the file is made
+/// `VIGILANTE_PROFILE_LOG=0` turns it off, `full` adds the card's time by what ran. If the binary's folder cannot be written the file is made
 /// in the current folder instead. Call once, before the title starts, from a single thread.
 pub fn start_profile_file() -> Option<std::path::PathBuf> {
-    if std::env::var("LARP_PROFILE_LOG").is_ok_and(|v| v.trim() == "0") {
+    if std::env::var("VIGILANTE_PROFILE_LOG").is_ok_and(|v| v.trim() == "0") {
         return None;
     }
-    // The launcher names the log itself (`LARP_PROFILE_LOG_NAME`) so the record of the profile it
+    // The launcher names the log itself (`VIGILANTE_PROFILE_LOG_NAME`) so the record of the profile it
     // started with is kept under the same name; anything but a plain log name is ignored.
-    let name = std::env::var("LARP_PROFILE_LOG_NAME").ok().filter(|n| is_log_name(n)).unwrap_or_else(|| format!("vigilante-profile-{}.log", utc_stamp(std::time::SystemTime::now())));
+    let name = std::env::var("VIGILANTE_PROFILE_LOG_NAME").ok().filter(|n| is_log_name(n)).unwrap_or_else(|| format!("vigilante-profile-{}.log", utc_stamp(std::time::SystemTime::now())));
     let exe_dir = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf));
-    let wanted = std::env::var_os("LARP_LOGS_DIR").filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
+    let wanted = std::env::var_os("VIGILANTE_LOGS_DIR").filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
     let (path, file) = profile_dirs(wanted, exe_dir, std::env::current_dir().ok())
         .into_iter()
         .map(|dir| dir.join(&name))
@@ -158,16 +158,16 @@ pub fn start_profile_file() -> Option<std::path::PathBuf> {
             }
             std::fs::File::create(&path).ok().map(|file| (path, file))
         })?;
-    if std::env::var_os("LARP_CARD_TIMES").is_none() && std::env::var("LARP_PROFILE_LOG").is_ok_and(|v| v.trim().eq_ignore_ascii_case("full")) {
+    if std::env::var_os("VIGILANTE_CARD_TIMES").is_none() && std::env::var("VIGILANTE_PROFILE_LOG").is_ok_and(|v| v.trim().eq_ignore_ascii_case("full")) {
         // SAFETY: called once at the start of a run, before the title's threads exist.
-        unsafe { std::env::set_var("LARP_CARD_TIMES", "1") };
+        unsafe { std::env::set_var("VIGILANTE_CARD_TIMES", "1") };
     }
     *PROFILE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(file);
     tracing::info!(
         file = %path.display(),
         build = env!("CARGO_PKG_VERSION"),
-        card_times = std::env::var("LARP_CARD_TIMES").unwrap_or_default(),
-        "profile: this run's log is written to the file (LARP_PROFILE_LOG=0 turns it off)"
+        card_times = std::env::var("VIGILANTE_CARD_TIMES").unwrap_or_default(),
+        "profile: this run's log is written to the file (VIGILANTE_PROFILE_LOG=0 turns it off)"
     );
     Some(path)
 }
@@ -212,7 +212,7 @@ pub fn migrate_old_logs(from: &std::path::Path, logs: &std::path::Path) -> Migra
     done
 }
 
-/// The folders a profile file is tried in, in order: the folder named by `LARP_LOGS_DIR`; the `logs`
+/// The folders a profile file is tried in, in order: the folder named by `VIGILANTE_LOGS_DIR`; the `logs`
 /// folder beside the binary; the binary's own folder and the current folder's `logs`, if neither
 /// of those can be made or written.
 fn profile_dirs(wanted: Option<std::path::PathBuf>, exe_dir: Option<std::path::PathBuf>, cwd: Option<std::path::PathBuf>) -> Vec<std::path::PathBuf> {

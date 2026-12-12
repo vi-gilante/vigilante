@@ -1,4 +1,4 @@
-//! The title's culling chain by program name, for `LARP_COMPILE_ASYNC` (a draw whose pipeline is being made is
+//! The title's culling chain by program name, for `VIGILANTE_COMPILE_ASYNC` (a draw whose pipeline is being made is
 //! skipped, except these). From GIMZZY larp 2.0.0 (`cullfirst.rs`, itself ported from DILIH's `cullwatch`).
 //!
 //! Each frame the title builds a depth pyramid (`CS_InitDepthPyramid3x3`,

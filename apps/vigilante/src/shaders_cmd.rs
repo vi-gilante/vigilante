@@ -39,12 +39,12 @@ pub enum ShadersAction {
         file: PathBuf,
     },
     /// Import a shared `.hints` recording into your local cache by resolving
-    /// its shader hashes against your own game files (`LARP_GAME_DIR` or explicit paths).
+    /// its shader hashes against your own game files (`VIGILANTE_GAME_DIR` or explicit paths).
     Import {
         /// Path to the shared `.hints` recording file.
         file: PathBuf,
         /// Game directories or files to scan for shader containers
-        /// (defaults to `LARP_GAME_DIR`).
+        /// (defaults to `VIGILANTE_GAME_DIR`).
         paths: Vec<PathBuf>,
         /// Worker threads for scanning game files (default: logical core count).
         #[arg(long)]
@@ -57,10 +57,10 @@ pub enum ShadersAction {
         /// precompiling. Omit to precompile what is already in your local cache.
         file: Option<PathBuf>,
         /// Game directories or files to scan when importing `file`
-        /// (defaults to `LARP_GAME_DIR`).
+        /// (defaults to `VIGILANTE_GAME_DIR`).
         #[arg(long = "game", value_name = "PATH")]
         game: Vec<PathBuf>,
-        /// Worker threads (default: `LARP_PRELOAD_THREADS` or 3/4 of logical cores).
+        /// Worker threads (default: `VIGILANTE_PRELOAD_THREADS` or 3/4 of logical cores).
         #[arg(long)]
         jobs: Option<usize>,
         /// Only translate shaders into `<cache_dir>/shaders/`; skip host D3D12
@@ -348,7 +348,7 @@ fn scan_game_shaders(
 const IMPORTED_HINTS_FILE: &str = "imported-hints.txt";
 
 /// Discovers any bundled `.hints` shader recordings shipped alongside `larp.exe`
-/// (or named by `LARP_SHADERS_HINTS`) and automatically imports any that have
+/// (or named by `VIGILANTE_SHADERS_HINTS`) and automatically imports any that have
 /// not yet been applied to `<cache_dir>/pipelines/`.
 ///
 /// Called automatically at startup by `larp run --execute` (before shader/pipeline
@@ -449,7 +449,7 @@ fn auto_import_bundled_hints_with(
             .or_else(|| fallback_game_dir.map(Path::to_path_buf))
         else {
             tracing::warn!(
-                "bundled hints found but neither LARP_GAME_DIR nor executable directory is available"
+                "bundled hints found but neither VIGILANTE_GAME_DIR nor executable directory is available"
             );
             return Ok(false);
         };
@@ -507,7 +507,7 @@ fn auto_import_bundled_hints_with(
     let unresolved_bundles = decoded_bundles.len() - completed_stamps.len();
     if unresolved_bundles > 0 {
         println!(
-            "hints          {unresolved_bundles} bundle(s) still have missing shaders and will retry on next launch (set LARP_SHADERS_HINTS=0 to skip)"
+            "hints          {unresolved_bundles} bundle(s) still have missing shaders and will retry on next launch (set VIGILANTE_SHADERS_HINTS=0 to skip)"
         );
     }
 
@@ -515,7 +515,7 @@ fn auto_import_bundled_hints_with(
 }
 
 fn discover_bundled_hints() -> Vec<PathBuf> {
-    if let Ok(raw) = std::env::var("LARP_SHADERS_HINTS") {
+    if let Ok(raw) = std::env::var("VIGILANTE_SHADERS_HINTS") {
         let val = raw.trim();
         if val.is_empty() {
             // fall through to default discovery
@@ -532,7 +532,7 @@ fn discover_bundled_hints() -> Vec<PathBuf> {
             if p.is_dir() {
                 return collect_hints_in_dir(&p);
             }
-            tracing::warn!(path = %p.display(), "LARP_SHADERS_HINTS path does not exist");
+            tracing::warn!(path = %p.display(), "VIGILANTE_SHADERS_HINTS path does not exist");
             return Vec::new();
         }
     }

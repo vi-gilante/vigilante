@@ -46,20 +46,20 @@ fn switch(name: &str, default: bool) -> bool {
 }
 
 /// Whether the atomics of the structure builder's programs get a UAV memory fence before them
-/// (VIctory-Belobug-AMD `72e748ea`, Darner `builder_fences`): on AMD; `LARP_BVH_FENCES=0|1`.
+/// (VIctory-Belobug-AMD `72e748ea`, Darner `builder_fences`): on AMD; `VIGILANTE_BVH_FENCES=0|1`.
 pub fn bvh_fences() -> bool {
-    switch("LARP_BVH_FENCES", host_is_amd())
+    switch("VIGILANTE_BVH_FENCES", host_is_amd())
 }
 
 /// Whether a pixel program's heap index that is not marked non-uniform is read as one value for
-/// the wave (`WaveReadLaneFirst`) before its handle is made: on AMD; `LARP_HEAP_FIRST_LANE=0|1`.
+/// the wave (`WaveReadLaneFirst`) before its handle is made: on AMD; `VIGILANTE_HEAP_FIRST_LANE=0|1`.
 ///
 /// AMD's Windows driver made a wrong address from `createHandleFromHeap` with an index loaded
 /// per lane inside a pixel program's divergent code: a page fault and a lost device seconds into
 /// the world (an RX 6750 XT; the same on an RX 7900 XTX and RX 7800 XT, larp-amd issue 247). An
 /// index without the mark is the same in every lane by D3D12's rules, so no result changes.
 pub fn heap_first_lane() -> bool {
-    switch("LARP_HEAP_FIRST_LANE", host_is_amd())
+    switch("VIGILANTE_HEAP_FIRST_LANE", host_is_amd())
 }
 
 /// The compute program whose lanes hold different heap indices without the non-uniform mark
@@ -67,12 +67,12 @@ pub fn heap_first_lane() -> bool {
 const RDNA2_NONUNIFORM: &[u64] = &[0x3e28_ebd6_128b_d351];
 
 /// The programs whose every non-constant heap index is marked non-uniform, by hash.
-/// `LARP_HEAP_NONUNIFORM`: unset or `default`, [`RDNA2_NONUNIFORM`] on RDNA 2 and none elsewhere;
+/// `VIGILANTE_HEAP_NONUNIFORM`: unset or `default`, [`RDNA2_NONUNIFORM`] on RDNA 2 and none elsewhere;
 /// `on`, that list on any card; `off`, none; or 16-digit hashes by commas (`default` among them
 /// adds the host's own). Marking every index made AMD's compiler crash, so it stays a list.
 pub fn heap_nonuniform_programs() -> Vec<u64> {
     let host = if host_is_amd() && HOST_RDNA2.load(Relaxed) { RDNA2_NONUNIFORM.to_vec() } else { Vec::new() };
-    parse_heap_nonuniform(&std::env::var("LARP_HEAP_NONUNIFORM").unwrap_or_default(), host)
+    parse_heap_nonuniform(&std::env::var("VIGILANTE_HEAP_NONUNIFORM").unwrap_or_default(), host)
 }
 
 fn hash16(text: &str) -> Option<u64> {
@@ -157,11 +157,11 @@ impl NoLiveQuads {
 
 fn no_live_quads() -> &'static NoLiveQuads {
     static ASKED: std::sync::OnceLock<NoLiveQuads> = std::sync::OnceLock::new();
-    ASKED.get_or_init(|| parse_no_live_quads(std::env::var("LARP_NO_LIVE_QUADS").ok().as_deref()))
+    ASKED.get_or_init(|| parse_no_live_quads(std::env::var("VIGILANTE_NO_LIVE_QUADS").ok().as_deref()))
 }
 
 /// Whether the pixel program `hash` is translated with its killed lanes leaving at the kill
-/// (`LARP_NO_LIVE_QUADS`: `0` none, `1` every one, or hashes by commas; unset, the list above on
+/// (`VIGILANTE_NO_LIVE_QUADS`: `0` none, `1` every one, or hashes by commas; unset, the list above on
 /// AMD).
 pub(super) fn leaves_at_kills(hash: u64) -> bool {
     no_live_quads().takes(host_is_amd(), hash)

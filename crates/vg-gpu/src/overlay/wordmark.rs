@@ -39,7 +39,7 @@ pub fn set(on: bool) {
 
 /// The label as the run starts: shown unless the variable says no.
 pub fn start() {
-    set(!off(std::env::var("LARP_WORDMARK").ok().as_deref()));
+    set(!off(std::env::var("VIGILANTE_WORDMARK").ok().as_deref()));
 }
 
 fn off(value: Option<&str>) -> bool {
@@ -100,12 +100,12 @@ mod tests {
     }
 
     /// The label over the performance panel's first row, as a picture to look at:
-    /// `LARP_PREVIEW_PPM=<file> cargo test -p vg-gpu wordmark_preview -- --ignored`.
+    /// `VIGILANTE_PREVIEW_PPM=<file> cargo test -p vg-gpu wordmark_preview -- --ignored`.
     #[test]
     #[ignore = "writes a preview file"]
     fn wordmark_preview() {
         use super::super::{Band, Row, Span, Tone};
-        let Ok(path) = std::env::var("LARP_PREVIEW_PPM") else { return };
+        let Ok(path) = std::env::var("VIGILANTE_PREVIEW_PPM") else { return };
         let look = Look::corner(1.5);
         let span = |column, text: &str, tone| Span { column, text: text.into(), tone };
         let head = Row { band: Band::Head, spans: vec![span(0, "32", Tone::Heading), span(5, "fps", Tone::Dim), span(23, "31.3 ms", Tone::Value)] };

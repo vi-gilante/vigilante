@@ -22,19 +22,19 @@ VIgilante exists to make the game run **smoothly** and to make **starting and ma
 
 | Problem seen | What now happens | Switch |
 |---|---|---|
-| Freezes of 1 to 14 s after a world entry: a pipeline a draw asks for is made on the drawing thread | The pipelines a draw asked for in earlier runs are noted and made and kept while the game warms up; the start takes about 1 to 2 minutes longer | `LARP_PREMAKE_DRAWN`, `LARP_DRAWN_KEEP_MAX`, `LARP_PREMAKE_EXTRA` |
-| A big texture's host copy is allocated on first use, with the card's memory under pressure | Copies of the texture descriptions the title asks for again and again (and those earlier runs asked for) are made ahead by a thread of their own, within a card-memory budget | `LARP_TEXTURE_AHEAD`, `_MB`, `_MAX` |
-| A list waits for its scratch buffer to be made | Full-size scratch chunks are kept made ahead | `LARP_SCRATCH_AHEAD` |
-| A draw waits for a not-yet-made quad-mask variant | It can go on with the base pipeline for the moment (it removes stalls; blocky shadows may show early on; not in the Default profiles since 2.0.15) | `LARP_QUAD_ASYNC` |
-| Memory growth, the driver's shader cache filling RAM | Orphaned copies let go; the driver cache trimmed | `LARP_MEMORY_ORPHANS`, `LARP_DRIVER_CACHE_TRIM` |
-| "Where did that frame go?" | Every thread's stack is printed for stalls shorter than the watchdog's, to be read against the matching `.pdb` | `LARP_STALL_SAMPLE_MS` |
+| Freezes of 1 to 14 s after a world entry: a pipeline a draw asks for is made on the drawing thread | The pipelines a draw asked for in earlier runs are noted and made and kept while the game warms up; the start takes about 1 to 2 minutes longer | `VIGILANTE_PREMAKE_DRAWN`, `VIGILANTE_DRAWN_KEEP_MAX`, `VIGILANTE_PREMAKE_EXTRA` |
+| A big texture's host copy is allocated on first use, with the card's memory under pressure | Copies of the texture descriptions the title asks for again and again (and those earlier runs asked for) are made ahead by a thread of their own, within a card-memory budget | `VIGILANTE_TEXTURE_AHEAD`, `_MB`, `_MAX` |
+| A list waits for its scratch buffer to be made | Full-size scratch chunks are kept made ahead | `VIGILANTE_SCRATCH_AHEAD` |
+| A draw waits for a not-yet-made quad-mask variant | It can go on with the base pipeline for the moment (it removes stalls; blocky shadows may show early on; not in the Default profiles since 2.0.15) | `VIGILANTE_QUAD_ASYNC` |
+| Memory growth, the driver's shader cache filling RAM | Orphaned copies let go; the driver cache trimmed | `VIGILANTE_MEMORY_ORPHANS`, `VIGILANTE_DRIVER_CACHE_TRIM` |
+| "Where did that frame go?" | Every thread's stack is printed for stalls shorter than the watchdog's, to be read against the matching `.pdb` | `VIGILANTE_STALL_SAMPLE_MS` |
 
 **Measured** on an RTX 4070, 4-minute runs on the same route, against the same build without the switches: stalls over one second **10 down to 1 or 2 per run**, time lost to stalls **about 50 s down to about 7 s**, the worst stall **12.8 s down to about 1.7 s**, the 1% low **1.6 fps up to 8 to 28 fps** (it varies from run to run; one stall of about 1.6 s remains at a texture or buffer made on first use). All of it is **off by default**: new behaviour is an option, and a shared product's default does not change. Every variable is on the launcher's ADVANCED page and in `docs/environment-variables.md`.
 
 ### Quality-of-life launcher
 
 - **Profiles, and fifteen ready-made ones.** *Default - Series X* (2160p, 1440p, 1080p) and *Default - Series S* (1080p, 720p), each in High, Mid and Low, carry the tested engine options, the console, the resolution through DLSS, the frame cap, the intro skipped, a 3000 MB streaming budget (Series S Mid 2500, Low 2000) and a card memory budget of 10240 MB (12288 MB at 2160p). They are written again at every update (the launcher says so), so Duplicate one to keep changes; your own profiles are never touched.
-- **Everything on one page set:** PLAY, SETTINGS, PROFILES, SAVES, SETUP (folders, DLSS / FSR / the D3D12 runtime fetched on a click) and ADVANCED (every `LARP_*` variable with its values, default and meaning, a search box and a group filter).
+- **Everything on one page set:** PLAY, SETTINGS, PROFILES, SAVES, SETUP (folders, DLSS / FSR / the D3D12 runtime fetched on a click) and ADVANCED (every `VIGILANTE_*` variable with its values, default and meaning, a search box and a group filter).
 - **Saves with a safety net:** load a save from the bundled library or any `.zip`; what was there is copied to `saves-backups` first and can be restored.
 - **A live log** of the running game on the PLAY page (hide it and bring it back), so a crash or a long start is not a black box.
 - **Updates without ceremony:** the launcher checks at every start, downloads the new `vigilante.exe` on a yes, and **restarts itself into it**.
@@ -42,20 +42,20 @@ VIgilante exists to make the game run **smoothly** and to make **starting and ma
 
 ### Mouse and keyboard
 
-The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on the map) is the older stack, kept behind **`LARP_KBM_EXPERIMENTAL=0`**. The default is now the stack of GIMZZY larp 2.0.0, itself Darner's code carried further: a `bindings.ini` beside `vigilante.exe` (written with a default on first use; or point `LARP_MNK_BINDINGS` at one) turns keys and mouse buttons into the pad's buttons, triggers and left stick; the mouse look is a native 1:1 look hook; the title's menus and the map get a real pointer. It is experimental: read the notes in `docs/environment-variables.md` and report what you see.
+The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on the map) is the older stack, kept behind **`VIGILANTE_KBM_EXPERIMENTAL=0`**. The default is now the stack of GIMZZY larp 2.0.0, itself Darner's code carried further: a `bindings.ini` beside `vigilante.exe` (written with a default on first use; or point `VIGILANTE_MNK_BINDINGS` at one) turns keys and mouse buttons into the pad's buttons, triggers and left stick; the mouse look is a native 1:1 look hook; the title's menus and the map get a real pointer. It is experimental: read the notes in `docs/environment-variables.md` and report what you see.
 
 ## All changes, in detail
 
 - **Launcher** with profiles (Play / Settings / Profiles pages), VIgilante art and Darner colours. It opens
-  first, also when the game is started from AmericasLauncher. Opt out with `LARP_LAUNCHER=0` or a
+  first, also when the game is started from AmericasLauncher. Opt out with `VIGILANTE_LAUNCHER=0` or a
   `launcher-off.txt` file in the VIgilante folder (the launcher has a switch for it).
 - **Default profiles (twelve, from 2.0.0):** the launcher ships *Default - Series X - 1440p|1080p - High|Mid|Low* and *Default - Series S - 1080p|720p - High|Mid|Low*, to trial and compare. All carry the tested smooth-play options (and skip the intro, keep the vehicle camera where you put it, 12 GB card budget); the output size follows the name, the tier is the DLSS mode (High quality, Mid balanced, Low performance), a Series X profile caps at 60 fps and a Series S one at 40 fps with a streaming budget of 3000, 2500 or 2000 MB for High, Mid and Low. They are written again at every update, so a change to one is lost then: Duplicate it first (the Profiles page says so). Your own profiles are never touched. The engine options come from the tests; the picture choices are a starting point, and the best of them will become the recommended ones.
 - **Self-update restarts the launcher (1.2.1):** when an update is installed the launcher starts the new version by itself and closes.
-- **Smooth-play warm-up (1.2.0, opt-in):** the first seconds of a world entry used to stall for up to 14 s while the title made pipelines and textures on the frame's own thread. Set these in the launcher's ADVANCED page (or as environment variables), play a run or two so the game learns what it draws, and later runs make and keep those first (the start takes about 1 to 2 minutes longer): `LARP_PREMAKE_DRAWN=1`, `LARP_QUAD_ASYNC=1`, `LARP_TEXTURE_AHEAD=1` (`LARP_TEXTURE_AHEAD_MB=3072`), `LARP_SCRATCH_AHEAD=256`, and `LARP_PREMAKE_EXTRA=20000` with `LARP_DRAWN_KEEP_MAX=30000` to keep more. All are off by default; see `docs/environment-variables.md`. **Since 2.0.15** the Default profiles leave `QUAD_ASYNC`, `TEXTURE_AHEAD`, `SCRATCH_AHEAD` and `SCREEN_EARLY` off, because one of them bands colours. Measured on an RTX 4070 (4-minute runs, same route): stalls over 1 s 10 to 1 to 2 per run, time lost to stalls about 50 s to about 7 s, worst stall 12.8 s to 1.7 s, 1% low 1.6 fps to 8 to 28 fps (it varies between runs; one stall of about 1.6 s remains at a texture or scratch buffer made on first use).
+- **Smooth-play warm-up (1.2.0, opt-in):** the first seconds of a world entry used to stall for up to 14 s while the title made pipelines and textures on the frame's own thread. Set these in the launcher's ADVANCED page (or as environment variables), play a run or two so the game learns what it draws, and later runs make and keep those first (the start takes about 1 to 2 minutes longer): `VIGILANTE_PREMAKE_DRAWN=1`, `VIGILANTE_QUAD_ASYNC=1`, `VIGILANTE_TEXTURE_AHEAD=1` (`VIGILANTE_TEXTURE_AHEAD_MB=3072`), `VIGILANTE_SCRATCH_AHEAD=256`, and `VIGILANTE_PREMAKE_EXTRA=20000` with `VIGILANTE_DRAWN_KEEP_MAX=30000` to keep more. All are off by default; see `docs/environment-variables.md`. **Since 2.0.15** the Default profiles leave `QUAD_ASYNC`, `TEXTURE_AHEAD`, `SCRATCH_AHEAD` and `SCREEN_EARLY` off, because one of them bands colours. Measured on an RTX 4070 (4-minute runs, same route): stalls over 1 s 10 to 1 to 2 per run, time lost to stalls about 50 s to about 7 s, worst stall 12.8 s to 1.7 s, 1% low 1.6 fps to 8 to 28 fps (it varies between runs; one stall of about 1.6 s remains at a texture or scratch buffer made on first use).
 - **Saves page (1.1.3):** load a game save from the `saves-library` folder (copied from AmericasLauncher) or any `.zip`; what is there is copied to `saves-backups` first, and a backup can be restored. **Live log (1.1.3):** tick "Keep the launcher open while the game runs" on PLAY and the banner shows the game's log. **Updates (1.1.3):** the launcher looks for a newer version at every start and on PLAY. **ADVANCED (1.1.3):** type to search, and narrow by group.
 - **Setup page (standalone launcher):** a fourth tab, SETUP.
   - *Folders:* choose the VIgilante home, the shader cache and the saves folder (Browse, or Default to reset). The choices are
-    kept in `launcher-paths.ini` beside `vigilante.exe` and become `LARP_CACHE_DIR`, `LARP_DATA_DIR` and the folder larp
+    kept in `launcher-paths.ini` beside `vigilante.exe` and become `VIGILANTE_CACHE_DIR`, `VIGILANTE_DATA_DIR` and the folder larp
     runs from; `logs\play.log` goes in the home. Moving the home moves the cache and saves with it unless they were
     chosen themselves. The game folder is the footer's title, shown here too.
   - *First run:* LAUNCH asks before it makes anything that is missing (the folders, `logs`, a default `options.ini`;
@@ -72,7 +72,7 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   - If the game stops within three seconds of LAUNCH, the launcher stays open and shows the last lines of
     `logs\play.log.err` instead of closing.
 - **Keyboard and mouse:** Darner's bindings ported. Keyboard driving is on by default (F1 > Controls
-  switches it off, or `LARP_KEYBOARD_DRIVING=0`): W/S throttle and brake, A/D steer, Space handbrake.
+  switches it off, or `VIGILANTE_KEYBOARD_DRIVING=0`): W/S throttle and brake, A/D steer, Space handbrake.
   F5 forces on-foot controls, F6 toggles mouse capture. A mouse button bound in `controls.ini` (Mouse1 to
   Mouse5, also `LeftMouse`, `RightMouse`, `XButton1`, `XButton2`) does only that: `melee = Mouse4` (melee is the
   jump / X button) no longer also opens the weapon wheel, and `rt = Mouse4` frees the left button from its trigger.
@@ -80,36 +80,36 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
 - **NVIDIA shader heap:** a launcher button, or once as administrator
   `vigilante.exe nv-profile --mb 2048` (`--mb 1024` for 8 GB cards).
 - **Memory guard** (low-memory compile gate) and a **profile log** `vigilante-profile-*.log` in the `logs` folder of the VIgilante home
-  (`LARP_PROFILE_LOG=0` turns it off, `full` adds per-card timings, which cost frame time). Frames of
+  (`VIGILANTE_PROFILE_LOG=0` turns it off, `full` adds per-card timings, which cost frame time). Frames of
   60 ms or more are named in it with the draws, pipelines being made, driver compiles, free memory and
   working set.
 - **AMD wave64 retry:** console wave64 compute programs the host's 64-lane form refuses are translated
   once more as for 32 lanes on cards that run both widths. Untested in play.
-- **ADVANCED page (standalone launcher):** a fifth tab that sets every `LARP_*` variable (the 65 documented ones with
+- **ADVANCED page (standalone launcher):** a fifth tab that sets every `VIGILANTE_*` variable (the 65 documented ones with
   their values, default and what they do, plus the ~110 only the code names) per profile, so a debug configuration is one
   profile. Click a row to type its value, the cross puts it back to unset, Filter finds by name, text or group, "Only
-  set" shows what the profile changes, Add takes any other `LARP_NAME=value`. The values are given to the game when it
+  set" shows what the profile changes, Add takes any other `VIGILANTE_NAME=value`. The values are given to the game when it
   starts, after everything the launcher sets itself. They are kept in the profile's `[env]` section.
 - **Launcher drop-downs and value lists (1.0.9):** every drop-down is a window in the launcher's own colours. On the ADVANCED page a variable with a fixed set of values opens a list (unset, the values with the default marked, a value of your own); the ones the code only names offer unset / 1 / 0 / your own.
 - **Upstream performance ports (1.0.9, none changes a shader, so no recompile expected):** larp #497 (descriptor reader no longer spins while a writer is preempted), #528 (default pipeline workers capped by RAM), #552 (faster pipeline compile, caching and startup queuing), #525 (draw and heap tables, lock-free descriptor heap, write-watch pruning, pool caps) and #526 (xmem page reuse, DirectStorage stall fix, audio scratch reuse; its F10 menu fast-path is left out until the upstream F10 changes are in). Not yet measured on this build.
-- **Ray tracing off switch (1.1.2, untested on the title):** the launcher's Engine & Memory > Ray tracing (or `LARP_RT=0`) turns host ray tracing off for the run, the path a card below DXR tier 1.1 takes: no structures are built, the programs that need them are dropped, and their memory and the 512 MB positions' pool are not used. On by default. The ADVANCED page also lists `LARP_MEM_LINE`, `LARP_MEM_OWNERS`, `LARP_SHADERS_HINTS` and `LARP_TLS_WATCH` now.
+- **Ray tracing off switch (1.1.2, untested on the title):** the launcher's Engine & Memory > Ray tracing (or `VIGILANTE_RT=0`) turns host ray tracing off for the run, the path a card below DXR tier 1.1 takes: no structures are built, the programs that need them are dropped, and their memory and the 512 MB positions' pool are not used. On by default. The ADVANCED page also lists `VIGILANTE_MEM_LINE`, `VIGILANTE_MEM_OWNERS`, `VIGILANTE_SHADERS_HINTS` and `VIGILANTE_TLS_WATCH` now.
 - **New banner (1.1.1):** the launcher's PLAY page has a new illustration.
 - **Launcher polish (1.1.0):** smooth rounded corners and borders everywhere, the text box in the launcher's own look, the pre-warm box with progress bar (it starts the game by itself at 100%; Skip hands the warming to the game) and a Pre-warm on/off shortcut on the PLAY page, profile Export / Import, and SETUP > Check for update.
-- **Diagnostics (1.1.0, off by default):** `LARP_MEM_OWNERS=1` logs live D3D12 memory by heap type and creation stack; `LARP_MEM_LINE=1` writes the memory account (card target and use) at the normal log level.
+- **Diagnostics (1.1.0, off by default):** `VIGILANTE_MEM_OWNERS=1` logs live D3D12 memory by heap type and creation stack; `VIGILANTE_MEM_LINE=1` writes the memory account (card target and use) at the normal log level.
 - **F3 cycle (1.0.10):** F3 shows the performance overlay at level 1, then 2, 3, hidden, and 1 again; Shift+F3 is gone.
 - **Launcher self-update:** SETUP > Check for update asks the project's releases for the newest version. If it is newer, it asks before downloading, replaces `vigilante.exe` (the old one stays as `vigilante.exe.old` until the next start) and the new one runs the next time the launcher is opened. Nothing is checked or downloaded unasked.
-- **Profile export / import:** the PROFILES page has Export… (the selected profile to an .ini file, with its picture settings, start options, controls and `LARP_` variables) and Import… (adds a profile from such a file under a free name).
+- **Profile export / import:** the PROFILES page has Export… (the selected profile to an .ini file, with its picture settings, start options, controls and `VIGILANTE_` variables) and Import… (adds a profile from such a file under a free name).
 - **Pre-warm cache before launch (option, off by default):** the launcher's Engine & Memory group. With it on, LAUNCH opens a box in the launcher's style with a progress bar while `larp shaders precompile` compiles the pipelines recorded in earlier runs (with the profile's environment). The game starts by itself when it reaches 100% (after a clean finish); **Launch** is there if it stopped on an error; **Skip** stops it and starts the game at once, so the game's own warm-up does the rest; Esc backs out. A failure is said and the game can start anyway.
-- **Environment variables win over controls.ini (1.0.9):** `LARP_MOUSE_SENS`, `LARP_MOUSE_INVERT_Y`, `LARP_WHEEL_SCROLL_INVERT`, `LARP_VEHICLE_AUTO_CENTER` and `LARP_KEYBOARD_DRIVING`, when set (the ADVANCED page, a script), are no longer overridden by the same line in controls.ini.
+- **Environment variables win over controls.ini (1.0.9):** `VIGILANTE_MOUSE_SENS`, `VIGILANTE_MOUSE_INVERT_Y`, `VIGILANTE_WHEEL_SCROLL_INVERT`, `VIGILANTE_VEHICLE_AUTO_CENTER` and `VIGILANTE_KEYBOARD_DRIVING`, when set (the ADVANCED page, a script), are no longer overridden by the same line in controls.ini.
 - **Launcher drop-downs work by mouse (1.0.9):** a click chooses, a click elsewhere or Esc closes, and nothing is left drawn behind.
 - **Overlay panels fit longer translations (1.0.9):** a panel widens when a row's text would run into the right-aligned text (the French pipeline cache title over its count).
-- **Shareable pipeline recordings (1.0.9, larp #530):** `vigilante.exe shaders export|info|import|precompile`: a `.hints` file lists the pipelines a run created (no game shader code in it), so another PC can compile them offline from its own game files and skip first-draw stutter. A `.hints` file placed in `hints\` beside vigilante.exe is imported at launch (`LARP_SHADERS_HINTS=0` turns that off); with none there, nothing changes. No shader or translator change, so no recompile. See docs/environment-variables.md.
+- **Shareable pipeline recordings (1.0.9, larp #530):** `vigilante.exe shaders export|info|import|precompile`: a `.hints` file lists the pipelines a run created (no game shader code in it), so another PC can compile them offline from its own game files and skip first-draw stutter. A `.hints` file placed in `hints\` beside vigilante.exe is imported at launch (`VIGILANTE_SHADERS_HINTS=0` turns that off); with none there, nothing changes. No shader or translator change, so no recompile. See docs/environment-variables.md.
 - **Shader timing log (1.0.9):** the debug "shaders" line says how many seconds went into getting host shaders, to tell translation from pipeline compiles on a run that translates.
 - **Launcher fixes:** the title bar shows the real version (it said v0.1.0); the game is started with no standard input
   and, if Windows refuses with "the request is not supported" (os error 50), once more from vigilante.exe's own folder, and
   the message then says both attempts.
 - **Shader cache kept across releases:** the translated-shader cache key no longer follows the release version (it is vg-gpu's own pinned version, 0.1.0). A release that does not change the translator or its settings keeps every translated shader, so there is no recompile at the first start. 1.0.4 changed the version and so made one; 1.0.5 goes back to the key of 1.0.3 and earlier, whose entries are still on disk.
-- **Even frame pacing (option, off by default):** `LARP_PACE=1` or the launcher's "Even frame pacing". A present ready early is held back (at most 0.6 of a frame, on a thread of its own, the copy already sent) until the mean frame time has passed, so frames reach the screen at an even beat; not with frame generation, Streamline or Reflex. Aimed at 1% lows; not yet measured on this build. Ported from Darner's pacer by way of Vect/veccnf (GPL-3.0).
+- **Even frame pacing (option, off by default):** `VIGILANTE_PACE=1` or the launcher's "Even frame pacing". A present ready early is held back (at most 0.6 of a frame, on a thread of its own, the copy already sent) until the mean frame time has passed, so frames reach the screen at an even beat; not with frame generation, Streamline or Reflex. Aimed at 1% lows; not yet measured on this build. Ported from Darner's pacer by way of Vect/veccnf (GPL-3.0).
 - **Fewer periodic hitches (larp PR #464):** the 5-second resource sweep no longer drains the GPU, freed shadow memory
   goes through the background reaper, and the ray-tracing structure copies use barriers on their own resources.
 - **Long-frame log:** the `slow frame:` line in the profile log starts at 50 ms and says where the frame's time went:
@@ -120,20 +120,20 @@ The layer's mouse and keyboard (Darner's bindings, keyboard driving, mouse on th
   launcher's game options; without `aim_sensitivity` in `controls.ini` aiming uses `sensitivity`, as before. Reset
   mouse settings puts both back to 1.
 - **Live frame stream (debug):** the launcher's "Debug: live frame stream log" (or
-  `LARP_DEBUG_LIVE_STREAM_LOG_FRAME=1`, also in F1 > HUD) writes `frames-live.csv` in the launcher's `logs` folder, one
+  `VIGILANTE_DEBUG_LIVE_STREAM_LOG_FRAME=1`, also in F1 > HUD) writes `frames-live.csv` in the launcher's `logs` folder, one
   line per frame: time since the last present, draws, pipelines being made, driver compiles running, CPU submit and GPU
   wait ms, title-memory copy ms, copy-back ms, and the PC's free, the process's working-set and private memory. Watch it
   while you play with `Get-Content -Wait logs\frames-live.csv`, then sort by `interval_ms` to see what ran around each
   hitch. Off by default; nothing is opened or measured when off. The existing `slow frame:` lines in the profile log
   remain.
 - **Named VIgilante:** the menu, launcher and docs say VIgilante where they said Larp. Environment variables
-  (`LARP_*`), `vigilante.exe`, the folder and the NVIDIA driver profile name are unchanged, so existing setups keep working.
+  (`VIGILANTE_*`; the older `LARP_*` spelling is still read for now), `vigilante.exe`, the folder and the NVIDIA driver profile name are unchanged, so existing setups keep working.
 - **Loading is not compiling:** the top overlay says "Loading cached pipelines" while a batch comes from the cache and
   "Compiling pipelines" when it is compiled; the log line when the queue is ready says how many were loaded from the
   cache and how many compiled.
 - **Upstream larp fixes** merged up to 2026-12-06 (d16 integer views, one-time pipelines never budget-dropped, DXIL
   validator, both descriptor heap sizes, native pipeline blobs scoped to the adapter and driver, the crash
-  diagnostics `LARP_STACKS_AT_KILL=1` and `LARP_TITLE_WATCHDOG=0`, `LARP_AGILITY=0`, the NVIDIA 616.x shadow shader
+  diagnostics `VIGILANTE_STACKS_AT_KILL=1` and `VIGILANTE_TITLE_WATCHDOG=0`, `VIGILANTE_AGILITY=0`, the NVIDIA 616.x shadow shader
   guard, and more).
 
 ## Install (2.2.8)
@@ -150,7 +150,7 @@ The one exe runs on NVIDIA and AMD; "NVIDIA" in the name is the tested status, n
 
 ## Known issues
 
-- AMD (RDNA2): device removal in play, cause not found. Run with `LARP_D3D12_DRED=1` and send `play.log`
+- AMD (RDNA2): device removal in play, cause not found. Run with `VIGILANTE_D3D12_DRED=1` and send `play.log`
   and `data\<title id>\crashes.log` with the driver version.
 - Micro-stutter in busy scenes (about 9000 draws a frame) is being investigated; send the newest
   `vigilante-profile-*.log` (in the `logs` folder) after a few minutes of play.
@@ -187,7 +187,7 @@ developer or publisher.
 | **[Troubleshooting, Exit Codes & Crash Offsets](docs/troubleshooting-and-crashes.md)** | Instant fixes for `-2005270523`, `-1073741819` (AMD), `-1073740791` (`WaterTarget`), `-2147483645` (`+0x3e42541`, `+0x247af2d`, etc.) |
 | **[Controls, Mouse & Keyboard, DualSense & Mods](docs/controls-and-input.md)** | Raw Input mouse capture, default PC GTA keys, custom [`controls.example.ini`](docs/controls.example.ini), native DualSense USB/BT, `mods\` loader |
 | **[Community FAQ (Q&A)](docs/faq.md)** | Why RAM/FPS is better (UMA), Ray Tracing & resolution defaults, 5–10 min 8 GB crash fix, Profile Inspector `victory.exe` mistake, building from source |
-| **[CLI & Environment Variables Reference](docs/environment-variables.md)** | Every `vigilante.exe` command and `LARP_*` environment switch |
+| **[CLI & Environment Variables Reference](docs/environment-variables.md)** | Every `vigilante.exe` command and `VIGILANTE_*` environment switch |
 
 ---
 
@@ -282,29 +282,29 @@ Features ported from **Darner** (`GPL-3.0-or-later`) and community patches into 
 - **v2.0.3** — fixed: after Check for updates the launcher now restarts by itself (it failed with "The handle is invalid"). It takes effect from the update after this one, since the restart code is the old version's.
 - **v2.0.2** — from the upstreams: the long-session slowdown fix (origin: placed views no longer grow the view table by about 15,000 entries a second; `VIGILANTE_OWNERLESS_VIEWS`); two options, off by default: `VIGILANTE_COMPILE_ASYNC` (a draw whose pipeline is not made yet is skipped while the workers make it; experimental) and `VIGILANTE_ZEROED_HEAPS` (veccnf: the card's copies of title memory placed in zeroed heaps, not committed one by one). No shader recompile.
 - **v2.0.1** — the default cache and data folders are beside the program (`VIgilante\cache`, `VIgilante\data`; older `%LOCALAPPDATA%` ones are moved there by a rename); the Default profiles keep the vehicle camera where you put it; from GIMZZY larp 2.0.0: `v_interp_p2_f16` obeys omod and clamp (blocky smoke, fire, blood), idle descriptor-table copies are freed, and `VIGILANTE_TILED_SHADOW_TOGETHER` (off) for the tiled shadow blocks. Programs using `v_interp_p2_f16` are translated again (a one-time shader rebuild for them).
-- **v2.0.0** — the new names. The program is **`vigilante.exe`** (the release zip also holds `larp.exe`, a copy, so scripts and shortcuts that say `larp.exe` keep working; the two are kept the same program by every update). The variables are **`VIGILANTE_X`** (`LARP_X` is still read; the new one wins); profiles saved with the old names are converted after a backup. The default folders are `%LOCALAPPDATA%\VIgilante\cache` and `\data` (the old `larp` ones are moved, never copied or deleted). Twelve Default profiles (Series X 1440p/1080p, Series S 1080p/720p, each High/Mid/Low), which cannot be renamed or deleted.
-- **v1.3.1** — launcher: Ctrl+A, Ctrl+C, Ctrl+X and Ctrl+V in the ADVANCED search box; both Default profiles set `LARP_QUAD_ASYNC=1` again (the stall it removes costs more than the early blocky shadows it may cause). Engine unchanged.
-- **v1.3.0** — mouse and keyboard: the GIMZZY 2.0.0 stack (`bindings.ini` pad, native 1:1 look, menu and map pointer) is now the default (`LARP_KBM_EXPERIMENTAL=0` brings the old one back); keyboard driving (W/S gas and brake, Shift/Ctrl lean, Space handbrake); the F1 menu takes the mouse; the F1 sensitivity and aim sensitivity scale the native look. The Series X Default profile uses DLSS quality. No shader recompile.
-- **v1.2.2** — launcher: a Show log button brings back a hidden live log; the Default profiles skip the intro (`LARP_SKIP_INTRO=1`) and no longer set `LARP_QUAD_ASYNC` (a suspected cause of blocky shadows in the first minute). Engine unchanged.
+- **v2.0.0** — the new names. The program is **`vigilante.exe`** (the release zip also holds `larp.exe`, a copy, so scripts and shortcuts that say `larp.exe` keep working; the two are kept the same program by every update). The variables are **`VIGILANTE_X`** (`VIGILANTE_X` is still read; the new one wins); profiles saved with the old names are converted after a backup. The default folders are `%LOCALAPPDATA%\VIgilante\cache` and `\data` (the old `larp` ones are moved, never copied or deleted). Twelve Default profiles (Series X 1440p/1080p, Series S 1080p/720p, each High/Mid/Low), which cannot be renamed or deleted.
+- **v1.3.1** — launcher: Ctrl+A, Ctrl+C, Ctrl+X and Ctrl+V in the ADVANCED search box; both Default profiles set `VIGILANTE_QUAD_ASYNC=1` again (the stall it removes costs more than the early blocky shadows it may cause). Engine unchanged.
+- **v1.3.0** — mouse and keyboard: the GIMZZY 2.0.0 stack (`bindings.ini` pad, native 1:1 look, menu and map pointer) is now the default (`VIGILANTE_KBM_EXPERIMENTAL=0` brings the old one back); keyboard driving (W/S gas and brake, Shift/Ctrl lean, Space handbrake); the F1 menu takes the mouse; the F1 sensitivity and aim sensitivity scale the native look. The Series X Default profile uses DLSS quality. No shader recompile.
+- **v1.2.2** — launcher: a Show log button brings back a hidden live log; the Default profiles skip the intro (`VIGILANTE_SKIP_INTRO=1`) and no longer set `VIGILANTE_QUAD_ASYNC` (a suspected cause of blocky shadows in the first minute). Engine unchanged.
 - **v1.2.1** — launcher: two shipped Default profiles (Series S Medium, Series X High) with the smooth-play options, replaced at every update (a note on the Profiles page and on a change); the self-update restarts the launcher into the new version. Engine unchanged from 1.2.0.
-- **v1.2.0** — engine, all new behaviour opt-in and off by default: `LARP_PREMAKE_DRAWN` (+ `LARP_DRAWN_KEEP_MAX`, `LARP_PREMAKE_EXTRA`) makes and keeps the pipelines draws asked for in earlier runs while warming up; `LARP_TEXTURE_AHEAD` and `LARP_SCRATCH_AHEAD` keep texture copies and list scratch made ahead; `LARP_QUAD_ASYNC`, `LARP_DRIVER_CACHE_TRIM`, `LARP_MEMORY_ORPHANS` (from larp, #468) and `LARP_STALL_SAMPLE_MS` (stall stacks). No cache-key change: the pipeline cache is kept. Every variable is on the ADVANCED page.
+- **v1.2.0** — engine, all new behaviour opt-in and off by default: `VIGILANTE_PREMAKE_DRAWN` (+ `VIGILANTE_DRAWN_KEEP_MAX`, `VIGILANTE_PREMAKE_EXTRA`) makes and keeps the pipelines draws asked for in earlier runs while warming up; `VIGILANTE_TEXTURE_AHEAD` and `VIGILANTE_SCRATCH_AHEAD` keep texture copies and list scratch made ahead; `VIGILANTE_QUAD_ASYNC`, `VIGILANTE_DRIVER_CACHE_TRIM`, `VIGILANTE_MEMORY_ORPHANS` (from larp, #468) and `VIGILANTE_STALL_SAMPLE_MS` (stall stacks). No cache-key change: the pipeline cache is kept. Every variable is on the ADVANCED page.
 - **v1.1.3** — launcher only: SAVES page (load a save archive with a backup first; `saves-library/` credits AmericasLauncher), keep the launcher open with a live log, update check at every start and on PLAY, ADVANCED search box and group filter, drop-downs on the monitor the launcher is on, themed message boxes and file pickers. No shader recompile.
 - **v1.1.2** — input batch (#146 pad/KB+M ownership + short taps, #134 opt-in keyboard driving, #136 key-cap prompts in auto, #144 output-size HUD compositing), FG pacing judder fix (#186); AMD/Linux branches add PR #183 wide-heap (2M) lighting/water/facial replacement shaders (``bin\shader-replace\heap-2097152``) — use the UPDATE zip so the new shaders land too.
-- **v1.1.1 Hotfix** — wave64 stall-guard retry fixes the 3 refused lighting pipelines (`CS_CalcRasterClassificationListCounts`) broken since v1.0.10 on 32-lane hosts (NVIDIA + Linux/Proton), faster pipeline prewarm (only previously-used variants), Wine/Proton fixes (worker stack, sparse, guard), Streamline FG backend (opt-in `LARP_FG_BACKEND=streamline`), DittoSR upscaler/frame generator, device-removal diagnostics (`LARP_D3D12_DRED=1`, `LARP_BYTE_VIEWS=0`, `LARP_SHADER_REPLACE=0`). **Note:** shader-translator changes mean one full shader recompile on first launch after updating — after that the cache is reused.
-- **9-Language UI Localisation (`--lang` / `LARP_LANGUAGE` / `F1` Language Menu)** — English, Deutsch, Français, Español, Polski, Português (Brasil), Türkçe, 简体中文, and 繁體中文 with automatic OS language detection and Unicode/CJK overlay rendering (PR #13, #53, #48).
+- **v1.1.1 Hotfix** — wave64 stall-guard retry fixes the 3 refused lighting pipelines (`CS_CalcRasterClassificationListCounts`) broken since v1.0.10 on 32-lane hosts (NVIDIA + Linux/Proton), faster pipeline prewarm (only previously-used variants), Wine/Proton fixes (worker stack, sparse, guard), Streamline FG backend (opt-in `VIGILANTE_FG_BACKEND=streamline`), DittoSR upscaler/frame generator, device-removal diagnostics (`VIGILANTE_D3D12_DRED=1`, `VIGILANTE_BYTE_VIEWS=0`, `VIGILANTE_SHADER_REPLACE=0`). **Note:** shader-translator changes mean one full shader recompile on first launch after updating — after that the cache is reused.
+- **9-Language UI Localisation (`--lang` / `VIGILANTE_LANGUAGE` / `F1` Language Menu)** — English, Deutsch, Français, Español, Polski, Português (Brasil), Türkçe, 简体中文, and 繁體中文 with automatic OS language detection and Unicode/CJK overlay rendering (PR #13, #53, #48).
 - **Standalone CPU DSP Reverb (`chad.dll`)** — real partitioned frequency-domain FFT convolution for room/tunnel/environment acoustic reverb instead of dry silence (PR #1).
-- **Opt-in Stutter-Free Pipeline Wait Budget (`LARP_PIPELINE_WAIT_MS=8`)** — caps per-frame graphics pipeline compilation wait so new shaders while driving don't hitch the render thread (PR #3).
-- **Full Mouse & Keyboard Support (`LARP_CONTROLS=auto|mnk|pad`)** — Raw Input (`WM_INPUT`) mouse look, LMB/RMB triggers, MMB/XButton1/XButton2, scroll-wheel cycling, sensitivity/invert options, and custom `controls.ini`.
-- **Native DualSense / DualSense Edge / DualShock 4 HID** (USB & Bluetooth) with rumble, lightbar (`LARP_DS_LIGHTBAR=RRGGBB|off`), **adaptive triggers** (`LARP_DS_TRIGGERS=1`), and trigger rumble (`LARP_DS_TRIGGER_RUMBLE=1`).
-- **PlayStation & PC Keyboard Button Prompts** (`LARP_PROMPTS=auto|playstation|keys|xbox`).
+- **Opt-in Stutter-Free Pipeline Wait Budget (`VIGILANTE_PIPELINE_WAIT_MS=8`)** — caps per-frame graphics pipeline compilation wait so new shaders while driving don't hitch the render thread (PR #3).
+- **Full Mouse & Keyboard Support (`VIGILANTE_CONTROLS=auto|mnk|pad`)** — Raw Input (`WM_INPUT`) mouse look, LMB/RMB triggers, MMB/XButton1/XButton2, scroll-wheel cycling, sensitivity/invert options, and custom `controls.ini`.
+- **Native DualSense / DualSense Edge / DualShock 4 HID** (USB & Bluetooth) with rumble, lightbar (`VIGILANTE_DS_LIGHTBAR=RRGGBB|off`), **adaptive triggers** (`VIGILANTE_DS_TRIGGERS=1`), and trigger rumble (`VIGILANTE_DS_TRIGGER_RUMBLE=1`).
+- **PlayStation & PC Keyboard Button Prompts** (`VIGILANTE_PROMPTS=auto|playstation|keys|xbox`).
 - **Auto NVIDIA Shader Heap Fix (`larp nv-profile`)** — sets `0x001ABC0F` (`1024` or `2048` MiB) via NVAPI without NVIDIA Profile Inspector.
-- **AMD `amdxc64` Crash Fixes** — includes both the DXIL `size_view_handle` non-uniform buffer query fix and automatic skip of `cad3ecfdcdcf2a7d` on AMD GPUs (`LARP_LEAVE_OUT` also supported).
+- **AMD `amdxc64` Crash Fixes** — includes both the DXIL `size_view_handle` non-uniform buffer query fix and automatic skip of `cad3ecfdcdcf2a7d` on AMD GPUs (`VIGILANTE_LEAVE_OUT` also supported).
 - **MFG Unlocker support (`VIGILANTE_MFG_UNLOCKER=1`, off by default)** — loads the third-party MFG Unlocker DLL, which shows DLSS frame generation on cards where it is otherwise hidden (RTX 20/30 series, some 40-series setups; not needed where the game already lists it). The launcher's SETUP page can download it (v1.7.3, SHA-256 checked); not tested in the game yet.
-- **Built-in `mods\` DLL/ASI Loader + Z-ROX Controller Hold (`LARP_TRAINER=1`)**.
-- **Display Mode, Refresh Rate & Dark Title Bar** (`LARP_DISPLAY_MODE=borderless|fullscreen|windowed`, `LARP_DISPLAY_REFRESH=<Hz>`, `LARP_DARK_TITLE=auto|1|0`).
-- **Live Exposure / Brightness Slider (`LARP_EXPOSURE` + `F1` Menu)** (`-2.0` to `+2.0` EV live).
-- **Native HDR10 Output (`LARP_HDR=1`)** (`DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020`).
-- **Startup Hardware & Driver Advisor** + **One-Click Log Packager (`larp zip-logs`)** + **DirectStorage & Preload Thread Tuning** (`LARP_DSTORAGE_WORKERS`, `LARP_DSTORAGE_STAGING_MB`, `LARP_PRELOAD_THREADS`).
+- **Built-in `mods\` DLL/ASI Loader + Z-ROX Controller Hold (`VIGILANTE_TRAINER=1`)**.
+- **Display Mode, Refresh Rate & Dark Title Bar** (`VIGILANTE_DISPLAY_MODE=borderless|fullscreen|windowed`, `VIGILANTE_DISPLAY_REFRESH=<Hz>`, `VIGILANTE_DARK_TITLE=auto|1|0`).
+- **Live Exposure / Brightness Slider (`VIGILANTE_EXPOSURE` + `F1` Menu)** (`-2.0` to `+2.0` EV live).
+- **Native HDR10 Output (`VIGILANTE_HDR=1`)** (`DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020`).
+- **Startup Hardware & Driver Advisor** + **One-Click Log Packager (`larp zip-logs`)** + **DirectStorage & Preload Thread Tuning** (`VIGILANTE_DSTORAGE_WORKERS`, `VIGILANTE_DSTORAGE_STAGING_MB`, `VIGILANTE_PRELOAD_THREADS`).
 
 ---
 
@@ -324,7 +324,7 @@ cargo build --release -p vigilante
 
 - **[VIctory](https://github.com/Marvisak/VIctory)** by Marvisak and contributors (`GPL-3.0-or-later`).
 - **[Darner](https://github.com/tyr0nsur/Darner)** and contributors (`GPL-3.0-or-later`) for DualSense HID, button prompts, `nv-profile`, HDR10, exposure, AMD `amdxc64` fixes, and Z-ROX controller hold.
-- **GIMZZY larp 2.0.0** (`GPL-3.0-or-later`): the `bindings.ini` mouse and keyboard pad, the native 1:1 mouse look and the menu and map pointer behind `LARP_KBM_EXPERIMENTAL=1` (`mnk.rs`, `menumouse.rs`, `mouselook.rs`) are taken from it; they are Darner's code (v2026.12.04.01) carried further, see their headers.
+- **GIMZZY larp 2.0.0** (`GPL-3.0-or-later`): the `bindings.ini` mouse and keyboard pad, the native 1:1 mouse look and the menu and map pointer behind `VIGILANTE_KBM_EXPERIMENTAL=1` (`mnk.rs`, `menumouse.rs`, `mouselook.rs`) are taken from it; they are Darner's code (v2026.12.04.01) carried further, see their headers.
 - **[AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher)** by isaac-btw and contributors (`GPL-2.0-only`): the save archives in [`saves-library/`](saves-library/README.md) are copied from its `saves` folder, and the SAVES page follows its Auto Save idea. Thank you.
 - **[Kerosene](https://github.com/ACDevkit/Kerosene)** by ACDevkit and contributors (MIT) and **[ViceHook](https://github.com/0x000NULL/vicehook)** by Ethan Aldrich (MIT): the Kerosene mod on the MODS tab, notices in [`crates/vg-kerosene/vendor/`](crates/vg-kerosene/vendor/). Body Shape: Modmee, after the research of KLVS and Z-ROX.
 - **[VISE](https://github.com/letilav0/vise)** by letilav0 (MIT): the VISE mod on the MODS tab (downloaded on request, never bundled); see [docs/third-party-vise.md](docs/third-party-vise.md).

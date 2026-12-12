@@ -145,7 +145,7 @@ pub struct Profile {
     pub menu: BTreeMap<String, String>,
     /// `controls.ini` keys -> value (the known ones and any key binding).
     pub controls: BTreeMap<String, String>,
-    /// `LARP_*` environment variables the game is started with (the ADVANCED page).
+    /// `VIGILANTE_*` environment variables the game is started with (the ADVANCED page).
     pub env: BTreeMap<String, String>,
 }
 

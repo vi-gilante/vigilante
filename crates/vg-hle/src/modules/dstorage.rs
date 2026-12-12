@@ -235,7 +235,7 @@ extern "system" fn create_queue(
 fn staging_override() -> Option<u64> {
     static BYTES: OnceLock<Option<u64>> = OnceLock::new();
     *BYTES.get_or_init(|| {
-        std::env::var("LARP_DSTORAGE_STAGING_MB")
+        std::env::var("VIGILANTE_DSTORAGE_STAGING_MB")
             .or_else(|_| std::env::var("DARNER_DSTORAGE_STAGING_MB"))
             .ok()
             .and_then(|s| s.trim().parse::<u64>().ok())
@@ -333,13 +333,13 @@ impl File {
     }
 }
 
-/// (`LARP_READ_HANDLES=1`, off by default; VIGILANTE_READ_HANDLES) Each
+/// (`VIGILANTE_READ_HANDLES=1`, off by default; VIGILANTE_READ_HANDLES) Each
 /// worker reads a file through a handle of its own, on drives that do not
 /// seek (upstream larp #3951).
 fn read_handles() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var("LARP_READ_HANDLES").is_ok_and(|v| v.trim() == "1");
+        let on = std::env::var("VIGILANTE_READ_HANDLES").is_ok_and(|v| v.trim() == "1");
         if on {
             tracing::info!("dstorage: each worker reads through a file handle of its own (VIGILANTE_READ_HANDLES)");
         }
@@ -575,7 +575,7 @@ fn scheduler() -> Option<&'static Scheduler> {
     STARTED.call_once(|| {
         let default_workers = std::thread::available_parallelism()
             .map_or(4, |n| default_worker_count(n.get()));
-        let workers = std::env::var("LARP_DSTORAGE_WORKERS")
+        let workers = std::env::var("VIGILANTE_DSTORAGE_WORKERS")
             .or_else(|_| std::env::var("DARNER_DSTORAGE_WORKERS"))
             .ok()
             .and_then(|s| s.trim().parse::<usize>().ok())

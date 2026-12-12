@@ -1,4 +1,4 @@
-//! The ADVANCED page: every `LARP_*` variable (`envvars.rs`), set per profile, so a debug
+//! The ADVANCED page: every `VIGILANTE_*` variable (`envvars.rs`), set per profile, so a debug
 //! configuration is one profile. A row with a fixed set of values opens a drop-down of them
 //! (with "unset" first and "Custom value" last); any other opens a box for the value. The
 //! cross puts the variable back to unset. The profile's values are given to the game as they are when it starts, after

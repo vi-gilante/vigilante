@@ -2329,7 +2329,7 @@ fn host_texture(
         };
         made.map(|()| texture)
     };
-    // Made ahead by `crate::texahead` (`LARP_TEXTURE_AHEAD=1`) if the title asked for this description before.
+    // Made ahead by `crate::texahead` (`VIGILANTE_TEXTURE_AHEAD=1`) if the title asked for this description before.
     let ahead = (in_pool.is_none() && crate::texahead::on())
         .then(|| crate::texahead::Key::new(&desc1, state, clear_value.as_ref(), &casts));
     let from_ahead = ahead.as_ref().and_then(crate::texahead::take);

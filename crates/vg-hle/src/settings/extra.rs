@@ -38,12 +38,12 @@ const ON_OFF: &[(&str, &str)] = &[("1", "menu.choice.on"), ("0", "menu.choice.of
 
 /// Every start option, by its key in `LAYOUT` (`+key`).
 pub(super) const STARTS: &[Start] = &[
-    Start { key: "vehicle_auto_center", store: Store::Controls, values: ON_OFF, first: Some("LARP_VEHICLE_AUTO_CENTER") },
+    Start { key: "vehicle_auto_center", store: Store::Controls, values: ON_OFF, first: Some("VIGILANTE_VEHICLE_AUTO_CENTER") },
     Start {
         key: "sensitivity",
         store: Store::Controls,
         values: &[("0.1", "0.1"), ("0.15", "0.15"), ("0.2", "0.2"), ("0.25", "0.25"), ("0.3", "0.3"), ("0.4", "0.4"), ("0.5", "0.5"), ("0.6", "0.6"), ("0.7", "0.7"), ("0.8", "0.8"), ("0.9", "0.9"), ("1", "1"), ("1.25", "1.25"), ("1.5", "1.5"), ("1.75", "1.75"), ("2", "2"), ("2.5", "2.5"), ("3", "3"), ("3.5", "3.5"), ("4", "4"), ("5", "5"), ("6", "6"), ("7", "7"), ("8", "8"), ("9", "9"), ("10", "10")],
-        first: Some("LARP_MOUSE_SENS"),
+        first: Some("VIGILANTE_MOUSE_SENS"),
     },
     Start {
         key: "aim_sensitivity",
@@ -51,28 +51,28 @@ pub(super) const STARTS: &[Start] = &[
         values: &[("0.1", "0.1"), ("0.15", "0.15"), ("0.2", "0.2"), ("0.25", "0.25"), ("0.3", "0.3"), ("0.4", "0.4"), ("0.5", "0.5"), ("0.6", "0.6"), ("0.7", "0.7"), ("0.8", "0.8"), ("0.9", "0.9"), ("1", "1"), ("1.25", "1.25"), ("1.5", "1.5"), ("1.75", "1.75"), ("2", "2"), ("2.5", "2.5"), ("3", "3"), ("3.5", "3.5"), ("4", "4"), ("5", "5"), ("6", "6"), ("7", "7"), ("8", "8"), ("9", "9"), ("10", "10")],
         first: None,
     },
-    Start { key: "invert_y", store: Store::Controls, values: OFF_ON, first: Some("LARP_MOUSE_INVERT_Y") },
-    Start { key: "keyboard_driving", store: Store::Controls, values: ON_OFF, first: Some("LARP_KEYBOARD_DRIVING") },
-    Start { key: "wheel_invert", store: Store::Controls, values: OFF_ON, first: Some("LARP_WHEEL_SCROLL_INVERT") },
+    Start { key: "invert_y", store: Store::Controls, values: OFF_ON, first: Some("VIGILANTE_MOUSE_INVERT_Y") },
+    Start { key: "keyboard_driving", store: Store::Controls, values: ON_OFF, first: Some("VIGILANTE_KEYBOARD_DRIVING") },
+    Start { key: "wheel_invert", store: Store::Controls, values: OFF_ON, first: Some("VIGILANTE_WHEEL_SCROLL_INVERT") },
     Start {
         key: "prompts",
         store: Store::Menu,
         values: &[("auto", "menu.choice.auto"), ("xbox", "Xbox"), ("playstation", "PlayStation"), ("keys", "look.prompts.keys")],
-        first: Some("LARP_PROMPTS"),
+        first: Some("VIGILANTE_PROMPTS"),
     },
-    Start { key: "ds_triggers", store: Store::Menu, values: OFF_ON, first: Some("LARP_DS_TRIGGERS") },
-    Start { key: "mfg_unlocker", store: Store::Menu, values: OFF_ON, first: Some("LARP_MFG_UNLOCKER") },
-    Start { key: "wordmark", store: Store::Menu, values: ON_OFF, first: Some("LARP_WORDMARK") },
-    Start { key: "perf_overlay", store: Store::Menu, values: OFF_ON, first: Some("LARP_PERF_OVERLAY") },
-    Start { key: "live_frame_log", store: Store::Menu, values: OFF_ON, first: Some("LARP_DEBUG_LIVE_STREAM_LOG_FRAME") },
-    Start { key: "advisor", store: Store::Menu, values: ON_OFF, first: Some("LARP_NO_ADVISOR") },
+    Start { key: "ds_triggers", store: Store::Menu, values: OFF_ON, first: Some("VIGILANTE_DS_TRIGGERS") },
+    Start { key: "mfg_unlocker", store: Store::Menu, values: OFF_ON, first: Some("VIGILANTE_MFG_UNLOCKER") },
+    Start { key: "wordmark", store: Store::Menu, values: ON_OFF, first: Some("VIGILANTE_WORDMARK") },
+    Start { key: "perf_overlay", store: Store::Menu, values: OFF_ON, first: Some("VIGILANTE_PERF_OVERLAY") },
+    Start { key: "live_frame_log", store: Store::Menu, values: OFF_ON, first: Some("VIGILANTE_DEBUG_LIVE_STREAM_LOG_FRAME") },
+    Start { key: "advisor", store: Store::Menu, values: ON_OFF, first: Some("VIGILANTE_NO_ADVISOR") },
     Start {
         key: "display_mode",
         store: Store::Menu,
         values: &[("windowed", "look.display.windowed"), ("borderless", "look.display.borderless")],
-        first: Some("LARP_DISPLAY_MODE"),
+        first: Some("VIGILANTE_DISPLAY_MODE"),
     },
-    Start { key: "stretch", store: Store::Menu, values: OFF_ON, first: Some("LARP_STRETCH") },
+    Start { key: "stretch", store: Store::Menu, values: OFF_ON, first: Some("VIGILANTE_STRETCH") },
     Start {
         key: "stream_budget",
         store: Store::Menu,
@@ -102,7 +102,7 @@ fn controls_path() -> &'static PathBuf {
     static PATH: OnceLock<PathBuf> = OnceLock::new();
     PATH.get_or_init(|| {
         let mut places = Vec::new();
-        if let Ok(p) = std::env::var("LARP_CONTROLS_INI")
+        if let Ok(p) = std::env::var("VIGILANTE_CONTROLS_INI")
             && !p.trim().is_empty()
         {
             places.push(PathBuf::from(p.trim()));

@@ -1,6 +1,6 @@
 //! The mouse on the title's world map (build 1.0.2.1; RVAs from the
 //! preferred base `0x140000000`), with mouse and keyboard on (not
-//! `LARP_CONTROLS=pad`; `LARP_MAP_MOUSE=0` turns this part off).
+//! `VIGILANTE_CONTROLS=pad`; `VIGILANTE_MAP_MOUSE=0` turns this part off).
 //!
 //! Ported from Darner (`crates/darner-hle/src/mousehook.rs` and
 //! `modules/gameinput.rs`, GPL-3.0, TrustNo1, git.gtahub.st/trustno1/Darner,
@@ -13,8 +13,8 @@
 //! - a left click (no drag) presses A: a waypoint where the cursor is, or
 //!   the blip under it;
 //! - left or middle drag pans the map 1:1 under the cursor
-//!   (`LARP_MAP_DRAG_SENS`, default 2.5; `LARP_MAP_DRAG_INVERT=1`);
-//! - the wheel zooms around the cursor (`LARP_MAP_WHEEL_INVERT=1` turns
+//!   (`VIGILANTE_MAP_DRAG_SENS`, default 2.5; `VIGILANTE_MAP_DRAG_INVERT=1`);
+//! - the wheel zooms around the cursor (`VIGILANTE_MAP_WHEEL_INVERT=1` turns
 //!   it around); in an interior, wheel down leaves the interior view;
 //! - a middle click presses X, a right click B (back), the side buttons LB
 //!   and RB.
@@ -100,11 +100,11 @@ fn var_is(name: &str, value: &str) -> bool {
 }
 
 static ON: LazyLock<bool> =
-    LazyLock::new(|| crate::modules::gameinput::mouse::mnk_enabled() && !var_is("LARP_MAP_MOUSE", "0"));
-static WHEEL_INVERT: LazyLock<bool> = LazyLock::new(|| var_is("LARP_MAP_WHEEL_INVERT", "1"));
-static DRAG_INVERT: LazyLock<bool> = LazyLock::new(|| var_is("LARP_MAP_DRAG_INVERT", "1"));
+    LazyLock::new(|| crate::modules::gameinput::mouse::mnk_enabled() && !var_is("VIGILANTE_MAP_MOUSE", "0"));
+static WHEEL_INVERT: LazyLock<bool> = LazyLock::new(|| var_is("VIGILANTE_MAP_WHEEL_INVERT", "1"));
+static DRAG_INVERT: LazyLock<bool> = LazyLock::new(|| var_is("VIGILANTE_MAP_DRAG_INVERT", "1"));
 static DRAG_SENS: LazyLock<f32> = LazyLock::new(|| {
-    std::env::var("LARP_MAP_DRAG_SENS")
+    std::env::var("VIGILANTE_MAP_DRAG_SENS")
         .ok()
         .and_then(|v| v.trim().parse::<f32>().ok())
         .filter(|v| v.is_finite())

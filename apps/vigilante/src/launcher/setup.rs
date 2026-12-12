@@ -79,8 +79,8 @@ impl Paths {
             }
             (home.join(default), false)
         };
-        let (cache, c) = pick("cache", "LARP_CACHE_DIR", "cache");
-        let (data, d) = pick("data", "LARP_DATA_DIR", "data");
+        let (cache, c) = pick("cache", "VIGILANTE_CACHE_DIR", "cache");
+        let (data, d) = pick("data", "VIGILANTE_DATA_DIR", "data");
         Paths { chosen: [ini.contains_key("home"), c, d], home, cache, data }
     }
 
@@ -145,9 +145,9 @@ impl Paths {
         std::fs::write(bin.join(PATHS_FILE), self.to_text())
     }
 
-    /// The variables larp reads for these folders (`LARP_CACHE_DIR`, `LARP_DATA_DIR`).
+    /// The variables larp reads for these folders (`VIGILANTE_CACHE_DIR`, `VIGILANTE_DATA_DIR`).
     pub fn env(&self) -> [(&'static str, &Path); 2] {
-        [("LARP_CACHE_DIR", &self.cache), ("LARP_DATA_DIR", &self.data)]
+        [("VIGILANTE_CACHE_DIR", &self.cache), ("VIGILANTE_DATA_DIR", &self.data)]
     }
 
     pub fn logs(&self) -> PathBuf {
@@ -579,7 +579,7 @@ mod tests {
 
     #[test]
     fn the_file_wins_over_the_environment_and_the_environment_over_the_default() {
-        let env = |k: &str| (k == "LARP_CACHE_DIR").then(|| "E:/envcache".to_owned());
+        let env = |k: &str| (k == "VIGILANTE_CACHE_DIR").then(|| "E:/envcache".to_owned());
         let p = Paths::from_text(Path::new("C:/Larp/bin"), "data = D:/saves # mine\n", env);
         assert_eq!(p.cache, Path::new("E:/envcache"));
         assert_eq!(p.data, Path::new("D:/saves"));

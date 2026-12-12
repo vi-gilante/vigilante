@@ -1,9 +1,9 @@
-//! Full Mouse & Keyboard support for `larp` (`LARP_CONTROLS=auto|mnk|pad`).
+//! Full Mouse & Keyboard support for `larp` (`VIGILANTE_CONTROLS=auto|mnk|pad`).
 //!
 //! - Raw Input (`WM_INPUT`) mouse look mapped smoothly to the right analog stick
 //! - Mouse buttons: LMB = Right Trigger (Shoot/Gas), RMB = Left Trigger (Aim/Brake),
 //!   MMB = Right Stick Click, XButton1 = LB, XButton2 = RB
-//! - Scroll wheel (`WM_MOUSEWHEEL`) for weapon/radio cycling (`LARP_WHEEL_SENS`, `LARP_WHEEL_SCROLL_INVERT`)
+//! - Scroll wheel (`WM_MOUSEWHEEL`) for weapon/radio cycling (`VIGILANTE_WHEEL_SENS`, `VIGILANTE_WHEEL_SCROLL_INVERT`)
 //! - Natural PC GTA keybinds + customizable `controls.ini` beside `larp`
 //! - Auto cursor capture on window click (when in `mnk` mode or no controller used),
 //!   auto release on focus loss, `F1` menu open, or `Alt+Tab`
@@ -30,7 +30,7 @@ pub enum ControlsMode {
 pub fn controls_mode() -> ControlsMode {
     static MODE: OnceLock<ControlsMode> = OnceLock::new();
     *MODE.get_or_init(|| {
-        let v = std::env::var("LARP_CONTROLS")
+        let v = std::env::var("VIGILANTE_CONTROLS")
             .or_else(|_| std::env::var("DARNER_CONTROLS"))
             .unwrap_or_default()
             .trim()
@@ -63,7 +63,7 @@ static INVERT_Y: AtomicBool = AtomicBool::new(false);
 static INVERT_Y_SET: AtomicBool = AtomicBool::new(false);
 static WHEEL_INVERT: AtomicBool = AtomicBool::new(false);
 static VEHICLE_AUTO_CENTER: AtomicBool = AtomicBool::new(true);
-/// `keyboard_driving` / `LARP_KEYBOARD_DRIVING` (off by default; `crate::vehicle`).
+/// `keyboard_driving` / `VIGILANTE_KEYBOARD_DRIVING` (off by default; `crate::vehicle`).
 static KEYBOARD_DRIVING: AtomicBool = AtomicBool::new(false);
 /// The capture was let go because the world map opened; taken back when it closes.
 static MAP_RELEASED: AtomicBool = AtomicBool::new(false);
@@ -376,7 +376,7 @@ pub(crate) fn recenter_view() {
 /// The lines of the first `controls.ini` there is, and the places looked at.
 fn find_controls_ini() -> (HashMap<String, String>, Vec<String>) {
     let mut candidates: Vec<std::path::PathBuf> = Vec::new();
-    if let Ok(explicit) = std::env::var("LARP_CONTROLS_INI") {
+    if let Ok(explicit) = std::env::var("VIGILANTE_CONTROLS_INI") {
         let trimmed = explicit.trim();
         if !trimmed.is_empty() {
             candidates.push(std::path::PathBuf::from(trimmed));
@@ -419,33 +419,33 @@ fn build_config() -> Bindings {
     {
         // A variable that is set wins over controls.ini (the profile's ADVANCED page, a launch script).
         let set = |name: &str, old: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty()) || std::env::var_os(old).is_some_and(|v| !v.is_empty());
-        let env_sens = std::env::var("LARP_MOUSE_SENS").or_else(|_| std::env::var("DARNER_MOUSE_SENS")).is_ok_and(|s| s.trim().parse::<f32>().is_ok_and(|v| v.is_finite() && v > 0.05));
-        let env_invert = set("LARP_MOUSE_INVERT_Y", "DARNER_MOUSE_INVERT_Y");
-        let env_wheel = set("LARP_WHEEL_SCROLL_INVERT", "DARNER_WHEEL_SCROLL_INVERT");
-        let env_center = set("LARP_VEHICLE_AUTO_CENTER", "DARNER_VEHICLE_AUTO_CENTER");
-        let env_driving = set("LARP_KEYBOARD_DRIVING", "LARP_KEYBOARD_DRIVING");
-        let mut sens = std::env::var("LARP_MOUSE_SENS")
+        let env_sens = std::env::var("VIGILANTE_MOUSE_SENS").or_else(|_| std::env::var("DARNER_MOUSE_SENS")).is_ok_and(|s| s.trim().parse::<f32>().is_ok_and(|v| v.is_finite() && v > 0.05));
+        let env_invert = set("VIGILANTE_MOUSE_INVERT_Y", "DARNER_MOUSE_INVERT_Y");
+        let env_wheel = set("VIGILANTE_WHEEL_SCROLL_INVERT", "DARNER_WHEEL_SCROLL_INVERT");
+        let env_center = set("VIGILANTE_VEHICLE_AUTO_CENTER", "DARNER_VEHICLE_AUTO_CENTER");
+        let env_driving = set("VIGILANTE_KEYBOARD_DRIVING", "VIGILANTE_KEYBOARD_DRIVING");
+        let mut sens = std::env::var("VIGILANTE_MOUSE_SENS")
             .or_else(|_| std::env::var("DARNER_MOUSE_SENS"))
             .ok()
             .and_then(|s| s.trim().parse::<f32>().ok())
             .filter(|v| v.is_finite() && *v > 0.05)
             .unwrap_or(1.0);
-        let mut invert_y = std::env::var("LARP_MOUSE_INVERT_Y")
+        let mut invert_y = std::env::var("VIGILANTE_MOUSE_INVERT_Y")
             .or_else(|_| std::env::var("DARNER_MOUSE_INVERT_Y"))
             .is_ok_and(|v| v.trim() == "1");
-        let mut wheel_inv = std::env::var("LARP_WHEEL_SCROLL_INVERT")
+        let mut wheel_inv = std::env::var("VIGILANTE_WHEEL_SCROLL_INVERT")
             .or_else(|_| std::env::var("DARNER_WHEEL_SCROLL_INVERT"))
             .is_ok_and(|v| v.trim() == "1");
-        let mut auto_center = std::env::var("LARP_VEHICLE_AUTO_CENTER")
+        let mut auto_center = std::env::var("VIGILANTE_VEHICLE_AUTO_CENTER")
             .or_else(|_| std::env::var("DARNER_VEHICLE_AUTO_CENTER"))
             .map_or(true, |v| v.trim() != "0");
-        let mut keyboard_driving = std::env::var("LARP_KEYBOARD_DRIVING").map_or(true, |v| v.trim() != "0");
+        let mut keyboard_driving = std::env::var("VIGILANTE_KEYBOARD_DRIVING").map_or(true, |v| v.trim() != "0");
 
         let (custom, tried) = find_controls_ini();
         if custom.is_empty() {
             tracing::warn!(
                 searched = %tried.join("; "),
-                "no controls.ini found (default keybinds in use). To customise keys, copy controls.example.ini to controls.ini in your VIgilante folder (next to options.ini), or set LARP_CONTROLS_INI to its full path"
+                "no controls.ini found (default keybinds in use). To customise keys, copy controls.example.ini to controls.ini in your VIgilante folder (next to options.ini), or set VIGILANTE_CONTROLS_INI to its full path"
             );
         }
 
@@ -486,7 +486,7 @@ fn build_config() -> Bindings {
         VEHICLE_AUTO_CENTER.store(auto_center, Ordering::Relaxed);
         KEYBOARD_DRIVING.store(keyboard_driving, Ordering::Relaxed);
 
-        let only = std::env::var("LARP_BINDINGS_ONLY")
+        let only = std::env::var("VIGILANTE_BINDINGS_ONLY")
             .or_else(|_| std::env::var("DARNER_BINDINGS_ONLY"))
             .map(|v| v.trim() == "1")
             .unwrap_or_else(|_| {
@@ -666,7 +666,7 @@ pub(super) fn discard_motion() {
     f.last_motion = None;
 }
 
-/// The look sensitivity (`controls.ini` `sensitivity`, `LARP_MOUSE_SENS`; 1.0 by default),
+/// The look sensitivity (`controls.ini` `sensitivity`, `VIGILANTE_MOUSE_SENS`; 1.0 by default),
 /// also the direct camera's multiplier (`mousehook`).
 pub fn look_sensitivity() -> f32 {
     let _ = load_config();
@@ -685,7 +685,7 @@ fn active_sensitivity() -> f32 {
 }
 
 /// Whether the title's vehicle camera auto-center stays (`vehicle_auto_center`,
-/// `LARP_VEHICLE_AUTO_CENTER`; on by default). Off, `crate::vehicle` holds
+/// `VIGILANTE_VEHICLE_AUTO_CENTER`; on by default). Off, `crate::vehicle` holds
 /// the camera where the player left it.
 pub fn vehicle_auto_center() -> bool {
     let _ = load_config();
@@ -693,7 +693,7 @@ pub fn vehicle_auto_center() -> bool {
 }
 
 /// Whether keyboard driving is asked for (`keyboard_driving`,
-/// `LARP_KEYBOARD_DRIVING`; off by default). `crate::vehicle::keyboard_driving`
+/// `VIGILANTE_KEYBOARD_DRIVING`; off by default). `crate::vehicle::keyboard_driving`
 /// says whether it is on.
 pub fn keyboard_driving_wanted() -> bool {
     let _ = load_config();
@@ -948,7 +948,7 @@ pub fn handle_window_message(
                         // Relative motion
                         RAW_DX.fetch_add(m.lLastX, Ordering::Relaxed);
                         RAW_DY.fetch_add(m.lLastY, Ordering::Relaxed);
-                        // The direct camera's share (LARP_MOUSE_CAMERA=direct; nothing otherwise).
+                        // The direct camera's share (VIGILANTE_MOUSE_CAMERA=direct; nothing otherwise).
                         crate::mousehook::add_motion(m.lLastX, m.lLastY);
                     }
                 }
@@ -1058,7 +1058,7 @@ fn hard_mouse_claims(cfg: &Bindings, mb: u32) -> HardClaims {
     c
 }
 
-/// Builds a `PadState` from PC Mouse & Keyboard when `LARP_CONTROLS=mnk` or mouse is captured.
+/// Builds a `PadState` from PC Mouse & Keyboard when `VIGILANTE_CONTROLS=mnk` or mouse is captured.
 /// `F5` puts the on-foot bindings back while keyboard driving is on (for seats where the
 /// title expects the normal prompts).
 static FORCE_ON_FOOT_MODE: AtomicBool = AtomicBool::new(false);
@@ -1154,7 +1154,7 @@ pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
     let dy = RAW_DY.swap(0, Ordering::Relaxed) as f32;
     AIMING.store(left_trigger > 0.3, Ordering::Relaxed);
     let sens = active_sensitivity();
-    // With the direct camera (LARP_MOUSE_CAMERA=direct) live, the mouse turns the camera
+    // With the direct camera (VIGILANTE_MOUSE_CAMERA=direct) live, the mouse turns the camera
     // itself (`mousehook`), not the stick; in menus, the map and the weapon wheel it stays here.
     let (mut rx, mut ry) = if crate::mousehook::camera_live() {
         (0.0, 0.0)

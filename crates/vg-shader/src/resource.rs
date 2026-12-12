@@ -364,7 +364,7 @@ pub fn track(
             out.waterfall.loads.extend(loads);
         }
     }
-    // Waterfall loops over an M0 register index (`LARP_MOVREL_WATERFALL=1`, off; from Darner): the compiler loops
+    // Waterfall loops over an M0 register index (`VIGILANTE_MOVREL_WATERFALL=1`, off; from Darner): the compiler loops
     // `v_readfirstlane_b32 sX, vI; v_cmp_eq vcc, sX, vI; s_and_saveexec; s_mov m0, sX; v_movreld/v_movrels;
     // exec ^= vcc` until every lane wrote (or read) its own register. Lowered per lane, M0 can be each lane's
     // own index: proven like a descriptor's loop, one pass serves every lane instead of one pass per distinct

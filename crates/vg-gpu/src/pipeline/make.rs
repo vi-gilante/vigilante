@@ -61,12 +61,12 @@ pub(crate) struct Pending {
     /// one-time draw unknown to [`Pending::lasting`] can only be lost once
     /// per pipeline, not forever (#335).
     dropped_once: AtomicBool,
-    /// `LARP_COMPILE_ASYNC`: the title frame this pipeline's draws were first skipped at (`u64::MAX`: not yet).
+    /// `VIGILANTE_COMPILE_ASYNC`: the title frame this pipeline's draws were first skipped at (`u64::MAX`: not yet).
     async_from: AtomicU64,
     /// The quad mask variant of this one's pipeline ([`Pending::quad_of`]),
     /// made with its graphics state.
     base: Option<Arc<Pending>>,
-    /// What `super::times` keeps of it (`LARP_PIPE_TIMES`).
+    /// What `super::times` keeps of it (`VIGILANTE_PIPE_TIMES`).
     trace: super::times::Trace,
     /// The worker making it now (its thread id, 0: none), for [`boost`].
     maker: AtomicU32,
@@ -412,7 +412,7 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
     p.made.get()?.as_ref()
 }
 
-/// `LARP_COMPILE_ASYNC=1` (experimental, off): an ordinary draw whose pipeline is not made yet is skipped for
+/// `VIGILANTE_COMPILE_ASYNC=1` (experimental, off): an ordinary draw whose pipeline is not made yet is skipped for
 /// that frame while the workers make it (it is queued by [`start`] at once), so no title thread waits or
 /// compiles at a first draw. From GIMZZY larp 2.0.0, where it is on and ended a first start's world-entry
 /// hitches (a 7.7 s frame, 108 frames over 50 ms); it was measured by nobody here yet.
@@ -421,19 +421,19 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
 /// objects flicker with another frame's counts), compute and bake draws ([`Pending::lasting`]) and passes
 /// over the screen ([`GraphicsState::screen_pass`]). GIMZZY also saw two cold runs drop one-time set-up
 /// draws (hair strands, the sky's and the lights' caches) that then stayed wrong for minutes, so nothing is
-/// skipped before the title frame `LARP_COMPILE_ASYNC_AFTER` (default 2400: the load and the first
-/// minutes of the world wait as always), and a pipeline's draws are skipped for `LARP_COMPILE_ASYNC_WINDOW`
+/// skipped before the title frame `VIGILANTE_COMPILE_ASYNC_AFTER` (default 2400: the load and the first
+/// minutes of the world wait as always), and a pipeline's draws are skipped for `VIGILANTE_COMPILE_ASYNC_WINDOW`
 /// title frames (default 300) from its first: after that it is waited for as without the flag, so no
 /// draw of one pipeline is lost for good. The skipped draws are counted in the log.
 fn skips_while_made(p: &Pending, frame: u64) -> bool {
     static ON: OnceLock<Option<(u64, u64)>> = OnceLock::new();
     let on = *ON.get_or_init(|| {
-        let on = std::env::var("LARP_COMPILE_ASYNC").is_ok_and(|v| v.trim() == "1");
-        let after = std::env::var("LARP_COMPILE_ASYNC_AFTER").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(2400);
+        let on = std::env::var("VIGILANTE_COMPILE_ASYNC").is_ok_and(|v| v.trim() == "1");
+        let after = std::env::var("VIGILANTE_COMPILE_ASYNC_AFTER").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(2400);
         if on {
-            tracing::info!(after_frame = after, "pipelines: a draw whose pipeline is not made yet is skipped while the workers make it (LARP_COMPILE_ASYNC, experimental)");
+            tracing::info!(after_frame = after, "pipelines: a draw whose pipeline is not made yet is skipped while the workers make it (VIGILANTE_COMPILE_ASYNC, experimental)");
         }
-        let window = std::env::var("LARP_COMPILE_ASYNC_WINDOW").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(300);
+        let window = std::env::var("VIGILANTE_COMPILE_ASYNC_WINDOW").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(300);
         on.then_some((after, window))
     });
     let Some((after, window)) = on else { return false };
@@ -462,10 +462,10 @@ fn note_skip() {
     }
 }
 
-/// Pipelines kept before play for `LARP_PREMAKE_DRAWN=1` (most: `LARP_DRAWN_KEEP_MAX`, default 6000).
+/// Pipelines kept before play for `VIGILANTE_PREMAKE_DRAWN=1` (most: `VIGILANTE_DRAWN_KEEP_MAX`, default 6000).
 static PREMADE: AtomicU64 = AtomicU64::new(0);
 
-/// `LARP_PREMAKE_EXTRA=<n>`: besides the drawn ones, the first `n` listed graphics pipelines are made and kept too.
+/// `VIGILANTE_PREMAKE_EXTRA=<n>`: besides the drawn ones, the first `n` listed graphics pipelines are made and kept too.
 static EXTRA_TAKEN: AtomicU64 = AtomicU64::new(0);
 
 fn premake_wanted(key: &str) -> bool {
@@ -476,7 +476,7 @@ fn premake_wanted(key: &str) -> bool {
         return true;
     }
     static EXTRA: OnceLock<u64> = OnceLock::new();
-    let extra = *EXTRA.get_or_init(|| std::env::var("LARP_PREMAKE_EXTRA").ok().and_then(|v| v.parse().ok()).unwrap_or(0));
+    let extra = *EXTRA.get_or_init(|| std::env::var("VIGILANTE_PREMAKE_EXTRA").ok().and_then(|v| v.parse().ok()).unwrap_or(0));
     extra > 0 && EXTRA_TAKEN.fetch_add(1, Ordering::Relaxed) < extra
 }
 
@@ -485,17 +485,17 @@ fn premake_keep(premake: bool) -> bool {
         return false;
     }
     static MAX: OnceLock<u64> = OnceLock::new();
-    let max = *MAX.get_or_init(|| std::env::var("LARP_DRAWN_KEEP_MAX").ok().and_then(|v| v.parse().ok()).unwrap_or(6000));
+    let max = *MAX.get_or_init(|| std::env::var("VIGILANTE_DRAWN_KEEP_MAX").ok().and_then(|v| v.parse().ok()).unwrap_or(6000));
     PREMADE.fetch_add(1, Ordering::Relaxed) < max
 }
 
-/// `LARP_QUAD_ASYNC=1`: [`ready_quad`] does not wait for a quad mask variant that is not made yet.
+/// `VIGILANTE_QUAD_ASYNC=1`: [`ready_quad`] does not wait for a quad mask variant that is not made yet.
 fn quad_async() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_QUAD_ASYNC").is_ok_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var("VIGILANTE_QUAD_ASYNC").is_ok_and(|v| v == "1"))
 }
 
-/// [`ready`] for a quad mask variant, without the wait where `LARP_QUAD_ASYNC=1`: a variant not
+/// [`ready`] for a quad mask variant, without the wait where `VIGILANTE_QUAD_ASYNC=1`: a variant not
 /// made yet is noted for the next start's list (as `ready` does) and queued for the workers, and
 /// the draw goes on with the base pipeline, drawn whole as without the mask (`draw.rs`
 /// `State::quad_pipeline`). Off, it is `ready`: the draw waits for the variant.
@@ -528,16 +528,16 @@ fn parse_wait_budget(raw: Option<&str>) -> Option<Duration> {
     (ms > 0).then(|| Duration::from_millis(ms))
 }
 
-/// Opt-in per-frame wait budget (`LARP_PIPELINE_WAIT_MS=<ms>`) for
+/// Opt-in per-frame wait budget (`VIGILANTE_PIPELINE_WAIT_MS=<ms>`) for
 /// non-lasting graphics pipelines. Unset or 0 keeps the default wait path.
 fn pipeline_wait_budget() -> Option<Duration> {
     static BUDGET: OnceLock<Option<Duration>> = OnceLock::new();
     *BUDGET.get_or_init(|| {
-        let budget = parse_wait_budget(std::env::var("LARP_PIPELINE_WAIT_MS").ok().as_deref());
+        let budget = parse_wait_budget(std::env::var("VIGILANTE_PIPELINE_WAIT_MS").ok().as_deref());
         if let Some(d) = budget {
             tracing::info!(
                 budget_ms = d.as_millis() as u64,
-                "pipelines: graphics pipelines use opt-in per-frame wait budget (LARP_PIPELINE_WAIT_MS)"
+                "pipelines: graphics pipelines use opt-in per-frame wait budget (VIGILANTE_PIPELINE_WAIT_MS)"
             );
         }
         budget
@@ -582,7 +582,7 @@ pub(crate) fn feed_watchdog_at(at: usize) {
 
 /// Whether the watchdog is fed for the whole run and not only while a title
 /// thread waits for a pipeline: with GPU-based validation on
-/// (`LARP_D3D12_GBV` with the debug layer; `crate::host`). Validation
+/// (`VIGILANTE_D3D12_GBV` with the debug layer; `crate::host`). Validation
 /// patches every shader, a pipeline's first use then takes a third of a
 /// second to a second with no title thread in [`wait_for`], and the
 /// world's first frame outlasts the watchdog's 30 seconds (one run
@@ -591,8 +591,8 @@ pub(crate) fn feed_watchdog_at(at: usize) {
 fn feeds_always() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        std::env::var_os("LARP_D3D12_DEBUG").is_some()
-            && std::env::var_os("LARP_D3D12_GBV").is_some()
+        std::env::var_os("VIGILANTE_D3D12_DEBUG").is_some()
+            && std::env::var_os("VIGILANTE_D3D12_GBV").is_some()
     })
 }
 
@@ -1025,7 +1025,7 @@ fn from_list(items: &[Arc<Pending>]) {
 }
 
 /// Hands `p` to the workers unless it is queued or made, or one of its
-/// shaders is skipped (`LARP_SKIP_PIPELINES`).
+/// shaders is skipped (`VIGILANTE_SKIP_PIPELINES`).
 fn queue(p: &Arc<Pending>) {
     // One made and released already has its blob: its first draw makes it.
     if p.warmed.load(Ordering::Relaxed) {
@@ -1358,7 +1358,7 @@ fn progress() {
                         compiled_now = super::blobs::MADE.load(Ordering::Relaxed),
                         "pipelines: every queued one is ready (loaded from the cache, or compiled when it had none); the title gets its input"
                     );
-                    if std::env::var_os("LARP_PRELOAD").is_some_and(|v| v != "0") {
+                    if std::env::var_os("VIGILANTE_PRELOAD").is_some_and(|v| v != "0") {
                         preload_done(made);
                     }
                 }
@@ -1546,14 +1546,14 @@ impl Ord for ComputeEntry {
     }
 }
 
-/// `LARP_SCREEN_EARLY=1` (off; VIGILANTE_SCREEN_EARLY): a pass over the screen ([`GraphicsState::screen_pass`]) is
+/// `VIGILANTE_SCREEN_EARLY=1` (off; VIGILANTE_SCREEN_EARLY): a pass over the screen ([`GraphicsState::screen_pass`]) is
 /// queued, when the title creates it, in a list the workers take from before the other graphics pipelines (not
 /// behind them), so it is made before the world's first draw asks for it. Ported from Darner
 /// (`DARNER_SCREEN_EARLY`, on there: screen passes had sat 104 s behind about 2,100 slow creates and the title's
 /// 30 s watchdog killed it). Not measured here yet.
 fn screen_early() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_SCREEN_EARLY").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var_os("VIGILANTE_SCREEN_EARLY").is_some_and(|v| v == "1"))
 }
 
 struct Queue {
@@ -1687,7 +1687,7 @@ impl Queue {
         if let Some(p) = self.pop_requested() {
             return Some(p);
         }
-        // 1b. Passes over the screen (`LARP_SCREEN_EARLY=1`), before the other pipelines.
+        // 1b. Passes over the screen (`VIGILANTE_SCREEN_EARLY=1`), before the other pipelines.
         if let Some(p) = self.pop_screen() {
             return Some(p);
         }
@@ -1740,13 +1740,13 @@ fn parse_urgent(raw: Option<&str>) -> usize {
     raw.and_then(|v| v.trim().parse::<usize>().ok()).map_or(0, |n| n.min(4))
 }
 
-/// `LARP_PIPE_URGENT=<2|3>` (off; VIGILANTE_PIPE_URGENT): that many more workers, above normal
+/// `VIGILANTE_PIPE_URGENT=<2|3>` (off; VIGILANTE_PIPE_URGENT): that many more workers, above normal
 /// priority, that make only pipelines a draw or dispatch asks for now, so one never waits behind
 /// the start's or the title's queued creations. A worker making one a draw wants is raised above
 /// normal too, and a worker that panics leaves that one pipeline out and goes on. 0: off.
 fn urgent() -> usize {
     static N: OnceLock<usize> = OnceLock::new();
-    *N.get_or_init(|| parse_urgent(std::env::var("LARP_PIPE_URGENT").ok().as_deref()))
+    *N.get_or_init(|| parse_urgent(std::env::var("VIGILANTE_PIPE_URGENT").ok().as_deref()))
 }
 
 /// Sets a worker's priority: above normal for one a draw wants, else below the title's threads.
@@ -1759,7 +1759,7 @@ fn set_priority(thread: windows::Win32::Foundation::HANDLE, wanted: bool) {
     }
 }
 
-/// A title thread is about to wait for `p`: the worker making it is raised (`LARP_PIPE_URGENT`).
+/// A title thread is about to wait for `p`: the worker making it is raised (`VIGILANTE_PIPE_URGENT`).
 /// Under the queue's lock, where the worker gives the pipeline up and lowers itself again.
 fn boost(p: &Pending) {
     use windows::Win32::Foundation::CloseHandle;
@@ -1888,7 +1888,7 @@ fn next() -> (Arc<Pending>, bool, bool) {
 /// runs a host compile in-process, and a dozen in flight can take many GiB
 /// between them, which on a 16 GiB machine ends the first-run pipeline
 /// preload with the whole PC out of memory (issue #520). An explicit
-/// `LARP_PRELOAD_THREADS` still wins; only the default is capped here.
+/// `VIGILANTE_PRELOAD_THREADS` still wins; only the default is capped here.
 fn workers_for_ram(workers: usize, total_ram: Option<u64>) -> usize {
     const GIB: u64 = 1024 * 1024 * 1024;
     let cap = match total_ram {
@@ -1914,8 +1914,8 @@ fn workers_for_ram(workers: usize, total_ram: Option<u64>) -> usize {
 /// 83,579 listed pipelines anew in 253 s.
 pub(crate) fn worker_count() -> usize {
     let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let env_val = std::env::var("LARP_PRELOAD_THREADS")
-        .or_else(|_| std::env::var("LARP_PRELOAD_CPU"))
+    let env_val = std::env::var("VIGILANTE_PRELOAD_THREADS")
+        .or_else(|_| std::env::var("VIGILANTE_PRELOAD_CPU"))
         .ok();
     let mut workers = match env_val.as_deref().map(|s| s.trim().to_ascii_lowercase()).as_deref() {
         Some("low") => (logical / 4).max(1),
@@ -1942,11 +1942,11 @@ pub(crate) fn worker_count() -> usize {
 /// The host driver compiles on these threads: under Wine, vkd3d-proton's
 /// DXIL to SPIR-V translation recurses deep enough to pass 2 MiB on some of
 /// the title's programs (taken from the Darner fork, `0a7cc751e`).
-/// `LARP_WORKER_STACK_MB=<n>` sets it (`0`: the default); unset, 64 MiB
+/// `VIGILANTE_WORKER_STACK_MB=<n>` sets it (`0`: the default); unset, 64 MiB
 /// under Wine, the default elsewhere. Reserved, not committed: it costs
 /// address space, not memory.
 pub(crate) fn worker_stack() -> Option<usize> {
-    let mb = std::env::var("LARP_WORKER_STACK_MB").ok().and_then(|v| v.trim().parse::<usize>().ok());
+    let mb = std::env::var("VIGILANTE_WORKER_STACK_MB").ok().and_then(|v| v.trim().parse::<usize>().ok());
     match mb {
         Some(0) => None,
         Some(mb) => Some(mb.min(1024) << 20),
@@ -2059,14 +2059,14 @@ fn say_drained() {
 
 /// Breakable-glass alpha prepass pixel shader that crashes AMD's `amdxc64`
 /// shader compiler on RX 9060 XT / 9070 XT (RDNA 3/4). Skipped automatically
-/// on AMD GPUs unless `LARP_AMD_GLASS_PREPASS=1`.
+/// on AMD GPUs unless `VIGILANTE_AMD_GLASS_PREPASS=1`.
 const AMD_GLASS_PREPASS: &str = "cad3ecfdcdcf2a7d";
 
-/// Shader hashes whose pipelines are skipped via `LARP_LEAVE_OUT=<hash>[,...]`.
+/// Shader hashes whose pipelines are skipped via `VIGILANTE_LEAVE_OUT=<hash>[,...]`.
 fn leave_out() -> &'static [String] {
     static HASHES: OnceLock<Vec<String>> = OnceLock::new();
     HASHES.get_or_init(|| {
-        std::env::var("LARP_LEAVE_OUT")
+        std::env::var("VIGILANTE_LEAVE_OUT")
             .unwrap_or_default()
             .split(',')
             .map(|h| h.trim().to_ascii_lowercase())
@@ -2077,7 +2077,7 @@ fn leave_out() -> &'static [String] {
 
 fn amd_glass_left_out(shaders: &[Arc<Shader>]) -> bool {
     static KEEP: OnceLock<bool> = OnceLock::new();
-    if *KEEP.get_or_init(|| std::env::var_os("LARP_AMD_GLASS_PREPASS").is_some_and(|v| v == "1")) {
+    if *KEEP.get_or_init(|| std::env::var_os("VIGILANTE_AMD_GLASS_PREPASS").is_some_and(|v| v == "1")) {
         return false;
     }
     static IS_AMD: OnceLock<bool> = OnceLock::new();
@@ -2104,7 +2104,7 @@ fn amd_mesh_left_out(hash: &str) -> bool {
     hash.eq_ignore_ascii_case(AMD_MESH_RX9000)
         && *ON.get_or_init(|| {
             crate::host::host().and_then(|h| h.adapter_ids()).is_some_and(|(vendor, device)| {
-                amd_mesh_rule(std::env::var("LARP_AMD_LEAVE_OUT").ok().as_deref(), vendor, device)
+                amd_mesh_rule(std::env::var("VIGILANTE_AMD_LEAVE_OUT").ok().as_deref(), vendor, device)
             })
         })
 }
@@ -2123,27 +2123,27 @@ mod amd_mesh_tests {
 
 pub(crate) fn left_out(shaders: &[Arc<Shader>]) -> Option<&'static str> {
     if !leave_out().is_empty() && shaders.iter().any(|s| leave_out().contains(&s.hash)) {
-        return Some("named in LARP_LEAVE_OUT");
+        return Some("named in VIGILANTE_LEAVE_OUT");
     }
     if shaders.iter().any(|s| amd_mesh_left_out(&s.hash)) {
         return Some("AMD RX 9000: the driver loses the device at this mesh program (VIGILANTE_AMD_LEAVE_OUT=off draws it)");
     }
     if amd_glass_left_out(shaders) {
-        return Some("AMD amdxc64 breakable-glass prepass crash workaround (LARP_AMD_GLASS_PREPASS=1 keeps it)");
+        return Some("AMD amdxc64 breakable-glass prepass crash workaround (VIGILANTE_AMD_GLASS_PREPASS=1 keeps it)");
     }
     None
 }
 
-/// `LARP_PRELOAD=1` (off unless set): the run only makes the pipelines the
+/// `VIGILANTE_PRELOAD=1` (off unless set): the run only makes the pipelines the
 /// list of earlier runs names, then leaves before any input, once the
 /// list and the blobs are on disk; the next start finds them all and its
-/// hold at the menu is short. `LARP_PRELOAD_FLUSH_S` (default 10): how long
+/// hold at the menu is short. `VIGILANTE_PRELOAD_FLUSH_S` (default 10): how long
 /// it waits for the blob writer before leaving.
 fn preload_done(made: u64) {
     super::blobs::save_created();
-    // Wait up to LARP_PRELOAD_FLUSH_S for the blob writer pool to drain,
+    // Wait up to VIGILANTE_PRELOAD_FLUSH_S for the blob writer pool to drain,
     // returning immediately once the queue is empty.
-    let flush_s = std::env::var("LARP_PRELOAD_FLUSH_S")
+    let flush_s = std::env::var("VIGILANTE_PRELOAD_FLUSH_S")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(10);

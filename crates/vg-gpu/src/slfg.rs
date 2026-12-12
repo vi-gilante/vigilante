@@ -3,7 +3,7 @@
 //! its Linux/NVIDIA fork "ultimate"), where it is the path that shows
 //! generated frames under Proton.
 //!
-//! `LARP_FG_BACKEND` picks the backend of DLSS frame generation:
+//! `VIGILANTE_FG_BACKEND` picks the backend of DLSS frame generation:
 //!
 //! - `streamline` (opt-in, never the default): Streamline's `sl.interposer.dll`
 //!   and its plugins (`sl.dlss_g.dll`, `sl.reflex.dll`, `sl.pcl.dll`,
@@ -19,17 +19,17 @@
 //! - `ngx` (the default, on Windows and under Wine alike): larp's own path, NGX's frame generation
 //!   evaluated by the layer and paced by its own thread ([`crate::dlssfg`]).
 //!
-//! `LARP_STREAMLINE_DIR` names the folder; without it the first of
+//! `VIGILANTE_STREAMLINE_DIR` names the folder; without it the first of
 //! `<exe>\streamline` and `<exe>\dlss` that
-//! holds `sl.interposer.dll`. `LARP_STREAMLINE_VERIFY=0` skips the
-//! signature check of the interposer. `LARP_STREAMLINE_LOG=<folder>`:
-//! Streamline's own verbose log there. `LARP_SL_BUFFERS` (2..8, default 4):
+//! holds `sl.interposer.dll`. `VIGILANTE_STREAMLINE_VERIFY=0` skips the
+//! signature check of the interposer. `VIGILANTE_STREAMLINE_LOG=<folder>`:
+//! Streamline's own verbose log there. `VIGILANTE_SL_BUFFERS` (2..8, default 4):
 //! back buffers of the swap chain while Streamline owns it.
 //!
 //! How many frames are generated follows the layer's frame generation
 //! setting (its menu: 2x to 4x), within what DLSS-G says this card gives.
 //! Anything missing leaves our plain present as it was, with a warning.
-//! Without `LARP_FG_BACKEND=streamline` nothing of this module runs:
+//! Without `VIGILANTE_FG_BACKEND=streamline` nothing of this module runs:
 //! [`init`] is not called, nothing is loaded, and every hook in
 //! `crate::host`, `crate::dlssfg` and `crate::reflex` sees it as off.
 
@@ -64,17 +64,17 @@ macro_rules! once {
 }
 
 /// Whether DLSS frame generation goes through Streamline: only with
-/// `LARP_FG_BACKEND=streamline` (or `sl`). Unset or anything else: larp's
+/// `VIGILANTE_FG_BACKEND=streamline` (or `sl`). Unset or anything else: larp's
 /// own NGX path, on Windows and under Wine alike.
 pub fn backend_streamline() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var("LARP_FG_BACKEND")
+        let on = std::env::var("VIGILANTE_FG_BACKEND")
             .ok()
             .map(|v| v.trim().to_ascii_lowercase())
             .is_some_and(|v| v == "streamline" || v == "sl");
         if on {
-            tracing::info!("frame generation: Streamline backend asked for (LARP_FG_BACKEND=streamline)");
+            tracing::info!("frame generation: Streamline backend asked for (VIGILANTE_FG_BACKEND=streamline)");
         }
         on
     })
@@ -164,14 +164,14 @@ pub(crate) fn reflex_ready() -> bool {
 pub(crate) fn buffers() -> u32 {
     static N: OnceLock<u32> = OnceLock::new();
     *N.get_or_init(|| {
-        std::env::var("LARP_SL_BUFFERS").ok().and_then(|v| v.trim().parse::<u32>().ok()).filter(|n| (2..=8).contains(n)).unwrap_or(4)
+        std::env::var("VIGILANTE_SL_BUFFERS").ok().and_then(|v| v.trim().parse::<u32>().ok()).filter(|n| (2..=8).contains(n)).unwrap_or(4)
     })
 }
 
-/// The folder Streamline is loaded from: `LARP_STREAMLINE_DIR`, else the
+/// The folder Streamline is loaded from: `VIGILANTE_STREAMLINE_DIR`, else the
 /// first of the usual places that holds the interposer.
 pub fn dir() -> Option<PathBuf> {
-    if let Some(v) = std::env::var_os("LARP_STREAMLINE_DIR").filter(|v| !v.is_empty()) {
+    if let Some(v) = std::env::var_os("VIGILANTE_STREAMLINE_DIR").filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(v));
     }
     let mut candidates = Vec::new();
@@ -179,7 +179,7 @@ pub fn dir() -> Option<PathBuf> {
         candidates.push(exe_dir.join("streamline"));
         candidates.push(exe_dir.join("dlss"));
     }
-    if let Some(dlss) = std::env::var_os("LARP_DLSS_PATH").filter(|v| !v.is_empty()) {
+    if let Some(dlss) = std::env::var_os("VIGILANTE_DLSS_PATH").filter(|v| !v.is_empty()) {
         candidates.push(PathBuf::from(dlss));
     }
     candidates.into_iter().find(|d| d.join(INTERPOSER).is_file())
@@ -198,7 +198,7 @@ pub(crate) fn init() {
         match load_and_init() {
             Ok(()) => {}
             Err(why) => {
-                tracing::warn!("Streamline frame generation (LARP_FG_BACKEND=streamline): {why}; larp's own present stays");
+                tracing::warn!("Streamline frame generation (VIGILANTE_FG_BACKEND=streamline): {why}; larp's own present stays");
                 let _ = WHY_NOT.set(why);
             }
         }
@@ -207,14 +207,14 @@ pub(crate) fn init() {
 
 fn load_and_init() -> Result<(), String> {
     let dir = dir().ok_or_else(|| {
-        format!("no {INTERPOSER} found (LARP_STREAMLINE_DIR, <exe>\\streamline, <exe>\\dlss)")
+        format!("no {INTERPOSER} found (VIGILANTE_STREAMLINE_DIR, <exe>\\streamline, <exe>\\dlss)")
     })?;
     let path = std::path::absolute(dir.join(INTERPOSER)).map_err(|e| e.to_string())?;
     if !path.is_file() {
         return Err(format!("no {INTERPOSER} in {}", dir.display()));
     }
-    if std::env::var("LARP_STREAMLINE_VERIFY").is_ok_and(|v| v.trim() == "0") {
-        tracing::warn!("Streamline: the interposer's signature is not checked (LARP_STREAMLINE_VERIFY=0)");
+    if std::env::var("VIGILANTE_STREAMLINE_VERIFY").is_ok_and(|v| v.trim() == "0") {
+        tracing::warn!("Streamline: the interposer's signature is not checked (VIGILANTE_STREAMLINE_VERIFY=0)");
     } else {
         verify_signature(&path)?;
     }
@@ -223,7 +223,7 @@ fn load_and_init() -> Result<(), String> {
     let sl = SL.get().ok_or("Streamline was loaded twice")?;
     let dir_wide = wide(&dir);
     let paths = [dir_wide.as_ptr()];
-    let log_dir = std::env::var_os("LARP_STREAMLINE_LOG").filter(|v| !v.is_empty() && v != "0").map(PathBuf::from);
+    let log_dir = std::env::var_os("VIGILANTE_STREAMLINE_LOG").filter(|v| !v.is_empty() && v != "0").map(PathBuf::from);
     let log_wide = log_dir.as_deref().map(wide);
     let features = [abi::FEATURE_DLSS_G, abi::FEATURE_REFLEX, abi::FEATURE_PCL];
     let preferences = abi::Preferences {
@@ -385,7 +385,7 @@ fn verify_signature(path: &Path) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!(
-            "{} is not validly signed ({:#x}; LARP_STREAMLINE_VERIFY=0 skips the check)",
+            "{} is not validly signed ({:#x}; VIGILANTE_STREAMLINE_VERIFY=0 skips the check)",
             path.display(),
             code as u32
         ))

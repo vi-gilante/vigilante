@@ -84,7 +84,7 @@ struct Member {
     casts: Box<[u32]>,
 }
 
-/// `LARP_POOL_SMALL=1` (off; VIGILANTE_POOL_SMALL): a small texture (its first level 64 KiB or less, not a target,
+/// `VIGILANTE_POOL_SMALL=1` (off; VIGILANTE_POOL_SMALL): a small texture (its first level 64 KiB or less, not a target,
 /// no casts) is laid out and made at a multiple of 4 KiB, not of 64 KiB, so the pool's host copies take less of the
 /// card's memory. Ported from Darner (`DARNER_POOL_SMALL`, on for a discrete NVIDIA card there: about 2.4 GB less
 /// on the card, twice as many textures kept while driving), but this pool is another one: not measured here, and
@@ -92,7 +92,7 @@ struct Member {
 fn small_wanted() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var_os("LARP_POOL_SMALL").is_some_and(|v| v == "1");
+        let on = std::env::var_os("VIGILANTE_POOL_SMALL").is_some_and(|v| v == "1");
         if on {
             tracing::info!("alias pool: small textures at 4 KiB steps (VIGILANTE_POOL_SMALL)");
         }
@@ -356,7 +356,7 @@ fn lay_out(members: &BTreeMap<usize, Member>, range: (usize, usize), placement: 
             // What it takes made castable, where the host says: no less
             // than that.
             let castable = castable_info(host, &m.desc, &m.casts);
-            // A small texture at 4 KiB steps (`LARP_POOL_SMALL`), where the device says it can be.
+            // A small texture at 4 KiB steps (`VIGILANTE_POOL_SMALL`), where the device says it can be.
             let mut small = None;
             if small_wanted()
                 && m.casts.is_empty()

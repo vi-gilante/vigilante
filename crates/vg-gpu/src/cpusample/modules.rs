@@ -94,7 +94,7 @@ impl Folders {
             "ProgramFiles",
             "ProgramFiles(x86)",
             "ProgramData",
-            "LARP_STREAMLINE_DIR",
+            "VIGILANTE_STREAMLINE_DIR",
         ];
         let mut open: Vec<String> = set
             .iter()

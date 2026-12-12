@@ -208,7 +208,7 @@ fn parse(s: &Setting, value: &str) -> Option<Pick> {
 fn env(s: &Setting) -> Option<(String, f64)> {
     let var = s.env?;
     let text = if matches!(s.target, Target::OutputSize { .. }) {
-        ["LARP_NATIVE_OUTPUT", "LARP_NATIVE_SIZE", var]
+        ["VIGILANTE_NATIVE_OUTPUT", "VIGILANTE_NATIVE_SIZE", var]
             .into_iter()
             .find_map(|name| std::env::var(name).ok())?
     } else {
@@ -449,7 +449,7 @@ fn save(path: &Path, text: &str) -> std::io::Result<()> {
 /// if there is none, and says in the log what it changes. Call before the
 /// title runs.
 /// Returns the explicitly requested output resolution `(width, height)` from
-/// `LARP_RESOLUTION` or `settings.ini`, or `None` when left at default.
+/// `VIGILANTE_RESOLUTION` or `settings.ini`, or `None` when left at default.
 pub fn requested_resolution() -> Option<(u32, u32)> {
     let guard = state();
     let s = guard.as_ref()?;
@@ -849,9 +849,9 @@ pub unsafe fn applying(block: *mut u8) {
                         o.number(was)
                     ));
                 }
-                if o.def.env == Some("LARP_FRAME_RATE") && o.env.is_some() && was != v {
+                if o.def.env == Some("VIGILANTE_FRAME_RATE") && o.env.is_some() && was != v {
                     println!(
-                        "frame rate     the title's settings held a cap of {was} frames a second: made {v} (LARP_FRAME_RATE)"
+                        "frame rate     the title's settings held a cap of {was} frames a second: made {v} (VIGILANTE_FRAME_RATE)"
                     );
                 }
             }

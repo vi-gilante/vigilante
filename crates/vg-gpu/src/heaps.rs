@@ -124,13 +124,13 @@ fn pools() -> std::sync::MutexGuard<'static, [Pool; 4]> {
     POOLS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// (`LARP_HEAP_ONE=1`, off by default; VIGILANTE_HEAP_ONE) One heap of each kind is made at a time:
+/// (`VIGILANTE_HEAP_ONE=1`, off by default; VIGILANTE_HEAP_ONE) One heap of each kind is made at a time:
 /// the others short of room wait, then look in the new one. Off, each makes its own, which in a
 /// burst (entering the world) is many 128 MiB heaps asked of the driver at once.
 fn one_at_a_time() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var("LARP_HEAP_ONE").is_ok_and(|v| v.trim() == "1");
+        let on = std::env::var("VIGILANTE_HEAP_ONE").is_ok_and(|v| v.trim() == "1");
         if on {
             tracing::info!("heaps: one of each kind is made at a time (VIGILANTE_HEAP_ONE)");
         }
@@ -138,10 +138,10 @@ fn one_at_a_time() -> bool {
     })
 }
 
-/// (`LARP_HEAP_TIMES=1`, off by default; VIGILANTE_HEAP_TIMES) A line for each heap made.
+/// (`VIGILANTE_HEAP_TIMES=1`, off by default; VIGILANTE_HEAP_TIMES) A line for each heap made.
 fn timed() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_HEAP_TIMES").is_ok_and(|v| v.trim() == "1"))
+    *ON.get_or_init(|| std::env::var("VIGILANTE_HEAP_TIMES").is_ok_and(|v| v.trim() == "1"))
 }
 
 /// Heaps being made now, of every kind.

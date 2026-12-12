@@ -714,7 +714,7 @@ pub(crate) fn read(count: u32, groups: *const u8, read: &mut Read) {
 }
 
 impl Read {
-    /// `LARP_BARRIER_DEDUP=1` (off by default): an entry the same as an
+    /// `VIGILANTE_BARRIER_DEDUP=1` (off by default): an entry the same as an
     /// earlier one of the call is recorded once (DelusionFix 1.5.2, by way of
     /// CNF's larp source of 2026-12-07).
     fn dedup_globals(&mut self) {
@@ -930,7 +930,7 @@ pub(crate) enum Wait {
     CopyAfter,
     /// Before a copy whose source or destination is a buffer (`crate::list`
     /// `copy_owned`, `owned_footprint_source`): as [`Wait::CopyBefore`], or with
-    /// `LARP_SCOPED_COPY_BARRIER=1` (VIGILANTE_SCOPED_COPY_BARRIER) the buffer
+    /// `VIGILANTE_SCOPED_COPY_BARRIER=1` (VIGILANTE_SCOPED_COPY_BARRIER) the buffer
     /// stages only, so render target and depth work is not drained.
     ///
     /// Reference: DelusionFix 1.5.2 (DelusionalWizard, GPL-3.0-or-later), by way
@@ -939,7 +939,7 @@ pub(crate) enum Wait {
     /// After a buffer copy (`copy_owned`, `crate::passrec`'s constant copies):
     /// as [`Wait::CopyAfter`], or scoped as above.
     BufferCopyAfter,
-    /// Before the byte dump's copies (`LARP_DUMP_DRAW_BYTES`).
+    /// Before the byte dump's copies (`VIGILANTE_DUMP_DRAW_BYTES`).
     #[cfg(feature = "diagnostics")]
     Dump,
 }
@@ -1049,18 +1049,18 @@ fn parse_on(v: &str) -> bool {
     matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes")
 }
 
-/// `LARP_SCOPED_COPY_BARRIER=1` (VIGILANTE_SCOPED_COPY_BARRIER; off by default; DelusionFix
+/// `VIGILANTE_SCOPED_COPY_BARRIER=1` (VIGILANTE_SCOPED_COPY_BARRIER; off by default; DelusionFix
 /// 1.5.2, by way of CNF's larp source of 2026-12-07 and DropItLikeItsHot `5a41188`): the waits
 /// around buffer copies on the card name the buffer stages instead of `SYNC_ALL`.
 pub(crate) fn scoped_copy_barriers() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    switch_on("LARP_SCOPED_COPY_BARRIER", &ON)
+    switch_on("VIGILANTE_SCOPED_COPY_BARRIER", &ON)
 }
 
-/// `LARP_BARRIER_DEDUP=1` (VIGILANTE_BARRIER_DEDUP; off by default): [`Read::dedup_globals`].
+/// `VIGILANTE_BARRIER_DEDUP=1` (VIGILANTE_BARRIER_DEDUP; off by default): [`Read::dedup_globals`].
 fn dedup_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    switch_on("LARP_BARRIER_DEDUP", &ON)
+    switch_on("VIGILANTE_BARRIER_DEDUP", &ON)
 }
 
 /// Copy waits recorded since the last line of [`note_copy_wait`]: the scoped form, the full form.
@@ -1564,7 +1564,7 @@ pub(crate) mod stats {
     pub(crate) const TWINS_IN: usize = 31;
     pub(crate) const TWINS_OUT: usize = 32;
     pub(crate) const TWINS_NOT: usize = 33;
-    /// Copy waits of the scoped form (`LARP_SCOPED_COPY_BARRIER`) and of the full one.
+    /// Copy waits of the scoped form (`VIGILANTE_SCOPED_COPY_BARRIER`) and of the full one.
     pub(crate) const COPY_SCOPED: usize = 34;
     pub(crate) const COPY_FULL: usize = 35;
     const COUNTERS: usize = 36;
@@ -1750,7 +1750,7 @@ pub(crate) mod stats {
             c[SYNC_418],
         );
         tracing::debug!(
-            "  copy waits per frame: {:.1} scoped to the buffer stages (LARP_SCOPED_COPY_BARRIER), {:.1} full (SYNC_ALL)",
+            "  copy waits per frame: {:.1} scoped to the buffer stages (VIGILANTE_SCOPED_COPY_BARRIER), {:.1} full (SYNC_ALL)",
             c[COPY_SCOPED],
             c[COPY_FULL],
         );

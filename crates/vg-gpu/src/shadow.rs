@@ -378,7 +378,7 @@ fn window_mapped_for(size: u64) -> Option<(ID3D12Resource, *mut u8)> {
         MAPPED[2].fetch_add(1, Ordering::Relaxed);
         return None;
     }
-    // `LARP_WINDOW_POOL=1`: a let-go window's buffer of the same size class first, else one of that class made.
+    // `VIGILANTE_WINDOW_POOL=1`: a let-go window's buffer of the same size class first, else one of that class made.
     let made = if window_pool_on() {
         let class = window_class(size);
         window_pool_take(class).or_else(|| host.card_mapped_buffer_as(crate::hostmem::Pool::Copies, class, true))
@@ -393,7 +393,7 @@ fn window_mapped_for(size: u64) -> Option<(ID3D12Resource, *mut u8)> {
     made
 }
 
-/// `LARP_WINDOW_POOL=1` (off; VIGILANTE_WINDOW_POOL): the buffers of let-go mapped windows are kept for the next
+/// `VIGILANTE_WINDOW_POOL=1` (off; VIGILANTE_WINDOW_POOL): the buffers of let-go mapped windows are kept for the next
 /// windows of their size class. A buffer in a GPU upload heap costs its making by its size (0.1 ms a MB on a 4090,
 /// 30-40 ms for the large windows a tester's play made again and again), and windows are let go when idle and
 /// made again at the next read ([`let_go_idle`]). Ported from veccnf (b85f5a2b); not measured here yet.
@@ -403,7 +403,7 @@ fn window_mapped_for(size: u64) -> Option<(ID3D12Resource, *mut u8)> {
 /// buffer's ([`Shadow::host_shape`]).
 fn window_pool_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_WINDOW_POOL").is_ok_and(|v| v.trim() == "1"))
+    *ON.get_or_init(|| std::env::var("VIGILANTE_WINDOW_POOL").is_ok_and(|v| v.trim() == "1"))
 }
 
 /// Kept buffers by size class: each buffer and its mapping, and when it was kept. A window's copy is dropped only
@@ -4912,7 +4912,7 @@ mod tests {
 }
 
 /// A buffer of `size` bytes in the card's memory placed in a zeroed heap of ours
-/// (`crate::zeroheap`, `LARP_ZEROED_HEAPS=1`), starting on zeros as a committed one does: for a copy of title
+/// (`crate::zeroheap`, `VIGILANTE_ZEROED_HEAPS=1`), starting on zeros as a committed one does: for a copy of title
 /// memory the card owns (`owned`, made as `Host::owned_title_buffer`'s) or of a buffer object (as
 /// `Host::uav_buffer`'s). `None`: commit it, as before. From veccnf (c5c3d132).
 fn zeroed_buffer(size: u64, owned: bool) -> Option<ID3D12Resource> {

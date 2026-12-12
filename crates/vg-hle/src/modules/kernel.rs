@@ -495,7 +495,7 @@ pub(crate) fn module() -> HleModule {
     module
 }
 
-/// `LARP_TITLE_PRIORITY_MAX=n` (-1 to 2, off by default; VIGILANTE_TITLE_PRIORITY_MAX): every title thread is
+/// `VIGILANTE_TITLE_PRIORITY_MAX=n` (-1 to 2, off by default; VIGILANTE_TITLE_PRIORITY_MAX): every title thread is
 /// held at `n` at most, but "time critical" (the title's audio thread), which is kept. Ten of the title's job
 /// threads ask for "highest" and spin while they wait; above the submitting thread and its helpers they take
 /// their processors from them. Ported from Darner (`DARNER_TITLE_PRIORITY_MAX`), where `n = 0` took a fixed
@@ -503,7 +503,7 @@ pub(crate) fn module() -> HleModule {
 fn priority_max() -> Option<i32> {
     static MAX: std::sync::OnceLock<Option<i32>> = std::sync::OnceLock::new();
     *MAX.get_or_init(|| {
-        let max = std::env::var("LARP_TITLE_PRIORITY_MAX").ok().and_then(|v| v.trim().parse::<i32>().ok()).map(|n| n.clamp(-1, 2));
+        let max = std::env::var("VIGILANTE_TITLE_PRIORITY_MAX").ok().and_then(|v| v.trim().parse::<i32>().ok()).map(|n| n.clamp(-1, 2));
         if let Some(n) = max {
             tracing::info!(n, "the title's thread priorities are capped (VIGILANTE_TITLE_PRIORITY_MAX), time critical kept");
         }

@@ -4,7 +4,7 @@
 //! while none is connected, the keyboard drives one
 //! stand-in gamepad (`FALLBACK_BUTTONS`). The keyboard is a device of its own
 //! too. A poll thread turns host state into readings (a new one per change)
-//! and runs device callbacks on connect and disconnect. `LARP_INPUT_SCRIPT`
+//! and runs device callbacks on connect and disconnect. `VIGILANTE_INPUT_SCRIPT`
 //! plays a script of presses on host slot 0 (`script`).
 #![allow(non_snake_case)]
 // Title code calls these through the objects, passing pointers the real API
@@ -31,11 +31,11 @@ pub mod truekeys_mod;
 pub(crate) use mnk::aim_settings;
 mod taps;
 
-/// On unless `LARP_KBM_EXPERIMENTAL=0`: the mouse and keyboard of GIMZZY 2.0.0 (Darner's `bindings.ini` pad, the 1:1
-/// native look, the menu and map cursor) instead of the layer's own (`LARP_CONTROLS`).
+/// On unless `VIGILANTE_KBM_EXPERIMENTAL=0`: the mouse and keyboard of GIMZZY 2.0.0 (Darner's `bindings.ini` pad, the 1:1
+/// native look, the menu and map cursor) instead of the layer's own (`VIGILANTE_CONTROLS`).
 pub fn kbm_experimental() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_KBM_EXPERIMENTAL").map_or(true, |v| v.trim() != "0"))
+    *ON.get_or_init(|| std::env::var("VIGILANTE_KBM_EXPERIMENTAL").map_or(true, |v| v.trim() != "0"))
 }
 
 /// The keys the on-screen prompts show: those of the mouse and keyboard in use
@@ -86,7 +86,7 @@ pub fn xinput_pad_present() -> bool {
     false
 }
 
-/// Installs the DualSense adaptive-trigger hook when `LARP_DS_TRIGGERS=1` is set.
+/// Installs the DualSense adaptive-trigger hook when `VIGILANTE_DS_TRIGGERS=1` is set.
 pub fn install_dualsense_triggers() {
     playstation::install_hook();
 }
@@ -818,7 +818,7 @@ impl Hub {
             let mut source = lock(&self.source);
             let wait = asked.elapsed();
             let mut pads: [_; PADS] = std::array::from_fn(|slot| source.pad(slot));
-            // `LARP_TRAINER=1`: publish host pad buttons to Z-ROX's shared page and hold menu buttons while open.
+            // `VIGILANTE_TRAINER=1`: publish host pad buttons to Z-ROX's shared page and hold menu buttons while open.
             let all_buttons = pads.iter().flatten().fold(0u32, |b, p| b | p.buttons);
             let held_by_trainer = menu_share::exchange(all_buttons);
             if held_by_trainer != 0 {
@@ -1781,7 +1781,7 @@ mod host {
 
 }
 
-/// `LARP_TRAINER=1` (off by default): a page shared with a mod menu running inside the title
+/// `VIGILANTE_TRAINER=1` (off by default): a page shared with a mod menu running inside the title
 /// (the Z-ROX trainer). We publish the host pads' buttons there, and while the menu says it is
 /// open, the buttons that drive it (D-pad, A, B, LB, RB) are held back from the title, so they
 /// move the menu and not the game. The menu writes a heartbeat; one that stops (the menu gone)
@@ -1825,7 +1825,7 @@ mod menu_share {
         let page = unsafe { &*(at as *const Page) };
         page.version.store(1, Ordering::Relaxed);
         page.magic.store(MAGIC, Ordering::Release);
-        tracing::info!("trainer menu page mapped (LARP_TRAINER=1)");
+        tracing::info!("trainer menu page mapped (VIGILANTE_TRAINER=1)");
         Some(page)
     }
 

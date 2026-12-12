@@ -1,6 +1,6 @@
 # CLI Commands & Environment Variables Reference
 
-> **Names (2.0.0):** every variable is `VIGILANTE_X`. The older `LARP_X` spelling still works (the new one wins when both are set), and profiles saved before 2.0.0 are converted by the launcher (after a backup).
+> **Names (2.0.0):** every variable is `VIGILANTE_X`. The older `LARP_X` spelling is still read and copied to `VIGILANTE_X` at start when that one is not set (the new one wins when both are set; a deprecation line is logged; it will be dropped in a later release), and profiles saved before 2.0.0 are converted by the launcher (after a backup).
 
 ---
 

@@ -288,7 +288,7 @@ impl GraphicsState {
 
     /// Whether the draws are a pass over the screen (DILIH's `screen_pass`): no vertex input, no depth or
     /// stencil test, a target, triangles. Such passes fill what later passes and frames read, so one is never
-    /// skipped while its pipeline is made (`LARP_COMPILE_ASYNC`, `make::ready`).
+    /// skipped while its pipeline is made (`VIGILANTE_COMPILE_ASYNC`, `make::ready`).
     pub(crate) fn screen_pass(&self) -> bool {
         self.inputs.is_empty()
             && (self.depth_format == DXGI_FORMAT_UNKNOWN

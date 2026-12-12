@@ -1,5 +1,5 @@
 //! VISE (VI Script Extender, MIT, by letilav0): a third-party mod loader, Luau scripting and trainer menu
-//! that runs inside the game process. The option is `VIGILANTE_VISE=1` (read here as `LARP_VISE`), set per
+//! that runs inside the game process. The option is `VIGILANTE_VISE=1` (read here as `VIGILANTE_VISE`), set per
 //! profile on the launcher's MODS page; it is off unless set.
 //!
 //! VISE is **not** shipped with VIgilante. The launcher downloads one pinned release on a click
@@ -30,9 +30,9 @@ pub struct Plugin {
 /// The plugins the launcher installs. `vise-mnk.asi` (mouse and keyboard) is left out on purpose: it needs
 /// VISE's `xinput1_4.dll` proxy, and TrueKeys does its job.
 pub const PLUGINS: [Plugin; 3] = [
-    Plugin { file: "vise-menu.asi", env: "LARP_VISE_MENU", default_on: true },
-    Plugin { file: "vise-luau.asi", env: "LARP_VISE_LUAU", default_on: true },
-    Plugin { file: "vise-vfs.asi", env: "LARP_VISE_VFS", default_on: false },
+    Plugin { file: "vise-menu.asi", env: "VIGILANTE_VISE_MENU", default_on: true },
+    Plugin { file: "vise-luau.asi", env: "VIGILANTE_VISE_LUAU", default_on: true },
+    Plugin { file: "vise-vfs.asi", env: "VIGILANTE_VISE_VFS", default_on: false },
 ];
 
 /// The folder VISE lives in: `%LOCALAPPDATA%\VIgilante\vise`. Per user, needs no administrator rights,
@@ -117,9 +117,9 @@ pub fn sync_plugins(root: &Path, wanted: &[&str]) -> std::io::Result<Synced> {
     Ok(done)
 }
 
-/// `VIGILANTE_VISE` (as `LARP_VISE`) is `1`, read through `get`.
+/// `VIGILANTE_VISE` (as `VIGILANTE_VISE`) is `1`, read through `get`.
 pub fn enabled_in(get: &dyn Fn(&str) -> Option<String>) -> bool {
-    get("LARP_VISE").is_some_and(|v| v.trim() == "1")
+    get("VIGILANTE_VISE").is_some_and(|v| v.trim() == "1")
 }
 
 pub fn enabled() -> bool {
@@ -288,7 +288,7 @@ pub fn load() {
         }
         Err(e) => tracing::warn!("VISE plugins were not sorted: {e}"),
     }
-    if std::env::var("LARP_KEROSENE").is_ok_and(|v| v.trim() == "1") {
+    if std::env::var("VIGILANTE_KEROSENE").is_ok_and(|v| v.trim() == "1") {
         tracing::warn!("VISE and Kerosene are both on: each hooks the game's script thread; if the game misbehaves, switch one off");
     }
     match live::start(&root) {
@@ -329,9 +329,9 @@ mod tests {
         let none = |_: &str| None;
         assert_eq!(wanted(&none), ["vise-menu.asi", "vise-luau.asi"]);
         let env = |n: &str| match n {
-            "LARP_VISE_MENU" => Some("0".to_owned()),
-            "LARP_VISE_VFS" => Some(" 1 ".to_owned()),
-            "LARP_VISE_LUAU" => Some("garbage".to_owned()),
+            "VIGILANTE_VISE_MENU" => Some("0".to_owned()),
+            "VIGILANTE_VISE_VFS" => Some(" 1 ".to_owned()),
+            "VIGILANTE_VISE_LUAU" => Some("garbage".to_owned()),
             _ => None,
         };
         assert_eq!(wanted(&env), ["vise-luau.asi", "vise-vfs.asi"]);

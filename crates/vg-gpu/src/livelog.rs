@@ -1,10 +1,10 @@
-//! The live frame stream (`LARP_DEBUG_LIVE_STREAM_LOG_FRAME=1`, the launcher's
+//! The live frame stream (`VIGILANTE_DEBUG_LIVE_STREAM_LOG_FRAME=1`, the launcher's
 //! "Debug: live frame stream log"): one CSV line per presented frame, written as the
 //! run goes and flushed several times a second, so a run can be watched while it is
 //! played (`Get-Content -Wait frames-live.csv`) and every hitch read against what ran
 //! around it. Off by default; nothing is opened or measured then.
 //!
-//! The file is `LARP_LIVE_FRAME_FILE`, else `frames-live.csv` beside the executable
+//! The file is `VIGILANTE_LIVE_FRAME_FILE`, else `frames-live.csv` beside the executable
 //! (the launcher sets it to its `logs` folder), made new at each start. Columns:
 //!
 //! - `t_ms`: time since the first frame; `frame`: the frame's number.
@@ -48,13 +48,13 @@ static OPENED: AtomicU64 = AtomicU64::new(0);
 /// Whether the stream is asked for (the environment is read once).
 pub(crate) fn wanted() -> bool {
     static ON: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
-        std::env::var("LARP_DEBUG_LIVE_STREAM_LOG_FRAME").is_ok_and(|v| !matches!(v.trim(), "" | "0"))
+        std::env::var("VIGILANTE_DEBUG_LIVE_STREAM_LOG_FRAME").is_ok_and(|v| !matches!(v.trim(), "" | "0"))
     });
     *ON
 }
 
 fn open() -> Option<Stream> {
-    let path = std::env::var_os("LARP_LIVE_FRAME_FILE")
+    let path = std::env::var_os("VIGILANTE_LIVE_FRAME_FILE")
         .map(std::path::PathBuf::from)
         .or_else(|| std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("frames-live.csv"))))?;
     let file = std::fs::File::create(&path).ok()?;

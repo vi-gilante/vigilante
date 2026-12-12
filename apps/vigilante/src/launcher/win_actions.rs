@@ -411,7 +411,7 @@ fn pick_file(hwnd: HWND, save: bool, filter: &str, name: &str) -> Option<std::pa
     super::files::pick(hwnd, mode, title, filter, name, std::path::Path::new(""))
 }
 
-/// Writes the selected profile (picture settings, start options, controls and LARP_ variables) to a file.
+/// Writes the selected profile (picture settings, start options, controls and VIGILANTE_ variables) to a file.
 fn export_profile(hwnd: HWND) {
     let Some(Some(cur)) = with_ui(|ui| ui.current().cloned()) else { return };
     let Some(to) = pick_file(hwnd, true, "VIgilante profile *.ini", &format!("{}.ini", super::super::profile::file_stem(&cur.profile.name))) else { return };

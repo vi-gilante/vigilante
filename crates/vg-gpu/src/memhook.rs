@@ -1,4 +1,4 @@
-//! Who owns the D3D12 memory (`LARP_MEM_OWNERS=1`, a diagnostic, off by
+//! Who owns the D3D12 memory (`VIGILANTE_MEM_OWNERS=1`, a diagnostic, off by
 //! default): the device's resource and heap creation methods are patched in
 //! its vtable to note each block's size, heap type and call stack (raw
 //! addresses in larp.exe), and the Release of resources and heaps to take
@@ -235,7 +235,7 @@ fn log() {
     let mut kinds: Vec<_> = by_kind.into_iter().collect();
     kinds.sort_by_key(|(_, (b, _))| std::cmp::Reverse(*b));
     let kinds: Vec<String> = kinds.iter().map(|(k, (b, n))| format!("{} {} MB in {n}", kind_name(*k), b >> 20)).collect();
-    tracing::info!(kinds = %kinds.join("; "), "D3D12 memory by heap type, live (LARP_MEM_OWNERS)");
+    tracing::info!(kinds = %kinds.join("; "), "D3D12 memory by heap type, live (VIGILANTE_MEM_OWNERS)");
     let mut owners: Vec<_> = book.owners.iter().filter(|(_, o)| o.live >= 16 << 20).collect();
     owners.sort_by_key(|(_, o)| std::cmp::Reverse(o.live));
     for (i, ((s, k), o)) in owners.iter().take(25).enumerate() {
@@ -248,15 +248,15 @@ fn log() {
             made_mb = o.made >> 20,
             made_n = o.made_n,
             stack = %frames.join(","),
-            "D3D12 memory owner (LARP_MEM_OWNERS; stack = larp.exe offsets)"
+            "D3D12 memory owner (VIGILANTE_MEM_OWNERS; stack = larp.exe offsets)"
         );
     }
 }
 
 /// Patches `device`'s vtable (shared by every device of the driver) if
-/// `LARP_MEM_OWNERS=1`.
+/// `VIGILANTE_MEM_OWNERS=1`.
 pub fn install(device: &ID3D12Device) {
-    if std::env::var_os("LARP_MEM_OWNERS").is_none_or(|v| v != "1") {
+    if std::env::var_os("VIGILANTE_MEM_OWNERS").is_none_or(|v| v != "1") {
         return;
     }
     static ONCE: std::sync::Once = std::sync::Once::new();
@@ -287,6 +287,6 @@ pub fn install(device: &ID3D12Device) {
                 patch(at(offset), to);
             }
         }
-        tracing::info!(base = format_args!("{:#x}", BASE.load(Relaxed)), "D3D12 memory owners counted (LARP_MEM_OWNERS=1): creation and release patched");
+        tracing::info!(base = format_args!("{:#x}", BASE.load(Relaxed)), "D3D12 memory owners counted (VIGILANTE_MEM_OWNERS=1): creation and release patched");
     });
 }

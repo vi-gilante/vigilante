@@ -1,8 +1,8 @@
-//! `LARP_PIPE_TIMES=1` (off; VIGILANTE_PIPE_TIMES): where the time of the pipelines made during
+//! `VIGILANTE_PIPE_TIMES=1` (off; VIGILANTE_PIPE_TIMES): where the time of the pipelines made during
 //! play goes, in info lines that begin "pipeline times:". Made to explain frames of 0.5 to 3 s.
 //!
 //! - a line for every pipeline a draw or dispatch waited for (at most [`LINES_A_SECOND`] a second
-//!   of those under the threshold, `LARP_PIPE_TIMES_MS`, default 50);
+//!   of those under the threshold, `VIGILANTE_PIPE_TIMES_MS`, default 50);
 //! - a line for a pipeline no draw waited for that a draw wanted (skipped meanwhile), or whose
 //!   making took the threshold or more;
 //! - a line for a title frame in which two or more waits add up to the threshold;
@@ -30,14 +30,14 @@ fn parse_threshold(raw: Option<&str>) -> Duration {
 
 fn threshold() -> Duration {
     static MS: OnceLock<Duration> = OnceLock::new();
-    *MS.get_or_init(|| parse_threshold(std::env::var("LARP_PIPE_TIMES_MS").ok().as_deref()))
+    *MS.get_or_init(|| parse_threshold(std::env::var("VIGILANTE_PIPE_TIMES_MS").ok().as_deref()))
 }
 
 /// Whether the times are taken. The first call that finds it on starts the summary thread.
 pub(crate) fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var("LARP_PIPE_TIMES").is_ok_and(|v| v.trim() == "1");
+        let on = std::env::var("VIGILANTE_PIPE_TIMES").is_ok_and(|v| v.trim() == "1");
         if on {
             tracing::info!(
                 threshold_ms = threshold().as_millis() as u64,

@@ -62,7 +62,7 @@ enum Command {
     },
     /// Aggregate the imports of every PE image under the given paths and
     /// show which ones our runtime covers. Defaults to the game directory
-    /// (`LARP_GAME_DIR`).
+    /// (`VIGILANTE_GAME_DIR`).
     Census {
         paths: Vec<PathBuf>,
         /// Do not count host pass-through as covered.
@@ -94,7 +94,7 @@ enum Command {
     /// translator and report what it cannot handle yet.
     Translate {
         paths: Vec<PathBuf>,
-        /// Check emitted DXIL with dxil.dll's validator (`LARP_DXIL`,
+        /// Check emitted DXIL with dxil.dll's validator (`VIGILANTE_DXIL`,
         /// else the newest Windows SDK's).
         #[arg(long)]
         validate: bool,
@@ -145,8 +145,8 @@ enum Command {
         #[command(subcommand)]
         action: shaders_cmd::ShadersAction,
     },
-    /// Show the paths the environment gives (`LARP_GAME_DIR`,
-    /// `LARP_CACHE_DIR`, `LARP_DATA_DIR`) and check them.
+    /// Show the paths the environment gives (`VIGILANTE_GAME_DIR`,
+    /// `VIGILANTE_CACHE_DIR`, `VIGILANTE_DATA_DIR`) and check them.
     Config,
     /// Bundle the latest logs and settings into a `.zip` with the Windows
     /// username stripped out for safe bug reports.
@@ -183,10 +183,14 @@ enum Console {
 }
 
 fn main() -> Result<()> {
-    // VIGILANTE_X is LARP_X: before anything reads the environment, one thread.
-    vg_core::envnames::alias_to_legacy();
+    // An old LARP_X in the environment becomes VIGILANTE_X (when that is not set): before anything reads the
+    // environment, one thread.
+    let old_names = vg_core::envnames::adopt_legacy();
     agility::choose();
     vg_core::logging::init();
+    if !old_names.is_empty() {
+        tracing::warn!("deprecated environment names in use (read as VIGILANTE_ ones, to be dropped): {}", old_names.join(", "));
+    }
     vg_tracy::thread_name("larp-main");
     vg_tracy::wait_for_profiler();
     let cli = Cli::parse();
@@ -217,9 +221,9 @@ fn main() -> Result<()> {
             list,
             jobs,
         } => {
-            // `LARP_VIEW_LIMIT=<null slot>`: translate as on a host whose view heap is capped
+            // `VIGILANTE_VIEW_LIMIT=<null slot>`: translate as on a host whose view heap is capped
             // there, with the end of the title's slots that follows from it.
-            if let Some(n) = std::env::var("LARP_VIEW_LIMIT").ok().and_then(|v| v.parse().ok()) {
+            if let Some(n) = std::env::var("VIGILANTE_VIEW_LIMIT").ok().and_then(|v| v.parse().ok()) {
                 vg_hle::translate_as_host(n);
             }
             translate::run(paths, validate, pipelines, list, jobs)
@@ -308,12 +312,12 @@ fn show_config() -> Result<()> {
     Ok(())
 }
 
-/// Paths given on the command line, or the game directory (`LARP_GAME_DIR`).
+/// Paths given on the command line, or the game directory (`VIGILANTE_GAME_DIR`).
 pub(crate) fn default_paths(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>> {
     if !paths.is_empty() {
         return Ok(paths);
     }
     let game = vg_core::Config::load()?.game_dir;
-    anyhow::ensure!(game.is_some(), "no paths given and LARP_GAME_DIR is not set");
+    anyhow::ensure!(game.is_some(), "no paths given and VIGILANTE_GAME_DIR is not set");
     Ok(game.into_iter().collect())
 }

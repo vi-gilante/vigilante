@@ -25,7 +25,7 @@
 //! but keeps the process alive. (Darner makes such a pipeline again later; larp's pipeline
 //! queue records a pipeline that was not made as final, so a long wait stands in for that.)
 //!
-//! `LARP_COMPILE_MEMORY=0` leaves the admission out (compiles are still measured and logged).
+//! `VIGILANTE_COMPILE_MEMORY=0` leaves the admission out (compiles are still measured and logged).
 //!
 //! shortcut: the private bytes of the process are the process's, not the compile's. Persistent
 //! allocations that stay committed when the compile ends are excluded by taking
@@ -57,16 +57,16 @@ const LINE_MS: u64 = 5_000;
 const WAIT_WORKER: Duration = Duration::from_secs(60);
 const WAIT_OTHER: Duration = Duration::from_secs(8);
 
-/// Whether compiles are admitted by memory (`LARP_COMPILE_MEMORY`, on).
+/// Whether compiles are admitted by memory (`VIGILANTE_COMPILE_MEMORY`, on).
 fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var("LARP_COMPILE_MEMORY")
+        let on = std::env::var("VIGILANTE_COMPILE_MEMORY")
             .or_else(|_| std::env::var("DARNER_COMPILE_MEMORY"))
             .map_or(true, |v| v != "0");
         tracing::info!(
             on,
-            "compile memory: a driver compile starts only while the PC's commit, less what the compiles running are expected to take (first guess {} MB each, then learned), stays over the commit floor; under the soft floor of free memory they go one at a time (LARP_COMPILE_MEMORY=0 turns it off)",
+            "compile memory: a driver compile starts only while the PC's commit, less what the compiles running are expected to take (first guess {} MB each, then learned), stays over the commit floor; under the soft floor of free memory they go one at a time (VIGILANTE_COMPILE_MEMORY=0 turns it off)",
             FIRST_GUESS >> 20
         );
         on

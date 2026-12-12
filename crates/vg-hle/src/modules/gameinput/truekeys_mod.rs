@@ -1,5 +1,5 @@
 //! The TrueKeys mod (`crates/truekeys`, MIT): native keyboard and mouse. Off unless
-//! `LARP_TRUEKEYS=1`.
+//! `VIGILANTE_TRUEKEYS=1`.
 //!
 //! While it is on, TrueKeys wins over the layer's own mouse and keyboard: of the keys only a few
 //! are still turned into controller buttons ([`stand_in`]), the layer's mouse look, map mouse, keyboard driving and (with its
@@ -38,21 +38,21 @@ fn parse_factor(text: &str) -> Option<f32> {
 
 /// Whether TrueKeys is asked for and this is a build it fits.
 pub fn wanted(blake3_hex: &str) -> bool {
-    flag("LARP_TRUEKEYS") == Some(true) && blake3_hex.to_ascii_lowercase().starts_with(BUILD)
+    flag("VIGILANTE_TRUEKEYS") == Some(true) && blake3_hex.to_ascii_lowercase().starts_with(BUILD)
 }
 
-/// Whether its key caps are to replace the layer's button prompts (`LARP_TRUEKEYS_KEYCAPS=0`
+/// Whether its key caps are to replace the layer's button prompts (`VIGILANTE_TRUEKEYS_KEYCAPS=0`
 /// leaves the prompts alone).
 pub fn keycaps() -> bool {
-    flag("LARP_TRUEKEYS_KEYCAPS").unwrap_or(true)
+    flag("VIGILANTE_TRUEKEYS_KEYCAPS").unwrap_or(true)
 }
 
-/// The keyboard layout asked for (`LARP_TRUEKEYS_LAYOUT`, the launcher's "Keyboard layout"): a
+/// The keyboard layout asked for (`VIGILANTE_TRUEKEYS_LAYOUT`, the launcher's "Keyboard layout"): a
 /// layout's id, or `auto` for the one Windows has now. Unset, empty, `en` or anything not known:
 /// English, which changes nothing.
 fn layout() -> &'static truekeys::layouts::Layout {
     use truekeys::layouts as l;
-    let asked = std::env::var("LARP_TRUEKEYS_LAYOUT").unwrap_or_default();
+    let asked = std::env::var("VIGILANTE_TRUEKEYS_LAYOUT").unwrap_or_default();
     if asked.trim().eq_ignore_ascii_case("auto") {
         return l::from_language(windows_language());
     }
@@ -132,7 +132,7 @@ pub(super) fn set_blocked(blocked: bool) {
 /// # Safety
 /// `base` is the mapped title image and no title thread runs yet.
 pub unsafe fn install(blake3_hex: &str, base: usize) {
-    if flag("LARP_TRUEKEYS") != Some(true) {
+    if flag("VIGILANTE_TRUEKEYS") != Some(true) {
         return;
     }
     if !wanted(blake3_hex) {
@@ -146,11 +146,11 @@ pub unsafe fn install(blake3_hex: &str, base: usize) {
     };
     let dir: Vec<u16> = std::os::windows::ffi::OsStrExt::encode_wide(dir.as_os_str()).collect();
     let overrides = truekeys::Overrides {
-        sensitivity: factor("LARP_TRUEKEYS_SENS"),
-        aim_sensitivity: factor("LARP_TRUEKEYS_AIM_SENS"),
-        vehicle_sensitivity: factor("LARP_TRUEKEYS_VEHICLE_SENS"),
-        invert_y: flag("LARP_TRUEKEYS_INVERT_Y"),
-        menus: flag("LARP_TRUEKEYS_MENUS"),
+        sensitivity: factor("VIGILANTE_TRUEKEYS_SENS"),
+        aim_sensitivity: factor("VIGILANTE_TRUEKEYS_AIM_SENS"),
+        vehicle_sensitivity: factor("VIGILANTE_TRUEKEYS_VEHICLE_SENS"),
+        invert_y: flag("VIGILANTE_TRUEKEYS_INVERT_Y"),
+        menus: flag("VIGILANTE_TRUEKEYS_MENUS"),
     };
     // The keyboard layout (before the key caps are made from it).
     let layout = layout();
@@ -256,7 +256,7 @@ mod tests {
 
     #[test]
     fn off_unless_asked_and_only_for_the_known_build() {
-        // The test process has no LARP_TRUEKEYS.
+        // The test process has no VIGILANTE_TRUEKEYS.
         assert!(!wanted(BUILD));
         assert!(!installed() && !running());
         assert!(keycaps());
@@ -265,7 +265,7 @@ mod tests {
 
     #[test]
     fn no_layout_asked_is_english_and_changes_no_key() {
-        // The test process has no LARP_TRUEKEYS_LAYOUT.
+        // The test process has no VIGILANTE_TRUEKEYS_LAYOUT.
         assert_eq!(layout().id, "en");
         let held = vec![super::super::KeyState { virtual_key: b'Z', scan_code: 0x2C, ..Default::default() }];
         assert_eq!(map_layout(held.clone()), held);

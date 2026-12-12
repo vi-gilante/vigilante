@@ -1,4 +1,4 @@
-//! (`LARP_CPU_SAMPLE=<looks a second>`, off by default) Where the busy threads spend their time,
+//! (`VIGILANTE_CPU_SAMPLE=<looks a second>`, off by default) Where the busy threads spend their time,
 //! said in the run's log every few seconds, without a system profiler (which needs an administrator).
 //!
 //! The stack copying and walking is GIMZZY larp's `cpusample.rs` (from DropItLikeItsHot's sampler).
@@ -8,10 +8,10 @@
 //!
 //! # Switches
 //!
-//! - `LARP_CPU_SAMPLE=100`: looks a second (10 to 1000; `1` is 100; `0` or unset: off).
-//! - `LARP_CPU_SAMPLE_EVERY=10`: seconds between reports (2 to 600).
+//! - `VIGILANTE_CPU_SAMPLE=100`: looks a second (10 to 1000; `1` is 100; `0` or unset: off).
+//! - `VIGILANTE_CPU_SAMPLE_EVERY=10`: seconds between reports (2 to 600).
 //!
-//! It does not start beside `LARP_STACKS`, and the stall report's stack dump goes between its looks
+//! It does not start beside `VIGILANTE_STACKS`, and the stall report's stack dump goes between its looks
 //! ([`alone`]): two threads that stop each other could both stay stopped.
 //!
 //! # What is sampled
@@ -89,10 +89,10 @@ fn asked(get: &dyn Fn(&str) -> Option<String>) -> Option<Asked> {
             .and_then(|v| v.trim().parse::<f64>().ok())
             .filter(|v| v.is_finite() && *v >= 0.0)
     };
-    let hz = number("LARP_CPU_SAMPLE").filter(|hz| *hz > 0.0)?;
+    let hz = number("VIGILANTE_CPU_SAMPLE").filter(|hz| *hz > 0.0)?;
     Some(Asked {
         hz: if hz == 1.0 { 100.0 } else { hz.clamp(10.0, 1000.0) },
-        every: Duration::from_secs_f64(number("LARP_CPU_SAMPLE_EVERY").unwrap_or(10.0).clamp(2.0, 600.0)),
+        every: Duration::from_secs_f64(number("VIGILANTE_CPU_SAMPLE_EVERY").unwrap_or(10.0).clamp(2.0, 600.0)),
     })
 }
 
@@ -130,8 +130,8 @@ pub(crate) fn start() {
     let Some(asked) = asked(&|name| std::env::var(name).ok()) else {
         return;
     };
-    if std::env::var_os("LARP_STACKS").is_some_and(|v| !v.is_empty()) {
-        tracing::warn!("cpu sample: not started beside LARP_STACKS (two samplers could stop each other)");
+    if std::env::var_os("VIGILANTE_STACKS").is_some_and(|v| !v.is_empty()) {
+        tracing::warn!("cpu sample: not started beside VIGILANTE_STACKS (two samplers could stop each other)");
         return;
     }
     if let Err(e) = std::thread::Builder::new().name("larp-cpu-sample".into()).spawn(move || run(asked)) {

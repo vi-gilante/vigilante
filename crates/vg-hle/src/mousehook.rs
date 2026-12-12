@@ -1,4 +1,4 @@
-//! Direct 1:1 mouse camera (`LARP_MOUSE_CAMERA=direct`), for build 1.0.2.1
+//! Direct 1:1 mouse camera (`VIGILANTE_MOUSE_CAMERA=direct`), for build 1.0.2.1
 //! (RVAs from the preferred base `0x140000000`). Off by default: the mouse
 //! then keeps turning the right stick (`gameinput::mouse`).
 //!
@@ -62,15 +62,15 @@ static LAST_LOOK_US: AtomicU64 = AtomicU64::new(0);
 static BLEND_LATCH: Mutex<(usize, u64, i32, i32)> = Mutex::new((0, 0, 0, 0));
 static START: LazyLock<Instant> = LazyLock::new(Instant::now);
 
-/// `LARP_MOUSE_CAMERA=direct`, with mouse and keyboard on.
+/// `VIGILANTE_MOUSE_CAMERA=direct`, with mouse and keyboard on.
 static WANTED: LazyLock<bool> = LazyLock::new(|| {
     mouse::mnk_enabled()
-        && std::env::var("LARP_MOUSE_CAMERA")
+        && std::env::var("VIGILANTE_MOUSE_CAMERA")
             .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "direct" | "1" | "native"))
 });
-/// Radians per count at `sensitivity = 1.0` (`LARP_MOUSE_CAMERA_SENS`).
+/// Radians per count at `sensitivity = 1.0` (`VIGILANTE_MOUSE_CAMERA_SENS`).
 static CAMERA_SENS: LazyLock<f32> = LazyLock::new(|| {
-    std::env::var("LARP_MOUSE_CAMERA_SENS")
+    std::env::var("VIGILANTE_MOUSE_CAMERA_SENS")
         .ok()
         .and_then(|v| v.trim().parse::<f32>().ok())
         .filter(|v| v.is_finite() && (0.00005..=0.05).contains(v))
@@ -296,7 +296,7 @@ pub fn is_radial_wheel_active() -> bool {
     false
 }
 
-/// Places the look hook when `LARP_MOUSE_CAMERA=direct` and the image is
+/// Places the look hook when `VIGILANTE_MOUSE_CAMERA=direct` and the image is
 /// build 1.0.2.1 (its hook's prologue matches).
 ///
 /// # Safety
@@ -327,7 +327,7 @@ pub unsafe fn install(base: usize) {
         Ok(()) => tracing::info!(
             at = format_args!("{:#x}", PREFERRED + LOOK_PULL),
             radians_per_count = *CAMERA_SENS,
-            "mouse camera: direct 1:1 camera hook installed (LARP_MOUSE_CAMERA=direct)"
+            "mouse camera: direct 1:1 camera hook installed (VIGILANTE_MOUSE_CAMERA=direct)"
         ),
         Err(e) => {
             BASE.store(0, Ordering::Release);

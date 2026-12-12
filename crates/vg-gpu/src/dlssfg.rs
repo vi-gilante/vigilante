@@ -427,7 +427,7 @@ fn available_dlss() -> Result<u32, String> {
     if available != Some(1) {
         return Err(format!(
             "frame generation is not available (FrameGeneration.Available {available:?}, FeatureInitResult \
-             {init_result:?}; the model nvngx_dlssg.dll is looked for in the model folder LARP_DLSS_PATH)"
+             {init_result:?}; the model nvngx_dlssg.dll is looked for in the model folder VIGILANTE_DLSS_PATH)"
         ));
     }
     Ok(most.unwrap_or(1).clamp(1, MOST_GENERATED))
@@ -1815,11 +1815,11 @@ pub(crate) fn before_resize() {
 }
 
 /// Whether the steps between shown pictures start when the card has made
-/// the first generated one (`LARP_FG_PACE_MADE`, on unless `0`) or at the
+/// the first generated one (`VIGILANTE_FG_PACE_MADE`, on unless `0`) or at the
 /// title's present, as before.
 fn pace_from_made() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_FG_PACE_MADE").map_or(true, |v| v.trim() != "0"))
+    *ON.get_or_init(|| std::env::var("VIGILANTE_FG_PACE_MADE").map_or(true, |v| v.trim() != "0"))
 }
 
 /// The thread that shows the pictures that wait, each at its time.

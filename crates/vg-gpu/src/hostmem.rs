@@ -368,12 +368,12 @@ fn title_wc_heap_use() -> Option<[u64; 3]> {
     Some([88, 48, 128].map(|at| unsafe { ((allocator + at) as *const u64).read_volatile() }))
 }
 
-/// `LARP_MEM_LINE=1` (or `LARP_MEM_OWNERS=1`, which wants it beside its own lines) writes the
+/// `VIGILANTE_MEM_LINE=1` (or `VIGILANTE_MEM_OWNERS=1`, which wants it beside its own lines) writes the
 /// account's line at the normal log level, not only at the debug level: the card's target, its
 /// use against it and what each pool holds, every 30 s and when the use passes the budget.
 fn said_at_info() -> bool {
     static ON: std::sync::LazyLock<bool> =
-        std::sync::LazyLock::new(|| ["LARP_MEM_LINE", "LARP_MEM_OWNERS"].iter().any(|v| std::env::var_os(v).is_some_and(|x| x == "1")));
+        std::sync::LazyLock::new(|| ["VIGILANTE_MEM_LINE", "VIGILANTE_MEM_OWNERS"].iter().any(|v| std::env::var_os(v).is_some_and(|x| x == "1")));
     *ON
 }
 

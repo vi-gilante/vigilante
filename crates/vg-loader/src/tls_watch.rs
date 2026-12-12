@@ -87,11 +87,11 @@ const COUNT_MAX: usize = 0xf_ffff;
 /// The dynamic TLS slot holding each thread's state; set when the handler
 /// is installed.
 static SLOT: OnceLock<u32> = OnceLock::new();
-/// Whether the watch is opted in via `LARP_TLS_WATCH=1`.
+/// Whether the watch is opted in via `VIGILANTE_TLS_WATCH=1`.
 static ENABLED: OnceLock<bool> = OnceLock::new();
 
 fn enabled() -> bool {
-    *ENABLED.get_or_init(|| std::env::var_os("LARP_TLS_WATCH").is_some_and(|v| v == "1"))
+    *ENABLED.get_or_init(|| std::env::var_os("VIGILANTE_TLS_WATCH").is_some_and(|v| v == "1"))
 }
 
 static THREADS_ARMED: AtomicU32 = AtomicU32::new(0);
@@ -130,7 +130,7 @@ pub fn tls_watch_counts() -> TlsWatchCounts {
 }
 
 /// Installs the exception handler, at the head of the vectored list; call
-/// before any thread arms. Without `LARP_TLS_WATCH=1` or a free TLS slot
+/// before any thread arms. Without `VIGILANTE_TLS_WATCH=1` or a free TLS slot
 /// nothing is watched.
 pub(crate) fn install() {
     if !enabled() {
@@ -211,7 +211,7 @@ fn debug_registers() -> Option<Aligned16> {
 }
 
 /// Watches the three words of this thread's title block, if opted in via
-/// `LARP_TLS_WATCH=1` and the title has a block on it; reports a thread
+/// `VIGILANTE_TLS_WATCH=1` and the title has a block on it; reports a thread
 /// whose registers do not take.
 pub(crate) fn arm_this_thread() {
     if !enabled() {
@@ -356,7 +356,7 @@ fn log_small(word: usize, value: u64, context: &CONTEXT) {
 /// what the watch saw of this thread's words in `block`.
 pub(crate) fn at_assertion(block: usize) -> String {
     if !enabled() {
-        return "  TLS write watch: disabled (set LARP_TLS_WATCH=1 to enable)".into();
+        return "  TLS write watch: disabled (set VIGILANTE_TLS_WATCH=1 to enable)".into();
     }
     let Some(&slot) = SLOT.get() else {
         return "  TLS write watch: not installed".into();

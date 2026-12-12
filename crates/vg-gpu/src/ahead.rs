@@ -1,4 +1,4 @@
-//! (`LARP_UPLOAD_AHEAD=1`, off by default; VIGILANTE_UPLOAD_AHEAD) One thread,
+//! (`VIGILANTE_UPLOAD_AHEAD=1`, off by default; VIGILANTE_UPLOAD_AHEAD) One thread,
 //! `larp-gpu-ahead`, that makes upload memory before a thread that must not
 //! wait needs it, and lets go of emptied upload heaps, whose release waits in
 //! the driver.
@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 /// The switch.
 pub(crate) fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_UPLOAD_AHEAD").is_ok_and(|v| v.trim() == "1"))
+    *ON.get_or_init(|| std::env::var("VIGILANTE_UPLOAD_AHEAD").is_ok_and(|v| v.trim() == "1"))
 }
 
 /// The jobs, in priority order (their numbers are their places in [`JOBS`]).

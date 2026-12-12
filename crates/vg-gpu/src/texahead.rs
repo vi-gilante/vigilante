@@ -1,19 +1,19 @@
-//! Host copies of title textures made ahead of their first use (`LARP_TEXTURE_AHEAD=1`).
+//! Host copies of title textures made ahead of their first use (`VIGILANTE_TEXTURE_AHEAD=1`).
 //!
 //! A title texture's host copy is made when something first uses it, on the thread that records
 //! that use (`resource::hosted`): a committed texture takes up to a second to allocate when the
 //! card's memory is under pressure, and the frame waits. The title makes the same few large
 //! textures again and again (render targets, depth buffers, streaming sheets), so a description
 //! asked for twice within a minute is kept made ahead by a thread of its own, as many as were asked
-//! within the minute (at most `LARP_TEXTURE_AHEAD_MAX`, 16), and within `LARP_TEXTURE_AHEAD_MB`
+//! within the minute (at most `VIGILANTE_TEXTURE_AHEAD_MAX`, 16), and within `VIGILANTE_TEXTURE_AHEAD_MB`
 //! (1536) of card memory in all. One not taken in 5 minutes is let go. Off, nothing here runs.
 //!
 //! Four more options, each off (or at today's value) unless set, each independent:
-//! `LARP_TEXTURE_AHEAD_CARD=1` makes one ahead only where the card's budget has room for it
-//! (`cardmem::may_place`); `LARP_TEXTURE_AHEAD_BIG=1` makes one more at once after a miss of a
+//! `VIGILANTE_TEXTURE_AHEAD_CARD=1` makes one ahead only where the card's budget has room for it
+//! (`cardmem::may_place`); `VIGILANTE_TEXTURE_AHEAD_BIG=1` makes one more at once after a miss of a
 //! description over 8 MB, and keeps the descriptions earlier runs saw eligible past the first
-//! minute; `LARP_TEXTURE_AHEAD_DEEP=1` keeps as many ahead as were asked (not half) and gives
-//! textures over 16 MB a worker of their own; `LARP_TEXTURE_AHEAD_LET_GO_S` is how long one not
+//! minute; `VIGILANTE_TEXTURE_AHEAD_DEEP=1` keeps as many ahead as were asked (not half) and gives
+//! textures over 16 MB a worker of their own; `VIGILANTE_TEXTURE_AHEAD_LET_GO_S` is how long one not
 //! taken is kept (300).
 
 use std::collections::HashMap;
@@ -62,9 +62,9 @@ struct Entry {
     count: u64,
     since: Instant,
     ready: Vec<(ID3D12Resource, Instant)>,
-    /// Put in from an earlier run's file and not asked for since (`LARP_TEXTURE_AHEAD_BIG`).
+    /// Put in from an earlier run's file and not asked for since (`VIGILANTE_TEXTURE_AHEAD_BIG`).
     seeded: bool,
-    /// A big one missed: one is wanted at once, whatever the count (`LARP_TEXTURE_AHEAD_BIG`).
+    /// A big one missed: one is wanted at once, whatever the count (`VIGILANTE_TEXTURE_AHEAD_BIG`).
     rush: bool,
 }
 
@@ -86,9 +86,9 @@ static DROPPED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new
 static GATED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 const WINDOW: Duration = Duration::from_secs(60);
-/// A description over this is "big": a miss of it is made up for at once (`LARP_TEXTURE_AHEAD_BIG`).
+/// A description over this is "big": a miss of it is made up for at once (`VIGILANTE_TEXTURE_AHEAD_BIG`).
 const BIG: u64 = 8 << 20;
-/// With `LARP_TEXTURE_AHEAD_DEEP`, textures over this are made by a worker of their own.
+/// With `VIGILANTE_TEXTURE_AHEAD_DEEP`, textures over this are made by a worker of their own.
 const LANE: u64 = 16 << 20;
 
 fn flag(name: &'static str, cell: &'static OnceLock<bool>) -> bool {
@@ -97,24 +97,24 @@ fn flag(name: &'static str, cell: &'static OnceLock<bool>) -> bool {
 
 fn card_gate() -> bool {
     static N: OnceLock<bool> = OnceLock::new();
-    flag("LARP_TEXTURE_AHEAD_CARD", &N)
+    flag("VIGILANTE_TEXTURE_AHEAD_CARD", &N)
 }
 
 fn big_option() -> bool {
     static N: OnceLock<bool> = OnceLock::new();
-    flag("LARP_TEXTURE_AHEAD_BIG", &N)
+    flag("VIGILANTE_TEXTURE_AHEAD_BIG", &N)
 }
 
 fn deep() -> bool {
     static N: OnceLock<bool> = OnceLock::new();
-    flag("LARP_TEXTURE_AHEAD_DEEP", &N)
+    flag("VIGILANTE_TEXTURE_AHEAD_DEEP", &N)
 }
 
 /// How long a made-ahead texture that is not taken is kept.
 fn let_go() -> Duration {
     static N: OnceLock<Duration> = OnceLock::new();
     *N.get_or_init(|| {
-        let s = std::env::var("LARP_TEXTURE_AHEAD_LET_GO_S").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(300);
+        let s = std::env::var("VIGILANTE_TEXTURE_AHEAD_LET_GO_S").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(300);
         Duration::from_secs(s.max(1))
     })
 }
@@ -139,18 +139,18 @@ fn lane_takes(deep: bool, lane: u8, size: u64) -> bool {
 
 pub(crate) fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_TEXTURE_AHEAD").is_ok_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var("VIGILANTE_TEXTURE_AHEAD").is_ok_and(|v| v == "1"))
 }
 
 fn max_each() -> u64 {
     static N: OnceLock<u64> = OnceLock::new();
-    *N.get_or_init(|| std::env::var("LARP_TEXTURE_AHEAD_MAX").ok().and_then(|v| v.parse().ok()).unwrap_or(16))
+    *N.get_or_init(|| std::env::var("VIGILANTE_TEXTURE_AHEAD_MAX").ok().and_then(|v| v.parse().ok()).unwrap_or(16))
 }
 
 fn budget() -> u64 {
     static N: OnceLock<u64> = OnceLock::new();
     *N.get_or_init(|| {
-        std::env::var("LARP_TEXTURE_AHEAD_MB").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(1536) << 20
+        std::env::var("VIGILANTE_TEXTURE_AHEAD_MB").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(1536) << 20
     })
 }
 

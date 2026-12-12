@@ -1,4 +1,4 @@
-//! (`LARP_FREEZE_LOG=<ms>`, off by default; VIGILANTE_FREEZE_LOG) What every thread is doing while
+//! (`VIGILANTE_FREEZE_LOG=<ms>`, off by default; VIGILANTE_FREEZE_LOG) What every thread is doing while
 //! no frame reaches the screen: once that has lasted `<ms>` (`1`: 500), each thread's stack is
 //! looked at ten times a second until a present returns, and the log says, in lines that begin
 //! "freeze log:", which threads ran and where, and where the others waited.
@@ -49,11 +49,11 @@ pub(crate) fn presented() {
 }
 
 fn start() {
-    let Some(threshold) = parse(std::env::var("LARP_FREEZE_LOG").ok().as_deref()) else {
+    let Some(threshold) = parse(std::env::var("VIGILANTE_FREEZE_LOG").ok().as_deref()) else {
         return;
     };
-    if std::env::var_os("LARP_STACKS").is_some_and(|v| !v.is_empty()) {
-        tracing::warn!("freeze log: not started beside LARP_STACKS (two samplers could stop each other)");
+    if std::env::var_os("VIGILANTE_STACKS").is_some_and(|v| !v.is_empty()) {
+        tracing::warn!("freeze log: not started beside VIGILANTE_STACKS (two samplers could stop each other)");
         return;
     }
     LAST_US.store(crate::host::now_us(), Relaxed);

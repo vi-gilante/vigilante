@@ -1,4 +1,4 @@
-//! The title's depth of field at a chosen strength (`LARP_DOF`, `VIGILANTE_DOF`, 0 to 100; the
+//! The title's depth of field at a chosen strength (`VIGILANTE_DOF`, `VIGILANTE_DOF`, 0 to 100; the
 //! `depth_of_field` option of the menu over the game). Off unless asked: a translation is then
 //! the same as without this module.
 //!
@@ -53,7 +53,7 @@ pub fn armed() -> bool {
         return on;
     }
     *ARMED.get_or_init(|| {
-        let env = std::env::var("LARP_DOF").ok().and_then(|v| percent(&v));
+        let env = std::env::var("VIGILANTE_DOF").ok().and_then(|v| percent(&v));
         if let Some(v) = env.filter(|_| !ASKED.load(Ordering::Acquire)) {
             ask(Some(v));
         }

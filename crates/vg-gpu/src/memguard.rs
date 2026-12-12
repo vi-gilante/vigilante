@@ -11,15 +11,15 @@
 //! The figures are the system's own (`GlobalMemoryStatusEx`), nothing is configured by hand.
 //!
 //! Commit is the hard limit: when it is exhausted allocations fail for the whole process
-//! (`LARP_COMMIT_FLOOR_MB`, default 4096: commit that must remain; `0` turns that check off).
+//! (`VIGILANTE_COMMIT_FLOOR_MB`, default 4096: commit that must remain; `0` turns that check off).
 //! Free physical memory is not: Windows trims working sets and pages to the pagefile, so what is
-//! free sits low in every run. It is a soft throttle (`LARP_MEMORY_FLOOR_MB`, default 1024; `0`
+//! free sits low in every run. It is a soft throttle (`VIGILANTE_MEMORY_FLOOR_MB`, default 1024; `0`
 //! off): under it nothing is refused for that alone, compiles are let start one at a time.
 //!
 //! The commit left counts what the pagefiles may still grow by ([`available_commit`]): Windows
 //! grows a system-managed pagefile when commit reaches the limit, so the limit of the moment
 //! alone reads as "no memory" on a PC with plenty (Darner: 0.9 GB left to commit with 23 GB of
-//! RAM free). `LARP_COMMIT_GROWTH=0`: the limit of the moment alone.
+//! RAM free). `VIGILANTE_COMMIT_GROWTH=0`: the limit of the moment alone.
 //!
 //! shortcut: the figures are the system's, read when asked, with no reservation: two threads that
 //! ask together can both be let through. The floors are large against any one compile, which
@@ -34,9 +34,9 @@ const GIB: u64 = 1 << 30;
 const PHYSICAL_FLOOR_MB: u64 = 1024;
 const COMMIT_FLOOR_MB: u64 = 4096;
 
-/// A switch of this layer: `LARP_<name>`, or Darner's `DARNER_<name>`.
+/// A switch of this layer: `VIGILANTE_<name>` (an old `LARP_<name>` is copied to it at start), or Darner's `DARNER_<name>`.
 fn var(name: &str) -> Option<String> {
-    std::env::var(format!("LARP_{name}")).or_else(|_| std::env::var(format!("DARNER_{name}"))).ok()
+    std::env::var(format!("VIGILANTE_{name}")).or_else(|_| std::env::var(format!("DARNER_{name}"))).ok()
 }
 
 /// What the system says is free.
@@ -136,7 +136,7 @@ pub(crate) fn floors() -> Floors {
         tracing::info!(
             physical_mb = floors.physical >> 20,
             commit_mb = floors.commit >> 20,
-            "memory guard: a driver compile starts one at a time while free physical memory is under the first floor, and waits while it would leave commit under the second (LARP_MEMORY_FLOOR_MB, LARP_COMMIT_FLOOR_MB; 0 turns a check off)"
+            "memory guard: a driver compile starts one at a time while free physical memory is under the first floor, and waits while it would leave commit under the second (VIGILANTE_MEMORY_FLOOR_MB, VIGILANTE_COMMIT_FLOOR_MB; 0 turns a check off)"
         );
         floors
     })
@@ -147,7 +147,7 @@ pub(crate) fn floors() -> Floors {
 /// eighth of its volume, and a custom one up to its maximum. What a pagefile can still grow by is
 /// also held to the free space of its volume, less 8 GB. Read from `HKLM\SYSTEM\CurrentControlSet\
 /// Control\Session Manager\Memory Management\PagingFiles`; the free space is looked at again every
-/// 5 s. `LARP_COMMIT_GROWTH=0`: the limit of the moment alone.
+/// 5 s. `VIGILANTE_COMMIT_GROWTH=0`: the limit of the moment alone.
 fn commit_growth(status: &MEMORYSTATUSEX) -> u64 {
     static OFF: OnceLock<bool> = OnceLock::new();
     if *OFF.get_or_init(|| var("COMMIT_GROWTH").is_some_and(|v| v == "0")) {
@@ -166,7 +166,7 @@ fn commit_growth(status: &MEMORYSTATUSEX) -> u64 {
         tracing::info!(
             pagefiles = ?said,
             commit_limit_mib = status.ullTotalPageFile >> 20,
-            "pagefiles: commit can grow beyond the limit of the moment (LARP_COMMIT_GROWTH=0: not counted)"
+            "pagefiles: commit can grow beyond the limit of the moment (VIGILANTE_COMMIT_GROWTH=0: not counted)"
         );
         files
     });

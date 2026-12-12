@@ -109,11 +109,11 @@ use crate::askwhy::{Ask, Who};
 use crate::host::{HostList, host, transition};
 use crate::sparse::{Class, Span, Sparse};
 
-/// The pool's size, `LARP_RT_POSITIONS_MB` (MiB, 1 to 4095: a pool offset is a dword),
+/// The pool's size, `VIGILANTE_RT_POSITIONS_MB` (MiB, 1 to 4095: a pool offset is a dword),
 /// default [`POOL_MB`]. The triangles alive are not known before a run counts them; the report
 /// says the pool's most used.
 fn pool_bytes() -> u64 {
-    let mb = std::env::var("LARP_RT_POSITIONS_MB")
+    let mb = std::env::var("VIGILANTE_RT_POSITIONS_MB")
         .ok()
         .and_then(|v| v.trim().parse::<u64>().ok())
         .filter(|&mb| (1..4096).contains(&mb))
@@ -222,17 +222,17 @@ fn made() -> Option<&'static Ready> {
     READY.get().and_then(Option::as_ref)
 }
 
-/// `LARP_RT=0` turns host ray tracing off for the run: the same path as a card below tier 1.1
+/// `VIGILANTE_RT=0` turns host ray tracing off for the run: the same path as a card below tier 1.1
 /// (no structures are built, the programs that need them are dropped, the title's own memory
 /// functions run), and the positions' pool and structure buffers are not made.
 fn switched_off() -> bool {
-    std::env::var_os("LARP_RT").is_some_and(|v| v == "0")
+    std::env::var_os("VIGILANTE_RT").is_some_and(|v| v == "0")
 }
 
 fn make_ready() -> Option<Ready> {
     let _zone = vg_tracy::zone!("ray tracing: set-up");
     if switched_off() {
-        tracing::info!("host ray tracing: switched off (LARP_RT=0)");
+        tracing::info!("host ray tracing: switched off (VIGILANTE_RT=0)");
         return None;
     }
     let host = host()?;
@@ -259,7 +259,7 @@ fn make_ready() -> Option<Ready> {
     let Some(copies) = make_copies(&host.device, size) else {
         tracing::warn!(
             mb = size >> 20,
-            "host ray tracing: the positions' pool or passes could not be made (its size: LARP_RT_POSITIONS_MB)"
+            "host ray tracing: the positions' pool or passes could not be made (its size: VIGILANTE_RT_POSITIONS_MB)"
         );
         return None;
     };

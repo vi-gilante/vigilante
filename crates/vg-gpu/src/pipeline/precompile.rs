@@ -19,7 +19,7 @@ use super::host::{GraphicsState, HostPipeline};
 #[derive(Debug, Clone, Default)]
 pub struct PrecompileOptions {
     /// Worker thread count; `None` uses the same default as live preload
-    /// (`LARP_PRELOAD_THREADS`, else 3/4 of logical cores clamped to 2..=24).
+    /// (`VIGILANTE_PRELOAD_THREADS`, else 3/4 of logical cores clamped to 2..=24).
     pub jobs: Option<usize>,
     /// Translate shaders into the shader cache only; skip host D3D12 pipeline
     /// creation.
@@ -41,7 +41,7 @@ pub struct PrecompileReport {
     pub compiled: u64,
     /// Pipelines skipped because their cached blob was already on disk.
     pub already_cached: u64,
-    /// Pipelines skipped by `LARP_SKIP_PIPELINES`, `LARP_LEAVE_OUT`, or GPU workarounds.
+    /// Pipelines skipped by `VIGILANTE_SKIP_PIPELINES`, `VIGILANTE_LEAVE_OUT`, or GPU workarounds.
     pub skipped: u64,
     /// Pipelines that failed to translate or create on the host GPU.
     pub failed: u64,

@@ -177,13 +177,13 @@ pub fn run(
     let paths = crate::default_paths(paths)?;
     // As the layer does, with our replacements (`shader_replace`).
     shader_replace::open().map_err(anyhow::Error::msg)?;
-    // `LARP_HOST_MAX_WAVE=32`: translate as for a host whose waves have
+    // `VIGILANTE_HOST_MAX_WAVE=32`: translate as for a host whose waves have
     // at most 32 lanes (as the runtime does on such a card).
-    if let Some(n) = std::env::var("LARP_HOST_MAX_WAVE").ok().and_then(|v| v.parse().ok()) {
+    if let Some(n) = std::env::var("VIGILANTE_HOST_MAX_WAVE").ok().and_then(|v| v.parse().ok()) {
         vg_shader::emit::set_host_max_wave(n);
     }
-    // `LARP_HOST_MIN_WAVE=32` with `LARP_HOST_MAX_WAVE=64`: as for an AMD card.
-    if let Some(n) = std::env::var("LARP_HOST_MIN_WAVE").ok().and_then(|v| v.parse().ok()) {
+    // `VIGILANTE_HOST_MIN_WAVE=32` with `VIGILANTE_HOST_MAX_WAVE=64`: as for an AMD card.
+    if let Some(n) = std::env::var("VIGILANTE_HOST_MIN_WAVE").ok().and_then(|v| v.parse().ok()) {
         vg_shader::emit::set_host_min_wave(n);
     }
     let dll = validate.then(Validator::default_path).flatten();
@@ -578,9 +578,9 @@ fn check(
     if t.list && shader.root_srvs.contains(&emit::SLOT_SHIFTS) {
         t.lines.push(format!("{}  adds raw view shifts (t253)", label()));
     }
-    // `LARP_EMIT_DUMP` with `--list`: every emitted shader as a file.
+    // `VIGILANTE_EMIT_DUMP` with `--list`: every emitted shader as a file.
     if t.list
-        && let Ok(dir) = std::env::var("LARP_EMIT_DUMP")
+        && let Ok(dir) = std::env::var("VIGILANTE_EMIT_DUMP")
     {
         let name: String = label()
             .chars()
@@ -624,7 +624,7 @@ fn check(
                 .find(|l| l.contains("error"))
                 .unwrap_or(text.lines().next().unwrap_or(""))
                 .to_owned();
-            if let Ok(dir) = std::env::var("LARP_EMIT_DUMP") {
+            if let Ok(dir) = std::env::var("VIGILANTE_EMIT_DUMP") {
                 let n = t
                     .failed
                     .get(&format!("validator: {first}"))
