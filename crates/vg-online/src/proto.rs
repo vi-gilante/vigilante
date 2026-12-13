@@ -5,7 +5,7 @@
 //! client -> server   HELLO 2 <name>            POS <x> <y> <z> <heading> [state]        BYE
 //!                    HIT <player> <amount>        HITENT <id> <amount>        PING <seq> <rtt ms>
 //! server -> client   WELCOME <id> <max>        FULL        BAD
-//!                    CMD <TIME h m | WEATHER name | MONEY delta | NOTICE text>
+//!                    CMD <TIME h m | WEATHER name | WEATHERH hash | CLOCK h m s | MONEY delta | NOTICE text>
 //!                    PEER <id> <x> <y> <z> <heading> [state]        GONE <id>
 //!                    PONG <seq>        RTTS <id>,<ms>,<name> ...
 //! ```
@@ -17,7 +17,7 @@ pub const VERSION: u32 = 2;
 const NAME_MAX: usize = 24;
 
 /// The game commands a client takes from the server. Anything else is dropped.
-const CLIENT_COMMANDS: [&str; 8] = ["TIME", "WEATHER", "MONEY", "NOTICE", "HURT", "ENT", "PVP", "CROWD"];
+const CLIENT_COMMANDS: [&str; 10] = ["TIME", "WEATHER", "MONEY", "NOTICE", "HURT", "ENT", "PVP", "CROWD", "WEATHERH", "CLOCK"];
 
 /// A name without spaces or control characters, cut short; `player` when nothing is left.
 pub fn clean_name(raw: &str) -> String {

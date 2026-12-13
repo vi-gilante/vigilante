@@ -96,6 +96,10 @@ constexpr float kWipe = 180.0f;
 constexpr float kServerRadius = 260.0f;
 constexpr float kMakeSlack = 25.0f;  // a made figure goes away only this much further out: no flicker at the edge
 unsigned g_skippedFar = 0;
+uint32_t g_wthSent = 0, g_wthWant = 0;  // server: the weather last reported; client: the weather the server's game is in
+int g_clockDrift = 0;                   // client: the server's clock less this one's, in game seconds, at the last look
+double g_lastWorld = 0, g_lastKeep = 0;
+constexpr int kClockSlack = 150;       // game seconds: a clock further off than this is set to the server's
 unsigned g_entRecv = 0, g_entSent = 0, g_swept = 0, g_spared = 0;  // counted for the line every ten seconds
 constexpr int kFull = 100000;
 constexpr double kStale = 3.0;  // a figure not heard of for this long is gone
@@ -184,6 +188,33 @@ void setWeather(const std::string& name) {
         util::log("online: weather set to %s", n.c_str());
     } else {
         util::log("online: no weather called %s", n.c_str());
+    }
+}
+
+// The weather the server's game is in: set now and kept, and the game's own weather update stopped on this client (the
+// server drives it; the same call Kerosene's Keep This Weather makes). Called again every few seconds, in case it is lifted.
+void followWeather(uint32_t hash, bool announce) {
+    if (!hash) return;
+    constexpr uint64_t kSetWeather = 0x01F6A4A5A6E8B0E5ull;
+    constexpr uint64_t kFrozen = 0x247EEB5028B53208ull;
+    if (g_wthWant != hash || announce) {
+        vh::invoke<void>(kSetWeather, hash, 1, 1, 0, 0.0f, 2, 0);  // now, persistent, clouds too
+        util::log("online: weather follows the server: %08x", hash);
+    }
+    g_wthWant = hash;
+    vh::invoke<void>(kFrozen, 1);
+}
+
+// The server's clock (hours, minutes, seconds): this one is set to it when it is further off than the slack.
+void syncClock(int h, int m, int s) {
+    const int mine = CLOCK::GET_CLOCK_HOURS() * 3600 + CLOCK::GET_CLOCK_MINUTES() * 60 + CLOCK::GET_CLOCK_SECONDS();
+    int diff = (h * 3600 + m * 60 + s) - mine;
+    while (diff > 43200) diff -= 86400;
+    while (diff < -43200) diff += 86400;
+    g_clockDrift = diff;
+    if (std::abs(diff) > kClockSlack) {
+        CLOCK::SET_CLOCK_TIME(h, m, s, FALSE);
+        util::log("online: the clock was %d game seconds off the server's: set to %02d:%02d:%02d", diff, h, m, s);
     }
 }
 
@@ -571,6 +602,8 @@ void run(const char* line, double now) {
     auto f = [&](size_t i) { return i < w.size() ? static_cast<float>(atof(w[i].c_str())) : 0.0f; };
     if (c == "TIME" && w.size() >= 3) setClock(atoi(w[1].c_str()), atoi(w[2].c_str()));
     else if (c == "WEATHER" && w.size() >= 2) setWeather(w[1]);
+    else if (c == "WEATHERH" && w.size() >= 2 && g_role == 1) followWeather(static_cast<uint32_t>(hex(w[1])), true);
+    else if (c == "CLOCK" && w.size() >= 4 && g_role == 1) syncClock(atoi(w[1].c_str()), atoi(w[2].c_str()), atoi(w[3].c_str()));
     else if (c == "MONEY" && w.size() >= 2) addMoney(atoll(w[1].c_str()));
     else if (c == "NOTICE" && std::strlen(line) > 7) util::notify("%s", line + 7);
     else if (c == "STANDIN" && w.size() >= 5) standIn(f(1), f(2), f(3), f(4));
@@ -773,8 +806,8 @@ void stats(double now) {
             if (nearest < 0 || d < nearest) nearest = d;
             if (d > farthest) farthest = d;
         }
-        util::log("online: crowd: %u entries received in 10 s, %zu known (%.0f to %.0f m away), %u made here, %u left out as too far; own crowd taken away %u, kept %u; player at %.0f %.0f %.0f",
-                  g_entRecv, g_crowd.size(), nearest < 0 ? 0.0f : nearest, farthest, made, g_skippedFar, g_swept, g_spared, here.x, here.y, here.z);
+        util::log("online: crowd: %u entries received in 10 s, %zu known (%.0f to %.0f m away), %u made here, %u left out as too far; own crowd taken away %u, kept %u; player at %.0f %.0f %.0f; clock %+d s off the server's",
+                  g_entRecv, g_crowd.size(), nearest < 0 ? 0.0f : nearest, farthest, made, g_skippedFar, g_swept, g_spared, here.x, here.y, here.z, g_clockDrift);
         g_skippedFar = 0;
     }
     g_entSent = g_entRecv = g_swept = g_spared = 0;
@@ -793,6 +826,10 @@ void onlineMain() {
         while (vg_kero_online_poll(line, sizeof(line)) > 0) run(line, now);
         if (role == 1) {
             report(now);
+            if (g_wthWant && now - g_lastKeep >= 5.0) {  // the weather stays the server's
+                g_lastKeep = now;
+                followWeather(g_wthWant, false);
+            }
             stepCrowd(now);
             bool active = false;
             for (const auto& kv : g_crowd)
@@ -802,8 +839,18 @@ void onlineMain() {
             // than its stand-in's, a link that came back). /set crowd off gives the game its own crowd back.
             (void)active;
             suppress(now, g_crowdOn);
-        } else if (g_standInReady && g_crowdOn) {
-            emitCrowd(now);
+        } else {
+            if (g_standInReady && g_crowdOn) emitCrowd(now);
+            // The server's game is the world's clock and weather: reported for the clients to follow.
+            if (now - g_lastWorld >= 1.0) {
+                g_lastWorld = now;
+                send("CLK %d %d %d", CLOCK::GET_CLOCK_HOURS(), CLOCK::GET_CLOCK_MINUTES(), CLOCK::GET_CLOCK_SECONDS());
+                const Hash next = MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME();
+                if (next && next != g_wthSent) {
+                    g_wthSent = next;
+                    send("WTH %x", static_cast<uint32_t>(next));
+                }
+            }
         }
         for (auto& kv : g_players) {
             Actor& a = kv.second;

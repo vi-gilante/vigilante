@@ -34,6 +34,10 @@ struct Client {
 struct World {
     time: Option<(u8, u8)>,
     weather: Option<String>,
+    /// The weather the server's own game is moving to (its hash), and its clock (h, m, s): what the clients follow.
+    wth: Option<u32>,
+    clock: Option<(u32, u32, u32)>,
+    clock_sent: Option<std::time::Instant>,
 }
 
 struct State {
@@ -107,6 +111,12 @@ impl Server {
         if let Some(w) = &s.world.weather {
             let _ = tx.send(ToClient::Game(format!("WEATHER {w}")).line());
         }
+        if let Some(h) = s.world.wth {
+            let _ = tx.send(ToClient::Game(format!("WEATHERH {h:x}")).line());
+        }
+        if let Some((h, m, sec)) = s.world.clock {
+            let _ = tx.send(ToClient::Game(format!("CLOCK {h} {m} {sec}")).line());
+        }
         if s.pvp {
             let _ = tx.send(ToClient::Game("PVP 1".into()).line());
         }
@@ -179,6 +189,33 @@ impl Server {
 
     /// A line the server's own game gave: its crowd, sent to the players of the zone it watches.
     pub fn game_line(&self, line: &str) {
+        // The server's game is the world's clock and weather: what it reports, the clients follow.
+        if let Some(rest) = line.strip_prefix("WTH ") {
+            if let Ok(h) = u32::from_str_radix(rest.trim(), 16) {
+                let mut s = lock(&self.state);
+                if s.world.wth != Some(h) {
+                    s.world.wth = Some(h);
+                    tracing::info!("online: the server's weather is now {h:08x}");
+                    Self::broadcast(&s, &ToClient::Game(format!("WEATHERH {h:x}")));
+                }
+            }
+            return;
+        }
+        if let Some(rest) = line.strip_prefix("CLK ") {
+            let v: Vec<u32> = rest.split_whitespace().filter_map(|w| w.parse().ok()).collect();
+            if let [h, m, sec] = v[..] {
+                if h < 24 && m < 60 && sec < 60 {
+                    let mut s = lock(&self.state);
+                    s.world.clock = Some((h, m, sec));
+                    // Once a second: a clock that is a second old is a few game seconds off, which the clients' slack allows.
+                    if s.world.clock_sent.is_none_or(|t| t.elapsed() >= std::time::Duration::from_secs(1)) {
+                        s.world.clock_sent = Some(std::time::Instant::now());
+                        Self::broadcast(&s, &ToClient::Game(format!("CLOCK {h} {m} {sec}")));
+                    }
+                }
+            }
+            return;
+        }
         if !line.starts_with("ENT ") {
             return;
         }
@@ -545,6 +582,25 @@ mod tests {
         s.command("/say hi");
         assert_eq!(lines(&a), ["CMD NOTICE hi"]);
         assert_eq!(*game.lock().unwrap(), ["TIME 12 0", "WEATHER clear"]);
+    }
+
+    #[test]
+    fn the_servers_weather_and_clock_reach_the_players_and_a_joiner() {
+        let (s, _log) = server(4);
+        let (_, a) = joined(&s, "ann");
+        lines(&a);
+        s.game_line("WTH 1a2b3c");
+        s.game_line("WTH 1a2b3c");
+        s.game_line("CLK 12 30 5");
+        s.game_line("CLK 12 30 6");
+        // the weather once (a change), the clock once (a second has not passed)
+        assert_eq!(lines(&a), ["CMD WEATHERH 1a2b3c", "CMD CLOCK 12 30 5"]);
+        s.game_line("CLK 25 0 0");
+        s.game_line("WTH zz");
+        assert!(lines(&a).is_empty());
+        let (_, b) = joined(&s, "bob");
+        let got = lines(&b);
+        assert!(got.contains(&"CMD WEATHERH 1a2b3c".to_owned()) && got.contains(&"CMD CLOCK 12 30 6".to_owned()), "{got:?}");
     }
 
     #[test]
