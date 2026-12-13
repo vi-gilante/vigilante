@@ -216,6 +216,8 @@
     "setting.exposure.label": "חשיפה (EV)",
     "setting.first_person.about": "המבט מעיני הדמות, ברגל ובנהיגה (המשחק כולל אותו, אין פקד שמגיע אליו). F7 מחליף אותו גם כן. גרסת משחק 1.0.2.1 בלבד.",
     "setting.first_person.label": "מבט גוף ראשון",
+    "setting.fov_scale.about": "מכפיל את שדה הראייה של המצלמה (0.5 עד 2).",
+    "setting.fov_scale.label": "קנה מידה של שדה הראייה",
     "setting.frame_generation.about": "תמונות שנוצרות בין פריימי המשחק: אחת, שתיים או שלוש לכל פריים (2x עד 4x; FSR ו-DittoSR יוצרים אחת). דורש שדרוג רזולוציה עם DLSS, FSR או DittoSR.",
     "setting.frame_generation.label": "יצירת פריימים",
     "setting.frame_generator.about": "מה שיוצר את התמונות שבין פריימי המשחק: יצירת הפריימים של NVIDIA DLSS, זו של AMD FSR, MVFG, של השכבה עצמה (כל כרטיס, עד 4x) או של DittoSR (frame_gen=1 בקובץ ה-ini שלו). כל אחד עובד עם כל משדרג.",

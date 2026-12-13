@@ -213,6 +213,8 @@
     "setting.draw_scale.label": "Escala de distância de desenho",
     "setting.exposure.about": "Deslocamento de brilho em tempo real em EV para a imagem final (-2,0 a +2,0 EV). Funciona imediatamente sem reiniciar.",
     "setting.exposure.label": "Exposição (EV)",
+    "setting.fov_scale.about": "Multiplica o campo de visão da câmera (0,5 a 2).",
+    "setting.fov_scale.label": "Escala do campo de visão",
     "setting.frame_generation.about": "Quadros gerados entre os quadros do jogo: um, dois ou três para cada quadro (2x a 4x; o FSR cria um). Requer upscaling DLSS ou FSR.",
     "setting.frame_generation.label": "Geração de quadros",
     "setting.frame_generator.about": "O que gera os quadros entre os quadros do jogo: geração de quadros NVIDIA DLSS ou AMD FSR. Ambas funcionam com qualquer upscaler.",

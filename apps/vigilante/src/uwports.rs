@@ -41,6 +41,7 @@ pub(crate) struct Options {
     pub safezone: Option<(f32, f32)>,
     pub loading_fit: bool,
     pub prompt_fix: bool,
+    pub fov_scale: Option<f32>,
 }
 
 /// The title's own lowest safe zone value, and the clamp of `UISafeZoneBox::SetSafeZone`.
@@ -56,11 +57,12 @@ impl Options {
             safezone: (x.is_some() || y.is_some()).then(|| (x.unwrap_or(SAFEZONE_VANILLA_MIN), y.unwrap_or(SAFEZONE_VANILLA_MIN))),
             loading_fit: get("loading_art") == Some(1.0),
             prompt_fix: get("uw_prompt_fix") == Some(1.0),
+            fov_scale: get("fov_scale").map(|v| v as f32).filter(|v| v.is_finite() && (0.5..=2.0).contains(v) && (v - 1.0).abs() > 1e-4),
         }
     }
 
     fn any(&self) -> bool {
-        self.safezone.is_some() || self.loading_fit || self.prompt_fix
+        self.safezone.is_some() || self.loading_fit || self.prompt_fix || self.fov_scale.is_some()
     }
 }
 
@@ -286,6 +288,34 @@ pub(crate) fn prompt_plan(base: usize, cave: usize) -> Result<Plan> {
     })
 }
 
+// ---- 4. The field of view scale ----
+
+/// `vucomiss xmm7, [rip + disp32]` on the camera's field of view, eight bytes.
+const FOV_HOOK: u32 = 0x0416_324c;
+const FOV_OP: [u8; 4] = [0xc5, 0xf8, 0x2e, 0x3d];
+
+/// The field of view scale: the value in xmm7 is multiplied before the title compares it. `current` is the
+/// eight bytes found at the site (the operand's displacement is the title's, any value).
+pub(crate) fn fov_plan(base: usize, cave: usize, scale: f32, current: &[u8; 8]) -> Result<Plan> {
+    ensure!(current[..4] == FOV_OP, "the camera's compare is not the instruction this patch is for");
+    let site = base + FOV_HOOK as usize;
+    let disp = i32::from_le_bytes([current[4], current[5], current[6], current[7]]);
+    let target = usize::try_from(site as i64 + 8 + i64::from(disp))?;
+    let mut a = Asm::new(cave);
+    a.b(&scale.to_le_bytes());
+    a.b(&[0xc5, 0xc2, 0x59, 0x3d]); // vmulss xmm7, xmm7, [rip + scale]
+    a.to_address(cave)?;
+    a.b(&FOV_OP); // vucomiss xmm7, [the title's operand]
+    a.to_address(target)?;
+    a.b(&[0xe9]);
+    a.to_address(site + 8)?;
+    let code = a.finish()?;
+    let mut jump = vec![0xe9];
+    jump.extend_from_slice(&rel(cave + 4, site + 5)?);
+    jump.extend_from_slice(&[0x90; 3]);
+    Ok(Plan { cave: code, edits: vec![Edit { at: site, old: current.to_vec(), new: jump }] })
+}
+
 // ---- Applying a plan ----
 
 /// The first edit's bytes that differ from the image, as a line for the log.
@@ -374,6 +404,13 @@ fn install_options(blake3_hex: &str, base: usize, o: Options) {
         // SAFETY: as above.
         let r = unsafe { apply(base, &|cave| prompt_plan(base, cave)) };
         report("full-screen prompts", r, "drawn at the screen's aspect");
+    }
+    if let Some(scale) = o.fov_scale {
+        // SAFETY: as above.
+        let current = unsafe { ((base + FOV_HOOK as usize) as *const [u8; 8]).read_unaligned() };
+        // SAFETY: as above.
+        let r = unsafe { apply(base, &|cave| fov_plan(base, cave, scale, &current)) };
+        report("field of view scale", r, &format!("the camera's field of view times {scale}"));
     }
 }
 
@@ -471,6 +508,7 @@ mod tests {
         });
         assert_eq!(o.safezone, Some((0.5, SAFEZONE_VANILLA_MIN)));
         assert!(o.loading_fit && o.prompt_fix);
+        assert_eq!(o.fov_scale, Some(1.25));
         let y = Options::from_numbers(|k| (k == "safezone_min_y").then_some(0.6));
         assert_eq!(y.safezone, Some((SAFEZONE_VANILLA_MIN, 0.6)));
     }
@@ -639,4 +677,30 @@ mod tests {
         assert_eq!(widened, [Mnemonic::Vmulss, Mnemonic::Vdivss, Mnemonic::Vmaxss]);
     }
 
+    // ---- the field of view ----
+
+    #[test]
+    fn fov_scale_multiplies_before_the_title_compares() {
+        let current: [u8; 8] = hex("c5f82e3d56341200").try_into().unwrap();
+        let plan = fov_plan(BASE, CAVE, 1.25, &current).unwrap();
+        let site = BASE + 0x0416_324c;
+        assert_eq!(plan.edits, vec![Edit { at: site, old: current.to_vec(), new: [hex("e9"), rel(CAVE + 4, site + 5).unwrap().to_vec(), vec![0x90; 3]].concat() }]);
+        assert_eq!(f32::from_le_bytes(plan.cave[..4].try_into().unwrap()), 1.25);
+        let code = decode(&plan.cave, 4);
+        assert_eq!(code.iter().map(Instruction::mnemonic).collect::<Vec<_>>(), [Mnemonic::Vmulss, Mnemonic::Vucomiss, Mnemonic::Jmp]);
+        assert_eq!(code[0].ip_rel_memory_address(), CAVE as u64);
+        assert_eq!(code[0].op0_register(), Register::XMM7);
+        // The compare keeps the title's operand (its displacement from the site), and the jump
+        // lands after the eight displaced bytes.
+        assert_eq!(code[1].ip_rel_memory_address(), (site as i64 + 8 + 0x123456) as u64);
+        assert_eq!(code[1].op0_register(), Register::XMM7);
+        assert_eq!(code[2].near_branch_target(), (site + 8) as u64);
+        applied(&plan);
+    }
+
+    #[test]
+    fn fov_scale_refuses_other_code() {
+        let other: [u8; 8] = hex("c5f82e0d56341200").try_into().unwrap();
+        assert!(fov_plan(BASE, CAVE, 1.25, &other).is_err());
+    }
 }

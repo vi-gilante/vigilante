@@ -215,6 +215,8 @@
     "setting.exposure.label": "Exposición (EV)",
     "setting.first_person.about": "La vista desde los ojos del personaje, a pie y conduciendo (el título la tiene, pero ningún control la alcanza). F7 también la activa. Solo build 1.0.2.1.",
     "setting.first_person.label": "Vista en primera persona",
+    "setting.fov_scale.about": "Multiplica el campo de visión de la cámara (0,5 a 2).",
+    "setting.fov_scale.label": "Escala del campo de visión",
     "setting.frame_generation.about": "Imágenes generadas entre los fotogramas del juego: una, dos o tres por cada uno (2x a 4x; FSR genera una). Necesita escalado DLSS o FSR.",
     "setting.frame_generation.label": "Generación de fotogramas",
     "setting.frame_generator.about": "Qué genera las imágenes entre fotogramas: la generación de NVIDIA DLSS o la de AMD FSR. Cualquiera funciona con cualquier escalador.",

@@ -510,6 +510,16 @@ pub const SETTINGS: &[Setting] = &[
         env: Some("VIGILANTE_UW_PROMPT_FIX"),
     },
     Setting {
+        key: "fov_scale",
+        page: Page::Picture,
+        label: "Field of view scale",
+        about: "Multiplies the camera's field of view (0.5 to 2).",
+        target: Target::FovScale,
+        choices: &[c("0.5", 0.5), c("0.75", 0.75), c("0.9", 0.9), c("1.1", 1.1), c("1.25", 1.25), c("1.5", 1.5), c("2", 2.0)],
+        when: When::Start(START_PATCH),
+        env: Some("VIGILANTE_FOV_SCALE"),
+    },
+    Setting {
         key: "exposure",
         page: Page::Picture,
         label: "Exposure (EV)",

@@ -216,6 +216,8 @@
     "setting.exposure.label": "التعريض الضوئي (EV)",
     "setting.first_person.about": "المنظور من عيني الشخصية، سيرًا على الأقدام وأثناء القيادة (اللعبة تدعمه ولا يصل إليه أي عنصر تحكم فيها). يبدّله F7 أيضًا. إصدار اللعبة 1.0.2.1 فقط.",
     "setting.first_person.label": "منظور الشخص الأول",
+    "setting.fov_scale.about": "يضرب مجال رؤية الكاميرا في معامل (من 0.5 إلى 2).",
+    "setting.fov_scale.label": "مقياس مجال الرؤية",
     "setting.frame_generation.about": "صور تُولَّد بين إطارات اللعبة: واحدة أو اثنتان أو ثلاث لكل إطار (من 2x إلى 4x؛ يولّد FSR وDittoSR صورة واحدة). يتطلب رفع الدقة عبر DLSS أو FSR أو DittoSR.",
     "setting.frame_generation.label": "توليد الإطارات",
     "setting.frame_generator.about": "ما يولّد الصور بين إطارات اللعبة: توليد الإطارات في NVIDIA DLSS، أو AMD FSR، أو MVFG، أو مولّد الطبقة نفسها (أي بطاقة، حتى 4x)، أو DittoSR (frame_gen=1 في ملف ini الخاص به). يعمل كل منها مع كل رافع دقة.",

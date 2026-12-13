@@ -216,6 +216,8 @@
     "setting.exposure.label": "Экспозиция (EV)",
     "setting.first_person.about": "Вид из глаз персонажа, пешком и за рулём (в игре он есть, но ни один элемент управления его не включает). F7 тоже переключает его. Только игра версии 1.0.2.1.",
     "setting.first_person.label": "Вид от первого лица",
+    "setting.fov_scale.about": "Умножает поле зрения камеры (от 0,5 до 2).",
+    "setting.fov_scale.label": "Масштаб поля зрения",
     "setting.frame_generation.about": "Кадры, генерируемые между кадрами игры: один, два или три на каждый (от 2x до 4x; FSR и DittoSR делают один). Нужен апскейлинг DLSS, FSR или DittoSR.",
     "setting.frame_generation.label": "Генерация кадров",
     "setting.frame_generator.about": "Что генерирует кадры между кадрами игры: генерация кадров NVIDIA DLSS, AMD FSR, MVFG, собственная слоя (любая видеокарта, до 4x) или DittoSR (frame_gen=1 в его ini). Каждый работает с каждым апскейлером.",

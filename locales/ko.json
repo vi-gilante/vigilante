@@ -216,6 +216,8 @@
     "setting.exposure.label": "노출 (EV)",
     "setting.first_person.about": "걷거나 운전할 때 캐릭터의 눈높이 시점이에요 (타이틀에는 있지만 어떤 조작도 이에 닿지 않아요). F7로도 전환해요. 게임 빌드 1.0.2.1 전용이에요.",
     "setting.first_person.label": "1인칭 시점",
+    "setting.fov_scale.about": "카메라의 시야각에 배율을 곱합니다 (0.5~2).",
+    "setting.fov_scale.label": "시야각 배율",
     "setting.frame_generation.about": "타이틀 프레임 사이에 생성하는 화면이에요: 프레임마다 1, 2 또는 3장 (2x~4x. FSR과 DittoSR은 1장). DLSS, FSR 또는 DittoSR 업스케일링이 필요해요.",
     "setting.frame_generation.label": "프레임 생성",
     "setting.frame_generator.about": "타이틀 프레임 사이의 화면을 생성하는 방식이에요: NVIDIA DLSS 프레임 생성, AMD FSR, MVFG, 레이어 자체 방식(모든 카드, 최대 4x), 또는 DittoSR (ini의 frame_gen=1). 어떤 업스케일러와도 사용할 수 있어요.",

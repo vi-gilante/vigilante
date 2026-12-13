@@ -216,6 +216,8 @@
     "setting.exposure.label": "نوردهی (EV)",
     "setting.first_person.about": "دید از چشم شخصیت، پیاده و هنگام رانندگی (بازی آن را دارد، اما هیچ کنترلی به آن نمی‌رسد). F7 هم آن را عوض می‌کند. فقط نسخهٔ بازی 1.0.2.1.",
     "setting.first_person.label": "دید اول‌شخص",
+    "setting.fov_scale.about": "میدان دید دوربین را در یک ضریب ضرب می‌کند (۰٫۵ تا ۲).",
+    "setting.fov_scale.label": "مقیاس میدان دید",
     "setting.frame_generation.about": "تصاویری که بین فریم‌های بازی تولید می‌شوند: یک، دو یا سه تصویر برای هر فریم (2x تا 4x؛ FSR و DittoSR یکی تولید می‌کنند). به ارتقای وضوح با DLSS، FSR یا DittoSR نیاز دارد.",
     "setting.frame_generation.label": "تولید فریم",
     "setting.frame_generator.about": "آنچه تصاویر بین فریم‌های بازی را تولید می‌کند: تولید فریم NVIDIA DLSS، AMD FSR، MVFG، تولیدکنندهٔ خود لایه (هر کارتی، تا 4x) یا DittoSR (frame_gen=1 در ini آن). هر کدام با هر ارتقادهنده کار می‌کند.",

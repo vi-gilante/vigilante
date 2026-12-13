@@ -104,7 +104,7 @@ pub fn home_group(groups: &[Group], item: Item) -> Option<usize> {
     groups.iter().position(|g| !g.is_basics() && g.items.contains(&item))
 }
 
-const DISPLAY: &[&str] = &["console", "display_mode", "stretch", "resolution", "hud_placement", "hud_scale", "safezone_min_x", "safezone_min_y", "loading_art", "uw_prompt_fix", "frame_rate", "sync_interval", "gamma", "exposure", "scaling_mode", "language", "first_person"];
+const DISPLAY: &[&str] = &["console", "display_mode", "stretch", "resolution", "hud_placement", "hud_scale", "safezone_min_x", "safezone_min_y", "loading_art", "uw_prompt_fix", "fov_scale", "frame_rate", "sync_interval", "gamma", "exposure", "scaling_mode", "language", "first_person"];
 const UPSCALING: &[&str] = &[
     "upscaler",
     "upscaler_mode",

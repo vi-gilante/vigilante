@@ -216,6 +216,8 @@
     "setting.exposure.label": "Esposizione (EV)",
     "setting.first_person.about": "La vista dagli occhi del personaggio, a piedi e alla guida (il titolo ce l'ha, ma nessun comando la raggiunge). Anche F7 la attiva o disattiva. Solo build del gioco 1.0.2.1.",
     "setting.first_person.label": "Vista in prima persona",
+    "setting.fov_scale.about": "Moltiplica il campo visivo della telecamera (da 0,5 a 2).",
+    "setting.fov_scale.label": "Scala del campo visivo",
     "setting.frame_generation.about": "Immagini generate tra i frame del titolo: una, due o tre per ciascuno (da 2x a 4x; FSR e DittoSR ne fanno una). Richiede l'upscaling DLSS, FSR o DittoSR.",
     "setting.frame_generation.label": "Generazione di frame",
     "setting.frame_generator.about": "Cosa genera le immagini tra i frame del titolo: la generazione di frame NVIDIA DLSS, quella di AMD FSR, MVFG, quella del layer (qualsiasi scheda, fino a 4x) o quella di DittoSR (frame_gen=1 nel suo ini). Ognuna funziona con ogni upscaler.",

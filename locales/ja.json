@@ -216,6 +216,8 @@
     "setting.exposure.label": "露出 (EV)",
     "setting.first_person.about": "徒歩や運転中のキャラクターの目線視点です (タイトルには存在しますが、これに届く操作はありません)。F7 でも切り替えられます。ゲームビルド 1.0.2.1 のみ。",
     "setting.first_person.label": "一人称視点",
+    "setting.fov_scale.about": "カメラの視野角に倍率をかけます(0.5〜2)。",
+    "setting.fov_scale.label": "視野角の倍率",
     "setting.frame_generation.about": "タイトルのフレーム間に生成する映像です: 1 フレームにつき 1、2、または 3 枚 (2x 〜 4x。FSR と DittoSR は 1 枚)。DLSS、FSR、または DittoSR のアップスケーリングが必要です。",
     "setting.frame_generation.label": "フレーム生成",
     "setting.frame_generator.about": "タイトルのフレーム間の映像を生成する方式です: NVIDIA DLSS フレーム生成、AMD FSR、MVFG、レイヤー独自の方式 (どのカードでも、最大 4x)、または DittoSR (ini の frame_gen=1)。どのアップスケーラーとも組み合わせられます。",
