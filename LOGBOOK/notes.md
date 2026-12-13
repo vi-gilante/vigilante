@@ -153,3 +153,8 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - release-fast build 5m23s; tests: vg-core 20, vg-gpu 222 (+17 ignored), vg-pipeline 17, vigilante 235 (+10 ignored), 0 failed. Nothing played. Report: benchmark/reports/aggregate-311-2026-12-12.md.
 
 - Step 5: runtime packed archive (VIGILANTE_CACHE_ARCHIVE, opt-in) ported from perf/shader-archive onto vg_ names; key = loose key (package version inside); shader_cache build() hashes a frozen copy of the 3.1.0 text so the key stays equal to 3.1.0 (archive-migrate had changed it). Profile X193. Tests: vg-gpu 228, vigilante 237, vg-pipeline 17. Not played.
+
+## 2026-12-12 feat/gpu-names (from integ/3.1.1-test ba4b3f56)
+- VIGILANTE_GPU_PASSES_DETAIL=<1|N> (+ _PHASES, default 3): with GPU_PASSES, one more stamp per pipeline change inside a phase (mark limit 127 -> 511), every 10 s one log line per heavy phase listing the top pipelines (stage, hash, name via VIGILANTE_SHADER_NAMES, ms, share, draws). Off: nothing extra stamped, phase table unchanged. Code: gpupasses.rs (add_into, render_detail, parse_detail), cardzones.rs (pass, passes_detail, DETAIL_MARKS).
+- Unnamed phases (67, 36, 71, 14, 13, 68, 75, 84): the real log has no hashes inside a phase, so nothing was added to hooks.rs names; vg-game/src/phasehints.rs prints neighbours and labelled guesses in the detail line only.
+- fragile: stretch = first draw of a pipeline to next mark, upper bound of its own time; draws recorded off the phase scope (~3500 a frame in a heavy window) are in no detail line. Tests: vg-game phasehints 3, vg-gpu 234 + 1 known failure (cpusample freeze), vigilante 237. Not played. Report benchmark/reports/gpu-names-2026-12-12.md, package benchmark/test-vg-3.1.1-names.
