@@ -288,6 +288,9 @@ unsafe fn row(count: u32, rows: *const Row, index: u32, state: *const u8, counte
         return original;
     }
     minigame_seen(state as usize);
+    if core::ptr::eq(counter, &READ_HIST) && host::unbound::enabled() {
+        learn::hist_seen(state as usize);
+    }
     if core::ptr::eq(counter, &READ_NOW) {
         // The step, when the pad update doesn't run it (a cheap count first: reads are many).
         if READS_SKIPPED.fetch_add(1, Ordering::Relaxed) % 64 == 0 {
@@ -496,6 +499,30 @@ pub mod learn {
         if let Some(id) = id_of(state) {
             SOURCES[id].store(src, Ordering::Relaxed);
         }
+    }
+
+    /// Actions whose history rows the game read since the last [`take_hist_seen`] (a bit each;
+    /// only filled while the unbound log is on).
+    static HIST_SEEN: [AtomicU32; ACTIONS.div_ceil(32)] = [ZERO; ACTIONS.div_ceil(32)];
+
+    #[inline]
+    pub fn hist_seen(state: usize) {
+        if let Some(id) = id_of(state) {
+            HIST_SEEN[id / 32].fetch_or(1 << (id % 32), Ordering::Relaxed);
+        }
+    }
+
+    /// The ids seen since the last call (ascending), and forgets them.
+    pub fn take_hist_seen() -> alloc::vec::Vec<usize> {
+        let mut out = alloc::vec::Vec::new();
+        for (w, word) in HIST_SEEN.iter().enumerate() {
+            let mut bits = word.swap(0, Ordering::Relaxed);
+            while bits != 0 {
+                out.push(w * 32 + bits.trailing_zeros() as usize);
+                bits &= bits - 1;
+            }
+        }
+        out
     }
 
     #[inline]

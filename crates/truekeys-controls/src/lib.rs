@@ -135,6 +135,8 @@ mod game {
         pub invert_y: Option<bool>,
         /// Hover and the pointer in menus.
         pub menus: Option<bool>,
+        /// Log the actions the game asks for that no key drives (VIgilante's, opt-in).
+        pub log_unbound: bool,
     }
 
     static OVERRIDES: host::lock::Lock<Overrides> = host::lock::Lock::new(Overrides {
@@ -143,6 +145,7 @@ mod game {
         vehicle_sensitivity: None,
         invert_y: None,
         menus: None,
+        log_unbound: false,
     });
     /// The game runs our per-frame step, and it is not switched off with Shift+F10.
     static ACTIVE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
@@ -759,6 +762,9 @@ mod game {
             self.names.get(&id).cloned().unwrap_or_else(|| alloc::format!("#{id:03x}"))
         }
     }
+
+    /// The next time the hold / history sightings are looked at (unbound log).
+    static UNBOUND_NEXT: AtomicU64 = AtomicU64::new(0);
 
     fn reads(id: usize) -> [u32; 4] {
         [
@@ -1873,6 +1879,13 @@ mod game {
         }
         runtime::set_layers(&layers);
         hooks::learn::next_frame();
+        // Opt-in: the actions the game read through its hold / history rows that no key drives.
+        if host::unbound::enabled() && now >= UNBOUND_NEXT.load(Ordering::Relaxed) {
+            UNBOUND_NEXT.store(now + 1000, Ordering::Relaxed);
+            let ids = hooks::learn::take_hist_seen();
+            let cfg = &k.cfg;
+            host::unbound::note_all(&ids, table_name, |n| cfg.binds_action(state, n), state, host::unbound::Source::History);
+        }
         if k.learn_map_state != state {
             k.learn_map_state = state;
             let mut map = Vec::with_capacity(hooks::ACTIONS);
@@ -1960,26 +1973,6 @@ mod game {
             k.scope_zoom = Default::default();
         }
         k.scope_zooming = zooming;
-        for &code in &held {
-            if phone_here && phone_mouse(code) {
-                continue;
-            }
-            let Some(targets) = k.cfg.lookup(&chain, code) else { continue };
-            let pressed = !k.down.get(&code).copied().unwrap_or(false);
-            if pressed {
-                if targets.iter().any(|t| t.toggle) {
-                    if let Some(i) = k.toggled.iter().position(|(c, _)| *c == code) {
-                        k.toggled.remove(i);
-                        let l = alloc::format!("TOGGLE {} off", config::key_name(code));
-                        k.log.line(&l);
-                    } else {
-                        k.toggled.push((code, targets.iter().filter(|t| t.toggle).cloned().collect()));
-                        let l = alloc::format!("TOGGLE {} on", config::key_name(code));
-                        k.log.line(&l);
-                    }
-                }
-            }
-        }
         if enabled {
             for &code in &held {
                 if phone_here && phone_mouse(code) {
@@ -1991,8 +1984,12 @@ mod game {
                     if targets.iter().any(|t| t.toggle) {
                         if let Some(i) = k.toggled.iter().position(|(c, _)| *c == code) {
                             k.toggled.remove(i);
+                            let l = alloc::format!("TOGGLE {} off", config::key_name(code));
+                            k.log.line(&l);
                         } else {
                             k.toggled.push((code, targets.iter().filter(|t| t.toggle).cloned().collect()));
+                            let l = alloc::format!("TOGGLE {} on", config::key_name(code));
+                            k.log.line(&l);
                         }
                     }
                 }

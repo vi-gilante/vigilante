@@ -37,9 +37,16 @@ pub unsafe fn install(image_base: usize, dir: &[u16], keycaps: bool, overrides: 
         return false;
     }
     sys::set_dir(dir);
+    truekeys_host::unbound::set_enabled(overrides.log_unbound);
     truekeys_controls::set_overrides(overrides);
     // SAFETY: the mapped supported image; every site's bytes are checked first.
     unsafe { glyphs::install(image_base, keycaps) }
+}
+
+/// The exit summary of the actions the game asked for that no key drives (empty unless
+/// `Overrides::log_unbound` was set).
+pub fn unbound_summary() -> alloc::vec::Vec<alloc::string::String> {
+    truekeys_host::unbound::summary()
 }
 
 /// Starts the controls (once; from the glyph hooks, on a game thread).
