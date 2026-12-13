@@ -532,3 +532,17 @@ impl Seg {
         self
     }
 }
+
+/// A ping above this (ms) is a spike in the net card's bar chart (pink), like a slow frame in the F3 card's.
+pub const PING_SPIKE_MS: f32 = 100.0;
+
+/// **Ping tint**: cyan while fine, amber while noticeable, red when bad. The v2 counterpart of the classic panel's `ping_tone`.
+pub fn ping_tint(ms: f32) -> Tint {
+    if ms < 60.0 {
+        Tint::Cyan
+    } else if ms < 150.0 {
+        Tint::Amber
+    } else {
+        Tint::Red
+    }
+}

@@ -197,6 +197,20 @@ fn stories() -> Vec<Story> {
             classic::line(cols, "crowd", "0 /s", Tone::Value),
         ],
     );
+    let net = v2::Net {
+        ping: Some(34.0),
+        graph: ladder(48, 22.0, &[12, 31]).into_iter().map(|x| x * 2.0).collect(),
+        rows: vec![
+            pair("rtt / rttd", "34 / 4.2 ms", Tint::Cyan),
+            pair("loss", "0%", Tint::Green),
+            pair("down / up", "12.4 kB/s / 3.1 kB/s", Tint::Cyan),
+            pair("crowd", "18 /s", Tint::Cyan),
+        ],
+    };
+    v.push(story("Net card", "readings", Art::Sheet(v2::layout_net(&net))));
+    let bad = v2::Net { ping: Some(190.0), rows: vec![pair("rtt / rttd", "190 / 41.0 ms", Tint::Red), pair("loss", "4%", Tint::Amber), pair("down / up", "1.2 kB/s / 0.4 kB/s", Tint::Cyan), pair("crowd", "0 /s", Tint::Cyan)], graph: ladder(48, 80.0, &[20, 40]), ..net.clone() };
+    v.push(story("Net card", "bad connection", Art::Sheet(v2::layout_net(&bad))));
+    v.push(story("Net card", "no reading", Art::Sheet(v2::layout_net(&v2::Net { ping: None, graph: Vec::new(), rows: Vec::new() }))));
     v.push(story("Mono panel", "net panel", Art::Classic { panel: link, menu: false }));
     let ping_cols = 24u16;
     let pings = classic::mono_panel(

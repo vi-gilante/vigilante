@@ -18,7 +18,7 @@ pub mod raster;
 pub mod tokens;
 
 #[allow(unused_imports)]
-pub use pen::{FIGURE_GAP, PERCENT_GAP, Pair, Pen, Seg, format_bytes, ms_text, version_text};
+pub use pen::{FIGURE_GAP, PERCENT_GAP, PING_SPIKE_MS, Pair, Pen, Seg, format_bytes, ms_text, ping_tint, version_text};
 #[allow(unused_imports)]
 pub(crate) use pen::{fps_text, pct_text, run_width, version_size};
 #[cfg(test)]

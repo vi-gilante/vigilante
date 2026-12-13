@@ -174,6 +174,20 @@ Every story the code draws. Pictures are the game's own layout and raster code, 
 
 ![Loading card first seconds](img/overlay/loading-card-first-seconds.png)
 
+## Net card
+
+**readings** (`net-card-readings`, 720 x 356)
+
+![Net card readings](img/overlay/net-card-readings.png)
+
+**bad connection** (`net-card-bad-connection`, 720 x 356)
+
+![Net card bad connection](img/overlay/net-card-bad-connection.png)
+
+**no reading** (`net-card-no-reading`, 720 x 326)
+
+![Net card no reading](img/overlay/net-card-no-reading.png)
+
 ## Mono panel
 
 **net panel** (`mono-panel-net-panel`, 808 x 440)

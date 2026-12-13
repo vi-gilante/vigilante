@@ -103,6 +103,19 @@ Purpose: the start-up "Loading cached pipelines" card, `v2::layout_loader`. Visi
 
 ![Loading card](img/overlay/loading-card-14-percent.png)
 
+## Net card
+
+Purpose: the network readings in the F3 card's look: name and version, the ping as the big figure, the ping history as bars (pink above 100 ms), and the
+readings (rtt / rttd, loss, down / up, crowd) as label-value rows. API: `v2::layout_net(&v2::Net { ping, graph, rows })`; tints from `ping_tint(ms)`
+(cyan, amber, red). It is the v2 counterpart of the classic net panel below. Not wired to a caller yet (the net panel's callers live on
+`feat/headless-server`); when that merges, show this card by default and keep the classic panel as the classic style.
+
+![Net card](img/overlay/net-card-readings.png)
+
+Bad connection: ![](img/overlay/net-card-bad-connection.png)
+
+Do: build the rows as `Pair`s with a tint. Don't: reuse the classic panel's bitmap font or its ping colours in this card.
+
 ## Mono panel
 
 Purpose: the classic bitmap-font panel (net panel, menus). API: `kit::classic::{mono_panel, line, headline, bars, span, right}`; tones from `TONE_*`

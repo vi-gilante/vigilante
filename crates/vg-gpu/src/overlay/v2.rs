@@ -18,7 +18,7 @@ pub use super::kit::tokens::WIDTH;
 pub use super::kit::{Pair, Sheet, Tint, format_bytes, ms_text, raster};
 #[cfg(test)]
 pub use super::kit::{Prim, tokens::PAD, version_text};
-use super::kit::{FIGURE_GAP, PERCENT_GAP, Pen, Seg, role};
+use super::kit::{FIGURE_GAP, PERCENT_GAP, PING_SPIKE_MS, Pen, Seg, role};
 
 /// One meter of the card: its label, a bar with the average's fill (and a lighter band, and a tick), the percent at
 /// its end.
@@ -163,6 +163,32 @@ fn layout_loader(l: &Loader) -> Sheet {
     pen.finish(bottom)
 }
 
+/// The net card's content: the F3 card's look for the network readings (not wired to a caller yet: the net panel's
+/// callers live on the headless-server branch).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Net {
+    /// The ping in ms, `None` before the first reading.
+    pub ping: Option<f32>,
+    /// The ping history in ms, oldest first (the bar chart).
+    pub graph: Vec<f32>,
+    /// The readings as label-value pairs (`rtt / rttd`, `loss`, `down / up`, `crowd`).
+    pub rows: Vec<Pair>,
+}
+
+/// The net card: the name and version, the ping as the big figure, the ping history as bars, the readings under it.
+pub fn layout_net(n: &Net) -> Sheet {
+    let mut pen = Pen::card(WIDTH);
+    let figures = match n.ping {
+        Some(p) => vec![role::BIG_NUMBER.seg(format!("{p:.0}")), role::UNIT.seg("ms ping")],
+        None => vec![role::BIG_EMPTY.seg("-")],
+    };
+    let widest = [role::BIG_NUMBER.seg("999"), role::UNIT.seg("ms ping")];
+    pen.header(&figures, FIGURE_GAP, Some(&widest));
+    let mut y = pen.divider();
+    y += pen.bar_chart(y, &n.graph, PING_SPIKE_MS);
+    y += pen.flow(super::kit::tokens::PAD, WIDTH - super::kit::tokens::PAD, y, &n.rows);
+    pen.close(y)
+}
 #[cfg(test)]
 mod tests {
     use super::*;
