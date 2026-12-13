@@ -142,6 +142,27 @@ pub(crate) fn recorder_thread() {
     }
 }
 
+/// One `VirtualProtect` call of the write watch (VIGILANTE_VPROTECT_LOG): to read-only or read-write, over
+/// `blocks` blocks, taking `micros`.
+pub(crate) fn vprotect_call(read_only: bool, blocks: usize, micros: u64) {
+    add(Counter::VpCalls, 1);
+    add(Counter::VpBlocks, blocks as u64);
+    add(Counter::VpMicros, micros);
+    add(if read_only { Counter::VpRo } else { Counter::VpRw }, 1);
+}
+
+/// The runs of adjoining numbers in `sorted` (ascending, no repeats) as `(first, end)`, end exclusive.
+pub(crate) fn runs(sorted: &[usize]) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for &n in sorted {
+        match out.last_mut() {
+            Some((_, end)) if *end == n => *end = n + 1,
+            _ => out.push((n, n + 1)),
+        }
+    }
+    out
+}
+
 /// What the lines count.
 #[derive(Clone, Copy)]
 #[repr(usize)]
@@ -308,6 +329,31 @@ mod tests {
         let touched = Cell::new(false);
         assert_eq!(raise_with(Some(2), || 15, |_| { touched.set(true); true }), None);
         assert!(!touched.get());
+    }
+
+    #[test]
+    fn runs_merge_only_adjoining_numbers() {
+        assert_eq!(runs(&[]), []);
+        assert_eq!(runs(&[5]), [(5, 6)]);
+        assert_eq!(runs(&[1, 2, 3, 5, 6, 9]), [(1, 4), (5, 7), (9, 10)]);
+        // A gap of one is a gap: nothing between is asked for.
+        assert_eq!(runs(&[10, 12]), [(10, 11), (12, 13)]);
+        // Every number is in exactly one run.
+        let all: Vec<usize> = (0..50).filter(|n| n % 7 != 3).collect();
+        let covered: Vec<usize> = runs(&all).into_iter().flat_map(|(a, b)| a..b).collect();
+        assert_eq!(covered, all);
+    }
+
+    #[test]
+    fn the_vprotect_line_gives_calls_blocks_and_time() {
+        let mut now = [0u64; COUNTERS];
+        now[Counter::VpCalls as usize] = 1000;
+        now[Counter::VpBlocks as usize] = 1600;
+        now[Counter::VpMicros as usize] = 25_000;
+        now[Counter::VpRo as usize] = 400;
+        now[Counter::VpRw as usize] = 600;
+        let line = describe(&now, &[0; COUNTERS], [false, false, true, false, false, false, false], 10);
+        assert!(line.contains("1000 calls (400 read-only, 600 read-write), 1600 blocks, 25.0 ms in all, 25.0 us a call"), "{line}");
     }
 
     #[test]
