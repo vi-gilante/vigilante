@@ -110,22 +110,19 @@ fn paint(hwnd: HWND) {
             // The bar: a dark track, a pink-to-cyan fill, the percent at its right. Not knowing how far, a
             // piece of the fill moves along the track.
             let track = g.r(26, 92, BOX_W - 52 - 56, 14);
-            g.round(track, 7, Some(theme::TITLE_BAND), Some(theme::BORDER));
             let span = track.right - track.left;
             match frac {
                 Some(f) => {
-                    let width = (span as f32 * f) as i32;
-                    if width > g.s(10) {
-                        g.grad_round(RECT { right: track.left + width, ..track }, 7, theme::ACCENT_FROM, theme::ACCENT_TO);
-                    }
-                    g.line(g.r(BOX_W - 26 - 50, 88, 50, 22), g.f.bold, &format!("{}%", (f * 100.0).round() as i32), theme::VALUE, DT_RIGHT);
+                    g.progress_bar(track, f);
+                    g.progress_percent(g.r(BOX_W - 26 - 50, 88, 50, 22), f);
                 }
                 None => {
+                    g.progress_bar(track, 0.0);
                     let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
                     let t = (ms % 1400) as f32 / 1400.0;
                     let piece = span / 4;
                     let left = track.left + ((span - piece) as f32 * (1.0 - (2.0 * t - 1.0).abs())) as i32;
-                    g.grad_round(RECT { left, right: left + piece, ..track }, 7, theme::ACCENT_FROM, theme::ACCENT_TO);
+                    g.progress_piece(track, left, piece);
                 }
             }
         });

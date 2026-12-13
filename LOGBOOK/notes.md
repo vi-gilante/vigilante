@@ -163,3 +163,8 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 ## 2026-12-13 feat/overlay-version (integ/3.1.1-test + feat/loader-v2)
 - Both v2 overlay cards (loader, F3 at every level) show the build version after the VIgilante name: small grey Inter regular 10.5 px on the name baseline, 5 px gap. Text is `vg_core::APP_VERSION` (workspace version, as the launcher badge; vg-gpu own version is the shader-cache 0.1.0, so not used). `v2.rs` `version_size` (10.5/9.75/9 then dropped, 10 px clear of the figures), `Pen::version`; the compact card widens by it. Classic styles untouched (classic loader has no name; classic panel uses wordmark.rs).
 - Tests: 6 new in v2::version_tests (text source, grey/baseline/clear on every level and loader 0-100, synthetic-width fit rule, drop when narrow), 42 overlay tests pass. Previews via version_preview (ignored). Package benchmark/test-vg-3.1.1-ovver. Not played.
+
+## 2026-12-13 feat/ui-kit (on feat/overlay-version), in progress
+- Overlay kit (`crates/vg-gpu/src/overlay/kit/`: tokens, Pen components, classic panel builders, stories, lint + allowlist): F3 card and loader pixels identical before and after.
+- Launcher kit (`launcher/win_kit.rs`, tokens/fonts in `theme.rs`, `win_kit_stories.rs`, `win_kit_lint.rs` + `kit-lint-allow.txt`): most screens migrated; remaining raw sites to be allowlisted as TODOs. Pixel comparison against a single-threaded baseline pending (parallel test shots are nondeterministic).
+- `tools/ui-kit.mjs` regenerates `docs/ui-kit/` (not yet run); AGENTS.md has the UI kit rule. Docs, commits and package still to do. Nothing played.

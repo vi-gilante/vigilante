@@ -146,7 +146,7 @@ mod sampler {
     use std::sync::{Mutex, MutexGuard};
     use std::time::{Duration, Instant};
 
-    use super::super::{Band, Panel, Row, Span, Tone};
+    use super::super::{Band, Panel, Row, Span, Tone, kit};
     use crate::hostmem::{Place, Pool};
     use super::{BUSY, COPIED, Ordering, PRESENTS, TOGGLES, toggles};
 
@@ -295,30 +295,30 @@ mod sampler {
     /// ground.
     fn colour(pool: Pool) -> [u8; 3] {
         match pool {
-            Pool::Streamed => [86, 156, 255],
-            Pool::Textures => [255, 146, 72],
-            Pool::Copies => [96, 206, 124],
-            Pool::FedHeap => [236, 206, 76],
-            Pool::Geometry => [184, 124, 255],
-            Pool::RayTracing => [255, 98, 124],
-            Pool::Bind => [80, 214, 214],
-            Pool::FrameGen => [244, 124, 206],
-            Pool::Sharpen => [140, 232, 176],
-            Pool::Upload => [168, 196, 92],
-            Pool::ReadBack => [204, 164, 126],
-            Pool::Diagnostics => [164, 164, 196],
-            Pool::AliasPool => [226, 232, 120],
+            Pool::Streamed => kit::tokens::POOL_STREAMED,
+            Pool::Textures => kit::tokens::POOL_TEXTURES,
+            Pool::Copies => kit::tokens::POOL_COPIES,
+            Pool::FedHeap => kit::tokens::POOL_FED_HEAP,
+            Pool::Geometry => kit::tokens::POOL_GEOMETRY,
+            Pool::RayTracing => kit::tokens::POOL_RAY_TRACING,
+            Pool::Bind => kit::tokens::POOL_BIND,
+            Pool::FrameGen => kit::tokens::POOL_FRAME_GEN,
+            Pool::Sharpen => kit::tokens::POOL_SHARPEN,
+            Pool::Upload => kit::tokens::POOL_UPLOAD,
+            Pool::ReadBack => kit::tokens::POOL_READ_BACK,
+            Pool::Diagnostics => kit::tokens::POOL_DIAGNOSTICS,
+            Pool::AliasPool => kit::tokens::POOL_ALIAS,
         }
     }
 
     /// The rate frame generation presents at, in the head.
-    const GENERATED: [u8; 3] = [92, 255, 184];
+    const GENERATED: [u8; 3] = kit::tokens::GREEN;
 
     /// The free space of the layer's heaps, what is under [`ROW_LEAST`]
     /// together, and the card's memory no pool names.
-    const FREE: [u8; 3] = [112, 132, 162];
-    const OTHER: [u8; 3] = [136, 140, 150];
-    const UNNAMED: [u8; 3] = [84, 92, 110];
+    const FREE: [u8; 3] = kit::tokens::POOL_FREE;
+    const OTHER: [u8; 3] = kit::tokens::POOL_OTHER;
+    const UNNAMED: [u8; 3] = kit::tokens::POOL_UNNAMED;
 
     /// A pool with less than this on the card has no row of its own.
     const ROW_LEAST: u64 = 64 << 20;
@@ -374,7 +374,7 @@ mod sampler {
         let tone = match r.tint {
             Tint::Dim => Tone::Dim,
             Tint::Value => Tone::Value,
-            Tint::Warn => Tone::Rgb([236, 206, 76]),
+            Tint::Warn => Tone::Rgb(kit::tokens::TONE_CAUTION),
             Tint::Bad => Tone::Fixed,
         };
         line(&r.label, r.value.clone(), tone)
@@ -402,19 +402,19 @@ mod sampler {
     /// A pool's swatch on the card: the launcher's colours, the ones the stacked bar and its rows share.
     fn card_colour(pool: Pool) -> [u8; 3] {
         match pool {
-            Pool::Streamed => [92, 235, 255],
-            Pool::Textures => [168, 124, 255],
-            Pool::Copies => [92, 255, 184],
-            Pool::Geometry => [236, 100, 214],
-            Pool::FedHeap => [255, 184, 92],
-            Pool::RayTracing => [255, 79, 163],
-            Pool::Bind => [110, 160, 255],
-            Pool::FrameGen => [244, 124, 206],
-            Pool::Sharpen => [140, 232, 176],
-            Pool::Upload => [168, 196, 92],
-            Pool::ReadBack => [204, 164, 126],
-            Pool::Diagnostics => [164, 164, 196],
-            Pool::AliasPool => [226, 232, 120],
+            Pool::Streamed => kit::tokens::CARD_POOL_STREAMED,
+            Pool::Textures => kit::tokens::CARD_POOL_TEXTURES,
+            Pool::Copies => kit::tokens::CARD_POOL_COPIES,
+            Pool::Geometry => kit::tokens::CARD_POOL_GEOMETRY,
+            Pool::FedHeap => kit::tokens::CARD_POOL_FED_HEAP,
+            Pool::RayTracing => kit::tokens::CARD_POOL_RAY_TRACING,
+            Pool::Bind => kit::tokens::CARD_POOL_BIND,
+            Pool::FrameGen => kit::tokens::CARD_POOL_FRAME_GEN,
+            Pool::Sharpen => kit::tokens::CARD_POOL_SHARPEN,
+            Pool::Upload => kit::tokens::CARD_POOL_UPLOAD,
+            Pool::ReadBack => kit::tokens::CARD_POOL_READ_BACK,
+            Pool::Diagnostics => kit::tokens::CARD_POOL_DIAGNOSTICS,
+            Pool::AliasPool => kit::tokens::CARD_POOL_ALIAS,
         }
     }
 
@@ -457,7 +457,7 @@ mod sampler {
                 *self.times_scratch.select_nth_unstable_by(mid, f32::total_cmp).1
             };
             i.spike_ms = 1.5 * median;
-            i.times = self.times.iter().rev().take(super::super::v2::GRAPH_SAMPLES).rev().copied().collect();
+            i.times = self.times.iter().rev().take(super::super::kit::tokens::GRAPH_SAMPLES).rev().copied().collect();
             // The last minute: the average over any count of frames, the lows from [`LOWS_LEAST`] on.
             if !self.minute.is_empty() {
                 i.minute[0] = Some(self.minute_ms / self.minute.len() as f32);
@@ -494,11 +494,11 @@ mod sampler {
                     .map(|(p, bytes)| (name(p.name(), english(p)), bytes, card_colour(p)))
                     .collect();
                 if a.free[Place::Card as usize] > 0 {
-                    parts.push((name(vg_core::i18n::text("perf.heaps_free"), "heaps' free space"), a.free[Place::Card as usize], [112, 132, 162]));
+                    parts.push((name(vg_core::i18n::text("perf.heaps_free"), "heaps' free space"), a.free[Place::Card as usize], FREE));
                 }
                 let unnamed = g[0][1].saturating_sub(a.total(Place::Card));
                 if unnamed > 0 {
-                    parts.push((name(vg_core::i18n::text("perf.unnamed_vram"), "named by no pool"), unnamed, [84, 92, 110]));
+                    parts.push((name(vg_core::i18n::text("perf.unnamed_vram"), "named by no pool"), unnamed, UNNAMED));
                 }
                 i.pools = Some(PoolsIn { parts, budget: g[0][0], used: g[0][1] });
             }

@@ -1,0 +1,18 @@
+# Launcher kit lint exceptions: `<file> | <text of the line, trimmed> | <reason>`. An entry that matches no line fails the test. Every TODO is listed in docs/ui-kit/launcher.md.
+win_files.rs | g.round(row, 5, Some(theme::SELECTED_BAND), None); | TODO: file-list row wash; add a list-row variant with radius 5
+win_files.rs | g.round(row, 5, Some(theme::BACKGROUND), None); | TODO: file-list row wash; add a list-row variant with radius 5
+win_heap.rs | g.round(g.r(x, y, w, WARN_H), 12, Some(theme::SELECTED_BAND), Some(theme::LATER)); | TODO: runtime-warning card with its left stripe, and the heap button; add a Notice card to the kit
+win_heap.rs | g.round(g.r(x + 14, y + 14, 6, WARN_H - 28), 3, Some(theme::LATER), None); | TODO: runtime-warning card with its left stripe, and the heap button; add a Notice card to the kit
+win_heap.rs | g.grad_round(btn, theme::radius::CONTROL, theme::ACCENT_FROM, theme::ACCENT_MID); | TODO: runtime-warning card with its left stripe, and the heap button; add a Notice card to the kit
+win_msgbox.rs | g.round(g.r(26, TEXT_TOP, 30, 30), 15, Some(colour), None); | TODO: round icon disc of the message box; add an icon disc to the kit
+win_play.rs | g.round(br, BANNER_RADIUS, None, Some(theme::BORDER)); | TODO: banner outline; add banner() to the kit
+win_popup.rs | g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 8, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM)); | TODO: drop-down popup surface (its own layered window); add popup surface and popup item
+win_popup.rs | g.round(RECT { top: r.top + g.s(1), bottom: r.bottom - g.s(1), ..r }, 6, Some(theme::SELECTED_BAND), Some(theme::BORDER)); | TODO: drop-down popup surface (its own layered window); add popup surface and popup item
+win_popup.rs | g.round(RECT { left: r.left + g.s(10), top: cy - d / 2, right: r.left + g.s(10) + d, bottom: cy + d / 2 }, 4, Some(theme::ACCENT_FROM), None); | TODO: drop-down popup surface (its own layered window); add popup surface and popup item
+win_prompt.rs | g.round(g.r(field.0, field.1, field.2, field.3), 8, Some(theme::TITLE_BAND), Some(theme::ACCENT_FROM)); | TODO: prompt text field with the accent edge; add an accent variant of field()
+win_scroll.rs | g.round(RECT { left, right, ..track }, 4, Some(groove), None); | TODO: scroll bar groove and thumb; add scroll_bar to the kit
+win_scroll.rs | g.round(thumb, 4, Some(if hot { theme::MARK } else { theme::ACCENT_FROM }), None); | TODO: scroll bar groove and thumb; add scroll_bar to the kit
+win_sessions.rs | const LIST: (i32, i32, i32) = (28, 110, 440); | not a colour: x, y and width of the list
+win_sessions.rs | g.round(track, 5, Some(theme::BACKGROUND), None); | TODO: session graph track, bar and panel; add a track bar and use panel()
+win_sessions.rs | g.grad_round(RECT { right: track.left + w, ..track }, 5, theme::ACCENT_FROM, theme::ACCENT_TO); | TODO: session graph track, bar and panel; add a track bar and use panel()
+win_sessions.rs | g.round(g.r(p.x, p.y, p.w, p.h), theme::radius::PANEL, Some(theme::BACKGROUND), Some(theme::BORDER)); | TODO: session graph track, bar and panel; add a track bar and use panel()

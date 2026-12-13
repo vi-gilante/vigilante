@@ -15,6 +15,7 @@
 //! on the recording threads.
 
 mod card;
+pub(crate) mod kit;
 mod font;
 pub(crate) mod loader;
 pub mod perf;
@@ -292,13 +293,10 @@ pub(crate) fn shown_besides_label() -> bool {
 
 /// A cell of the grid before scaling: the smoothed glyph (10 x 18) and a
 /// pixel of space on either side and below it.
-const CELL_W: u32 = 12;
-const GLYPH_H: u32 = 18;
-/// Rows' heights before scaling, and the panel's margin.
-const ROW_H: u32 = 26;
-const TITLE_H: u32 = 34;
-const RULE_H: u32 = 12;
-const MARGIN: u32 = 20;
+use self::kit::tokens::{
+    CLASSIC_CELL_W as CELL_W, CLASSIC_CORNER_MARGIN, CLASSIC_CORNER_ROW_H, CLASSIC_GLYPH_H as GLYPH_H, CLASSIC_MARGIN as MARGIN, CLASSIC_ROW_H as ROW_H, CLASSIC_RULE_H as RULE_H,
+    CLASSIC_TITLE_H as TITLE_H,
+};
 
 /// How a panel is drawn: the scale of its pixels, and its spacing before
 /// scaling.
@@ -322,7 +320,7 @@ impl Look {
 
     /// The corner panel's: closer set, with no line around it.
     fn corner(scale: f32) -> Look {
-        Look { scale, margin: 12, row: 22, border: false }
+        Look { scale, margin: CLASSIC_CORNER_MARGIN, row: CLASSIC_CORNER_ROW_H, border: false }
     }
 
     /// A length before scaling, in the picture's pixels.
@@ -333,26 +331,21 @@ impl Look {
 
 // The theme of every box, the same as Darner's: a deep violet ground, a pink-to-cyan accent
 // bar across the top, cyan for values, mint for what is live, amber for what is fixed.
-const BACKGROUND: [u8; 3] = [17, 13, 28];
-const BORDER: [u8; 3] = [58, 43, 82];
-const TITLE_BAND: [u8; 3] = [28, 21, 46];
-const SELECTED_BAND: [u8; 3] = [48, 34, 78];
-const RULE: [u8; 3] = [42, 32, 61];
-const MARK: [u8; 3] = [232, 226, 244];
-/// The accent bar's two ends, and its height before scaling.
-const ACCENT_FROM: [u8; 3] = [255, 79, 163];
-const ACCENT_TO: [u8; 3] = [92, 235, 255];
-const ACCENT_H: u32 = 3;
+// (the colours and sizes are the kit's tokens: `kit/tokens.rs`)
+use self::kit::tokens::{
+    CLASSIC_ACCENT_FROM as ACCENT_FROM, CLASSIC_ACCENT_H as ACCENT_H, CLASSIC_ACCENT_TO as ACCENT_TO, CLASSIC_BACKGROUND as BACKGROUND, CLASSIC_BORDER as BORDER,
+    CLASSIC_MARK as MARK, CLASSIC_RULE as RULE, CLASSIC_SELECTED_BAND as SELECTED_BAND, CLASSIC_TITLE_BAND as TITLE_BAND,
+};
 
 fn tone(tone: Tone) -> [u8; 3] {
     match tone {
-        Tone::Heading => [232, 226, 244],
-        Tone::Text => [198, 190, 218],
-        Tone::Dim => [146, 136, 172],
-        Tone::Value => [92, 235, 255],
-        Tone::Fixed => [255, 184, 92],
-        Tone::Now => [92, 255, 184],
-        Tone::Later => [255, 110, 140],
+        Tone::Heading => kit::tokens::TONE_HEADING,
+        Tone::Text => kit::tokens::TONE_TEXT,
+        Tone::Dim => kit::tokens::TONE_DIM,
+        Tone::Value => kit::tokens::TONE_VALUE,
+        Tone::Fixed => kit::tokens::TONE_FIXED,
+        Tone::Now => kit::tokens::TONE_NOW,
+        Tone::Later => kit::tokens::TONE_LATER,
         Tone::Rgb(colour) => colour,
     }
 }
@@ -412,6 +405,15 @@ fn accent_bar(pixels: &mut [[u8; 3]], width: u32, height: u32, rows: u32) {
             pixels[(y * width + x) as usize] = colour;
         }
     }
+}
+
+/// A classic panel drawn for the kit's pictures: the menu's look (a line around it, at a whole scale) or the corner
+/// panel's. RGB rows top to bottom.
+#[cfg(test)]
+pub(crate) fn preview(panel: &Panel, menu: bool, scale: f32) -> (u32, u32, Vec<[u8; 3]>) {
+    let look = if menu { Look::menu(scale.round().max(1.0) as u32) } else { Look::corner(scale) };
+    let p = raster(panel, look);
+    (p.width, p.height, p.pixels)
 }
 
 /// Draws `panel` as `look` has it. An edge is its place before scaling

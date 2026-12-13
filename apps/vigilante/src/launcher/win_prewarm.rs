@@ -169,13 +169,9 @@ fn paint(hwnd: HWND) {
                 g.line(g.r(26, 56, BOX_W - 52, 22), g.f.body, &line, theme::TEXT, 0);
                 // The bar: a dark track, a pink-to-cyan fill, the percent at its right.
                 let track = g.r(26, 90, BOX_W - 52 - 56, 14);
-                g.round(track, 7, Some(theme::TITLE_BAND), Some(theme::BORDER));
                 let frac = if total > 0 { (done as f32 / total as f32).clamp(0.0, 1.0) } else if ready { 1.0 } else { 0.0 };
-                let width = ((track.right - track.left) as f32 * frac) as i32;
-                if width > g.s(10) {
-                    g.grad_round(RECT { right: track.left + width, ..track }, 7, theme::ACCENT_FROM, theme::ACCENT_TO);
-                }
-                g.line(g.r(BOX_W - 26 - 50, 86, 50, 22), g.f.bold, &format!("{}%", (frac * 100.0).round() as i32), theme::VALUE, DT_RIGHT);
+                g.progress_bar(track, frac);
+                g.progress_percent(g.r(BOX_W - 26 - 50, 86, 50, 22), frac);
                 let hint = if ready { "Done." } else { "Skip starts the game now; the game's own warm-up does the rest." };
                 g.line(g.r(26, 118, BOX_W - 52, 20), g.f.small, hint, theme::DIM, 0);
                 let (bw, bh, by) = (128, 34, BOX_H - 26 - 34);

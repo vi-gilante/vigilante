@@ -1,0 +1,2 @@
+# Exceptions to the UI kit lint (kit/lint.rs). One per line:  <file> | <text of the line, or a part of it> | <reason>
+# An exception needs a reason, and goes away (the test says so) when its line does. Prefer a token or a component.

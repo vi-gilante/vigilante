@@ -207,11 +207,11 @@ fn paint(hwnd: HWND) {
                     }
                     // The folder's path, and Up.
                     g.button(g.r(26, 92, 60, 28), "Up", Action::FileUp, false, p.dir.parent().is_some());
-                    g.round(g.r(96, 92, BOX_W - 96 - 26, 28), 6, Some(theme::TITLE_BAND), Some(theme::BORDER));
+                    g.panel(g.r(96, 92, BOX_W - 96 - 26, 28), theme::radius::FIELD);
                     g.line(g.r(106, 92, BOX_W - 96 - 46, 28), g.f.body, &p.dir.to_string_lossy(), theme::VALUE, 0);
                     // The list.
                     let list = g.r(26, LIST_Y, BOX_W - 52, ROW_PX * ROWS as i32 + 8);
-                    g.round(list, 6, Some(theme::TITLE_BAND), Some(theme::BORDER));
+                    g.panel(list, theme::radius::FIELD);
                     if p.entries.is_empty() {
                         g.line(g.r(40, LIST_Y + 8, BOX_W - 80, ROW_PX), g.f.body, "Nothing here to choose.", theme::DIM, 0);
                     }
@@ -240,7 +240,7 @@ fn paint(hwnd: HWND) {
                         Mode::Open => ("File", p.name.field.text().to_owned()),
                     };
                     g.line(g.r(26, 424, 60, 30), g.f.small, label, theme::DIM, 0);
-                    g.round(g.r(96, 424, BOX_W - 96 - 26, 30), 6, Some(theme::TITLE_BAND), Some(theme::BORDER));
+                    g.panel(g.r(96, 424, BOX_W - 96 - 26, 30), theme::radius::FIELD);
                     let inner = g.r(106, 424, BOX_W - 96 - 46, 30);
                     if p.mode == Mode::Save {
                         let font = g.f.body;

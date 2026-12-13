@@ -120,13 +120,13 @@ pub(super) fn pick_group(hwnd: HWND) {
 pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
     let list = rows(ui);
     let (set, total) = ui.current().map_or((0, 0), |s| (s.profile.env.len(), ENV.len()));
-    g.line(g.r(28, 66, 520, 36), g.f.title, "Environment variables", theme::ACCENT_FROM, 0);
+    g.page_title(g.r(28, 66, 520, 36), "Environment variables");
     g.line(g.r(560, 70, W - 28 - 560, 28), g.f.small, &format!("{} shown of {} \u{b7} {} set in this profile", list.len(), total, set), theme::DIM, DT_RIGHT);
     // The tools: filter, only the set ones, add one of your own.
     // The search box: type straight into it; the cross inside clears it.
     let sr = g.r(28, 108, 420, 36);
     let hot = g.hovered(Action::EnvFilter);
-    g.round(sr, 8, Some(theme::BACKGROUND), Some(if ui.efocus || hot { theme::ACCENT_FROM } else { theme::BORDER }));
+    g.field(sr, theme::radius::CONTROL, ui.efocus || hot);
     g.hit(sr, Action::EnvFilter);
     let inner = RECT { left: sr.left + g.s(14), right: sr.right - g.s(44), ..sr };
     if ui.search.field.is_empty() && !ui.efocus {
@@ -138,8 +138,7 @@ pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
     if !ui.search.field.is_empty() {
         let x = g.r(28 + 420 - 34, 113, 26, 26);
         let ca = Action::EnvFilterClear;
-        g.round(x, 13, Some(if g.hovered(ca) { theme::SELECTED_BAND } else { theme::TITLE_BAND }), None);
-        g.line(x, g.f.bold, "\u{d7}", theme::MARK, DT_CENTER);
+        g.icon_button(x, "\u{d7}", IconStyle::Bare, g.hovered(ca));
         g.hit(x, ca);
     }
     let group = if ui.egroup.is_empty() { "Group: all \u{25be}".to_owned() } else { format!("{} \u{25be}", ui.egroup) };
@@ -161,7 +160,7 @@ pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
         }
         let r = g.r(28, y, W - 56 - wscroll::WIDTH, row_h - 6);
         let a = Action::EnvRow(i);
-        g.round(r, 8, Some(if row.value.is_some() { theme::SELECTED_BAND } else { theme::TITLE_BAND }), Some(if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
+        g.row_card(r, row.value.is_some(), g.hovered(a));
         g.hit(clipped(r), a);
         let mut hint = row.about.clone();
         if !row.values.is_empty() {
@@ -171,15 +170,14 @@ pub(super) fn page_advanced(g: &mut G, ui: &mut Ui) {
         g.line(g.r(560, y + 8, 250, 20), g.f.small, &row.group, theme::DIM, 0);
         g.line(g.r(44, y + 31, 770, 20), g.f.small, &hint, theme::DIM, DT_END_ELLIPSIS);
         let pill = g.r(W - 28 - 14 - 270, y + 10, 220, 34);
-        g.round(pill, 8, Some(theme::BACKGROUND), Some(theme::BORDER));
+        g.field(pill, theme::radius::CONTROL, false);
         g.line(RECT { right: pill.right - g.s(10), ..pill }, g.f.small, "\u{25be}", theme::DIM, DT_RIGHT);
         match &row.value {
             Some(v) => {
                 g.line(RECT { left: pill.left + g.s(12), right: pill.right - g.s(28), ..pill }, g.f.body, v, theme::VALUE, DT_END_ELLIPSIS);
                 let x = g.r(W - 28 - 14 - 44, y + 10, 38, 34);
                 let ca = Action::EnvClear(i);
-                g.round(x, 8, Some(if g.hovered(ca) { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(theme::BORDER));
-                g.line(x, g.f.bold, "\u{d7}", theme::MARK, DT_CENTER);
+                g.icon_button(x, "\u{d7}", IconStyle::Boxed, g.hovered(ca));
                 g.hit(clipped(x), ca);
             }
             None => g.line(RECT { left: pill.left + g.s(12), right: pill.right - g.s(28), ..pill }, g.f.body, "unset", theme::DIM, 0),
