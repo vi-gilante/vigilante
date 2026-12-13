@@ -322,7 +322,9 @@ fn hold(this: This, what: impl FnOnce() -> Held) -> bool {
     true
 }
 
-fn drain_held(all: bool) {
+/// Runs what the queues hold ([`release_held`]); with `all`, past unmet waits, said in the result.
+fn drain_held(all: bool) -> crate::strictpresent::Passed {
+    let mut passed = crate::strictpresent::Passed::default();
     // Whether a queue is left standing at a memory value: the last pass
     // over the queues says (it moves nothing).
     let mut at_value;
@@ -353,6 +355,12 @@ fn drain_held(all: bool) {
                     },
                     Some(_) => None,
                 };
+                if all
+                    && let Some(&Held::Wait(fence, value)) = held.first()
+                    && crate::fence::value(fence as This) < value
+                {
+                    passed.fence = true;
+                }
                 match held.remove(0) {
                     Held::Wait(..) => {}
                     Held::Value(wait) => {
@@ -368,6 +376,7 @@ fn drain_held(all: bool) {
                         // Passed at a present without being met: what the
                         // queue stood at.
                         if all && met.is_none() {
+                            passed.value = true;
                             static SEEN: AtomicU64 = AtomicU64::new(0);
                             if SEEN.fetch_add(1, Ordering::Relaxed) < 16 {
                                 tracing::warn!(
@@ -460,6 +469,7 @@ fn drain_held(all: bool) {
         }
     }
     stands_at_value(at_value);
+    passed
 }
 
 /// Runs what waiting queues hold as far as their fences have been reached
@@ -489,7 +499,7 @@ pub(crate) fn release_held(all: bool, by: Releaser) {
     };
     loop {
         RECHECK.store(false, Ordering::SeqCst);
-        drain_held(all);
+        let _ = drain_held(all);
         drop(guard);
         if !crate::perf_flags::opt_release_held() || !RECHECK.load(Ordering::SeqCst) {
             break;
@@ -507,15 +517,26 @@ pub(crate) fn release_held(all: bool, by: Releaser) {
 /// before any consumer is forced past an unmet wait.
 fn release_held_at_present(late: bool) {
     if lock(&WAITING).is_empty() {
+        crate::strictpresent::present(crate::strictpresent::Passed::default());
+        if crate::strictpresent::strict() {
+            crate::strictpresent::ended(false, held_report);
+        }
         return;
     }
     let _zones = crate::submitzones::enter(crate::submitzones::Place::Release);
     let guard = releasing(Releaser::Present);
     RECHECK.store(false, Ordering::SeqCst);
-    if late {
-        drain_held(false);
+    // `VIGILANTE_STRICT_PRESENT=1`: the normal pass only; what a queue still
+    // stands at stays held ([`crate::strictpresent`]). Off: as before.
+    let strict = crate::strictpresent::strict();
+    if late || strict {
+        let _ = drain_held(false);
     }
-    drain_held(true);
+    let passed = if strict { crate::strictpresent::Passed::default() } else { drain_held(true) };
+    crate::strictpresent::present(passed);
+    if strict {
+        crate::strictpresent::ended(!lock(&WAITING).is_empty(), held_report);
+    }
     drop(guard);
     if crate::perf_flags::opt_release_held() && RECHECK.load(Ordering::SeqCst) {
         release_held(false, Releaser::Present);
@@ -1011,6 +1032,10 @@ extern "system" fn present(
     // run's log shows when it happens: "a wait for a memory value was not
     // met at a present" (each wait passed so, the first 16) and "a queue
     // still held a submission at a present" (once).
+    //
+    // With `VIGILANTE_STRICT_PRESENT=1` (off by default) only the normal pass runs here: a queue
+    // stays at its wait until the normal pass meets it ([`crate::strictpresent`]). The frame
+    // line says how often the forced pass passed a wait ("forced N of M presents").
     release_held_at_present(crate::host::late());
     let frame = FRAMES.fetch_add(1, Ordering::Relaxed) + 1;
     if cfg!(feature = "diagnostics") && frame.is_power_of_two() {

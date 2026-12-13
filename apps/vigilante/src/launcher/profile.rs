@@ -858,6 +858,15 @@ mod tests {
         }
     }
 
+    /// Experimental and unplayed: it can stall the title for good (a wait never met), so no shipped profile sets it.
+    #[test]
+    fn no_shipped_profile_turns_on_strict_present() {
+        for p in shipped() {
+            let value = p.env.get("VIGILANTE_STRICT_PRESENT").map(String::as_str);
+            assert!(matches!(value, None | Some("0")), "{}: {value:?}", p.name);
+        }
+    }
+
     /// What the play tests ran with; the logging options of those tests stay out.
     #[test]
     fn every_shipped_profile_has_the_tested_smoothness_options_and_no_logging() {

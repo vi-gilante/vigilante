@@ -13570,6 +13570,7 @@ impl Meter {
             // The packed cache's counts of this interval, over this interval's frames.
             crate::cache_archive::report(frames);
             crate::shadow::memory_line();
+            crate::strictpresent::report();
             if let Some(report) = ON_EVERY_REPORT.get() {
                 report();
             }

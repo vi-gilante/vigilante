@@ -143,6 +143,7 @@ mod texture;
 mod titleviews;
 pub mod planes;
 mod stall;
+mod strictpresent;
 mod threadcpu;
 mod readings;
 #[cfg(windows)]

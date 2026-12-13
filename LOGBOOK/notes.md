@@ -314,3 +314,11 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - New at the tip since 3.1.0: docs/ui-kit/ (166 files, 163 PNGs; page-play.png and page-play-rtl.png are 1.5 MB each). No new .bin, zip, saves-library or shader files; the other big files were already in 3.1.0.
 - mirror-release posts the Gitea release body (3.1.2 notes only) and uploads only the exe zip and .sig (data zip stays on Gitea by RULES.md): the GitHub text for 3.1.1 + 3.1.2 together needs a custom body, which the tool does not take.
 - No token read, no push, no GitHub request made.
+
+## 2026-12-13 feat/strict-present (branch off vigilante-main c051de68, not merged, not pushed)
+- Why: benchmark audit (benchmark/audit-bench-shortcuts-2026-12-13.md) found the forced queue release at Present (larp import 85b5b41a, `queue::release_held_at_present` -> `drain_held(true)`) has no switch. Default-profile run of 28,773 frames showed none of its warnings.
+- New experimental option `VIGILANTE_STRICT_PRESENT=1`, off by default (default behaviour unchanged): the present runs only the normal pass; a queue stays at an unmet fence/memory-value wait. New module `crates/vg-gpu/src/strictpresent.rs`.
+- Hang policy: nothing times out and passes the wait. Warns every 5 s while a queue stays held across presents (with `held_report`); the existing stall report (20 s) names who waits; the title's own watchdog (~30 s) then ends it. The watchdog feeder (pipeline/make.rs) is NOT extended to cover this wait: feeding it would hide the hang.
+- Release-build counters (no `diagnostics` feature): presents, presents that passed an unmet fence wait, an unmet memory-value wait, either. One info line per frame-report interval: "present waits: forced N of M presents ...". Existing warnings (first 16 value waits, once "still held") unchanged.
+- Docs: `docs/environment-variables.md`, launcher `envvars.rs`; `profile.rs` test `no_shipped_profile_turns_on_strict_present`.
+- Tests: unit tests in strictpresent.rs (option parse, counters, line, warning interval). The drain itself needs a host and was not unit-tested. NOT played: whether strict mode runs the title at all is unknown; the title's CPU gate word may make it stall.
