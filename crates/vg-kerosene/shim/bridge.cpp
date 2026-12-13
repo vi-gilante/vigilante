@@ -62,6 +62,7 @@ struct Actor {
     int weaponTries = 0;
     double seen = 0, tSet = 0, lastTask = 0, lastShot = 0;
     int full = 0;                        // its health when whole; a loss from it is a hit
+    double ghostAt = 0;                  // a server vehicle: when it last was let pass through the player's vehicle
     uint32_t homeGroup = 0;              // a player's body: the relationship group it was made in
     uint64_t pkModel = 0;                // a player's last car, left where it is (0: none): model and place as reported
     Vector3 pkPos;
@@ -134,7 +135,14 @@ float dist2(Vector3 a, Vector3 b) {
     return std::sqrt(dx * dx + dy * dy);
 }
 
-uint32_t netId(const Entity& e) { return static_cast<uint32_t>((e.a ^ (e.a >> 32)) & 0x7fffffffu); }
+// A handle is two words (a, b) and its first alone is not unique: the figures of a whole crowd had one id. Both, mixed.
+uint32_t netId(const Entity& e) {
+    uint64_t h = e.a * 0x9E3779B97F4A7C15ull ^ (e.b + 0x7F4A7C159E3779B9ull) * 0xC2B2AE3D27D4EB4Full;
+    h ^= h >> 29;
+    h *= 0xBF58476D1CE4E5B9ull;
+    h ^= h >> 32;
+    return static_cast<uint32_t>(h & 0x7fffffffu);
+}
 
 uint64_t hex(const std::string& s) { return std::strtoull(s.c_str(), nullptr, 16); }
 
@@ -342,7 +350,7 @@ void stepPed(Actor& a, int id, bool player, double now) {
     shoot(a, now);
     const Vector3 cur = coordsOf(a.e);
     const float d = dist(cur, a.t);
-    if (d > 8.0f) {
+    if (d > 12.0f) {
         ENTITY::SET_ENTITY_COORDS(a.e, a.t, FALSE, FALSE, FALSE, FALSE, 0.0f);
         ENTITY::SET_ENTITY_HEADING(a.e, a.h);
         a.moving = false;
@@ -372,19 +380,27 @@ void stepPed(Actor& a, int id, bool player, double now) {
     }
 }
 
-// A vehicle follows where it is said to be, a little behind it, and keeps its speed.
+// A vehicle follows where it is said to be by the game's own physics: its velocity is the reported one plus a pull toward
+// the place (so the wheels, the suspension and the other bodies keep working), its heading turns a part of the way each
+// frame. Only a miss of more than 12 m, or a first sight, is a teleport.
 void stepCar(const Entity& car, const Actor& a, double now) {
     const float ahead = static_cast<float>(std::min(now - a.tSet, 0.5));
     const Vector3 want = vec(a.t.x + a.vel.x * ahead, a.t.y + a.vel.y * ahead, a.t.z + a.vel.z * ahead);
     const Vector3 cur = coordsOf(car);
-    if (dist(cur, want) > 25.0f) {
+    const float miss = dist(cur, want);
+    if (miss > 12.0f) {
         ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car, want, FALSE, FALSE, FALSE, 0.0f);
-    } else {
-        const Vector3 p = vec(cur.x + (want.x - cur.x) * 0.35f, cur.y + (want.y - cur.y) * 0.35f, cur.z + (want.z - cur.z) * 0.35f);
-        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car, p, FALSE, FALSE, FALSE, 0.0f);
+        ENTITY::SET_ENTITY_HEADING(car, a.h);
+        ENTITY::SET_ENTITY_VELOCITY(car, a.vel);
+        return;
     }
-    ENTITY::SET_ENTITY_HEADING(car, a.h);
-    ENTITY::SET_ENTITY_VELOCITY(car, a.vel);
+    // The pull closes the gap in about 0.4 s; the car is let be within half a metre (no shake at rest).
+    const float k = miss < 0.5f ? 0.0f : 2.5f;
+    ENTITY::SET_ENTITY_VELOCITY(car, vec(a.vel.x + (want.x - cur.x) * k, a.vel.y + (want.y - cur.y) * k, a.vel.z + (want.z - cur.z) * k));
+    float dh = a.h - ENTITY::GET_ENTITY_HEADING(car);
+    while (dh > 180.0f) dh -= 360.0f;
+    while (dh < -180.0f) dh += 360.0f;
+    if (std::fabs(dh) > 1.0f) ENTITY::SET_ENTITY_HEADING(car, ENTITY::GET_ENTITY_HEADING(car) + dh * 0.25f);
 }
 
 // A player's last car, where the player left it: a same-model car held there for the others to see (kept while its
@@ -718,7 +734,17 @@ void stepCrowd(double now) {
             }
         } else if (a.made) {
             if (!game::exists(a.e)) a.made = false;
-            else if (a.isVeh) stepCar(a.e, a, now);
+            else if (a.isVeh) {
+                // A server vehicle is set to where the server says it is, several times a second: it goes through the
+                // player's own body and vehicle instead of hitting them (a car that appears in the player's car).
+                if (now - a.ghostAt > 0.3 && haveMe) {
+                    a.ghostAt = now;
+                    ENTITY::SET_ENTITY_NO_COLLISION_ENTITY(a.e, me, TRUE);
+                    const Vehicle using_ = PED::GET_VEHICLE_PED_IS_USING(me, FALSE);
+                    if (using_.valid()) ENTITY::SET_ENTITY_NO_COLLISION_ENTITY(a.e, using_, TRUE);
+                }
+                stepCar(a.e, a, now);
+            }
             else stepPed(a, static_cast<int>(it->first), false, now);
         }
         ++it;
@@ -771,7 +797,11 @@ void onlineMain() {
             bool active = false;
             for (const auto& kv : g_crowd)
                 if (now - kv.second.seen < kStale) active = true;
-            suppress(now, active && g_crowdOn);
+            // The server supplies all of the crowd and traffic: a client has none of its own from the first frame of the
+            // script (density 0 every frame, what is left swept), also while the server has not sent any (another zone
+            // than its stand-in's, a link that came back). /set crowd off gives the game its own crowd back.
+            (void)active;
+            suppress(now, g_crowdOn);
         } else if (g_standInReady && g_crowdOn) {
             emitCrowd(now);
         }

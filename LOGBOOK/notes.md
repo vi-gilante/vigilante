@@ -211,3 +211,5 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - The player's kept cars are local only; a parked car is not synced to other players (only the driven car as a same-model stand-in).
 
 - Parked car sync: POS carries the last car (model x y z h) when the player is out of it; peers hold a same-model frozen car there (stepParked), removed on entry/move/drop; state words cap 8 -> 12. Weapon/item drop sync parked for later (user).
+
+- Crowd id bug: netId used only handle word a, so a whole crowd shared one id (log: ~100 entries/s but 1 known figure; the single actor was retargeted: the car jumps). Now both words mixed. Client crowd: density 0 and the sweep run from the first script frame (also with no server crowd; /set crowd off gives it back). Server cars: stepCar by velocity pull (teleport only >12 m, heading eased) and no collision with the player/its vehicle.
