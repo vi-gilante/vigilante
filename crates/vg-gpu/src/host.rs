@@ -13394,6 +13394,7 @@ impl Meter {
         #[cfg(windows)]
         crate::drivercache::second();
         crate::heapfeed::line(frames);
+        crate::ports::second(crate::queue::presented());
         copy_line(frames);
         presents_ahead_line();
         crate::shadow::back_line(frames);
