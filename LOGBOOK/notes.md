@@ -307,3 +307,10 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 
 ## 2026-12-13 3.1.2 published to Gitea (user confirmed in chat, Gitea only)
 - publish.mjs --publish: main d2c567a9 -> 81adcad4 (fast-forward; takes the earlier local logbook commit 0ef77566 along), tag v3.1.2 at 81adcad4, zip + .sig + data zip uploaded and read back. Checked from the public URLs: zip and data zip sha256 equal SHA256SUMS.txt, .sig identical, tag commit 81adcad4, latest release v3.1.2. exe sha256 01be32ca...8458e. No GitHub mirror, no README/downloads change. This logbook note is a local commit after the publish (unpushed).
+
+## 2026-12-13 3.1.2 GitHub mirror: STOPPED at the gate (nothing sent to GitHub)
+- Read tools/vig.mjs mirror/mirror-release and ran the read-only scan on vigilante-main (81adcad4). GitHub main df3b8bc8 (3.1.0) is an ancestor, so the push would be a fast-forward of 369 changed files.
+- The gate refuses unless --accept-drive-paths is given: 5 drive-path hits, all history-only (LOGBOOK/notes.md, docs/decisions/0002, docs/making-a-release.md, tools/publish.mjs, tools/release.mjs). That flag is a per-run acceptance; the earlier one was for 3.1.0.
+- New at the tip since 3.1.0: docs/ui-kit/ (166 files, 163 PNGs; page-play.png and page-play-rtl.png are 1.5 MB each). No new .bin, zip, saves-library or shader files; the other big files were already in 3.1.0.
+- mirror-release posts the Gitea release body (3.1.2 notes only) and uploads only the exe zip and .sig (data zip stays on Gitea by RULES.md): the GitHub text for 3.1.1 + 3.1.2 together needs a custom body, which the tool does not take.
+- No token read, no push, no GitHub request made.
