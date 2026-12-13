@@ -2170,11 +2170,15 @@ unsafe fn loaded_view(texture: usize, handle: u64, title_layout: usize, function
                 )
             });
         }
-        let Some(image) = layer::level_image(handle, level) else {
-            unreached(function, "a CPU sampler view's texture has no plain image (the layer's premise line says why)");
-        };
         let mut plain = vec![0u8; l.size as usize].into_boxed_slice();
-        lay_out(&image, l.measures(), plain.as_mut_ptr(), plain.len(), "a CPU sampler view");
+        if let Some(image) = layer::level_image(handle, level) {
+            lay_out(&image, l.measures(), plain.as_mut_ptr(), plain.len(), "a CPU sampler view");
+        } else if vg_gpu::headless::enabled() {
+            // Headless: no host device, so no texture and no image; the view reads zeros.
+            vg_gpu::headless::fake(vg_gpu::headless::Fake::ImageZero, 1);
+        } else {
+            unreached(function, "a CPU sampler view's texture has no plain image (the layer's premise line says why)");
+        }
         let texels = plain.as_ptr() as u64;
         VIEW_IMAGES.lock().unwrap_or_else(|e| e.into_inner()).push(plain);
         (layout, texels)
@@ -2404,6 +2408,11 @@ fn rows_memory(handle: u64, len: usize) -> std::sync::Arc<[u8]> {
         return bytes.clone();
     }
     let Some(bytes) = layer::memory_start(handle, len) else {
+        if vg_gpu::headless::enabled() {
+            // Headless: no host texture to rebuild the memory from; the rows read zeros.
+            vg_gpu::headless::fake(vg_gpu::headless::Fake::ImageZero, 1);
+            return vec![0u8; len].into();
+        }
         unreached(0x1_4404_D956, "the rows' loaded texture has no memory the layer can rebuild")
     };
     let bytes: std::sync::Arc<[u8]> = bytes.into();
@@ -2499,16 +2508,24 @@ unsafe fn give_image(t: &At, item: usize, handle: u64, site: u64) {
         // 0x140979D80: in place of the layout's detile (vt+40), the layer's
         // image of the level.
         let level = get::<u32>(item + 0x40);
-        let Some(image) = layer::level_image(handle, level) else {
+        let image = layer::level_image(handle, level);
+        if image.is_none() && !vg_gpu::headless::enabled() {
             unreached(site, "a wind readback's texture has no plain image (the layer's premise line says why)");
-        };
+        }
         let measures = Measures {
             row: get::<u32>(layout + 32),
             slice: get::<u32>(layout + 36),
             rows: get::<u32>(layout + 40),
             depth: get::<u32>(layout + 44),
         };
-        lay_out(&image, measures, to as *mut u8, size as usize, "a wind readback item");
+        match image {
+            Some(image) => lay_out(&image, measures, to as *mut u8, size as usize, "a wind readback item"),
+            None => {
+                // Headless: no texture, so the item's image is zeros.
+                std::ptr::write_bytes(to as *mut u8, 0, size as usize);
+                vg_gpu::headless::fake(vg_gpu::headless::Fake::ImageZero, 1);
+            }
+        }
         // 0x140979DB7
         t.call1(c.item_free_source, item as u64);
         put::<u64>(item + 0x18, to as u64);

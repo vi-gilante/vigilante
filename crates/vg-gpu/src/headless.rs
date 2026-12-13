@@ -49,10 +49,12 @@ pub enum Fake {
     ListsDropped,
     /// A resource object asked for at a loaded texture handle that the host had no texture for: none handed out.
     ObjectNone,
+    /// A loaded texture's level image the title's CPU reader asked for, with no texture to give it: zeros.
+    ImageZero,
 }
 
-const KINDS: usize = 6;
-const NAMES: [&str; KINDS] = ["value_write", "tex_readback_zero", "item_block_zero", "item_copy_skipped", "lists_dropped", "object_none"];
+const KINDS: usize = 7;
+const NAMES: [&str; KINDS] = ["value_write", "tex_readback_zero", "item_block_zero", "item_copy_skipped", "lists_dropped", "object_none", "image_zero"];
 static FAKED: [AtomicU64; KINDS] = [const { AtomicU64::new(0) }; KINDS];
 
 /// Counts `n` made-up readings of `kind`. A no-op unless headless.
