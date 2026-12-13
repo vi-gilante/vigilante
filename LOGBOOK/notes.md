@@ -315,3 +315,10 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - mirror-release posts the Gitea release body (3.1.2 notes only) and uploads only the exe zip and .sig (data zip stays on Gitea by RULES.md): the GitHub text for 3.1.1 + 3.1.2 together needs a custom body, which the tool does not take.
 - No token read, no push, no GitHub request made.
 - 2026-12-13 green flash with VIGILANTE_SKIP_INTRO=1: the skipped intro is never decoded, so its video planes (Y, cR, cB) hold zeros, and the video write-back uploads them; Y=cR=cB=0 converts to saturated green. Fix in vg-gpu texevents (`unwritten_chroma`): an all-zero cR/cB plane is uploaded as 0x80 (neutral) so the frame is black. Not played or measured; the log line "a chroma plane no decoder wrote" says it fired. Unconfirmed from logs: the run folder was not on this PC. Branch fix/skip-intro-green-flash.
+
+## 2026-12-13 overlay default (fix/overlay-default)
+
+- The old start-up label of 3.1.2 is the F2 wordmark (`overlay/wordmark.rs`, Place::Label): on from the start unless `VIGILANTE_WORDMARK=0`, drawn by the bare name in the top left, and hidden only while the F3 card (which carries the name) is on. Both overlays were off at the start, so the label was all there was.
+- Now: the wordmark is off by default (`VIGILANTE_WORDMARK=1`, F2 or the F1 menu bring it; the menu stores `wordmark=1`, not `=0`) and the F3 overlay is on at the start at the v2 card's first step (level 0: name, version, fps, ms; classic style: level 1). `VIGILANTE_PERF_OVERLAY=0` / the menu's off (stored `perf_overlay=0`) / the benchmark profile's 0 keep it off; `=1` is still level 3; `VIGILANTE_PERF_LEVEL` still picks the level.
+- The corner card is left out of a present while the loader's card shows at the top (`LOADER_ON`), so the name is not twice during the loading bar.
+- Menu/launcher option orders flipped (perf_overlay ON_OFF, wordmark OFF_ON): index 0 is the default. Not played.

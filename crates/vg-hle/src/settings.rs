@@ -405,7 +405,7 @@ pub fn toggle_wordmark() {
     let to = !vg_gpu::overlay::wordmark::on();
     vg_gpu::overlay::wordmark::set(to);
     if let Some(s) = state().as_mut() {
-        menu::set_value(s, "wordmark", (!to).then_some("0"));
+        menu::set_value(s, "wordmark", to.then_some("1"));
         if s.menu.open {
             menu::show(s);
         }

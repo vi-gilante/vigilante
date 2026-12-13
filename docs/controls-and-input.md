@@ -37,8 +37,8 @@ Stock `larp` only supported keyboard-as-gamepad buttons with no mouse input. Our
 | **Camera Mode / View** | `V` | View / Select |
 | **Pause / Map** | `Esc` / `P` / `M` | Menu / Start |
 | **VIgilante Settings Menu** | **`F1`** | — |
-| **VIgilante label** (above the performance overlay, on by default) | **`F2`** (shows or hides it; the choice is kept. Also in the F1 menu; `VIGILANTE_WORDMARK=0` starts without it) | — |
-| **VIgilante Performance Overlay** | **`F3`** (shows it at level 1, then 1 > 2 > 3 > hidden > 1: fps only with frame generation; fps, graph, lows and basic stats; everything. `VIGILANTE_PERF_LEVEL=1-3` sets the level shown at start) | — |
+| **VIgilante label** (the bare name above the performance overlay, off by default: the overlay's card carries the name) | **`F2`** (shows or hides it; the choice is kept. Also in the F1 menu; `VIGILANTE_WORDMARK=1` starts with it) | — |
+| **VIgilante Performance Overlay** (on from the start, at its first step: name, version, frame rate and time; `VIGILANTE_PERF_OVERLAY=0` or the F1 menu starts without it) | **`F3`** (steps through the card: frame rate and time, then 1 > 2 > 3 (fps; graph, lows and basic stats; everything), then hidden, then the first step again. `VIGILANTE_PERF_LEVEL=1-3` sets the level shown at start) | — |
 | **Borderless Window Toggle** | **`Alt + Enter`** | — |
 
 ### Optional Vehicle Controls (off by default)

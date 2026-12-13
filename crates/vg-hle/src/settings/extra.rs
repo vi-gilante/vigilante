@@ -62,8 +62,8 @@ pub(super) const STARTS: &[Start] = &[
     },
     Start { key: "ds_triggers", store: Store::Menu, values: OFF_ON, first: Some("VIGILANTE_DS_TRIGGERS") },
     Start { key: "mfg_unlocker", store: Store::Menu, values: OFF_ON, first: Some("VIGILANTE_MFG_UNLOCKER") },
-    Start { key: "wordmark", store: Store::Menu, values: ON_OFF, first: Some("VIGILANTE_WORDMARK") },
-    Start { key: "perf_overlay", store: Store::Menu, values: OFF_ON, first: Some("VIGILANTE_PERF_OVERLAY") },
+    Start { key: "wordmark", store: Store::Menu, values: OFF_ON, first: Some("VIGILANTE_WORDMARK") },
+    Start { key: "perf_overlay", store: Store::Menu, values: ON_OFF, first: Some("VIGILANTE_PERF_OVERLAY") },
     Start { key: "live_frame_log", store: Store::Menu, values: OFF_ON, first: Some("VIGILANTE_DEBUG_LIVE_STREAM_LOG_FRAME") },
     Start { key: "advisor", store: Store::Menu, values: ON_OFF, first: Some("VIGILANTE_NO_ADVISOR") },
     Start {
@@ -329,5 +329,13 @@ mod tests {
                 seen.push(v);
             }
         }
+    }
+
+    /// The overlay is on and the bare label is off when nothing is chosen: the first value of each is its default.
+    #[test]
+    fn the_overlay_is_on_and_the_label_off_by_default() {
+        let first = |key: &str| STARTS.iter().find(|o| o.key == key).map(|o| o.values[0].0);
+        assert_eq!(first("perf_overlay"), Some("1"));
+        assert_eq!(first("wordmark"), Some("0"));
     }
 }

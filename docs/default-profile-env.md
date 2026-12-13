@@ -9,7 +9,7 @@ per-profile resolution, upscaler and memory values.
 | --- | --- |
 | full | Series X 1080p / 1440p / 2160p, Mid and High (6) |
 | lean | all six Series S, and Series X Low (3): 9 in all |
-| benchmark | Series X 1440p Benchmark: the full set plus `LICM`, `PACE`, `PERF_OVERLAY` |
+| benchmark | Series X 1440p Benchmark: the full set plus `LICM`, `PACE`, `PERF_OVERLAY` (set to 0: the benchmark starts without the overlay; the other profiles leave it at its default, on) |
 
 | Key | full | lean | What it is for |
 | --- | --- | --- | --- |
