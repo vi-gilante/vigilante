@@ -304,3 +304,6 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - Version 3.1.2 (Cargo.toml, lock), ui-kit pictures regenerated (--check clean, 168 files), docs/release-notes/3.1.2.md, Discord post in benchmark/release-3.1.2/DISCORD.md. Cache key version still frozen at 3.1.0. Only code change since 3.1.1: fix/rtl-popups (merge 7aaa7f3e).
 - Disk: D: had 360 MB free because main/target/debug (ui-kit build cache) was 15 GB; removed target/debug (regenerable cache), now ~16 GB free. fragile: ui-kit.mjs builds into main/target/debug on D: whatever CARGO_TARGET_DIR says.
 - Tests (single-threaded): vg-core 36, vg-hle 103, vg-gpu 295 + the known freeze failure, vigilante 252. Not run: vg-online, vg-pipeline, truekeys* (no change since 3.1.1).
+
+## 2026-12-13 3.1.2 published to Gitea (user confirmed in chat, Gitea only)
+- publish.mjs --publish: main d2c567a9 -> 81adcad4 (fast-forward; takes the earlier local logbook commit 0ef77566 along), tag v3.1.2 at 81adcad4, zip + .sig + data zip uploaded and read back. Checked from the public URLs: zip and data zip sha256 equal SHA256SUMS.txt, .sig identical, tag commit 81adcad4, latest release v3.1.2. exe sha256 01be32ca...8458e. No GitHub mirror, no README/downloads change. This logbook note is a local commit after the publish (unpushed).
