@@ -237,3 +237,12 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - Only conflict: LOGBOOK/notes.md (both sides appended); kept both entries. No code conflicts.
 - ui-kit: launcher Advanced page picture regenerated (the two new env vars); `node tools/ui-kit.mjs --check` clean.
 - Tests: vg-core 20, vg-gpu 277 (+19 ignored) with the known a_wait_for_a_lock_names_its_line failure, vigilante 245.
+
+## 2026-12-13 feat/default-profiles (from integ/3.1.1-test)
+- New [env] sets for the 16 default profiles: full (Series X Mid/High), lean (Series S, X Low: PREMAKE_EXTRA 10000, DRAWN_KEEP_MAX 20000, no UPLOAD_AHEAD), benchmark = full + its keys. Added READ_HANDLES, SAMPLER_ORDER, BARRIER_DEDUP, RT_COUNTERS_VRAM (all), UPLOAD_AHEAD (full). Removed COMPILE_ASYNC (1.8M skipped draws in a cold-cache run, no gain warm) and TEXTURE_AHEAD_MB (no-op without TEXTURE_AHEAD, which is barred for banding). CACHE_ARCHIVE, PACE, ZEROED_HEAPS, TILED_LANE_PAIRS, LOCAL_SHADOW_FIX, TRUEKEYS stay off.
+- No engine default changed. Tests in launcher/profile.rs updated and two added. Table and evidence: benchmark/default-profiles-2026-12-13.md; short form docs/default-profile-env.md. Gains are unmeasured (no-harm only). Nothing played.
+
+## 2026-12-13 merge feat/default-profiles into vigilante-main (3.1.1 RC prep)
+- Only conflict: LOGBOOK/notes.md (both sides appended); kept both. No code conflicts; the shipped source profiles keep their "Default - ..." names, the profile.rs tests that pin names pass.
+- ui-kit --check clean, no picture changes. Tests: vg-core 20, vg-gpu 277 (+ the known freeze failure), vigilante 247.
+- Behaviour note (from the branch, not changed here): shipped profiles no longer set VIGILANTE_COMPILE_ASYNC; a test pins that risky options stay off.
