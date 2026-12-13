@@ -102,6 +102,11 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `vigilante.e
 | `VIGILANTE_WORDMARK` | `0`, `1` | `0` (off) | The bare VIgilante name in the top left corner of the game, above the performance overlay (which carries the name in its own header). Off by default; `F2` in game and the `F1` menu switch it and remember the choice. |
 | `VIGILANTE_PERF_OVERLAY` | `0`, `1` | on (first step) | The F3 performance overlay at the start. Not set: shown at its first step, the card with the name, version, frame rate and time (not drawn while the start-up loader's card shows). `1`: shown at level 3. `0`, `off`, `false`, `no`: hidden until F3. The F1 menu's choice and a profile's variable do the same; the Series X 1440p Benchmark profile sets 0. |
 | `VIGILANTE_PERF_LEVEL` | `1`-`3` | first step (0) | The level the overlay starts at: 1 frame rate, 2 with graph, lows and basic figures, 3 everything. |
+| `VIGILANTE_SAFEZONE_MIN_X` | `0.1` to `0.93` | unset (the title's `0.93`) | Opt-in, for 21:9 and 32:9: lowers the lowest value of the Settings > Display > Safe Zone slider and the title's clamp on the sideways axis, so the HUD can be moved toward the centre. Also the `F1` row `safezone_min_x`. Takes effect at the next start; an out-of-range value or an empty variable leaves the title as it is. Game build 1.0.2.1 only; the log says if it stood aside. |
+| `VIGILANTE_SAFEZONE_MIN_Y` | `0.1` to `0.93` | unset (the title's `0.93`) | The same for the vertical axis (`F1` row `safezone_min_y`). |
+| `VIGILANTE_LOADING_ART` | `fit`, `fill` | `fill` (the title's zoom) | Opt-in: `fit` shows the whole 16:9 loading picture, centred, the sides black, instead of the zoom that cuts its top and bottom on a wide screen. `F1` row `loading_art`; next start; game build 1.0.2.1 only. |
+| `VIGILANTE_UW_PROMPT_FIX` | `0`, `1` | `0` | Opt-in: the full-screen prompts ("LOAD SAVED GAME?") are drawn at the screen's aspect, so their text is not stretched on a wide screen. `F1` row `uw_prompt_fix`; next start; game build 1.0.2.1 only. |
+| `VIGILANTE_FOV_SCALE` | `0.5` to `2` | unset (`1`) | Opt-in: multiplies the camera's field of view. `F1` row `fov_scale`; next start; game build 1.0.2.1 only. |
 
 ### Mods, AMD Workarounds, Performance & Diagnostics
 | Variable | Values | Default | Description |

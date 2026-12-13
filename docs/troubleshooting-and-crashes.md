@@ -102,7 +102,7 @@ Match the **`+0x...`** offset after `dll` to the table below:
 - **Fix:**
   1. Open `Larp\data\7952987A\settings.ini` and **delete the `resolution = ...` line** so the game boots cleanly again.
   2. Keep Output Resolution at default (`3840x2160` on Series X, `1920x1080` on Series S) and use **`Upscaler Scale`** in the `F1` menu (`DLSS Quality` / `Balanced` / `Performance`) to adjust internal rendering resolution!
-  3. For **21:9 / 32:9 Ultrawide**, install the [VI-Ultrawide](https://github.com/outcome/VI-Ultrawide) mod rather than editing `settings.ini` alone.
+  3. For **21:9 / 32:9 Ultrawide**, use the experimental native ultrawide output (an output wider than 16:9 in the `F1` menu or `settings.ini`, for example `3440x1440` or `5120x1440`), which sizes the UI pool itself, rather than a bare `resolution` edit. The opt-in options `VIGILANTE_SAFEZONE_MIN_X` / `VIGILANTE_SAFEZONE_MIN_Y` (HUD closer to the centre), `VIGILANTE_LOADING_ART=fit` (whole loading picture), `VIGILANTE_UW_PROMPT_FIX=1` (prompts not stretched) and `VIGILANTE_FOV_SCALE` (field of view) are VIgilante's own, listed in [environment-variables.md](environment-variables.md); no third-party mod is needed.
 
 ### `+0x2219650` — Crashes During Boot Screens on Series S
 - **Registers:** `rdx = rdi = 0x882000`, `r8 = rsi = 0x10000`

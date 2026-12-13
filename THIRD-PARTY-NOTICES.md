@@ -116,3 +116,34 @@ Glyph outlines are rasterized with `ab_glyph` 0.2 (Apache-2.0) and its dependenc
 A build made with `--features mimalloc` (not the default) carries `mimalloc` 0.1 and `libmimalloc-sys` 0.1 (MIT), which
 compile Microsoft's mimalloc allocator (MIT, Copyright (c) Microsoft Corporation, Daan Leijen). They are downloaded from
 crates.io by cargo. The allocator is used only when `VIGILANTE_MIMALLOC=1` is set.
+
+## VI-Ultrawide (addresses and structure offsets, MIT)
+
+The opt-in ultrawide options (`VIGILANTE_SAFEZONE_MIN_X`/`_Y`, `VIGILANTE_LOADING_ART`, `VIGILANTE_UW_PROMPT_FIX`, `VIGILANTE_FOV_SCALE`,
+`apps/vigilante/src/uwports.rs`) are written in our own code. The retail-build addresses they patch and the offsets of the title's
+structures they read were found by VI-Ultrawide (https://github.com/outcome/VI-Ultrawide) and are used as facts about the title, each
+byte-checked against the mapped image before anything is written. VI-Ultrawide is MIT licensed:
+
+```
+MIT License
+
+Copyright (c) 2026 PicaroDL
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

@@ -290,6 +290,13 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             "1" | "on" | "true" | "yes" => Some(1.0),
             _ => None,
         },
+        // A number or a word of the option, read once at start: an empty variable is no variable.
+        Target::SafeZoneMin | Target::LoadingArt | Target::PromptFix | Target::FovScale => {
+            if text.trim().is_empty() {
+                return None;
+            }
+            vg_game::settings::parse_start_option(s.target, &text)
+        }
         Target::DrawScale => parse_scale_env(&text, 0.20, 1.50),
         Target::CrowdDensity | Target::TrafficDensity => parse_scale_env(&text, 0.0, 1.50),
         Target::Language => {
@@ -348,6 +355,8 @@ fn ours(target: Target, value: Option<f64>) {
             vg_core::i18n::set_language(tag);
         }
         Target::Field { .. } | Target::OutputSize { .. } | Target::DrawScale => {}
+        // Read once at start by the patches (`requested_number`).
+        Target::SafeZoneMin | Target::LoadingArt | Target::PromptFix | Target::FovScale => {}
     }
 }
 
@@ -393,7 +402,15 @@ fn ours_status(target: Target) -> String {
         Target::TextureDetail => vg_gpu::cardmem::texture_drop_status(),
         Target::CrowdDensity | Target::TrafficDensity => crate::population::status(),
         Target::NvapiCvv => vg_gpu::nvapi::status(),
-        Target::Language | Target::FirstPerson | Target::DrawScale | Target::Field { .. } | Target::OutputSize { .. } => String::new(),
+        Target::Language
+        | Target::FirstPerson
+        | Target::DrawScale
+        | Target::SafeZoneMin
+        | Target::LoadingArt
+        | Target::PromptFix
+        | Target::FovScale
+        | Target::Field { .. }
+        | Target::OutputSize { .. } => String::new(),
     }
 }
 
@@ -628,6 +645,13 @@ pub fn requested(key: &str) -> bool {
         .is_some_and(|s| s.opts.iter().any(|o| o.def.key == key && o.written().is_some()))
 }
 
+/// The number the option `key` is given at this start (its variable, else
+/// the settings file), `None` while it is left at default. For the options
+/// the patches of `apps/vigilante` read once, before the title runs.
+pub fn requested_number(key: &str) -> Option<f64> {
+    state().as_ref()?.opts.iter().find(|o| o.def.key == key)?.written()
+}
+
 /// The title's settings manager is hooked: its apply always, its update's
 /// condition if `live` (else every change waits for the next start).
 pub fn hooked(manager: &'static SettingsManager, live: bool) {
@@ -779,6 +803,10 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::Sharpening
             | Target::HudPlacement
             | Target::HudScale
+            | Target::SafeZoneMin
+            | Target::LoadingArt
+            | Target::PromptFix
+            | Target::FovScale
             | Target::Exposure
             | Target::FrameGeneration
             | Target::FrameGenerator
@@ -829,6 +857,10 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::Sharpening
             | Target::HudPlacement
             | Target::HudScale
+            | Target::SafeZoneMin
+            | Target::LoadingArt
+            | Target::PromptFix
+            | Target::FovScale
             | Target::Exposure
             | Target::FrameGeneration
             | Target::FrameGenerator
