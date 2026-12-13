@@ -1824,11 +1824,18 @@ fn vkd3d_reports_faults() -> Option<String> {
 /// behaves as before: nothing executes).
 pub(crate) fn host() -> Option<&'static Host> {
     static HOST: OnceLock<Option<Host>> = OnceLock::new();
-    let host = HOST.get_or_init(|| match create() {
-        Ok(host) => Some(host),
-        Err(e) => {
-            tracing::error!(error = %e, "host device: no D3D12 device; command lists will not run");
-            None
+    let host = HOST.get_or_init(|| {
+        // `VIGILANTE_HEADLESS=1`: no device is made on purpose (`crate::headless`).
+        if crate::headless::enabled() {
+            tracing::info!("host device: headless, none is made; command lists will not run");
+            return None;
+        }
+        match create() {
+            Ok(host) => Some(host),
+            Err(e) => {
+                tracing::error!(error = %e, "host device: no D3D12 device; command lists will not run");
+                None
+            }
         }
     })
     .as_ref();

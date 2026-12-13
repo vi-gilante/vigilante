@@ -143,6 +143,16 @@ pub extern "system" fn UnregisterAppConstrainedChangeNotification(registration: 
 /// The window procedure a title window had before ours.
 const TITLE_PROC: PCWSTR = w!("vigilante.wndproc");
 
+/// `VIGILANTE_HEADLESS=1`: the title's window is made not visible, out of the task bar and not activated (the
+/// title still has the window it expects for its input and messages); otherwise the arguments as they are.
+fn hidden(ex_style: u32, style: u32) -> (u32, u32) {
+    if vg_gpu::headless::enabled() {
+        (ex_style | wm::WS_EX_TOOLWINDOW | wm::WS_EX_NOACTIVATE, style & !wm::WS_VISIBLE)
+    } else {
+        (ex_style, style)
+    }
+}
+
 pub extern "system" fn CreateWindowExW(
     ex_style: u32,
     class: PCWSTR,
@@ -157,6 +167,7 @@ pub extern "system" fn CreateWindowExW(
     instance: HINSTANCE,
     param: *const c_void,
 ) -> HWND {
+    let (ex_style, style) = hidden(ex_style, style);
     let (x, y, width, height) = fit(parent, x, y, width, height);
     // SAFETY: the title's own arguments, forwarded (the size fitted).
     let hwnd = unsafe {
@@ -183,6 +194,7 @@ pub extern "system" fn CreateWindowExA(
     instance: HINSTANCE,
     param: *const c_void,
 ) -> HWND {
+    let (ex_style, style) = hidden(ex_style, style);
     let (x, y, width, height) = fit(parent, x, y, width, height);
     // SAFETY: the title's own arguments, forwarded (the size fitted).
     let hwnd = unsafe {

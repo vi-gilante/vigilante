@@ -808,6 +808,9 @@ fn hand_out(
     // the workers now, and listed for the next start.
     let host = if builder || shaders.is_empty() {
         Arc::new(host)
+    } else if crate::headless::enabled() {
+        // No host device to make it on; nothing is queued, listed or waited for.
+        make::headless_created(host)
     } else {
         for s in &shaders {
             record.shader(s);

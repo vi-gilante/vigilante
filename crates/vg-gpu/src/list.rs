@@ -2626,6 +2626,7 @@ fn defer_write(this: This, address: u64, what: Written, bytes: usize) {
     }
     let _ = this;
     // Without a host GPU nothing runs later: write now.
+    crate::headless::fake(crate::headless::Fake::ValueWrite, 1);
     what.write(address as *mut u8, bytes);
 }
 

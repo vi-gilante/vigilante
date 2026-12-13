@@ -25,6 +25,10 @@ pub fn run(
     if execute && let Some(path) = vg_core::logging::start_profile_file() {
         println!("profile log    {}", path.display());
     }
+    // `VIGILANTE_HEADLESS=1` (off by default): cores, priority and the per-second line, before the title's threads.
+    if execute {
+        vg_gpu::headless::start();
+    }
     let cfg = vg_core::Config::load()?;
     let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
     let prepared = vg_loader::prepare(&original)?;

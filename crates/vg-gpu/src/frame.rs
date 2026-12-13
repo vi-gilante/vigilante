@@ -49,10 +49,10 @@ pub(crate) extern "system" fn set_interval(
     _period: u32,
     _flags: u32,
 ) -> HRESULT {
-    let interval = match length {
+    let interval = crate::headless::interval(match length {
         0 => SIXTIETH,
         us => Duration::from_micros(u64::from(us)),
-    };
+    });
     tracing::info!(?interval, "frame interval: asked by the title");
     // A new interval starts from now, after the last tick handed out.
     let first = LAST
@@ -104,7 +104,7 @@ fn next_tick(kind: u32) -> (u64, Duration) {
     let mut clock = clock();
     let c = clock.get_or_insert_with(|| Clock {
         start: Instant::now(),
-        interval: SIXTIETH,
+        interval: crate::headless::interval(SIXTIETH),
         first: 0,
     });
     let elapsed = c.start.elapsed().as_nanos();
@@ -135,6 +135,10 @@ pub(crate) extern "system" fn wait(
     let _zones = crate::submitzones::enter(crate::submitzones::Place::FrameWait);
     let origin = kind == ORIGIN;
     let (mut tick, mut wait) = next_tick(kind);
+    // `VIGILANTE_HEADLESS_TICK_HZ=0`: a frame wait does not wait.
+    if crate::headless::uncapped() {
+        wait = Duration::ZERO;
+    }
     let limit = Duration::from_millis(u64::from(timeout_ms));
     // A poll: its time is up before the clock's next tick can come.
     let _timed = crate::framewaits::call(if limit < clock_interval() {

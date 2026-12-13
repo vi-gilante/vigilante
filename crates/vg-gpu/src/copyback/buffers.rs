@@ -305,6 +305,9 @@ fn add(i: usize, n: u64) {
 /// depth or multisampled, at a handle, or has no host copy or buffer.
 pub fn texture_buffer(resource: usize, case: Case) -> Result<usize, &'static str> {
     add(ASKED + case as usize, 1);
+    if crate::headless::enabled() {
+        return headless_texture_buffer(resource);
+    }
     if KEPT_COUNT.load(Acquire) != 0
         && let Some(k) = kept().by_resource.get(&resource)
     {
@@ -599,6 +602,9 @@ pub fn card_written(resource: usize) -> bool {
 /// rows at the item's pitch `pitch`, at least `size` bytes: its address.
 /// `Err` says why there is none.
 pub fn item_block(resource: usize, level: u32, slice: u32, pitch: u32, size: u32) -> Result<usize, &'static str> {
+    if crate::headless::enabled() {
+        return Ok(headless_item_block(pitch, size));
+    }
     let this = resource as crate::object::This;
     let copy = crate::resource::host_copy(this).ok_or("no host copy of the texture")?;
     let host = crate::host::host().ok_or("no host")?;
@@ -639,6 +645,10 @@ pub fn item_block(resource: usize, level: u32, slice: u32, pitch: u32, size: u32
 /// level into the block, recorded there (`crate::list::copy_into_block`).
 /// False if `block` is no block of ours.
 pub fn item_copy(list: usize, block: usize) -> bool {
+    if crate::headless::enabled() && headless_blocks().contains_key(&block) {
+        crate::headless::fake(crate::headless::Fake::ItemCopySkipped, 1);
+        return true;
+    }
     let found =
         kept().items.get(&block).map(|b| (b.block.buffer.clone(), b.resource, b.subresource, b.footprint, b.rows));
     let Some((buffer, resource, subresource, footprint, rows)) = found else {
@@ -658,6 +668,9 @@ pub fn item_copy(list: usize, block: usize) -> bool {
 /// The title frees an item's copy destination `block`: the block goes
 /// ([`release`]). False if `block` is no block of ours.
 pub fn item_free(block: usize) -> bool {
+    if crate::headless::enabled() && headless_blocks().remove(&block).is_some() {
+        return true;
+    }
     let Some(b) = kept_mut().items.remove(&block) else {
         return false;
     };
@@ -812,4 +825,35 @@ pub(super) fn report(frames: f64) {
         ever[READ_LATE + 1],
         ever[READ_LATE + 4],
     );
+}
+
+// ----- `VIGILANTE_HEADLESS=1`: no host device, so no host copy of any texture -----
+
+/// The blocks of a headless run, by address: zeroed memory the title reads, nothing is ever copied into it.
+fn headless_blocks() -> std::sync::MutexGuard<'static, HashMap<usize, Box<[u8]>>> {
+    static BLOCKS: LazyLock<std::sync::Mutex<HashMap<usize, Box<[u8]>>>> = LazyLock::new(Default::default);
+    BLOCKS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The CPU address of a texture the card would write, with no card: the texture's own memory (the title's, zeros
+/// until it writes), where the title would have read the layer's buffer. Counted.
+fn headless_texture_buffer(resource: usize) -> Result<usize, &'static str> {
+    let this = resource as crate::object::This;
+    if !crate::resource::is_resource(this) {
+        return Err("the texture's resource object is not one of the layer's");
+    }
+    let Some((memory, _)) = crate::resource::texture_memory(this) else {
+        return Err("the resource object is no texture, or one at a handle");
+    };
+    crate::headless::fake(crate::headless::Fake::TextureReadbackZero, 1);
+    Ok(memory as usize)
+}
+
+/// A readback item's block with no card: `size` zeroed bytes (at least `pitch`), kept until the title frees it.
+fn headless_item_block(pitch: u32, size: u32) -> usize {
+    let block = vec![0u8; (size as usize).max(pitch as usize).max(16)].into_boxed_slice();
+    let address = block.as_ptr() as usize;
+    headless_blocks().insert(address, block);
+    crate::headless::fake(crate::headless::Fake::ItemBlockZero, 1);
+    address
 }

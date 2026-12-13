@@ -78,6 +78,7 @@ mod perf_flags;
 pub mod dxgi;
 pub mod fence;
 pub mod frame;
+pub mod headless;
 mod finals;
 pub mod cardzones;
 mod fillclose;

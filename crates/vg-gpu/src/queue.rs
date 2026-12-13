@@ -739,6 +739,7 @@ extern "system" fn execute(this: This, count: u32, lists: *const This) {
         return;
     }
     let _ = this;
+    crate::headless::fake(crate::headless::Fake::ListsDropped, u64::from(count));
     static ONCE: AtomicBool = AtomicBool::new(false);
     if !ONCE.swap(true, Ordering::Relaxed) {
         tracing::warn!(count, "queues: command lists submitted with no host device to run them");
@@ -1086,6 +1087,9 @@ extern "system" fn present(
     crate::passrec::presented(frame);
     if let Some(hook) = ON_PRESENT.get() {
         hook();
+    }
+    if crate::headless::enabled() {
+        crate::headless::presented();
     }
     // The profiler's frame: from present to present.
     vg_tracy::frame_mark();

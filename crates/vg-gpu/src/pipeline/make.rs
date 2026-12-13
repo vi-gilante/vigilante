@@ -1129,6 +1129,13 @@ fn queue_batch(items: &[Arc<Pending>]) {
     }
 }
 
+/// `VIGILANTE_HEADLESS=1`: a pipeline the title created, never queued and never made (no host device): its
+/// made state is "none", as a left-out one's, so nothing waits for it. The start-up list is not read either.
+pub(crate) fn headless_created(p: Pending) -> Arc<Pending> {
+    let _ = p.made.set(None);
+    Arc::new(p)
+}
+
 /// At the title's creation of a pipeline: the one with its key, queued for
 /// the workers. The first creation starts the listed ones ([`listed`]).
 pub(crate) fn created(p: Pending) -> Arc<Pending> {

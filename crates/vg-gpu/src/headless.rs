@@ -1,0 +1,550 @@
+//! Headless mode (`VIGILANTE_HEADLESS=1`, off by default): the title runs with no host GPU, no swap chain and no
+//! layer window, for a local test server that simulates the world beside the player's own game client.
+//!
+//! What it is. The layer already has a "no host device" path: `host::host()` answers `None`, submitted lists are
+//! dropped, queue signals complete at once and the values a list would write at the bottom of the pipe are written
+//! when the list is recorded. This mode forces that path on purpose (no adapter, no device, no queues are even
+//! created), and adds what a title needs to keep simulating on it:
+//! - pipelines are not queued, translated or compiled, and the start-up hold is never set (`pipeline::make`);
+//! - the copy-back hooks (`copyback::buffers`) answer with memory instead of stopping the process;
+//! - present is a clock tick: the title's own frame interval, or `VIGILANTE_HEADLESS_TICK_HZ=<n>` (`0`: no waiting);
+//! - the title's own window is created hidden (`vg-hle` `lifecycle`);
+//! - upscaler, Reflex sleep and host ray tracing are switched off unless the user set them;
+//! - [`start`] places the process on cores (`VIGILANTE_HEADLESS_CORES`) and gives it a lower priority
+//!   (`VIGILANTE_HEADLESS_PRIORITY`, `below` by default) before the title's threads exist, and logs a line a second.
+//!
+//! Every reading a GPU would have produced and the layer had to make up is counted ([`Fake`]) and shown in the
+//! per-second line: a count that rises when the simulation misbehaves names the cause.
+//!
+//! Off by default: with the option unset every entry here is one atomic load that answers "no".
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::OnceLock;
+use std::time::Duration;
+
+/// Whether `VIGILANTE_HEADLESS=1` was set at start (read once).
+pub fn enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| flag_on(std::env::var("VIGILANTE_HEADLESS").ok().as_deref()))
+}
+
+/// `1` (or `true`) turns an option on; anything else, or nothing, is off.
+pub(crate) fn flag_on(value: Option<&str>) -> bool {
+    matches!(value.map(str::trim), Some("1") | Some("true"))
+}
+
+/// A reading the layer made up for the title because there is no GPU.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(usize)]
+pub enum Fake {
+    /// A value a list writes at the bottom of the pipe, written at record time.
+    ValueWrite,
+    /// A texture's CPU address asked for (water, exposure, trail maps): the texture's own memory, zeros until written.
+    TextureReadbackZero,
+    /// A readback item's destination block: zeroed memory, nothing copied into it.
+    ItemBlockZero,
+    /// A copy of a texture into an item's block that was not made.
+    ItemCopySkipped,
+    /// Submissions (lists) dropped unrun.
+    ListsDropped,
+}
+
+const KINDS: usize = 5;
+const NAMES: [&str; KINDS] = ["value_write", "tex_readback_zero", "item_block_zero", "item_copy_skipped", "lists_dropped"];
+static FAKED: [AtomicU64; KINDS] = [const { AtomicU64::new(0) }; KINDS];
+
+/// Counts `n` made-up readings of `kind`. A no-op unless headless.
+pub fn fake(kind: Fake, n: u64) {
+    if enabled() {
+        FAKED[kind as usize].fetch_add(n, Ordering::Relaxed);
+    }
+}
+
+/// The counts so far, in the order of [`Fake`].
+pub fn faked() -> [u64; KINDS] {
+    std::array::from_fn(|i| FAKED[i].load(Ordering::Relaxed))
+}
+
+static TICKS: AtomicU64 = AtomicU64::new(0);
+static TICK_NANOS: AtomicU64 = AtomicU64::new(0);
+
+/// One title present: a tick. The time since the one before is added to the simulated-frame-time total.
+pub(crate) fn presented() {
+    use std::sync::Mutex;
+    use std::time::Instant;
+    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+    TICKS.fetch_add(1, Ordering::Relaxed);
+    let now = Instant::now();
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(before) = last.replace(now) {
+        TICK_NANOS.fetch_add(now.duration_since(before).as_nanos() as u64, Ordering::Relaxed);
+    }
+}
+
+/// Ticks so far.
+pub fn ticks() -> u64 {
+    TICKS.load(Ordering::Relaxed)
+}
+
+/// What `VIGILANTE_HEADLESS_TICK_HZ` asks for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Tick {
+    /// Not set: the title's own frame interval stands.
+    Title,
+    /// A fixed rate, ticks a second.
+    Hz(f64),
+    /// `0`: no waiting, as fast as the title goes.
+    Uncapped,
+}
+
+pub(crate) fn parse_tick(value: Option<&str>) -> Tick {
+    match value.map(str::trim) {
+        None | Some("") => Tick::Title,
+        Some(v) => match v.parse::<f64>() {
+            Ok(h) if h == 0.0 => Tick::Uncapped,
+            Ok(h) if h.is_finite() && h > 0.0 && h <= 100_000.0 => Tick::Hz(h),
+            _ => Tick::Title,
+        },
+    }
+}
+
+/// The tick option, read once; `Title` when not headless.
+pub(crate) fn tick() -> Tick {
+    static T: OnceLock<Tick> = OnceLock::new();
+    *T.get_or_init(|| {
+        if enabled() { parse_tick(std::env::var("VIGILANTE_HEADLESS_TICK_HZ").ok().as_deref()) } else { Tick::Title }
+    })
+}
+
+/// The interval the title asked for, or the one this mode puts in its place.
+pub(crate) fn interval(asked: Duration) -> Duration {
+    match tick() {
+        Tick::Hz(h) => Duration::from_secs_f64(1.0 / h),
+        _ => asked,
+    }
+}
+
+/// Whether a frame wait returns without sleeping.
+pub(crate) fn uncapped() -> bool {
+    tick() == Tick::Uncapped
+}
+
+// ----- Cores -----
+
+/// A set of logical processors (bits 0..63 of the process's one processor group).
+pub(crate) type Mask = u64;
+
+/// What `VIGILANTE_HEADLESS_CORES` names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Cores {
+    /// The highest efficiency class (the performance cores), at most `n` of them.
+    P(Option<usize>),
+    /// The lowest class (the efficiency cores), at most `n`.
+    E(Option<usize>),
+    /// Every processor.
+    All,
+    /// Explicit processors.
+    List(Mask),
+}
+
+/// Parses `p`, `e`, `p:8`, `e:8`, `all`, a list `0-7,16-23` or a hex mask `0xFF0000`. `none` and empty are `None`.
+pub(crate) fn parse_cores(spec: &str) -> Result<Option<Cores>, String> {
+    let s = spec.trim().to_ascii_lowercase();
+    if s.is_empty() || s == "none" {
+        return Ok(None);
+    }
+    if s == "all" {
+        return Ok(Some(Cores::All));
+    }
+    if let Some(hex) = s.strip_prefix("0x") {
+        let m = u64::from_str_radix(hex, 16).map_err(|_| format!("{spec:?} is not a hex mask"))?;
+        return if m == 0 { Err("an empty mask".into()) } else { Ok(Some(Cores::List(m))) };
+    }
+    let class = |head: &str, n: Option<&str>| -> Result<Option<Cores>, String> {
+        let n = match n {
+            None => None,
+            Some(n) => match n.parse::<usize>() {
+                Ok(n) if n > 0 => Some(n),
+                _ => return Err(format!("{spec:?}: the count after the colon must be a number above 0")),
+            },
+        };
+        Ok(Some(if head == "p" { Cores::P(n) } else { Cores::E(n) }))
+    };
+    let (head, tail) = match s.split_once(':') {
+        Some((h, t)) => (h, Some(t)),
+        None => (s.as_str(), None),
+    };
+    if matches!(head, "p" | "e") {
+        return class(head, tail);
+    }
+    let mut mask: Mask = 0;
+    for part in s.split(',') {
+        let part = part.trim();
+        let (lo, hi) = match part.split_once('-') {
+            Some((a, b)) => (a.trim().parse::<u32>(), b.trim().parse::<u32>()),
+            None => (part.parse::<u32>(), part.parse::<u32>()),
+        };
+        match (lo, hi) {
+            (Ok(lo), Ok(hi)) if lo <= hi && hi < 64 => {
+                for i in lo..=hi {
+                    mask |= 1 << i;
+                }
+            }
+            _ => return Err(format!("{spec:?} is none of p, e, p:N, e:N, all, a list such as 0-7,16-23, or a hex mask")),
+        }
+    }
+    Ok(Some(Cores::List(mask)))
+}
+
+/// The logical processors `cores` names on a host with these CPU sets, within `allowed` (the process's current mask).
+/// `Err` says why nothing can be chosen (a host of one kind of core asked for `e`, a mask outside the process's).
+pub(crate) fn select(cores: &Cores, sets: &[crate::ecores::CpuSet], allowed: Mask) -> Result<Mask, String> {
+    let bits = |it: &mut dyn Iterator<Item = u8>, n: Option<usize>| -> Mask {
+        let mut v: Vec<u8> = it.filter(|&l| l < 64 && allowed >> l & 1 == 1).collect();
+        v.sort_unstable();
+        v.into_iter().take(n.unwrap_or(usize::MAX)).fold(0, |m, l| m | 1 << l)
+    };
+    let mask = match cores {
+        Cores::All => allowed,
+        Cores::List(m) => m & allowed,
+        Cores::P(n) | Cores::E(n) => {
+            let lo = sets.iter().map(|s| s.class).min();
+            let hi = sets.iter().map(|s| s.class).max();
+            let (Some(lo), Some(hi)) = (lo, hi) else {
+                return Err("the host lists no CPU sets".into());
+            };
+            if lo == hi {
+                return Err("the host's cores are all of one kind: p and e name nothing there (use all, a list or a mask)".into());
+            }
+            let want = if matches!(cores, Cores::P(_)) { hi } else { lo };
+            bits(&mut sets.iter().filter(|s| s.class == want).map(|s| s.logical), *n)
+        }
+    };
+    if mask == 0 { Err("no processor of that choice is in the process's allowed set".into()) } else { Ok(mask) }
+}
+
+/// The processors of a mask as ranges, "16-31".
+pub(crate) fn mask_text(mask: Mask) -> String {
+    let mut out = Vec::new();
+    let mut i = 0u32;
+    while i < 64 {
+        if mask >> i & 1 == 1 {
+            let mut j = i;
+            while j + 1 < 64 && mask >> (j + 1) & 1 == 1 {
+                j += 1;
+            }
+            out.push(if j > i { format!("{i}-{j}") } else { i.to_string() });
+            i = j + 1;
+        } else {
+            i += 1;
+        }
+    }
+    out.join(",")
+}
+
+/// A process priority class by name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Priority {
+    Idle,
+    BelowNormal,
+    Normal,
+}
+
+pub(crate) fn parse_priority(value: Option<&str>) -> Result<Priority, String> {
+    match value.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+        None | Some("") | Some("below") | Some("low") => Ok(Priority::BelowNormal),
+        Some("idle") => Ok(Priority::Idle),
+        Some("normal") => Ok(Priority::Normal),
+        Some(other) => Err(format!("{other:?} is none of idle, below (low), normal; below is used")),
+    }
+}
+
+// ----- Thread classes -----
+
+/// The class a thread's name falls in, for the per-second CPU time.
+pub(crate) fn thread_class(name: &str) -> &'static str {
+    if name.starts_with("vg-pipeline") || name.starts_with("vg-compile") {
+        "pipelines"
+    } else if name.starts_with("D3D Background") {
+        "d3d"
+    } else if name.starts_with("vg-") {
+        "layer"
+    } else if name.starts_with("title") || name.is_empty() {
+        "title"
+    } else {
+        "other"
+    }
+}
+
+// ----- Start, per-second line, shutdown -----
+
+#[cfg(windows)]
+fn cpu_sets_and_mask() -> (Vec<crate::ecores::CpuSet>, Mask) {
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessAffinityMask};
+    let (mut process, mut system) = (0usize, 0usize);
+    // SAFETY: two outputs for the current process.
+    let ok = unsafe { GetProcessAffinityMask(GetCurrentProcess(), &mut process, &mut system) };
+    (crate::ecores::cpu_sets(), if ok == 0 { u64::MAX } else { process as u64 })
+}
+
+/// Set once at start, before the title's threads exist: environment defaults for this mode, cores and priority,
+/// the per-second line and the console-close handler. Does nothing unless `VIGILANTE_HEADLESS=1`.
+#[cfg(windows)]
+pub fn start() {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, IDLE_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, SetPriorityClass,
+        SetProcessAffinityMask,
+    };
+    if !enabled() {
+        return;
+    }
+    // Nothing of the card is wanted: the title's upscaler, Reflex's sleep and the host's ray tracing stay off
+    // unless the user set them (each is the layer's own existing option).
+    for (name, value) in [("VIGILANTE_UPSCALER", "off"), ("VIGILANTE_REFLEX_SLEEP", "0"), ("VIGILANTE_RT", "0")] {
+        if std::env::var_os(name).is_none() {
+            // SAFETY: at start, before the title's threads and the layer's own exist.
+            unsafe { std::env::set_var(name, value) };
+        }
+    }
+    let spec = std::env::var("VIGILANTE_HEADLESS_CORES").unwrap_or_default();
+    let cores = match parse_cores(&spec) {
+        Ok(c) => c,
+        Err(why) => {
+            tracing::warn!("headless: VIGILANTE_HEADLESS_CORES: {why}; no cores set");
+            None
+        }
+    };
+    let mut cores_text = "not set (all the process's cores)".to_string();
+    if let Some(cores) = cores {
+        let (sets, allowed) = cpu_sets_and_mask();
+        match select(&cores, &sets, allowed) {
+            Ok(mask) => {
+                // SAFETY: a subset of the process's own mask, which the call requires.
+                if unsafe { SetProcessAffinityMask(GetCurrentProcess(), mask as usize) } != 0 {
+                    cores_text = format!("{spec} = processors {}", mask_text(mask));
+                } else {
+                    tracing::warn!("headless: the process's cores could not be set (processors {})", mask_text(mask));
+                }
+            }
+            Err(why) => tracing::warn!("headless: VIGILANTE_HEADLESS_CORES={spec}: {why}; no cores set"),
+        }
+    }
+    let priority = match parse_priority(std::env::var("VIGILANTE_HEADLESS_PRIORITY").ok().as_deref()) {
+        Ok(p) => p,
+        Err(why) => {
+            tracing::warn!("headless: VIGILANTE_HEADLESS_PRIORITY: {why}");
+            Priority::BelowNormal
+        }
+    };
+    let class = match priority {
+        Priority::Idle => IDLE_PRIORITY_CLASS,
+        Priority::BelowNormal => BELOW_NORMAL_PRIORITY_CLASS,
+        Priority::Normal => NORMAL_PRIORITY_CLASS,
+    };
+    // SAFETY: the current process.
+    unsafe { SetPriorityClass(GetCurrentProcess(), class) };
+    let tick = match tick() {
+        Tick::Title => "the title's own frame interval".to_string(),
+        Tick::Hz(h) => format!("{h} ticks a second"),
+        Tick::Uncapped => "as fast as possible (no waiting)".to_string(),
+    };
+    tracing::info!(
+        "headless: ON. No host GPU, no swap chain, no layer window. Experimental: nothing here was played. \
+         tick: {tick}; cores: {cores_text}; priority: {priority:?}"
+    );
+    eprintln!("headless: ON (no GPU, no window); cores {cores_text}; priority {priority:?}; tick {tick}");
+    // SAFETY: a handler routine of this module, run on a thread the system makes.
+    unsafe { windows_sys::Win32::System::Console::SetConsoleCtrlHandler(Some(on_console_end), 1) };
+    let _ = std::thread::Builder::new().name("vg-headless-report".into()).spawn(report_loop);
+}
+
+#[cfg(not(windows))]
+pub fn start() {}
+
+/// Ctrl+C, Ctrl+Break or the console window closing: a last line, then a clean exit.
+#[cfg(windows)]
+unsafe extern "system" fn on_console_end(_event: u32) -> i32 {
+    final_line();
+    std::process::exit(0);
+}
+
+fn final_line() {
+    let f = faked();
+    let list: Vec<String> = NAMES.iter().zip(f).map(|(n, c)| format!("{n}={c}")).collect();
+    tracing::info!("headless: stopped after {} ticks; faked reads: {}", ticks(), list.join(" "));
+    eprintln!("headless: stopped after {} ticks", ticks());
+}
+
+#[cfg(windows)]
+fn report_loop() {
+    use std::collections::HashMap;
+    use std::time::Instant;
+    use windows_sys::Win32::Foundation::{CloseHandle, FILETIME};
+    use windows_sys::Win32::System::Threading::{GetThreadTimes, THREAD_QUERY_INFORMATION};
+
+    let ft = |t: &FILETIME| ((t.dwHighDateTime as u64) << 32) | t.dwLowDateTime as u64;
+    let (mut last_ticks, mut last_nanos, mut last_faked) = (0u64, 0u64, [0u64; KINDS]);
+    let mut seen: HashMap<u32, u64> = HashMap::new();
+    let mut since = Instant::now();
+    loop {
+        std::thread::sleep(Duration::from_secs(1));
+        let wall = since.elapsed().as_secs_f64().max(0.001);
+        since = Instant::now();
+        let mut by_class: HashMap<&'static str, u64> = HashMap::new();
+        for (tid, handle) in crate::threadcpu::threads_with(THREAD_QUERY_INFORMATION) {
+            let zero = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+            let (mut c, mut e, mut k, mut u) = (zero, zero, zero, zero);
+            // SAFETY: a thread handle `threads_with` opened; four FILETIMEs to fill.
+            let ok = unsafe { GetThreadTimes(handle, &mut c, &mut e, &mut k, &mut u) };
+            if ok != 0 {
+                let total = ft(&k) + ft(&u);
+                let before = seen.insert(tid, total).unwrap_or(total);
+                let delta = total.saturating_sub(before);
+                if delta > 0 {
+                    let class = thread_class(&crate::threadcpu::name_of(handle));
+                    *by_class.entry(class).or_default() += delta;
+                }
+            }
+            // SAFETY: a handle `threads_with` opened.
+            unsafe { CloseHandle(handle) };
+        }
+        let (t, n, f) = (ticks(), TICK_NANOS.load(Ordering::Relaxed), faked());
+        let dt = t - last_ticks;
+        let frame_ms = if dt > 0 { (n - last_nanos) as f64 / dt as f64 / 1e6 } else { 0.0 };
+        let faked_text: Vec<String> =
+            NAMES.iter().zip(f.iter().zip(last_faked)).map(|(name, (now, was))| format!("{name}+{}", now - was)).collect();
+        let mut cpu: Vec<(&str, f64)> = by_class.into_iter().map(|(c, v)| (c, v as f64 / 1e4 / wall)).collect();
+        cpu.sort_by(|a, b| a.0.cmp(b.0));
+        let cpu_text: Vec<String> = cpu.iter().map(|(c, ms)| format!("{c}={ms:.0}ms/s")).collect();
+        tracing::info!(
+            "headless: {:.1} ticks/s, sim frame {:.2} ms, total {} ticks; faked reads {}; cpu {}",
+            dt as f64 / wall,
+            frame_ms,
+            t,
+            faked_text.join(" "),
+            cpu_text.join(" "),
+        );
+        (last_ticks, last_nanos, last_faked) = (t, n, f);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ecores::CpuSet;
+
+    fn set(logical: u8, class: u8) -> CpuSet {
+        CpuSet { id: 256 + u32::from(logical), logical, class }
+    }
+
+    /// 8 P cores with two threads each (class 1, processors 0-15) and 16 E cores (class 0, 16-31).
+    fn hybrid() -> Vec<CpuSet> {
+        (0..32u8).map(|i| set(i, u8::from(i < 16))).collect()
+    }
+
+    #[test]
+    fn the_option_is_off_unless_it_is_one() {
+        assert!(!flag_on(None));
+        assert!(!flag_on(Some("")));
+        assert!(!flag_on(Some("0")));
+        assert!(!flag_on(Some("yes")));
+        assert!(flag_on(Some("1")));
+        assert!(flag_on(Some(" 1 ")));
+    }
+
+    #[test]
+    fn nothing_is_counted_and_nothing_waits_when_the_option_is_off() {
+        // (This test process does not set VIGILANTE_HEADLESS.)
+        assert!(!enabled());
+        fake(Fake::ValueWrite, 5);
+        assert_eq!(faked(), [0; KINDS]);
+        assert!(!uncapped());
+        assert_eq!(interval(Duration::from_millis(33)), Duration::from_millis(33));
+    }
+
+    #[test]
+    fn tick_rates() {
+        assert_eq!(parse_tick(None), Tick::Title);
+        assert_eq!(parse_tick(Some("0")), Tick::Uncapped);
+        assert_eq!(parse_tick(Some("30")), Tick::Hz(30.0));
+        assert_eq!(parse_tick(Some("-5")), Tick::Title);
+        assert_eq!(parse_tick(Some("fast")), Tick::Title);
+    }
+
+    #[test]
+    fn core_specs_parse() {
+        assert_eq!(parse_cores(""), Ok(None));
+        assert_eq!(parse_cores("none"), Ok(None));
+        assert_eq!(parse_cores("E"), Ok(Some(Cores::E(None))));
+        assert_eq!(parse_cores("p:4"), Ok(Some(Cores::P(Some(4)))));
+        assert_eq!(parse_cores("all"), Ok(Some(Cores::All)));
+        assert_eq!(parse_cores("0-3,8"), Ok(Some(Cores::List(0b1_0000_1111))));
+        assert_eq!(parse_cores("0xFF0000"), Ok(Some(Cores::List(0xFF0000))));
+        assert!(parse_cores("e:0").is_err());
+        assert!(parse_cores("0xZZ").is_err());
+        assert!(parse_cores("5-2").is_err());
+        assert!(parse_cores("64").is_err());
+        assert!(parse_cores("banana").is_err());
+    }
+
+    #[test]
+    fn efficiency_cores_of_a_hybrid_host() {
+        let all = u64::from(u32::MAX);
+        assert_eq!(select(&Cores::E(None), &hybrid(), all), Ok(0xFFFF_0000));
+        assert_eq!(select(&Cores::P(None), &hybrid(), all), Ok(0x0000_FFFF));
+        assert_eq!(select(&Cores::E(Some(8)), &hybrid(), all), Ok(0x00FF_0000));
+        assert_eq!(mask_text(0xFFFF_0000), "16-31");
+        assert_eq!(mask_text(0b1_0000_1111), "0-3,8");
+    }
+
+    #[test]
+    fn a_choice_stays_inside_the_process_mask() {
+        // The process may use only 0-23: the E cores are 16-23.
+        assert_eq!(select(&Cores::E(None), &hybrid(), 0x00FF_FFFF), Ok(0x00FF_0000));
+        assert_eq!(select(&Cores::List(0xFF00_0000), &hybrid(), 0x00FF_FFFF), Err("no processor of that choice is in the process's allowed set".into()));
+        assert_eq!(select(&Cores::All, &hybrid(), 0xF0), Ok(0xF0));
+    }
+
+    #[test]
+    fn a_host_of_one_kind_of_core_has_no_p_or_e() {
+        let flat: Vec<CpuSet> = (0..16u8).map(|i| set(i, 0)).collect();
+        assert!(select(&Cores::E(None), &flat, 0xFFFF).is_err());
+        assert!(select(&Cores::P(None), &flat, 0xFFFF).is_err());
+        assert_eq!(select(&Cores::All, &flat, 0xFFFF), Ok(0xFFFF));
+        assert!(select(&Cores::E(None), &[], 0xFFFF).is_err());
+    }
+
+    #[test]
+    fn priorities() {
+        assert_eq!(parse_priority(None), Ok(Priority::BelowNormal));
+        assert_eq!(parse_priority(Some("IDLE")), Ok(Priority::Idle));
+        assert_eq!(parse_priority(Some("normal")), Ok(Priority::Normal));
+        assert!(parse_priority(Some("high")).is_err());
+    }
+
+    /// The contract a headless run stands on, with no device at all (this test process has none): a fence the title
+    /// makes signals at once, its value is what the title reads, a signal that finds no queue holding anything
+    /// needs no host, and an event the title waits with is set when the value is reached.
+    #[test]
+    fn with_no_host_device_a_fence_signals_at_once() {
+        let mut fence: crate::object::This = std::ptr::null_mut();
+        let hr = crate::fence::create(std::ptr::null_mut(), 0, 0, &crate::fence::FENCE_IIDS[0], &mut fence);
+        assert!(hr >= 0 && !fence.is_null());
+        assert_eq!(crate::fence::value(fence), 0);
+        crate::fence::set(fence, 7);
+        assert_eq!(crate::fence::value(fence), 7);
+        assert_eq!(crate::fence::signal(fence, 9), 0);
+        assert_eq!(crate::fence::value(fence), 9);
+    }
+
+    #[test]
+    fn thread_classes() {
+        assert_eq!(thread_class("vg-pipelines-3"), "pipelines");
+        assert_eq!(thread_class("vg-compile-memory"), "pipelines");
+        assert_eq!(thread_class("D3D Background Thread 1"), "d3d");
+        assert_eq!(thread_class("vg-relay"), "layer");
+        assert_eq!(thread_class("title: submits"), "title");
+        assert_eq!(thread_class(""), "title");
+        assert_eq!(thread_class("worker"), "other");
+    }
+}

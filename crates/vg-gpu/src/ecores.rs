@@ -120,7 +120,7 @@ pub(crate) fn start() {}
 
 /// The host's CPU sets.
 #[cfg(windows)]
-fn cpu_sets() -> Vec<CpuSet> {
+pub(crate) fn cpu_sets() -> Vec<CpuSet> {
     use windows_sys::Win32::System::SystemInformation::GetSystemCpuSetInformation;
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
     let mut len = 0u32;

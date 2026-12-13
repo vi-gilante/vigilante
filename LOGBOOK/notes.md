@@ -130,3 +130,8 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
   (hub root; keys in `.env.example`), read by `tools/env.mjs`; release.mjs, publish.mjs, new-signing-key.mjs and the hub's vig.mjs scan
   build their forbidden strings from it and refuse to run without the keys. Tip lines that held paths now say `$VIG_BUILD_TARGET_DIR`.
   Decision: docs/decisions/0003. Write keys (`$VIG_HUB`, <run dir>) in notes, never values. Hub `tools/env.mjs` is a copy: keep in step.
+
+## 2026-12-13 feat/headless-server (on vg-3.1.0 521f5e69)
+- Opt-in `VIGILANTE_HEADLESS=1` (off by default): no host GPU/swap chain/layer window; forces the existing `host() == None` path, pipelines never queued, copy-back answers zeros instead of aborting, present is a tick (`_HEADLESS_TICK_HZ`, 0 = no wait), `_HEADLESS_CORES` (e|p|e:N|all|list|hex mask, SetProcessAffinityMask once at start), `_HEADLESS_PRIORITY`, per-second log line with faked-read counters and CPU by thread class, Ctrl+C clean stop. New vg-gpu/src/headless.rs.
+- fragile: the mode stands on the old no-host path: 74 `host()?` sites were not each read; the title was never started on it. Env defaults (upscaler/Reflex/RT off) set with set_var at start before threads.
+- Tests: vg-gpu headless 10 ok, vg-gpu lib 210 + known cpusample failure, vg-hle 100, vigilante 195. Package benchmark\test-vg-3.1.1-headless (plain release build, never publish). Report benchmark\reports\headless-server-2026-12-13.md. Not played.

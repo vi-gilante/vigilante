@@ -1,3 +1,7 @@
+| `VIGILANTE_HEADLESS` | `0, 1` | `0 (off)` | Opt-in, experimental, never played: the title runs with no host GPU, no swap chain and no layer window (a local test server). Command lists are dropped, fences signal at once, pipelines are not compiled, texture reads the card would have written get zeros. Reads made up this way are counted in a log line every second. See the headless report. |
+| `VIGILANTE_HEADLESS_TICK_HZ` | `<n>, 0` | `not set (the title's frame interval)` | With VIGILANTE_HEADLESS=1: ticks (presents) a second. 0 = no waiting, as fast as the title goes. |
+| `VIGILANTE_HEADLESS_CORES` | `e, p, e:8, p:4, all, 0-7,16-23, 0xFFFF0000` | `not set (no cores set)` | With VIGILANTE_HEADLESS=1: the cores the process runs on, set once at start (e = efficiency cores, p = performance cores, or an explicit list or hex mask; one processor group). A host of one kind of core refuses e and p. |
+| `VIGILANTE_HEADLESS_PRIORITY` | `below, idle, normal` | `below` | With VIGILANTE_HEADLESS=1: the process priority class, so a game client beside it keeps the cores it needs. |
 # CLI Commands & Environment Variables Reference
 
 > **Names (2.0.0):** every variable is `VIGILANTE_X`. The older `LARP_X` spelling is still read and copied to `VIGILANTE_X` at start when that one is not set (the new one wins when both are set; a deprecation line is logged; it will be dropped in a later release), and profiles saved before 2.0.0 are converted by the launcher (after a backup).
