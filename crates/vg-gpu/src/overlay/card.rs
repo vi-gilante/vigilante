@@ -264,7 +264,7 @@ fn vram_gauge(i: &Inputs) -> Option<Gauge> {
 /// The card's memory by pool, largest first, the pools under 64 MB together.
 fn pools(i: &Inputs) -> Option<Pools> {
     const ROW_LEAST: u64 = 64 << 20;
-    const OTHER: [u8; 3] = [136, 140, 150];
+    const OTHER: [u8; 3] = super::kit::tokens::POOL_OTHER;
     let inp = i.pools.as_ref()?;
     let mut parts = inp.parts.clone();
     parts.sort_by_key(|p| std::cmp::Reverse(p.1));
