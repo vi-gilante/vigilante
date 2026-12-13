@@ -273,6 +273,7 @@ fn at(l: LPARAM) -> (i32, i32) {
 }
 
 pub(super) unsafe extern "system" fn files_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let l = if (0x200..=0x209).contains(&msg) { super::aa::mirror_mouse(hwnd, l) } else { l };
     if let Some(r) = wframe::message(hwnd, msg, l) {
         return r;
     }

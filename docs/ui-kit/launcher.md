@@ -119,6 +119,17 @@ The window edge is `g.window_edge`; the tab bar stays in `win_chrome.rs`.
 
 ![Window](img/launcher/page-settings.png)
 
+## Right to left
+
+Purpose: how the launcher looks in Arabic, Persian and Hebrew (`ar`, `fa`, `he`; chosen only by the language). No component is redrawn for it: the
+window is laid out left to right exactly as before and the finished face is turned over (`aa::flip_dc`), text having been drawn already flipped by
+`G::text` (GDI shapes and orders the letters; right-to-left reading for text that has Arabic or Hebrew). Mouse positions and the caption hit test are
+flipped back (`aa::mirror_mouse`, `mirror_x`), so every hit rectangle stays as laid out. Left-to-right languages never take this path.
+Do: lay out and hit-test left to right, as always. Don't: write a screen that checks the language, or an x position measured from the right.
+Stories: `right-to-left-ar|fa|he` (a panel, a title, a list row) and `page-play|settings|mods-rtl` (whole pages in Arabic).
+
+![Right to left](img/launcher/right-to-left-ar.png)
+
 ## What the audit found and fixed
 
 - Two copies of the switch (MODS and SETTINGS), now one. `PINK2` was a constant in `win_chrome` and a literal copy in `win_gfx`: now `ACCENT_MID`.

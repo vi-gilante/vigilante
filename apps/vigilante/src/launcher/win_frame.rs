@@ -81,6 +81,9 @@ pub(super) fn message(hwnd: HWND, msg: u32, l: LPARAM) -> Option<LRESULT> {
                 ScreenToClient(hwnd, &mut p);
                 GetClientRect(hwnd, &mut rc);
             }
+            if crate::launcher::i18n::rtl() {
+                p.x = rc.right - 1 - p.x;
+            }
             // The close button's corner is not the band. A box without one has nothing there to press.
             let band = p.y >= 0 && p.y < s(BAR) && p.x >= 0 && p.x < rc.right - s(CLOSE_W);
             Some(if band { HTCAPTION as LRESULT } else { HTCLIENT as LRESULT })

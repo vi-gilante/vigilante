@@ -169,6 +169,56 @@ thread_local! {
     pub(super) static LAST_FACE: RefCell<(i32, i32, Vec<u32>)> = const { RefCell::new((0, 0, Vec::new())) };
 }
 
+/// Mirrors the picture in `dc` (`w` x `h`) left for right: how a right-to-left language gets its window: the
+/// whole face is laid out and drawn left to right, text already flipped ([`G::text`]), and turned over here.
+pub(super) fn flip_dc(dc: HDC, w: i32, h: i32) {
+    // SAFETY: a DC and a bitmap made, used and freed here.
+    unsafe {
+        let copy = CreateCompatibleDC(dc);
+        let bmp = CreateCompatibleBitmap(dc, w, h);
+        if copy.is_null() || bmp.is_null() {
+            DeleteObject(bmp);
+            DeleteDC(copy);
+            return;
+        }
+        let old = SelectObject(copy, bmp);
+        BitBlt(copy, 0, 0, w, h, dc, 0, 0, SRCCOPY);
+        StretchBlt(dc, w, 0, -w, h, copy, 0, 0, w, h, SRCCOPY);
+        SelectObject(copy, old);
+        DeleteObject(bmp);
+        DeleteDC(copy);
+    }
+}
+
+/// A mouse message's position (client coordinates) turned over for a mirrored window: the code that reacts to the
+/// mouse works in the left-to-right layout it drew.
+pub(super) fn mirror_mouse(hwnd: HWND, l: LPARAM) -> LPARAM {
+    if !crate::launcher::i18n::rtl() {
+        return l;
+    }
+    let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    // SAFETY: a rectangle of ours.
+    unsafe { GetClientRect(hwnd, &mut rc) };
+    let (x, y) = ((l & 0xFFFF) as i16 as i32, ((l >> 16) & 0xFFFF) as i16 as i32);
+    mirror_point(rc.right, x, y)
+}
+
+/// A client x coordinate turned over for a mirrored window (unchanged in a left-to-right language).
+pub(super) fn mirror_x(hwnd: HWND, x: i32) -> i32 {
+    if !crate::launcher::i18n::rtl() {
+        return x;
+    }
+    let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    // SAFETY: a rectangle of ours.
+    unsafe { GetClientRect(hwnd, &mut rc) };
+    rc.right - 1 - x
+}
+
+/// The packed position of a point in a window `width` wide, turned over.
+pub(super) fn mirror_point(width: i32, x: i32, y: i32) -> LPARAM {
+    (((y as u32) << 16) | ((width - 1 - x) as u32 & 0xFFFF)) as LPARAM
+}
+
 /// Draws a window of its own shape: `draw` paints the window's whole face into a memory DC of
 /// `w` x `h`; the corners (`rad_px`) are then cut with smooth edges and the result is shown
 /// through a per-pixel-alpha layered window, so the corners blend into what is behind it. The
@@ -199,6 +249,9 @@ pub(super) fn present(win: HWND, w: i32, h: i32, rad_px: i32, draw: impl FnOnce(
         let (face_dc, mask_dc) = (CreateCompatibleDC(screen), CreateCompatibleDC(screen));
         let (old_face, old_mask) = (SelectObject(face_dc, face), SelectObject(mask_dc, mask));
         draw(face_dc);
+        if crate::launcher::i18n::rtl() {
+            flip_dc(face_dc, w, h);
+        }
         // The shape: white, smooth-edged, on black; its blue is the coverage.
         std::ptr::write_bytes(mask_bits.cast::<u8>(), 0, (w * h * 4) as usize);
         // Square corners (or no GDI+): every pixel is the window's.

@@ -37,6 +37,15 @@ fn draw_banner(g: &G, ui: &mut Ui, br: RECT) {
         ui.banner = Some((pw, ph, theme::cover(&theme::banner(), theme::BANNER_W, theme::BANNER_H, pw as usize, ph as usize)));
     }
     let Some((w, h, px)) = &ui.banner else { return };
+    // A mirrored window turns the whole face over at the end: the picture goes in already turned, so that its
+    // lettering is not read backwards.
+    let turned: Vec<u32>;
+    let px = if crate::launcher::i18n::rtl() {
+        turned = px.chunks_exact(*w as usize).flat_map(|row| row.iter().rev().copied()).collect();
+        &turned
+    } else {
+        px
+    };
     let radius = g.s(BANNER_RADIUS);
     if super::aa::round_picture(g.dc, br, radius, (px, *w, *h)) {
         return;
