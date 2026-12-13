@@ -279,6 +279,19 @@ pub fn hide_side() {
     take_away(Place::Side);
 }
 
+/// The key (F2) of a net graph a mod puts in: set once by it, and the key goes there in place of the label.
+static NET_KEY: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+
+/// Gives F2 to `f` (Server/Online's net graph) for as long as the process runs.
+pub fn set_net_key(f: fn()) {
+    let _ = NET_KEY.set(f);
+}
+
+/// F2 was pressed: true when a net graph took it.
+pub fn net_key() -> bool {
+    NET_KEY.get().map(|f| f()).is_some()
+}
+
 /// Whether a panel is to be drawn.
 pub(crate) fn shown() -> bool {
     SHOWN.load(Ordering::Acquire)

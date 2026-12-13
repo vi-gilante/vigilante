@@ -9,6 +9,7 @@
 
 pub mod commands;
 mod client;
+pub mod netgraph;
 pub mod proto;
 mod server;
 pub mod zones;

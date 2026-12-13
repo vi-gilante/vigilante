@@ -23,6 +23,8 @@ struct Client {
     /// What the game side said about the player (model, flags, ...), passed on as it came.
     state: String,
     tx: Sender<String>,
+    /// The last round trip the client measured, in ms.
+    rtt: u32,
     /// The other players this one has been told about.
     seen: HashSet<u32>,
     zone: Option<u32>,
@@ -48,6 +50,8 @@ struct State {
     crowd: bool,
     /// The players of the zone the server's stand-in is in: the ones its crowd is sent to.
     stand_zone: Vec<u32>,
+    /// Ticks so far: the players' pings go round every tenth.
+    ticks: u32,
 }
 
 pub struct Server {
@@ -79,6 +83,7 @@ impl Server {
                 pvp: false,
                 crowd: true,
                 stand_zone: Vec::new(),
+                ticks: 0,
             }),
             game,
             stop: Box::new(|| {}),
@@ -108,7 +113,7 @@ impl Server {
         if !s.crowd {
             let _ = tx.send(ToClient::Game("CROWD 0".into()).line());
         }
-        s.clients.push(Client { id, name: name.to_owned(), pos: None, state: String::new(), tx, seen: HashSet::new(), zone: None });
+        s.clients.push(Client { id, name: name.to_owned(), pos: None, state: String::new(), tx, rtt: 0, seen: HashSet::new(), zone: None });
         s.clients.sort_by_key(|c| c.id);
         tracing::info!("online: player {id} ({name}) joined, {} of {}", s.clients.len(), s.max);
         Ok(id)
@@ -138,6 +143,14 @@ impl Server {
         if let Some(c) = lock(&self.state).clients.iter_mut().find(|c| c.id == id) {
             c.pos = Some(pos);
             c.state = state;
+        }
+    }
+
+    /// A client's ping: answered at once, and its round trip kept for the list the players get.
+    pub fn ping(&self, id: u32, seq: u32, rtt: u32) {
+        if let Some(c) = lock(&self.state).clients.iter_mut().find(|c| c.id == id) {
+            c.rtt = rtt;
+            let _ = c.tx.send(ToClient::Pong(seq).line());
         }
     }
 
@@ -222,6 +235,16 @@ impl Server {
             (self.game)(format!("DROP {gone}"));
         }
         s.puppets = now;
+        // Every second: each player's last ping, to every player (and to the net graph of a server with a window).
+        s.ticks = s.ticks.wrapping_add(1);
+        if s.ticks % 10 == 0 {
+            let list: Vec<(u32, String, u32)> = s.clients.iter().map(|c| (c.id, c.name.clone(), c.rtt)).collect();
+            let msg = ToClient::Rtts(list.clone()).line();
+            for c in &s.clients {
+                let _ = c.tx.send(msg.clone());
+            }
+            crate::netgraph::set_peers(list);
+        }
     }
 
     fn broadcast(s: &State, msg: &ToClient) -> usize {
@@ -335,7 +358,9 @@ fn peer(stream: TcpStream, server: Arc<Server>) {
             return;
         }
     };
-    let _ = stream.set_read_timeout(None);
+    // A client pings every half second from a thread of its own: twenty seconds of nothing is a dead link, which
+    // frees the place for the same player to come back.
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(20)));
     if let Ok(mut writer) = stream.try_clone() {
         let _ = std::thread::Builder::new().name("vg-online-send".into()).spawn(move || {
             for text in rx {
@@ -349,6 +374,7 @@ fn peer(stream: TcpStream, server: Arc<Server>) {
     while reader.read_line(&mut line).is_ok_and(|n| n > 0) {
         match ToServer::parse(&line) {
             Some(ToServer::Pos { x, y, z, h, state }) => server.state(id, [x, y, z, h], state),
+            Some(ToServer::Ping { seq, rtt }) => server.ping(id, seq, rtt),
             Some(ToServer::Hit { victim, amount }) => server.hit(id, victim, amount),
             Some(ToServer::HitEnt { id: ent, amount }) => server.hit_crowd(ent, amount),
             Some(ToServer::Bye) => break,
@@ -398,6 +424,7 @@ pub fn run(addr: SocketAddr, max: usize, game: GameSink, commands_file: Option<s
             std::process::exit(0);
         });
     })));
+    crate::netgraph::start(false);
     tracing::info!("online: server listening on {addr}, at most {max} players; type /help");
     println!("online: server listening on {addr}, at most {max} players; type /help");
     let s = Arc::clone(&server);

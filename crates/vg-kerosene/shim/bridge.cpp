@@ -63,6 +63,11 @@ struct Actor {
     double seen = 0, tSet = 0, lastTask = 0, lastShot = 0;
     int full = 0;                        // its health when whole; a loss from it is a hit
     uint32_t homeGroup = 0;              // a player's body: the relationship group it was made in
+    uint64_t pkModel = 0;                // a player's last car, left where it is (0: none): model and place as reported
+    Vector3 pkPos;
+    float pkH = 0;
+    Entity pkCar;
+    bool pkMade = false;
     uint64_t vmodel = 0;                 // a player in a vehicle: the vehicle's model
     Vehicle car;
     bool inCar = false;
@@ -80,7 +85,16 @@ bool g_show = false, g_pvp = false, g_crowdOn = true;
 int g_role = 0;  // 1 client, 2 server: a client sees the other players' bodies, the server's stay hidden unless SHOW 1
 bool g_standInReady = false;
 double g_lastReport = 0, g_lastEnt = 0, g_lastSweep = 0, g_shotUntil = 0, g_lastStat = 0;
-Vehicle g_lastCar;                           // the last vehicle this player was in, or is entering: never swept
+// The vehicles this player was in or entered lately (the newest first): never swept.
+constexpr int kMyCars = 4;
+Vehicle g_myCars[kMyCars];
+// Metres. The client wipes its own crowd inside kWipe of the player, and makes the server's figures inside the same
+// distance, so that the two cover the same ground (no local figure beside a server's one, no hole between them). The
+// server's game reports a ring wider than that, from the stand-in (which sits up to a zone's half width from a player).
+constexpr float kWipe = 180.0f;
+constexpr float kServerRadius = 260.0f;
+constexpr float kMakeSlack = 25.0f;  // a made figure goes away only this much further out: no flicker at the edge
+unsigned g_skippedFar = 0;
 unsigned g_entRecv = 0, g_entSent = 0, g_swept = 0, g_spared = 0;  // counted for the line every ten seconds
 constexpr int kFull = 100000;
 constexpr double kStale = 3.0;  // a figure not heard of for this long is gone
@@ -115,12 +129,17 @@ float dist(Vector3 a, Vector3 b) {
 
 Vector3 coordsOf(const Entity& e) { return ENTITY::GET_ENTITY_COORDS(e, TRUE); }
 
+float dist2(Vector3 a, Vector3 b) {
+    const float dx = a.x - b.x, dy = a.y - b.y;
+    return std::sqrt(dx * dx + dy * dy);
+}
+
 uint32_t netId(const Entity& e) { return static_cast<uint32_t>((e.a ^ (e.a >> 32)) & 0x7fffffffu); }
 
 uint64_t hex(const std::string& s) { return std::strtoull(s.c_str(), nullptr, 16); }
 
 void send(const char* fmt, ...) {
-    char buf[256];
+    char buf[384];
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(buf, sizeof buf, fmt, ap);
@@ -130,7 +149,7 @@ void send(const char* fmt, ...) {
 
 bool isOurs(const Entity& e) {
     for (const auto& kv : g_players)
-        if (kv.second.e == e || kv.second.car == e) return true;
+        if (kv.second.e == e || kv.second.car == e || (kv.second.pkMade && kv.second.pkCar == e)) return true;
     for (const auto& kv : g_crowd)
         if (kv.second.e == e) return true;
     return false;
@@ -198,6 +217,12 @@ bool makeBody(Actor& a, bool veh, uint64_t key, Vector3 pos, float h) {
 }
 
 void removeBody(Actor& a) {
+    if (a.pkMade) {
+        Entity parked = a.pkCar;
+        game::deleteEntity(parked);
+        a.pkMade = false;
+        a.pkCar = Entity();
+    }
     if (a.inCar) {
         Entity car = a.car;
         game::deleteEntity(car);
@@ -277,6 +302,16 @@ void shoot(Actor& a, double now) {
     MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS(from, to, g_pvp ? 1 : 0, TRUE, w, a.e, TRUE, -1.0f, FALSE);
 }
 
+// The vehicle the player is in or enters goes to the front of the ring of the last few (a vehicle already in it moves up).
+void noteCar(const Vehicle& cur) {
+    if (!cur.valid() || (g_myCars[0].valid() && g_myCars[0] == cur)) return;
+    int at = kMyCars - 1;
+    for (int i = 0; i < kMyCars; ++i)
+        if (g_myCars[i].valid() && g_myCars[i] == cur) at = i;
+    for (int i = at; i > 0; --i) g_myCars[i] = g_myCars[i - 1];
+    g_myCars[0] = cur;
+}
+
 // A figure that is not in a vehicle: damage seen, then walked to where it is said to be.
 void stepPed(Actor& a, int id, bool player, double now) {
     if (a.flags & F_DEAD) {
@@ -352,7 +387,32 @@ void stepCar(const Entity& car, const Actor& a, double now) {
     ENTITY::SET_ENTITY_VELOCITY(car, a.vel);
 }
 
+// A player's last car, where the player left it: a same-model car held there for the others to see (kept while its
+// owner is out of it and within this client's ground; the one in use is the player's own, below).
+void stepParked(Actor& a, int id) {
+    const Ped me = PLAYER::PLAYER_PED_ID();
+    const bool want = g_role == 1 && a.pkModel && !a.inCar && !(a.flags & F_VEH) && me.valid() &&
+                      dist2(a.pkPos, coordsOf(me)) < kWipe + 25.0f;
+    if (a.pkMade && !game::exists(a.pkCar)) a.pkMade = false;
+    if (a.pkMade && (!want || dist(coordsOf(a.pkCar), a.pkPos) > 4.0f)) {  // entered, taken away or parked elsewhere
+        Entity parked = a.pkCar;
+        game::deleteEntity(parked);
+        a.pkMade = false;
+        a.pkCar = Entity();
+    }
+    if (!want || a.pkMade) return;
+    Actor tmp;
+    if (makeBody(tmp, true, a.pkModel, a.pkPos, a.pkH)) {
+        a.pkCar = tmp.e;
+        a.pkMade = true;
+        hide(a.pkCar, true);
+        ENTITY::FREEZE_ENTITY_POSITION(a.pkCar, TRUE);
+        util::log("online: player %d's car is parked", id);
+    }
+}
+
 void stepPlayer(Actor& a, int id, double now) {
+    stepParked(a, id);
     if (!a.made) return;
     if (!game::exists(a.e)) {
         a.made = false;
@@ -414,6 +474,11 @@ void puppet(const std::vector<std::string>& w, double now) {
     const unsigned flags = w.size() > 7 ? static_cast<unsigned>(atoi(w[7].c_str())) : 0;
     a.weapon = w.size() > 9 ? static_cast<uint32_t>(hex(w[9])) : 0;
     a.vmodel = w.size() > 10 ? hex(w[10]) : 0;
+    a.pkModel = w.size() > 15 ? hex(w[11]) : 0;
+    if (a.pkModel) {
+        a.pkPos = vec(f(12), f(13), f(14));
+        a.pkH = f(15);
+    }
     aim(a, p, f(5), w.size() > 8 ? f(8) : 0.0f, flags, now);
     if (a.made && model && model != a.model) removeBody(a);  // it changed into someone else
     if (!a.made) {
@@ -531,9 +596,19 @@ void report(double now) {
     if (PED::IS_PED_JUMPING(me) || PED::IS_PED_FALLING(me)) flags |= F_AIR;
     alignas(16) uint64_t cur[2] = {};
     WEAPON::GET_CURRENT_PED_WEAPON(me, reinterpret_cast<Any>(cur), 0, FALSE);
-    send("POS %.2f %.2f %.2f %.3f %llx %u %.2f %x %llx", p.x, p.y, p.z, ENTITY::GET_ENTITY_HEADING(body),
+    noteCar(car);
+    // The last car, when the player is out of it and it is still there: model, place, heading (0 and zeros: none).
+    unsigned long long pkModel = 0;
+    Vector3 pk = vec(0, 0, 0);
+    float pkH = 0;
+    if (!inCar && g_myCars[0].valid() && game::exists(g_myCars[0])) {
+        pkModel = static_cast<unsigned long long>(game::modelOf(g_myCars[0]));
+        pk = coordsOf(g_myCars[0]);
+        pkH = ENTITY::GET_ENTITY_HEADING(g_myCars[0]);
+    }
+    send("POS %.2f %.2f %.2f %.3f %llx %u %.2f %x %llx %llx %.2f %.2f %.2f %.3f", p.x, p.y, p.z, ENTITY::GET_ENTITY_HEADING(body),
          static_cast<unsigned long long>(game::modelOf(me)), flags, ENTITY::GET_ENTITY_SPEED(body), static_cast<uint32_t>(cur[0]),
-         inCar ? static_cast<unsigned long long>(game::modelOf(car)) : 0ull);
+         inCar ? static_cast<unsigned long long>(game::modelOf(car)) : 0ull, pkModel, pk.x, pk.y, pk.z, pkH);
 }
 
 // The server tells which figures are around its stand-in.
@@ -541,7 +616,7 @@ void emitCrowd(double now) {
     if (now - g_lastEnt < 0.2) return;
     g_lastEnt = now;
     g_sent.clear();
-    for (const Ped& p : game::nearbyPeds(140.0f, 40)) {
+    for (const Ped& p : game::nearbyPeds(kServerRadius, 70)) {
         if (isOurs(p) || PED::GET_VEHICLE_PED_IS_USING(p, FALSE).valid()) continue;
         const Vector3 c = coordsOf(p);
         unsigned flags = 0;
@@ -553,7 +628,7 @@ void emitCrowd(double now) {
         send("ENT p %u %llx %.2f %.2f %.2f %.3f %.2f %u", id, static_cast<unsigned long long>(game::modelOf(p)), c.x, c.y, c.z,
              ENTITY::GET_ENTITY_HEADING(p), ENTITY::GET_ENTITY_SPEED(p), flags);
     }
-    for (const Vehicle& v : game::nearbyVehicles(140.0f, 24)) {
+    for (const Vehicle& v : game::nearbyVehicles(kServerRadius, 40)) {
         if (isOurs(v)) continue;
         const Vector3 c = coordsOf(v);
         const uint32_t id = netId(v);
@@ -574,8 +649,7 @@ void suppress(double now, bool active) {
     const Ped me = PLAYER::PLAYER_PED_ID();
     if (!me.valid()) return;
     // The vehicle the player is in or entering is remembered, and never swept (it was, with the player in it).
-    const Vehicle cur = PED::GET_VEHICLE_PED_IS_USING(me, FALSE);
-    if (cur.valid()) g_lastCar = cur;
+    noteCar(PED::GET_VEHICLE_PED_IS_USING(me, FALSE));
     if (now - g_lastSweep < 1.5) return;
     g_lastSweep = now;
     const Vector3 here = coordsOf(me);
@@ -584,21 +658,24 @@ void suppress(double now, bool active) {
     // to be touched, driven, entered or fought (a figure the player has reached is the player's to deal with).
     auto spared = [&](const Entity& e, bool ped) {
         if (isOurs(e)) return true;
-        if (g_lastCar.valid() && e == g_lastCar) return true;
+        for (int i = 0; i < kMyCars; ++i)
+            if (g_myCars[i].valid() && e == g_myCars[i]) return true;
         if (aimed.valid() && e == aimed) return true;
         if (ped) {
             const Vehicle in = PED::GET_VEHICLE_PED_IS_USING(e, FALSE);
-            if (in.valid() && g_lastCar.valid() && in == g_lastCar) return true;
+            if (in.valid())
+                for (int i = 0; i < kMyCars; ++i)
+                    if (g_myCars[i].valid() && in == g_myCars[i]) return true;
         }
         return dist(coordsOf(e), here) < 14.0f;
     };
     int gone = 0, kept = 0;
-    for (Ped p : game::nearbyPeds(150.0f, 30)) {
+    for (Ped p : game::nearbyPeds(kWipe, 80)) {
         if (p == me) continue;
         if (spared(p, true)) ++kept;
         else if (game::deleteEntity(p)) ++gone;
     }
-    for (Vehicle v : game::nearbyVehicles(150.0f, 20)) {
+    for (Vehicle v : game::nearbyVehicles(kWipe, 50)) {
         if (spared(v, false)) ++kept;
         else if (game::deleteEntity(v)) ++gone;
     }
@@ -609,11 +686,28 @@ void suppress(double now, bool active) {
 
 void stepCrowd(double now) {
     bool made = false;
+    // Only ground this player's game has around it gets a figure: further out the world is not loaded (no floor
+    // under it, no model), and a car made there falls, burns or runs a player down unseen.
+    const Ped me = PLAYER::PLAYER_PED_ID();
+    const bool haveMe = me.valid();
+    const Vector3 here = haveMe ? coordsOf(me) : vec(0, 0, 0);
     for (auto it = g_crowd.begin(); it != g_crowd.end();) {
         Actor& a = it->second;
         if (now - a.seen > kStale) {
             removeBody(a);
             it = g_crowd.erase(it);
+            continue;
+        }
+        const float d = haveMe ? dist2(a.t, here) : 0.0f;
+        const bool inRange = !haveMe || (d < kWipe && std::fabs(a.t.z - here.z) < 120.0f);
+        if (a.made && haveMe && (d > kWipe + kMakeSlack || std::fabs(a.t.z - here.z) > 150.0f)) {
+            removeBody(a);  // it left the ground this player's game has: the figure is the server's, not made here
+            ++it;
+            continue;
+        }
+        if (!a.made && !inRange) {
+            ++g_skippedFar;
+            ++it;
             continue;
         }
         if (!a.made && !made) {  // one new body a turn: making one waits for its model
@@ -636,13 +730,26 @@ void stats(double now) {
     if (now - g_lastStat < 10.0) return;
     g_lastStat = now;
     if (g_role == 2) {
-        if (g_standInReady) util::log("online: crowd: %u entries sent in 10 s", g_entSent);
+        if (g_standInReady) {
+            const Ped me = PLAYER::PLAYER_PED_ID();
+            const Vector3 at = me.valid() ? coordsOf(me) : vec(0, 0, 0);
+            util::log("online: crowd: %u entries sent in 10 s; stand-in at %.0f %.0f %.0f", g_entSent, at.x, at.y, at.z);
+        }
     } else {
         unsigned made = 0;
         for (const auto& kv : g_crowd)
             if (kv.second.made) ++made;
-        util::log("online: crowd: %u entries received in 10 s, %zu known, %u made here; own crowd taken away %u, kept %u", g_entRecv,
-                  g_crowd.size(), made, g_swept, g_spared);
+        const Ped me = PLAYER::PLAYER_PED_ID();
+        Vector3 here = me.valid() ? coordsOf(me) : vec(0, 0, 0);
+        float nearest = -1.0f, farthest = 0.0f;
+        for (const auto& kv : g_crowd) {
+            const float d = dist2(kv.second.t, here);
+            if (nearest < 0 || d < nearest) nearest = d;
+            if (d > farthest) farthest = d;
+        }
+        util::log("online: crowd: %u entries received in 10 s, %zu known (%.0f to %.0f m away), %u made here, %u left out as too far; own crowd taken away %u, kept %u; player at %.0f %.0f %.0f",
+                  g_entRecv, g_crowd.size(), nearest < 0 ? 0.0f : nearest, farthest, made, g_skippedFar, g_swept, g_spared, here.x, here.y, here.z);
+        g_skippedFar = 0;
     }
     g_entSent = g_entRecv = g_swept = g_spared = 0;
 }

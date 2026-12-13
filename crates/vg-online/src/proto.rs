@@ -3,10 +3,11 @@
 //!
 //! ```text
 //! client -> server   HELLO 2 <name>            POS <x> <y> <z> <heading> [state]        BYE
-//!                    HIT <player> <amount>        HITENT <id> <amount>
+//!                    HIT <player> <amount>        HITENT <id> <amount>        PING <seq> <rtt ms>
 //! server -> client   WELCOME <id> <max>        FULL        BAD
 //!                    CMD <TIME h m | WEATHER name | MONEY delta | NOTICE text>
 //!                    PEER <id> <x> <y> <z> <heading> [state]        GONE <id>
+//!                    PONG <seq>        RTTS <id>,<ms>,<name> ...
 //! ```
 
 /// The version in HELLO.
@@ -34,6 +35,9 @@ pub enum ToServer {
     Hit { victim: u32, amount: i32 },
     /// The player hit a figure of the server's crowd.
     HitEnt { id: u32, amount: i32 },
+    /// A ping: answered at once with the same number; `rtt` is the last round trip the client measured (ms), which
+    /// the server lists for the other players.
+    Ping { seq: u32, rtt: u32 },
     Bye,
 }
 
@@ -45,12 +49,16 @@ pub enum ToClient {
     Game(String),
     Peer { id: u32, x: f32, y: f32, z: f32, h: f32, state: String },
     Gone(u32),
+    /// The answer to a ping.
+    Pong(u32),
+    /// Each player's last round trip: (id, name, ms).
+    Rtts(Vec<(u32, String, u32)>),
 }
 
 /// The state words of a line: only plain characters, a few of them, cut short.
 pub fn clean_state(it: impl Iterator<Item = impl AsRef<str>>) -> String {
     let words: Vec<String> = it
-        .take(8)
+        .take(12)
         .map(|w| w.as_ref().chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+' | '_')).take(20).collect::<String>())
         .filter(|w| !w.is_empty())
         .collect();
@@ -82,6 +90,7 @@ impl ToServer {
             }
             "HIT" => Some(ToServer::Hit { victim: it.next()?.parse().ok()?, amount: it.next()?.parse().ok()? }),
             "HITENT" => Some(ToServer::HitEnt { id: it.next()?.parse().ok()?, amount: it.next()?.parse().ok()? }),
+            "PING" => Some(ToServer::Ping { seq: it.next()?.parse().ok()?, rtt: it.next().and_then(|v| v.parse().ok()).unwrap_or(0).min(9999) }),
             "BYE" => Some(ToServer::Bye),
             _ => None,
         }
@@ -93,6 +102,7 @@ impl ToServer {
             ToServer::Pos { x, y, z, h, state } => format!("POS {x:.2} {y:.2} {z:.2} {h:.3} {state}\n").replace(" \n", "\n"),
             ToServer::Hit { victim, amount } => format!("HIT {victim} {amount}\n"),
             ToServer::HitEnt { id, amount } => format!("HITENT {id} {amount}\n"),
+            ToServer::Ping { seq, rtt } => format!("PING {seq} {rtt}\n"),
             ToServer::Bye => "BYE\n".into(),
         }
     }
@@ -117,6 +127,16 @@ impl ToClient {
                 Some(ToClient::Peer { id, x, y, z, h, state: clean_state(it) })
             }
             "GONE" => Some(ToClient::Gone(it.next()?.parse().ok()?)),
+            "PONG" => Some(ToClient::Pong(it.next()?.parse().ok()?)),
+            "RTTS" => Some(ToClient::Rtts(
+                rest.split_whitespace()
+                    .filter_map(|w| {
+                        let mut p = w.splitn(3, ',');
+                        Some((p.next()?.parse().ok()?, p.next()?.parse::<u32>().ok()?, p.next()?.to_owned()))
+                    })
+                    .map(|(id, ms, name)| (id, clean_name(&name), ms.min(9999)))
+                    .collect(),
+            )),
             _ => None,
         }
     }
@@ -129,6 +149,11 @@ impl ToClient {
             ToClient::Game(text) => format!("CMD {}\n", text.replace(['\n', '\r'], " ")),
             ToClient::Peer { id, x, y, z, h, state } => format!("PEER {id} {x:.2} {y:.2} {z:.2} {h:.3} {state}\n").replace(" \n", "\n"),
             ToClient::Gone(id) => format!("GONE {id}\n"),
+            ToClient::Pong(seq) => format!("PONG {seq}\n"),
+            ToClient::Rtts(list) => {
+                let words: Vec<String> = list.iter().map(|(id, name, ms)| format!("{id},{ms},{name}")).collect();
+                format!("RTTS {}\n", words.join(" ")).replace(" \n", "\n")
+            }
         }
     }
 
@@ -157,7 +182,7 @@ mod tests {
 
     #[test]
     fn client_messages_go_round() {
-        for m in [ToServer::Hello { name: "ann".into() }, ToServer::Pos { x: 1.5, y: -2.0, z: 30.25, h: 90.0, state: "1a2b 3 4.5".into() }, ToServer::Pos { x: 0.0, y: 0.0, z: 0.0, h: 0.0, state: String::new() }, ToServer::Hit { victim: 2, amount: 30 }, ToServer::HitEnt { id: 9, amount: 5 }, ToServer::Bye] {
+        for m in [ToServer::Hello { name: "ann".into() }, ToServer::Pos { x: 1.5, y: -2.0, z: 30.25, h: 90.0, state: "1a2b 3 4.5".into() }, ToServer::Pos { x: 0.0, y: 0.0, z: 0.0, h: 0.0, state: String::new() }, ToServer::Hit { victim: 2, amount: 30 }, ToServer::HitEnt { id: 9, amount: 5 }, ToServer::Ping { seq: 4, rtt: 37 }, ToServer::Bye] {
             assert_eq!(ToServer::parse(&m.line()), Some(m));
         }
         assert_eq!(ToServer::parse("HELLO 1 ann"), None);
@@ -176,6 +201,9 @@ mod tests {
             ToClient::Game("TIME 12 0".into()),
             ToClient::Peer { id: 1, x: 1.0, y: 2.0, z: 3.0, h: 4.0, state: "ff 1".into() },
             ToClient::Gone(7),
+            ToClient::Pong(12),
+            ToClient::Rtts(vec![(0, "ann".into(), 31), (2, "bob".into(), 120)]),
+            ToClient::Rtts(Vec::new()),
         ] {
             assert_eq!(ToClient::parse(&m.line()), Some(m));
         }

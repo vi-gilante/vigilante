@@ -204,3 +204,10 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - Client sweep (bridge.cpp suppress) now spares the player's current/last vehicle, whoever sits in it, the aimed entity and anything within 14 m (it deleted the driven car and peds near the player). A player puppet is put in HATES_PLAYER while friendly fire is on (was the player's own group: no lock-on/damage), with the group hashes logged. New 10 s line "online: crowd: ..." on server and client. Not run in the game.
 
 - Mouse look vs the window frame (mouselook.rs frame_message/leave_alone): a click on the title bar/edge, a move or size (also keyboard) and Alt held make the look let the cursor clip go and skip the recenter warp (it pulled the cursor off the title bar every poll: windows slid down, resizes collapsed to 0 px). Not run in the game.
+
+## 2026-12-13 net graph, auto-reconnect, wider wipe (not run in the game)
+- vg-online: PING/PONG (every 0.5 s from the link thread) and RTTS (every 1 s) on the wire; netgraph.rs shows ping, rttd, loss, kB/s, crowd/s and each player's ping top right; F2 cycles off/1/2/3 only when Server/Online is on (else F2 stays the label); VIGILANTE_NETGRAPH=n starts it at a level. Client link: 6 s of silence ends it and it reconnects by itself; server drops a silent client after 20 s.
+- bridge.cpp: client wipe 180 m (was 150), server reports 260 m, client makes server figures only within 180 m (+25 m slack) and 120 m of height; a ring of the last 4 vehicles the player used is never swept; 10 s crowd line shows distances and positions (to look for the wrong-coordinate events: stand-in sits at the zone centroid).
+- The player's kept cars are local only; a parked car is not synced to other players (only the driven car as a same-model stand-in).
+
+- Parked car sync: POS carries the last car (model x y z h) when the player is out of it; peers hold a same-model frozen car there (stepParked), removed on entry/move/drop; state words cap 8 -> 12. Weapon/item drop sync parked for later (user).

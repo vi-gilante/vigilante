@@ -395,7 +395,7 @@ fn wordmark_key(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     const F2: u8 = 0x71;
     static HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     let held = keys.iter().any(|k| k.virtual_key == F2);
-    if HELD.swap(held, Ordering::Relaxed) != held && held {
+    if HELD.swap(held, Ordering::Relaxed) != held && held && !vg_gpu::overlay::net_key() {
         crate::settings::toggle_wordmark();
     }
     keys.retain(|k| k.virtual_key != F2);
