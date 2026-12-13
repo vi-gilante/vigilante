@@ -176,6 +176,31 @@ pub(super) unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, w: WPARAM,
     }
 }
 
+/// The list's face: the box, its rows and the bar, in the left-to-right layout (`aa::present` turns it over).
+fn draw_list(g: &mut G, rc: RECT, p: &Pop) {
+    g.fill(rc, theme::ACCENT_FROM);
+    g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 8, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
+    let (pad, row) = (g.s(PAD), g.s(ROW));
+    for (n, text) in p.items.iter().enumerate().skip(p.top).take(p.vis) {
+        let y = pad + (n - p.top) as i32 * row;
+        let r = RECT { left: g.s(6), top: y, right: rc.right - g.s(if p.items.len() > p.vis { wscroll::WIDTH + 4 } else { 6 }), bottom: y + row };
+        let hot = p.hover == Some(n);
+        let now = p.checked == Some(n);
+        if hot {
+            g.round(RECT { top: r.top + g.s(1), bottom: r.bottom - g.s(1), ..r }, 6, Some(theme::SELECTED_BAND), Some(theme::BORDER));
+        }
+        if now {
+            let d = g.s(8);
+            let cy = (r.top + r.bottom) / 2;
+            g.round(RECT { left: r.left + g.s(10), top: cy - d / 2, right: r.left + g.s(10) + d, bottom: cy + d / 2 }, 4, Some(theme::ACCENT_FROM), None);
+        }
+        let c = if now { theme::VALUE } else if hot { theme::MARK } else { theme::TEXT };
+        g.line(RECT { left: r.left + g.s(28), right: r.right - g.s(8), ..r }, g.f.body, text, c, 0);
+    }
+    let bar = track(rc, g.k);
+    wscroll::draw(g, bar, p.view(), p.grab.is_some(), theme::TITLE_BAND);
+}
+
 fn paint(hwnd: HWND) {
     let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     // SAFETY: our window.
@@ -186,31 +211,16 @@ fn paint(hwnd: HWND) {
         let _ = with_ui(|ui| {
             let mut hits = Vec::new();
             let mut g = G { dc: mem, k: ui.scale, f: &ui.fonts, hits: &mut hits, hover: None };
-            g.fill(rc, theme::ACCENT_FROM);
-            g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 8, Some(theme::BACKGROUND), Some(theme::ACCENT_FROM));
-            let _ = with_pop(|p| {
-                let (pad, row) = (g.s(PAD), g.s(ROW));
-                for (n, text) in p.items.iter().enumerate().skip(p.top).take(p.vis) {
-                    let y = pad + (n - p.top) as i32 * row;
-                    let r = RECT { left: g.s(6), top: y, right: rc.right - g.s(if p.items.len() > p.vis { wscroll::WIDTH + 4 } else { 6 }), bottom: y + row };
-                    let hot = p.hover == Some(n);
-                    let now = p.checked == Some(n);
-                    if hot {
-                        g.round(RECT { top: r.top + g.s(1), bottom: r.bottom - g.s(1), ..r }, 6, Some(theme::SELECTED_BAND), Some(theme::BORDER));
-                    }
-                    if now {
-                        let d = g.s(8);
-                        let cy = (r.top + r.bottom) / 2;
-                        g.round(RECT { left: r.left + g.s(10), top: cy - d / 2, right: r.left + g.s(10) + d, bottom: cy + d / 2 }, 4, Some(theme::ACCENT_FROM), None);
-                    }
-                    let c = if now { theme::VALUE } else if hot { theme::MARK } else { theme::TEXT };
-                    g.line(RECT { left: r.left + g.s(28), right: r.right - g.s(8), ..r }, g.f.body, text, c, 0);
-                }
-                let bar = track(rc, g.k);
-                wscroll::draw(&mut g, bar, p.view(), p.grab.is_some(), theme::TITLE_BAND);
-            });
+            let _ = with_pop(|p| draw_list(&mut g, rc, p));
         });
     });
+}
+
+/// The left edge of a list `w` wide opened under the field `below` (client pixels of an owner `owner_w`
+/// wide, as the left-to-right layout drew it). A mirrored window shows that layout turned over, so the
+/// field is where its mirror image is, and the list hangs from the field's right edge.
+fn list_left(below: RECT, owner_w: i32, w: i32, rtl: bool) -> i32 {
+    if rtl { owner_w - below.left - w } else { below.left }
 }
 
 /// A drop-down under `below` (client pixels of `owner`); the chosen index.
@@ -232,7 +242,13 @@ pub(super) fn drop_down(owner: HWND, below: RECT, items: &[String], checked: Opt
         let sc = |v: i32| (v as f32 * k).round() as i32;
         let w = (below.right - below.left).max(sc(text_w + 28 + 8 + 24 + if items.len() > vis { wscroll::WIDTH } else { 0 })).max(sc(160));
         let h = sc(PAD * 2 + ROW * vis as i32);
-        let mut at = POINT { x: below.left, y: below.bottom + sc(4) };
+        let (owner_w, rtl) = {
+            let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+            GetClientRect(owner, &mut rc);
+            (rc.right, crate::launcher::i18n::rtl())
+        };
+        let left = list_left(below, owner_w, w, rtl);
+        let mut at = POINT { x: left, y: below.bottom + sc(4) };
         ClientToScreen(owner, &mut at);
         // The work area of the monitor the launcher is on (not the primary one's size).
         let mut mi: MONITORINFO = std::mem::zeroed();
@@ -243,7 +259,7 @@ pub(super) fn drop_down(owner: HWND, below: RECT, items: &[String], checked: Opt
             RECT { left: 0, top: 0, right: GetSystemMetrics(SM_CXSCREEN), bottom: GetSystemMetrics(SM_CYSCREEN) }
         };
         if at.y + h > wa.bottom {
-            let mut top = POINT { x: below.left, y: below.top - sc(4) };
+            let mut top = POINT { x: left, y: below.top - sc(4) };
             ClientToScreen(owner, &mut top);
             at.y = (top.y - h).max(wa.top);
         }
@@ -303,6 +319,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_mirrored_list_hangs_from_the_fields_right_edge() {
+        let field = RECT { left: 700, top: 100, right: 930, bottom: 130 };
+        // Left to right: unchanged.
+        assert_eq!(list_left(field, 1000, 230, false), 700);
+        // Mirrored: the field is at 70..300; a list as wide ends where it ends, a wider one grows leftwards.
+        assert_eq!(list_left(field, 1000, 230, true), 70);
+        assert_eq!(list_left(field, 1000, 300, true), 0);
+    }
+
+    #[test]
     fn a_long_drop_down_scrolls_by_its_bar_without_choosing() {
         // SAFETY: a window of this thread, never shown, destroyed at the end.
         unsafe {
@@ -352,4 +378,11 @@ pub(super) fn preview(hwnd: HWND, items: &[&str]) {
     POP.with(|p| *p.borrow_mut() = Some(Pop { items, checked: Some(0), hover: Some(1), top: 0, vis, grab: None, done: false, result: None }));
     paint(hwnd);
     POP.with(|p| p.borrow_mut().take());
+}
+
+/// A drop-down list drawn into `rc` for the kit's pictures (the second row lit, the first chosen).
+pub(super) fn story_list(g: &mut G, rc: RECT, items: &[&str]) {
+    let items: Vec<String> = items.iter().map(|s| (*s).to_owned()).collect();
+    let vis = items.len().min(MAX_ROWS);
+    draw_list(g, rc, &Pop { items, checked: Some(0), hover: Some(1), top: 0, vis, grab: None, done: false, result: None });
 }

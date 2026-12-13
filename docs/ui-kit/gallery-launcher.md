@@ -124,6 +124,12 @@ Every story the code draws. Pictures are the launcher's own GDI painting; the `-
 
 ![Right to left he](img/launcher/right-to-left-he.png)
 
+## Drop-down list
+
+**open, right to left** (`drop-down-list-open--right-to-left`, 420 x 190)
+
+![Drop-down list open, right to left](img/launcher/drop-down-list-open--right-to-left.png)
+
 ## Window
 
 **PLAY** (`page-play`, 1344 x 864)

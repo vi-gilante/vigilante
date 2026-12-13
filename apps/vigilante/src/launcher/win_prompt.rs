@@ -185,7 +185,9 @@ pub(super) fn ask(owner: HWND, title: &str, label: &str, initial: &str, multi: b
         let style = WS_POPUP | WS_VISIBLE | WS_TABSTOP | if multi { (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32 | WS_VSCROLL } else { ES_AUTOHSCROLL as u32 };
         let (ex, ey, ew, eh) = field_at(x, y, field, scale);
         let (ec, et) = (wide("EDIT"), wide(initial));
-        let edit = CreateWindowExW(0, ec.as_ptr(), et.as_ptr(), style, ex, ey, ew, eh, dlg, null_mut(), GetModuleHandleW(null()), null());
+        // A right-to-left language types from the right (WS_EX_RIGHT | WS_EX_RTLREADING).
+        let edit_ex = if crate::launcher::i18n::rtl() { 0x1000 | 0x2000 } else { 0 };
+        let edit = CreateWindowExW(edit_ex, ec.as_ptr(), et.as_ptr(), style, ex, ey, ew, eh, dlg, null_mut(), GetModuleHandleW(null()), null());
         EDIT.with(|e| e.set(edit));
         if let Some(font) = with_ui(|ui| ui.fonts.body) {
             SendMessageW(edit, WM_SETFONT, font as usize, 1);
