@@ -2809,7 +2809,20 @@ fn at_handle(handle: u64, desc: ResourceDesc, layout: u32, clear: *const c_void,
             }
             return S_OK;
         }
-        crate::mips::AtHandle::Refused => return E_OUTOFMEMORY,
+        crate::mips::AtHandle::Refused => {
+            // Headless: there is no host device, so no texture to give an object for (and the title checks the
+            // result and stops on a failure: its breakpoint after `CreatePlacedResource`'s successor, device method
+            // 0x428). Like a mip texture, the handle gets no object, and the title's paths test for that.
+            if crate::headless::enabled() {
+                crate::headless::fake(crate::headless::Fake::ObjectNone, 1);
+                if !out.is_null() {
+                    // SAFETY: the title's out pointer.
+                    unsafe { out.write(std::ptr::null()) };
+                }
+                return S_OK;
+            }
+            return E_OUTOFMEMORY;
+        }
         crate::mips::AtHandle::Loaded(texture, rest) => (texture, rest),
     };
     const COMMON: u32 = 0;

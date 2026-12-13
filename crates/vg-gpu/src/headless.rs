@@ -47,10 +47,12 @@ pub enum Fake {
     ItemCopySkipped,
     /// Submissions (lists) dropped unrun.
     ListsDropped,
+    /// A resource object asked for at a loaded texture handle that the host had no texture for: none handed out.
+    ObjectNone,
 }
 
-const KINDS: usize = 5;
-const NAMES: [&str; KINDS] = ["value_write", "tex_readback_zero", "item_block_zero", "item_copy_skipped", "lists_dropped"];
+const KINDS: usize = 6;
+const NAMES: [&str; KINDS] = ["value_write", "tex_readback_zero", "item_block_zero", "item_copy_skipped", "lists_dropped", "object_none"];
 static FAKED: [AtomicU64; KINDS] = [const { AtomicU64::new(0) }; KINDS];
 
 /// Counts `n` made-up readings of `kind`. A no-op unless headless.
@@ -287,6 +289,106 @@ fn cpu_sets_and_mask() -> (Vec<crate::ecores::CpuSet>, Mask) {
     (crate::ecores::cpu_sets(), if ok == 0 { u64::MAX } else { process as u64 })
 }
 
+// ----- the title's own breakpoints (`__debugbreak` after a failed check) are stepped over -----
+
+/// Places where the title stopped on a breakpoint and went on, by address, and how often.
+const SKIP_SLOTS: usize = 64;
+static SKIP_ADDR: [AtomicU64; SKIP_SLOTS] = [const { AtomicU64::new(0) }; SKIP_SLOTS];
+static SKIP_COUNT: [AtomicU64; SKIP_SLOTS] = [const { AtomicU64::new(0) }; SKIP_SLOTS];
+/// The same place this often is a loop, not a check: it is no longer stepped over.
+const SKIP_LIMIT: u64 = 1_000_000;
+
+/// Counts a breakpoint at `addr`; the count so far, or `None` when the table is full.
+fn note_skipped(addr: u64) -> Option<u64> {
+    for i in 0..SKIP_SLOTS {
+        let seen = match SKIP_ADDR[i].compare_exchange(0, addr, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => addr,
+            Err(other) => other,
+        };
+        if seen == addr {
+            return Some(SKIP_COUNT[i].fetch_add(1, Ordering::Relaxed) + 1);
+        }
+    }
+    None
+}
+
+/// Headless: the title checks the result of a device call and, on a failure, executes a breakpoint and then goes on
+/// (`int3` followed by a jump back to the code after the check). With no debugger the breakpoint ends the title (its
+/// crash handler runs). There is no GPU here to make every call the title makes succeed, so the breakpoint is
+/// stepped over, and the places are counted and said once each (`headless: the title's breakpoint at ...`).
+#[cfg(all(windows, target_arch = "x86_64"))]
+fn forgive_breakpoints() {
+    use windows_sys::Win32::Foundation::{EXCEPTION_BREAKPOINT, NTSTATUS};
+    use windows_sys::Win32::System::Diagnostics::Debug::{
+        AddVectoredExceptionHandler, EXCEPTION_CONTINUE_EXECUTION, EXCEPTION_CONTINUE_SEARCH, EXCEPTION_POINTERS,
+    };
+    unsafe extern "system" fn on_break(info: *mut EXCEPTION_POINTERS) -> i32 {
+        // SAFETY: the system passes the exception being dispatched and the thread's context; the context's Rip is the
+        // address of the `int3` itself (the dump of a stopped title showed it so), which is readable as it ran.
+        unsafe {
+            let r = &*(*info).ExceptionRecord;
+            if r.ExceptionCode != EXCEPTION_BREAKPOINT as NTSTATUS {
+                return EXCEPTION_CONTINUE_SEARCH;
+            }
+            let context = &mut *(*info).ContextRecord;
+            if (context.Rip as *const u8).read() != 0xCC {
+                return EXCEPTION_CONTINUE_SEARCH;
+            }
+            match note_skipped(context.Rip) {
+                Some(n) if n <= SKIP_LIMIT => {
+                    context.Rip += 1;
+                    EXCEPTION_CONTINUE_EXECUTION
+                }
+                _ => EXCEPTION_CONTINUE_SEARCH,
+            }
+        }
+    }
+    // SAFETY: the handler only steps a thread over an `int3` it stands on.
+    unsafe {
+        AddVectoredExceptionHandler(1, Some(on_break));
+    }
+    let _ = std::thread::Builder::new().name("vg-headless-skips".into()).spawn(|| {
+        let mut said = [false; SKIP_SLOTS];
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            for i in 0..SKIP_SLOTS {
+                let addr = SKIP_ADDR[i].load(Ordering::Relaxed);
+                if addr == 0 || said[i] {
+                    continue;
+                }
+                said[i] = true;
+                let (base, name) = module_of(addr);
+                tracing::warn!(
+                    "headless: the title's breakpoint at {addr:#x} ({name} + {:#x}) was stepped over (the title's own check of a call that failed: counted, said once)",
+                    addr - base
+                );
+            }
+        }
+    });
+}
+
+/// The module holding `addr`: its base and file name.
+#[cfg(all(windows, target_arch = "x86_64"))]
+fn module_of(addr: u64) -> (u64, String) {
+    use windows_sys::Win32::System::LibraryLoader::{
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetModuleFileNameW, GetModuleHandleExW,
+    };
+    // SAFETY: both calls take our own buffers; the handle is not counted.
+    unsafe {
+        let mut module = std::mem::zeroed();
+        if GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, addr as *const u16, &mut module) == 0 {
+            return (0, "no module".to_owned());
+        }
+        let mut buf = [0u16; 260];
+        let n = GetModuleFileNameW(module, buf.as_mut_ptr(), buf.len() as u32) as usize;
+        let name = String::from_utf16_lossy(&buf[..n.min(buf.len())]);
+        (module as usize as u64, name.rsplit('\\').next().unwrap_or("").to_owned())
+    }
+}
+
+#[cfg(not(all(windows, target_arch = "x86_64")))]
+fn forgive_breakpoints() {}
+
 /// Set once at start, before the title's threads exist: environment defaults for this mode, cores and priority,
 /// the per-second line and the console-close handler. Does nothing unless `VIGILANTE_HEADLESS=1`.
 #[cfg(windows)]
@@ -298,6 +400,7 @@ pub fn start() {
     if !enabled() {
         return;
     }
+    forgive_breakpoints();
     // Nothing of the card is wanted: the title's upscaler, Reflex's sleep and the host's ray tracing stay off
     // unless the user set them (each is the layer's own existing option).
     for (name, value) in [("VIGILANTE_UPSCALER", "off"), ("VIGILANTE_REFLEX_SLEEP", "0"), ("VIGILANTE_RT", "0")] {
@@ -433,6 +536,15 @@ fn report_loop() {
 mod tests {
     use super::*;
     use crate::ecores::CpuSet;
+
+    #[test]
+    fn a_breakpoint_place_is_counted_by_its_address() {
+        // (Addresses no other test uses: the table is the process's.)
+        assert_eq!(note_skipped(0xdead_0001), Some(1));
+        assert_eq!(note_skipped(0xdead_0002), Some(1));
+        assert_eq!(note_skipped(0xdead_0001), Some(2));
+        assert_eq!(note_skipped(0xdead_0001), Some(3));
+    }
 
     fn set(logical: u8, class: u8) -> CpuSet {
         CpuSet { id: 256 + u32::from(logical), logical, class }

@@ -187,3 +187,9 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 ## 2026-12-13 feat/overlay-version (integ/3.1.1-test + feat/loader-v2)
 - Both v2 overlay cards (loader, F3 at every level) show the build version after the VIgilante name: small grey Inter regular 10.5 px on the name baseline, 5 px gap. Text is `vg_core::APP_VERSION` (workspace version, as the launcher badge; vg-gpu own version is the shader-cache 0.1.0, so not used). `v2.rs` `version_size` (10.5/9.75/9 then dropped, 10 px clear of the figures), `Pen::version`; the compact card widens by it. Classic styles untouched (classic loader has no name; classic panel uses wordmark.rs).
 - Tests: 6 new in v2::version_tests (text source, grey/baseline/clear on every level and loader 0-100, synthetic-width fit rule, drop when narrow), 42 overlay tests pass. Previews via version_preview (ignored). Package benchmark/test-vg-3.1.1-ovver. Not played.
+
+## 2026-12-13 merge main + headless world entry
+- Merged main (launcher/ui/overlay) into feat/headless-server; locales and notes kept both sides; main dropped a HashMap import that headless code used (fixed with the full path).
+- S312 headless crash after the intro: the minidump shows the title executing its own int3 right after device method 0x428 (create_at_address) returned a failure. At a loaded texture handle with no host texture (no device) it answered E_OUTOFMEMORY. Now headless hands out no object and S_OK (counter object_none), like a mip texture.
+- Catch-all: in headless a vectored handler steps over the title int3 after a failed check (int3 then jmp back), counts each address, logs "headless: the title breakpoint at ... was stepped over" once. Loop guard at 1e6 hits per address.
+- Not done: nulling the sound output (host xaudio2_9 passthrough, host.rs policy); needs a stub XAudio2 or a policy switch, untested what the title does when XAudio2Create fails.
