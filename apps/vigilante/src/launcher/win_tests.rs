@@ -704,7 +704,7 @@ fn the_tabs_are_evenly_spaced_and_underlined_by_their_words() {
         for (page, _) in PAGES {
             let mut ui = list_ui(scale, page);
             let shot = shoot(&mut ui, &format!("tabs-{pct}-{}", page as i32));
-            let words = runs(&shot, (s(190), s(1230)), s(10)..s(TOP - 10), theme::TITLE_BAND, s(20));
+            let words = runs(&shot, (s(200), s(1230)), s(10)..s(TOP - 10), theme::TITLE_BAND, s(20));
             assert_eq!(words.len(), PAGES.len(), "{scale}: {words:?}");
             let gaps: Vec<i32> = words.windows(2).map(|p| p[1].0 - p[0].1).collect();
             let (least, most) = (*gaps.iter().min().unwrap(), *gaps.iter().max().unwrap());

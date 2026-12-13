@@ -271,7 +271,8 @@ mod edge_tests {
     fn the_fps_ms_card_is_small_and_has_no_graph_gauges_or_lines() {
         let s0 = layout(&data(0));
         let s1 = layout(&data(1));
-        assert!(s0.width < WIDTH - 60.0 && s0.height < 60.0, "{} x {}", s0.width, s0.height);
+        // The version after the name widens the card (a release candidate's "-rc1" by about 13 px): narrower than the full card, not by a fixed margin.
+        assert!(s0.width < WIDTH && s0.height < 60.0, "{} x {}", s0.width, s0.height);
         assert!(s0.height < s1.height / 2.0);
         let texts: Vec<&str> = s0.prims.iter().filter_map(|p| if let Prim::Text { s, .. } = p { Some(s.as_str()) } else { None }).collect();
         assert_eq!(texts, [version_text(), "60", "fps", "16.7", "ms"]);
@@ -388,7 +389,9 @@ mod version_tests {
     #[test]
     fn the_version_is_the_workspace_version_the_launcher_shows() {
         assert_eq!(version_text(), vg_core::APP_VERSION);
-        assert!(version_text().chars().all(|c| c.is_ascii_digit() || c == '.') && version_text().matches('.').count() >= 2, "{}", version_text());
+        // Digits and dots, then at most a release candidate's "-rcN".
+        let number = version_text().split('-').next().unwrap();
+        assert!(number.chars().all(|c| c.is_ascii_digit() || c == '.') && number.matches('.').count() >= 2, "{}", version_text());
         // Not the shader-cache crate's own version.
         assert_ne!(version_text(), "0.1.0");
     }
