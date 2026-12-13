@@ -24,6 +24,7 @@ vg-shader = { workspace = true, features = ["host"] }
 vg-pipeline.workspace = true
 vg-game.workspace = true
 vg-kerosene.workspace = true
+vg-online.workspace = true
 # The keyboard layouts the MODS tab offers are the ones this crate has.
 truekeys = { path = "../../crates/truekeys" }
 anyhow.workspace = true

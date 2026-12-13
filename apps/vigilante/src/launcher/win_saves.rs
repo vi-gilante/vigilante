@@ -234,6 +234,9 @@ pub(super) fn watch(hwnd: HWND, child: std::process::Child) {
         ui.log.clear();
         ui.log_out = Follower::default();
         ui.log_err = Follower::default();
+        ui.command_file = super::super::COMMAND_FILE.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        ui.cfocus = false;
+        ui.command.field.clear();
         ui.log_head = "GAME RUNNING".to_owned();
         ui.say("Game running: its log is on the PLAY page", true);
     });
@@ -274,6 +277,8 @@ pub(super) fn tick() -> bool {
         let mut changed = follow(ui, &super::super::paths().logs(), status.is_some());
         if let Some(status) = status {
             ui.game = None;
+            ui.command_file = None;
+            ui.cfocus = false;
             ui.log_head = format!("GAME STOPPED ({status})");
             ui.say(&format!("The game stopped ({status})"), status.success());
             changed = true;
@@ -288,7 +293,9 @@ pub(super) fn tick() -> bool {
 pub(super) fn draw_log(g: &mut G, ui: &mut Ui, (x, y, w, h): (i32, i32, i32, i32)) {
     g.round(g.r(x, y, w, h), 12, Some(theme::TITLE_BAND), Some(theme::BORDER));
     let (head, text_top) = (y + 14, y + 50);
-    let rows = ((y + h - 12 - text_top) / LINE_H).max(1);
+    // A running Server/Online server has a command box under the log.
+    let boxed = ui.game.is_some() && ui.command_file.is_some();
+    let rows = ((y + h - 12 - text_top - if boxed { COMMAND_H } else { 0 }) / LINE_H).max(1);
     ui.log.set_rows(rows as usize);
     let running = ui.game.is_some();
     let words = format!("LIVE LOG \u{b7} {}", ui.log_head);
@@ -309,4 +316,36 @@ pub(super) fn draw_log(g: &mut G, ui: &mut Ui, (x, y, w, h): (i32, i32, i32, i32
     let track = g.r(x + w - 26, text_top, super::wscroll::WIDTH, rows * LINE_H);
     let view = ui.log.view();
     super::wscroll::main_bar(g, ui, track, view);
+    if boxed {
+        let area = g.r(x + 20, y + h - 12 - COMMAND_H + 6, w - 40, COMMAND_H - 6);
+        let hot = g.hovered(Action::CommandBox);
+        g.round(area, 8, Some(theme::BACKGROUND), Some(if ui.cfocus || hot { theme::ACCENT_FROM } else { theme::BORDER }));
+        g.hit(area, Action::CommandBox);
+        let inner = RECT { left: area.left + g.s(14), right: area.right - g.s(14), ..area };
+        if ui.command.field.is_empty() && !ui.cfocus {
+            g.line(inner, g.f.body, "Server console: /set time 12:00, /set weather rain, /set money +1000 <id>, /clients list, /help", theme::DIM, DT_END_ELLIPSIS);
+        } else {
+            let font = g.f.body;
+            ui.command.draw(g, inner, font, theme::MARK, ui.cfocus);
+        }
+    }
+}
+
+/// The height of the command box and the gap above it, in window units.
+const COMMAND_H: i32 = 46;
+
+/// Runs the line in the command box: appended to the file the server follows, and shown in the log.
+pub(super) fn send_command(ui: &mut Ui) {
+    let line = ui.command.field.text().trim().to_owned();
+    if line.is_empty() {
+        return;
+    }
+    ui.command.field.clear();
+    let Some(file) = ui.command_file.clone() else { return };
+    use std::io::Write;
+    let wrote = std::fs::OpenOptions::new().create(true).append(true).open(&file).and_then(|mut f| writeln!(f, "{line}")).is_ok();
+    ui.log.push([format!("> {line}")]);
+    if !wrote {
+        ui.log.push([format!("! the command could not be written to {}", file.display())]);
+    }
 }

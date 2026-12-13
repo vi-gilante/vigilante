@@ -51,10 +51,28 @@ fn write_data(dir: &std::path::Path) -> std::io::Result<()> {
     Ok(())
 }
 
+pub mod online;
+
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use windows::install;
+pub use windows::{hook, install, register_online};
+
+/// Nothing: only the Windows build has it.
+///
+/// # Safety
+/// No requirement.
+#[cfg(not(windows))]
+pub unsafe fn hook(_base: usize) -> bool {
+    false
+}
+
+/// Nothing: only the Windows build has it.
+///
+/// # Safety
+/// No requirement.
+#[cfg(not(windows))]
+pub unsafe fn register_online() {}
 
 #[cfg(not(windows))]
 /// Nothing: only the Windows build has it.

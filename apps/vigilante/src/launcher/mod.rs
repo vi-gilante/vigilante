@@ -315,6 +315,10 @@ pub fn title_in(dir: &Path) -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
+/// The file a running Server/Online server reads its console lines from (the PLAY page's command box
+/// appends to it), or none when the game started is not a server.
+pub(crate) static COMMAND_FILE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
 /// Writes the profile into the live files and starts `vigilante run <title>
 /// --execute` in a console of its own. Returns once it has started.
 pub fn launch(profile: &Profile, title_exe: &Path, original: Option<&[String]>) -> Result<std::process::Child> {
@@ -373,6 +377,17 @@ fn launch_as(profile: &Profile, title_exe: &Path, original: Option<&[String]>, p
             cmd.env("VIGILANTE_SHADER_ROOTS", roots);
         }
         let logs = chosen.logs();
+        // A Server/Online server reads console lines from a file the PLAY page's command box appends to.
+        if !prewarm {
+            let server = profile.env.get("VIGILANTE_ONLINE").is_some_and(|v| v.trim().eq_ignore_ascii_case("server"));
+            let file = server.then(|| logs.join("online-commands.txt"));
+            if let Some(file) = &file {
+                if std::env::var_os("VIGILANTE_ONLINE_COMMANDS").is_none() {
+                    cmd.env("VIGILANTE_ONLINE_COMMANDS", file);
+                }
+            }
+            *COMMAND_FILE.lock().unwrap_or_else(|e| e.into_inner()) = file;
+        }
         // The run's profile log goes to the same `logs` folder as play.log.
         if std::env::var_os("VIGILANTE_LOGS_DIR").is_none() {
             cmd.env("VIGILANTE_LOGS_DIR", &logs);

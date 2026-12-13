@@ -278,6 +278,8 @@ enum Action {
     /// The scrollbar of the page shown (or of a list window), and the log's way back to the newest line.
     ScrollBar,
     LogEnd,
+    /// The PLAY page's command box for a running Server/Online server.
+    CommandBox,
 }
 
 fn wide(s: &str) -> Vec<u16> {

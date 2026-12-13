@@ -1,0 +1,16 @@
+[package]
+name = "vg-online"
+description = "Server/Online: a game instance as the server of a zone, and the clients that join it. Off unless VIGILANTE_ONLINE is set."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+vg-core.workspace = true
+vg-gpu.workspace = true
+vg-kerosene.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

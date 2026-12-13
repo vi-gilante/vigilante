@@ -756,6 +756,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "vg-online"
+version = "3.1.0"
+dependencies = [
+ "tracing",
+ "vg-core",
+ "vg-gpu",
+ "vg-kerosene",
+]
+
+[[package]]
 name = "vg-pe"
 version = "3.1.0"
 dependencies = [
@@ -813,6 +823,7 @@ dependencies = [
  "vg-hle",
  "vg-kerosene",
  "vg-loader",
+ "vg-online",
  "vg-pe",
  "vg-pipeline",
  "vg-shader",

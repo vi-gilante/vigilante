@@ -40,6 +40,10 @@ fn mouse_move(hwnd: HWND, l: LPARAM) {
             ui.search.drag(x);
             return true;
         }
+        if ui.command.dragging {
+            ui.command.drag(x);
+            return true;
+        }
         wscroll::drag(ui, y)
     });
     if held == Some(true) {
@@ -90,8 +94,8 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
             WM_SETCURSOR => {
                 if loword(l as usize) == HTCLIENT {
                     let cursor = with_ui(|ui| match ui.hover {
-                        _ if ui.search.dragging => IDC_IBEAM,
-                        Some(Action::EnvFilter) => IDC_IBEAM,
+                        _ if ui.search.dragging || ui.command.dragging => IDC_IBEAM,
+                        Some(Action::EnvFilter | Action::CommandBox) => IDC_IBEAM,
                         Some(Action::Row(..)) | None => IDC_ARROW,
                         Some(_) => IDC_HAND,
                     });
@@ -135,6 +139,19 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
             WM_CHAR => {
                 let c = w as u32;
                 let used = with_ui(|ui| {
+                    // The server's command box on the PLAY page: Enter sends, Escape leaves.
+                    if ui.cfocus && ui.page == Page::Play {
+                        if c == 27 {
+                            ui.cfocus = false;
+                            ui.command.leave();
+                            return true;
+                        }
+                        if c == 13 {
+                            wsaves::send_command(ui);
+                            return true;
+                        }
+                        return !matches!(ui.command.character(c, hwnd, 200, |c| !c.is_control()), Typed::No);
+                    }
                     if !(ui.efocus && ui.page == Page::Advanced) {
                         return false;
                     }
@@ -164,9 +181,22 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                         ui.efocus = false;
                         ui.search.leave();
                     }
+                    if hit != Some(Action::CommandBox) {
+                        ui.cfocus = false;
+                        ui.command.leave();
+                    }
                 });
                 if let Some(a) = hit {
-                    if a == Action::EnvFilter {
+                    if a == Action::CommandBox {
+                        let drags = with_ui(|ui| {
+                            ui.cfocus = true;
+                            ui.command.press(x);
+                            ui.command.dragging
+                        });
+                        if drags == Some(true) {
+                            SetCapture(hwnd);
+                        }
+                    } else if a == Action::EnvFilter {
                         let drags = with_ui(|ui| {
                             ui.efocus = true;
                             ui.search.press(x);
@@ -185,7 +215,7 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                 0
             }
             WM_LBUTTONUP => {
-                let held = with_ui(|ui| std::mem::take(&mut ui.search.dragging) | ui.bar_grab.take().is_some());
+                let held = with_ui(|ui| std::mem::take(&mut ui.search.dragging) | std::mem::take(&mut ui.command.dragging) | ui.bar_grab.take().is_some());
                 if held == Some(true) {
                     ReleaseCapture();
                 }
@@ -195,12 +225,15 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                 with_ui(|ui| {
                     ui.bar_grab = None;
                     ui.search.dragging = false;
+                    ui.command.dragging = false;
                 });
                 0
             }
             WM_KEYDOWN => {
                 // While the search box has the typing, its editing keys come before the list's.
-                let used = with_ui(|ui| (ui.page == Page::Advanced && ui.efocus && ui.search.key(w as u16)) || wscroll::key(ui, w as u16));
+                let used = with_ui(|ui| (ui.page == Page::Advanced && ui.efocus && ui.search.key(w as u16))
+                        || (ui.page == Page::Play && ui.cfocus && ui.command.key(w as u16))
+                        || wscroll::key(ui, w as u16));
                 if used == Some(true) {
                     invalidate(hwnd);
                     return 0;

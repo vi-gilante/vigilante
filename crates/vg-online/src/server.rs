@@ -1,0 +1,526 @@
+//! The server side: who is connected, where, in which zone, and the console that changes the
+//! world for all of them. The game instance this runs in is the zone's observer: its own player
+//! (hidden) is put where the zone is, so the game's crowd and traffic run around the players.
+
+use std::collections::HashSet;
+use std::io::{BufRead, BufReader, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use crate::commands::{self, Command, Target};
+use crate::proto::{ToClient, ToServer};
+use crate::zones::Zones;
+
+/// What the server tells its own game: the stand-in, the puppets, the clock.
+pub type GameSink = Box<dyn Fn(String) + Send + Sync>;
+
+struct Client {
+    id: u32,
+    name: String,
+    pos: Option<[f32; 4]>,
+    tx: Sender<String>,
+    /// The other players this one has been told about.
+    seen: HashSet<u32>,
+    zone: Option<u32>,
+}
+
+#[derive(Default)]
+struct World {
+    time: Option<(u8, u8)>,
+    weather: Option<String>,
+}
+
+struct State {
+    max: usize,
+    clients: Vec<Client>,
+    zones: Zones,
+    world: World,
+    /// The players that have a puppet in the server's game.
+    puppets: HashSet<u32>,
+    last_zones: String,
+}
+
+pub struct Server {
+    state: Mutex<State>,
+    game: GameSink,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Refused {
+    Full,
+}
+
+fn lock(m: &Mutex<State>) -> std::sync::MutexGuard<'_, State> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Server {
+    pub fn new(max: usize, game: GameSink) -> Server {
+        Server {
+            state: Mutex::new(State {
+                max,
+                clients: Vec::new(),
+                zones: Zones::default(),
+                world: World::default(),
+                puppets: HashSet::new(),
+                last_zones: String::new(),
+            }),
+            game,
+        }
+    }
+
+    /// A player joins: the lowest free id, the welcome and the world as it stands.
+    pub fn join(&self, name: &str, tx: Sender<String>) -> Result<u32, Refused> {
+        let mut s = lock(&self.state);
+        let id = (0..s.max as u32).find(|i| s.clients.iter().all(|c| c.id != *i)).ok_or(Refused::Full)?;
+        let _ = tx.send(ToClient::Welcome { id, max: s.max as u32 }.line());
+        if let Some((h, m)) = s.world.time {
+            let _ = tx.send(ToClient::Game(format!("TIME {h} {m}")).line());
+        }
+        if let Some(w) = &s.world.weather {
+            let _ = tx.send(ToClient::Game(format!("WEATHER {w}")).line());
+        }
+        s.clients.push(Client { id, name: name.to_owned(), pos: None, tx, seen: HashSet::new(), zone: None });
+        s.clients.sort_by_key(|c| c.id);
+        tracing::info!("online: player {id} ({name}) joined, {} of {}", s.clients.len(), s.max);
+        Ok(id)
+    }
+
+    pub fn leave(&self, id: u32) {
+        let mut s = lock(&self.state);
+        let Some(at) = s.clients.iter().position(|c| c.id == id) else { return };
+        let gone = s.clients.remove(at);
+        for c in &mut s.clients {
+            if c.seen.remove(&id) {
+                let _ = c.tx.send(ToClient::Gone(id).line());
+            }
+        }
+        if s.puppets.remove(&id) {
+            (self.game)(format!("DROP {id}"));
+        }
+        tracing::info!("online: player {id} ({}) left, {} of {}", gone.name, s.clients.len(), s.max);
+    }
+
+    pub fn position(&self, id: u32, pos: [f32; 4]) {
+        if let Some(c) = lock(&self.state).clients.iter_mut().find(|c| c.id == id) {
+            c.pos = Some(pos);
+        }
+    }
+
+    /// One step: the zones, who sees whom, and the server's game (stand-in and puppets).
+    pub fn tick(&self) {
+        let mut s = lock(&self.state);
+        let players: Vec<(u32, [f32; 3])> = s.clients.iter().filter_map(|c| c.pos.map(|p| (c.id, [p[0], p[1], p[2]]))).collect();
+        let zones = s.zones.update(&players);
+        let summary = zones.iter().map(|z| format!("{}:{:?}", z.id, z.members)).collect::<Vec<_>>().join(" ");
+        if summary != s.last_zones {
+            tracing::info!("online: zones now: {}", if summary.is_empty() { "none" } else { &summary });
+            s.last_zones = summary;
+        }
+        for c in &mut s.clients {
+            c.zone = zones.iter().find(|z| z.members.contains(&c.id)).map(|z| z.id);
+        }
+        // Each player is told about the others of its zone, and when one leaves its view.
+        let places: Vec<(u32, Option<u32>, Option<[f32; 4]>)> = s.clients.iter().map(|c| (c.id, c.zone, c.pos)).collect();
+        for c in &mut s.clients {
+            let mut visible = HashSet::new();
+            for (id, zone, pos) in &places {
+                if *id != c.id && c.zone.is_some() && *zone == c.zone {
+                    if let Some(p) = pos {
+                        visible.insert(*id);
+                        let _ = c.tx.send(ToClient::Peer { id: *id, x: p[0], y: p[1], z: p[2], h: p[3] }.line());
+                    }
+                }
+            }
+            for gone in c.seen.difference(&visible).copied().collect::<Vec<_>>() {
+                let _ = c.tx.send(ToClient::Gone(gone).line());
+            }
+            c.seen = visible;
+        }
+        // The server's own game: the stand-in in the biggest zone, a puppet for each of its players.
+        let mut now = HashSet::new();
+        if let Some(z) = zones.first() {
+            (self.game)(format!("STANDIN {} {} {} 0", z.anchor[0], z.anchor[1], z.anchor[2]));
+            for id in &z.members {
+                if let Some(p) = s.clients.iter().find(|c| c.id == *id).and_then(|c| c.pos) {
+                    (self.game)(format!("PUPPET {id} {} {} {} {}", p[0], p[1], p[2], p[3]));
+                    now.insert(*id);
+                }
+            }
+        }
+        for gone in s.puppets.difference(&now).copied().collect::<Vec<_>>() {
+            (self.game)(format!("DROP {gone}"));
+        }
+        s.puppets = now;
+    }
+
+    fn broadcast(s: &State, msg: &ToClient) -> usize {
+        s.clients.iter().filter(|c| c.tx.send(msg.line()).is_ok()).count()
+    }
+
+    /// A line typed at the console: what it did, as lines to show.
+    pub fn command(&self, line: &str) -> Vec<String> {
+        let cmd = match commands::parse(line) {
+            Ok(c) => c,
+            Err(why) => return vec![format!("! {why}")],
+        };
+        let mut s = lock(&self.state);
+        match cmd {
+            Command::Help => commands::HELP.iter().map(|l| (*l).to_owned()).collect(),
+            Command::SetTime(h, m) => {
+                s.world.time = Some((h, m));
+                let n = Self::broadcast(&s, &ToClient::Game(format!("TIME {h} {m}")));
+                (self.game)(format!("TIME {h} {m}"));
+                vec![format!("time set to {h:02}:{m:02} for {n} player(s) and the server's game")]
+            }
+            Command::SetWeather(w) => {
+                s.world.weather = Some(w.clone());
+                let n = Self::broadcast(&s, &ToClient::Game(format!("WEATHER {w}")));
+                (self.game)(format!("WEATHER {w}"));
+                vec![format!("weather {w} sent to {n} player(s) and the server's game (each game logs it if it has no such weather)")]
+            }
+            Command::SetMoney { who, delta } => {
+                let msg = ToClient::Game(format!("MONEY {delta}"));
+                match who {
+                    Target::All => {
+                        let n = Self::broadcast(&s, &msg);
+                        vec![format!("money {delta:+} sent to {n} player(s)")]
+                    }
+                    Target::One(id) => match s.clients.iter().find(|c| c.id == id) {
+                        Some(c) => {
+                            let _ = c.tx.send(msg.line());
+                            vec![format!("money {delta:+} sent to player {id} ({})", c.name)]
+                        }
+                        None => vec![format!("! no player {id} (/clients list)")],
+                    },
+                }
+            }
+            Command::ClientsList => {
+                let mut out = vec![format!("clients: {} of {}", s.clients.len(), s.max)];
+                for c in &s.clients {
+                    let at = c.pos.map_or("no position yet".to_owned(), |p| format!("at {:.1} {:.1} {:.1}", p[0], p[1], p[2]));
+                    let zone = c.zone.map_or("-".to_owned(), |z| z.to_string());
+                    out.push(format!("  id {}  {}  zone {zone}  {at}", c.id, c.name));
+                }
+                out
+            }
+            Command::Zones => {
+                if s.last_zones.is_empty() {
+                    vec!["no zones (no player has reported a position)".into()]
+                } else {
+                    vec![format!("zones: {} (the first is the one the server's stand-in player is in)", s.last_zones)]
+                }
+            }
+            Command::Say(text) => {
+                let n = Self::broadcast(&s, &ToClient::Game(format!("NOTICE {text}")));
+                vec![format!("said to {n} player(s)")]
+            }
+            Command::Show(on) => {
+                (self.game)(format!("SHOW {}", u8::from(on)));
+                vec![format!("stand-in and puppets {}", if on { "visible" } else { "hidden" })]
+            }
+        }
+    }
+}
+
+/// Answers one connection: the hello, then positions until it ends.
+fn peer(stream: TcpStream, server: Arc<Server>) {
+    let who = stream.peer_addr().map_or_else(|_| "?".into(), |a| a.to_string());
+    let _ = stream.set_nodelay(true);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let mut reader = BufReader::new(&stream);
+    let mut line = String::new();
+    if reader.read_line(&mut line).is_err() {
+        return;
+    }
+    let mut out = &stream;
+    let Some(ToServer::Hello { name }) = ToServer::parse(&line) else {
+        let _ = out.write_all(ToClient::Bad.line().as_bytes());
+        tracing::info!("online: {who} sent something else than this layer's hello");
+        return;
+    };
+    let (tx, rx) = channel::<String>();
+    let id = match server.join(&name, tx) {
+        Ok(id) => id,
+        Err(Refused::Full) => {
+            let _ = out.write_all(ToClient::Full.line().as_bytes());
+            tracing::info!("online: {who} refused: the server is full");
+            return;
+        }
+    };
+    let _ = stream.set_read_timeout(None);
+    if let Ok(mut writer) = stream.try_clone() {
+        let _ = std::thread::Builder::new().name("vg-online-send".into()).spawn(move || {
+            for text in rx {
+                if writer.write_all(text.as_bytes()).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+    line.clear();
+    while reader.read_line(&mut line).is_ok_and(|n| n > 0) {
+        match ToServer::parse(&line) {
+            Some(ToServer::Pos { x, y, z, h }) => server.position(id, [x, y, z, h]),
+            Some(ToServer::Bye) => break,
+            _ => {}
+        }
+        line.clear();
+    }
+    server.leave(id);
+    let _ = stream.shutdown(std::net::Shutdown::Both);
+}
+
+/// Accepts connections on `listener`, forever, each on its own thread.
+pub fn accept(listener: TcpListener, server: Arc<Server>) {
+    for stream in listener.incoming().flatten() {
+        let server = Arc::clone(&server);
+        let _ = std::thread::Builder::new().name("vg-online-peer".into()).spawn(move || peer(stream, server));
+    }
+}
+
+/// Shows what a console line did, in the log and on the standard output.
+pub fn handle_line(server: &Server, line: &str) {
+    if line.trim().is_empty() {
+        return;
+    }
+    for out in server.command(line) {
+        println!("{out}");
+        tracing::info!("online: {out}");
+    }
+}
+
+/// Starts the listener, the tick and the two console inputs (standard input, and the commands
+/// file the launcher's box appends to).
+pub fn run(addr: SocketAddr, max: usize, game: GameSink, commands_file: Option<std::path::PathBuf>) {
+    let listener = match TcpListener::bind(addr) {
+        Ok(l) => l,
+        Err(e) => {
+            tracing::warn!("online: cannot listen on {addr}: {e}");
+            return;
+        }
+    };
+    let server = Arc::new(Server::new(max, game));
+    tracing::info!("online: server listening on {addr}, at most {max} players; type /help");
+    println!("online: server listening on {addr}, at most {max} players; type /help");
+    let s = Arc::clone(&server);
+    let _ = std::thread::Builder::new().name("vg-online-accept".into()).spawn(move || accept(listener, s));
+    let s = Arc::clone(&server);
+    let _ = std::thread::Builder::new().name("vg-online-tick".into()).spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_millis(100));
+            s.tick();
+        }
+    });
+    let s = Arc::clone(&server);
+    let _ = std::thread::Builder::new().name("vg-online-stdin".into()).spawn(move || {
+        for line in std::io::stdin().lines().map_while(Result::ok) {
+            handle_line(&s, &line);
+        }
+    });
+    if let Some(path) = commands_file {
+        let _ = std::thread::Builder::new().name("vg-online-commands".into()).spawn(move || follow_file(&path, &server));
+    }
+}
+
+/// Runs each line the launcher appends to `path`, from the end it had at the start.
+fn follow_file(path: &std::path::Path, server: &Server) {
+    use std::io::{Read, Seek, SeekFrom};
+    let _ = std::fs::write(path, b"");
+    let mut offset = 0u64;
+    let mut pending = String::new();
+    loop {
+        std::thread::sleep(Duration::from_millis(250));
+        let Ok(mut f) = std::fs::File::open(path) else { continue };
+        let len = f.metadata().map_or(0, |m| m.len());
+        if len < offset {
+            offset = 0;
+        }
+        if len == offset || f.seek(SeekFrom::Start(offset)).is_err() {
+            continue;
+        }
+        let mut text = String::new();
+        if f.take(len - offset).read_to_string(&mut text).is_err() {
+            continue;
+        }
+        offset = len;
+        pending.push_str(&text);
+        while let Some(end) = pending.find('\n') {
+            let line: String = pending.drain(..=end).collect();
+            handle_line(server, line.trim());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::Receiver;
+
+    type Log = Arc<Mutex<Vec<String>>>;
+
+    fn server(max: usize) -> (Server, Log) {
+        let log: Log = Arc::default();
+        let l = Arc::clone(&log);
+        (Server::new(max, Box::new(move |c| l.lock().unwrap().push(c))), log)
+    }
+
+    fn joined(s: &Server, name: &str) -> (u32, Receiver<String>) {
+        let (tx, rx) = channel();
+        (s.join(name, tx).unwrap(), rx)
+    }
+
+    fn lines(rx: &Receiver<String>) -> Vec<String> {
+        rx.try_iter().map(|l| l.trim().to_owned()).collect()
+    }
+
+    #[test]
+    fn the_lowest_free_id_and_a_full_server() {
+        let (s, _) = server(2);
+        let (a, _ra) = joined(&s, "ann");
+        let (b, _rb) = joined(&s, "bob");
+        assert_eq!((a, b), (0, 1));
+        assert_eq!(s.join("cy", channel().0), Err(Refused::Full));
+        s.leave(0);
+        assert_eq!(joined(&s, "cy").0, 0);
+    }
+
+    #[test]
+    fn a_joiner_gets_the_welcome_and_the_world_as_set() {
+        let (s, _) = server(4);
+        s.command("/set time 21:30");
+        s.command("/set weather rain");
+        let (_, rx) = joined(&s, "ann");
+        assert_eq!(lines(&rx), ["WELCOME 0 4", "CMD TIME 21 30", "CMD WEATHER rain"]);
+    }
+
+    #[test]
+    fn the_console_reaches_the_clients_and_the_servers_game() {
+        let (s, game) = server(4);
+        let (_, a) = joined(&s, "ann");
+        let (_, b) = joined(&s, "bob");
+        lines(&a);
+        lines(&b);
+        assert!(s.command("/set time 12:00")[0].contains("2 player"));
+        assert_eq!(lines(&a), ["CMD TIME 12 0"]);
+        assert_eq!(lines(&b), ["CMD TIME 12 0"]);
+        s.command("/set weather clear");
+        assert_eq!(lines(&a), ["CMD WEATHER clear"]);
+        assert_eq!(lines(&b), ["CMD WEATHER clear"]);
+        s.command("/set money +1000 1");
+        assert!(lines(&a).is_empty());
+        assert_eq!(lines(&b), ["CMD MONEY 1000"]);
+        assert!(s.command("/set money +5 9")[0].starts_with("! no player 9"));
+        s.command("/say hi");
+        assert_eq!(lines(&a), ["CMD NOTICE hi"]);
+        assert_eq!(*game.lock().unwrap(), ["TIME 12 0", "WEATHER clear"]);
+    }
+
+    #[test]
+    fn clients_list_shows_ids_names_zones_and_places() {
+        let (s, _) = server(4);
+        let (_, _ra) = joined(&s, "ann");
+        let (_, _rb) = joined(&s, "bob");
+        s.position(1, [10.0, 20.0, 30.0, 0.0]);
+        s.tick();
+        let out = s.command("/clients list");
+        assert_eq!(out[0], "clients: 2 of 4");
+        assert_eq!(out[1], "  id 0  ann  zone -  no position yet");
+        assert_eq!(out[2], "  id 1  bob  zone 1  at 10.0 20.0 30.0");
+    }
+
+    #[test]
+    fn players_in_one_zone_see_each_other_and_the_stand_in_follows() {
+        let (s, game) = server(4);
+        let (_, a) = joined(&s, "ann");
+        let (_, b) = joined(&s, "bob");
+        let (_, c) = joined(&s, "cy");
+        s.position(0, [0.0, 0.0, 0.0, 0.0]);
+        s.position(1, [40.0, 0.0, 0.0, 90.0]);
+        s.position(2, [5000.0, 0.0, 0.0, 0.0]);
+        for rx in [&a, &b, &c] {
+            lines(rx);
+        }
+        s.tick();
+        assert_eq!(lines(&a), ["PEER 1 40.00 0.00 0.00 90.0"]);
+        assert_eq!(lines(&b), ["PEER 0 0.00 0.00 0.00 0.0"]);
+        assert!(lines(&c).is_empty(), "far away: sees nobody");
+        let g = game.lock().unwrap().clone();
+        assert_eq!(g[0], "STANDIN 20 0 0 0");
+        assert!(g.contains(&"PUPPET 0 0 0 0 0".to_owned()) && g.contains(&"PUPPET 1 40 0 0 90".to_owned()));
+        assert!(!g.iter().any(|l| l.starts_with("PUPPET 2")));
+        // Bob walks away: ann is told, and bob's puppet is dropped.
+        s.position(1, [9000.0, 0.0, 0.0, 0.0]);
+        s.tick();
+        assert_eq!(lines(&a), ["GONE 1"]);
+        assert!(game.lock().unwrap().contains(&"DROP 1".to_owned()));
+        // Leaving tells the others who saw it.
+        s.position(1, [30.0, 0.0, 0.0, 0.0]);
+        s.tick();
+        lines(&a);
+        s.leave(1);
+        assert_eq!(lines(&a), ["GONE 1"]);
+    }
+
+    #[test]
+    fn a_real_connection_joins_gets_commands_and_leaves() {
+        let (s, _) = server(1);
+        let s = Arc::new(s);
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let sv = Arc::clone(&s);
+        std::thread::spawn(move || accept(listener, sv));
+        let stream = TcpStream::connect(addr).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        (&stream).write_all(ToServer::Hello { name: "ann".into() }.line().as_bytes()).unwrap();
+        let mut r = BufReader::new(&stream);
+        let mut line = String::new();
+        r.read_line(&mut line).unwrap();
+        assert_eq!(ToClient::parse(&line), Some(ToClient::Welcome { id: 0, max: 1 }));
+        (&stream).write_all(ToServer::Pos { x: 1.0, y: 2.0, z: 3.0, h: 4.0 }.line().as_bytes()).unwrap();
+        // A second player finds the server full.
+        let other = TcpStream::connect(addr).unwrap();
+        other.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        (&other).write_all(ToServer::Hello { name: "bob".into() }.line().as_bytes()).unwrap();
+        let mut full = String::new();
+        BufReader::new(&other).read_line(&mut full).unwrap();
+        assert_eq!(ToClient::parse(&full), Some(ToClient::Full));
+        // The position arrives, and a console command comes back.
+        for _ in 0..50 {
+            if s.command("/clients list")[1].contains("at 1.0 2.0 3.0") {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(s.command("/clients list")[1].contains("at 1.0 2.0 3.0"));
+        s.command("/set time 6:15");
+        line.clear();
+        r.read_line(&mut line).unwrap();
+        assert_eq!(ToClient::parse(&line), Some(ToClient::Game("TIME 6 15".into())));
+        (&stream).write_all(ToServer::Bye.line().as_bytes()).unwrap();
+        for _ in 0..50 {
+            if s.command("/clients list")[0] == "clients: 0 of 1" {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!(s.command("/clients list")[0], "clients: 0 of 1");
+    }
+
+    #[test]
+    fn a_bad_hello_is_answered_and_closed() {
+        let (s, _) = server(1);
+        let s = Arc::new(s);
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || accept(listener, s));
+        let stream = TcpStream::connect(addr).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        (&stream).write_all(b"GET / HTTP/1.1\n").unwrap();
+        let mut line = String::new();
+        BufReader::new(&stream).read_line(&mut line).unwrap();
+        assert_eq!(ToClient::parse(&line), Some(ToClient::Bad));
+    }
+}

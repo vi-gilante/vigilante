@@ -4,13 +4,14 @@ use std::ffi::{CStr, c_char, c_void};
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 unsafe extern "C" {
     fn vg_kero_bind(base: *mut c_void) -> *mut c_void;
     fn vg_kero_tick(context: *mut c_void);
     fn vg_kero_original(original: *mut c_void);
     fn vg_kero_register();
+    fn vg_kero_online_register();
 }
 
 /// The first instructions of the native the tick goes on (PLAYER_PED_ID, build 1.0.2.1):
@@ -33,25 +34,78 @@ pub unsafe fn install(base: usize, dir: &Path) -> bool {
     let mut folder: Vec<u16> = dir.as_os_str().encode_wide().collect();
     folder.extend([u16::from(b'\\'), 0]);
     let _ = FOLDER.set(folder);
+    // SAFETY: by contract.
+    if !unsafe { hook(base) } {
+        return false;
+    }
+    // SAFETY: the detour is in and no title code runs yet.
+    unsafe { vg_kero_register() };
+    tracing::info!("Kerosene is on (F9, or RB + d-pad left); its files are in {}", dir.display());
+    true
+}
+
+static HOOKED: AtomicBool = AtomicBool::new(false);
+
+/// Puts only the script tick in (the natives read, the tick detoured), for a mod that runs its
+/// own script on it. Done once: a second call, from Kerosene or another mod, answers as the first.
+///
+/// # Safety
+/// `base` is the title's mapped image and no title code runs yet.
+pub unsafe fn hook(base: usize) -> bool {
+    if HOOKED.load(Ordering::Acquire) {
+        return true;
+    }
     // SAFETY: the mapped image, by contract.
     let target = unsafe { vg_kero_bind(base as *mut c_void) } as usize;
     if target == 0 {
-        tracing::warn!("Kerosene is off: this game build lacks the natives its tick needs");
+        tracing::warn!("the script tick is off: this game build lacks the natives it needs");
         return false;
     }
     // SAFETY: `target` is that function's start in the mapped image; the bytes are compared
     // before anything is written; no title code runs yet; the hook has the handler's signature.
     if let Err(e) = unsafe { vg_loader::detour(target, &ENTRY, &[], vg_kero_tick as *const () as usize, &ORIGINAL) } {
-        tracing::warn!("Kerosene is off: its tick was not placed: {e}");
+        tracing::warn!("the script tick was not placed: {e}");
         return false;
     }
     // SAFETY: the detour is in and no title code runs yet.
-    unsafe {
-        vg_kero_original(ORIGINAL.load(Ordering::Acquire) as *mut c_void);
-        vg_kero_register();
-    }
-    tracing::info!("Kerosene is on (F9, or RB + d-pad left); its files are in {}", dir.display());
+    unsafe { vg_kero_original(ORIGINAL.load(Ordering::Acquire) as *mut c_void) };
+    HOOKED.store(true, Ordering::Release);
     true
+}
+
+/// Registers the online mod's script (`shim/bridge.cpp`), after `hook` has answered true.
+///
+/// # Safety
+/// No title code runs yet.
+pub unsafe fn register_online() {
+    // SAFETY: by contract.
+    unsafe { vg_kero_online_register() };
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn vg_kero_online_role() -> i32 {
+    crate::online::driver().map_or(0, |d| d.role())
+}
+
+/// The next command for the game, as text in `buf` (`cap` bytes): its length, 0 when none.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn vg_kero_online_poll(buf: *mut c_char, cap: i32) -> i32 {
+    let Some(text) = crate::online::driver().and_then(|d| d.poll()) else { return 0 };
+    let bytes = text.as_bytes();
+    let n = bytes.len().min((cap.max(1) as usize) - 1);
+    // SAFETY: the shim gives `cap` writable bytes.
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), buf.cast::<u8>(), n);
+        *buf.add(n) = 0;
+    }
+    n as i32
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn vg_kero_online_pos(x: f32, y: f32, z: f32, heading: f32) {
+    if let Some(d) = crate::online::driver() {
+        d.position(x, y, z, heading);
+    }
 }
 
 /// # Safety

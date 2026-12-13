@@ -78,6 +78,11 @@ pub(super) struct Ui {
     /// The SETUP page's scroll offset.
     pub(super) sscroll: i32,
     pub(super) search: super::wfield::Input,
+    /// The server's command box on the PLAY page (Server/Online): its text, whether it has the keyboard,
+    /// and the file its lines are appended to while a server game runs.
+    pub(super) command: super::wfield::Input,
+    pub(super) cfocus: bool,
+    pub(super) command_file: Option<std::path::PathBuf>,
     pub(super) eonly: bool,
     /// The search box has the keyboard, and the group the list is narrowed to (empty: all).
     pub(super) efocus: bool,

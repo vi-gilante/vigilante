@@ -22,6 +22,7 @@ vg-pipeline = { path = "crates/vg-pipeline" }
 vg-game = { path = "crates/vg-game" }
 vg-tracy = { path = "crates/vg-tracy" }
 vg-kerosene = { path = "crates/vg-kerosene" }
+vg-online = { path = "crates/vg-online" }
 
 # External crates
 anyhow = "1.0.104"

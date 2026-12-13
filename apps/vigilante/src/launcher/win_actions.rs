@@ -219,6 +219,9 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::LogEnd => {
             with_ui(|ui| ui.log.end());
         }
+        Action::CommandBox => {
+            with_ui(|ui| ui.cfocus = true);
+        }
         Action::HeapSize => {
             let Some((r, cur)) = with_ui(|ui| (rect_of(ui, a), ui.heap_choice)) else { return };
             let names: Vec<String> = heap::CHOICES.iter().map(|m| format!("{m} MB")).collect();

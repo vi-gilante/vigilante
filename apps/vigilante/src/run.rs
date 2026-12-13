@@ -275,6 +275,11 @@ pub fn run(
             None => tracing::warn!("Kerosene is off: no folder beside the program for its files"),
         }
     }
+    // The Server/Online mod (`VIGILANTE_ONLINE=server|client`): on the same script tick, with its own script.
+    if vg_online::wanted() {
+        // SAFETY: the mapped title image; no title thread runs yet.
+        unsafe { vg_online::install(image.base()) };
+    }
     // The mouse on the world map (build 1.0.2.1 only), before the title runs.
     // SAFETY: the mapped title image; no title thread runs yet.
     if truekeys {
