@@ -49,6 +49,8 @@ mod advanced;
 mod chrome;
 #[path = "win_gfx.rs"]
 mod gfx;
+#[path = "win_kit.rs"]
+mod kit;
 #[path = "win_clip.rs"]
 mod clip;
 #[path = "win_heap.rs"]
@@ -99,11 +101,18 @@ mod state;
 #[cfg(test)]
 #[path = "win_tests.rs"]
 mod window_tests;
+#[cfg(test)]
+#[path = "win_kit_stories.rs"]
+mod kit_stories;
+#[cfg(test)]
+#[path = "win_kit_lint.rs"]
+mod kit_lint;
 
 use actions::*;
 use advanced::*;
 use chrome::*;
 use gfx::*;
+use kit::IconStyle;
 use wheap::*;
 use wsessions::WM_SESSIONS;
 use wsetup::{WM_MIGRATE, WM_SETUP, page_setup};
