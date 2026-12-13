@@ -827,6 +827,51 @@ impl Read {
     }
 }
 
+impl Global {
+    /// Whether `self` orders at least what `other` does, on all four values: one barrier of the same
+    /// call as `other` that `self` covers asks for nothing `other` asks for and `self` does not.
+    ///
+    /// Sync: every stage `other` names is in `self`'s, or `self` names ALL. Access: the same bits or
+    /// more, but only between real access masks: COMMON and NO_ACCESS are not masks (COMMON stands for
+    /// "any" only alone, D3D12 takes no more of it), so each of them covers itself alone.
+    pub(crate) fn covers(&self, other: &Global) -> bool {
+        let sync = |mine: u32, theirs: u32| mine & SYNC_ALL != 0 || theirs & !mine == 0;
+        let access = |mine: u32, theirs: u32| {
+            if mine == ACCESS_COMMON || theirs == ACCESS_COMMON || mine == ACCESS_NO_ACCESS || theirs == ACCESS_NO_ACCESS {
+                mine == theirs
+            } else {
+                theirs & !mine == 0
+            }
+        };
+        sync(self.sync[0], other.sync[0])
+            && sync(self.sync[1], other.sync[1])
+            && access(self.access[0], other.access[0])
+            && access(self.access[1], other.access[1])
+    }
+}
+
+/// Entries of a call's `kept` that another entry covers ([`Global::covers`]; of two the same, the later
+/// one) are removed, keeping the order of the rest. Returns how many. The barriers of one call all
+/// happen between the commands before and after the call, so a covered one orders nothing the barrier
+/// that covers it does not. A call of more than [`SUBSUME_MOST`] entries is left as it is.
+pub(crate) fn subsume(kept: &mut Vec<Global>) -> usize {
+    if kept.len() < 2 || kept.len() > SUBSUME_MOST {
+        return 0;
+    }
+    let all = kept.clone();
+    let mut at = 0;
+    let before = kept.len();
+    kept.retain(|g| {
+        let i = at;
+        at += 1;
+        !all.iter().enumerate().any(|(j, other)| j != i && other.covers(g) && (!g.covers(other) || j < i))
+    });
+    before - kept.len()
+}
+
+/// The most entries of a call [`subsume`] looks at (its work grows with the square).
+const SUBSUME_MOST: usize = 512;
+
 /// The ops line of a title call `(count, groups)` that [`read`] read into
 /// `read`: each entry in the title's order, then what was kept, and what the
 /// host was given (`recorded`).
@@ -1167,6 +1212,13 @@ pub(crate) fn title_groups(list: &HostList, count: u32, groups: *const u8) -> bo
         read.host_access();
         if dedup_on() {
             read.dedup_globals();
+        }
+        if crate::ports::barrier_subsume() {
+            let entries = read.kept.len();
+            let gone = subsume(&mut read.kept);
+            crate::ports::add(crate::ports::Counter::BarrierCalls, 1);
+            crate::ports::add(crate::ports::Counter::BarrierEntries, entries as u64);
+            crate::ports::add(crate::ports::Counter::BarrierSubsumed, gone as u64);
         }
         #[cfg(feature = "diagnostics")]
         list.note_op(|| {
@@ -1771,6 +1823,97 @@ mod tests {
         assert_eq!(read.kept, [one, other_access, other_sync]);
         read.dedup_globals();
         assert_eq!(read.kept, [one, other_access, other_sync]);
+    }
+
+    fn g(sync: [u32; 2], access: [u32; 2]) -> Global {
+        Global { sync, access }
+    }
+
+    #[test]
+    fn subsume_drops_what_a_wider_barrier_of_the_call_covers() {
+        let wide = g([SYNC_COPY | SYNC_COMPUTE_SHADING, SYNC_COPY | SYNC_COMPUTE_SHADING], [ACCESS_COPY_DEST | ACCESS_UNORDERED_ACCESS, ACCESS_COPY_SOURCE | ACCESS_SHADER_RESOURCE]);
+        let narrow = g([SYNC_COPY, SYNC_COMPUTE_SHADING], [ACCESS_COPY_DEST, ACCESS_SHADER_RESOURCE]);
+        let mut kept = vec![narrow, wide];
+        assert_eq!(subsume(&mut kept), 1);
+        assert_eq!(kept, [wide]);
+        // A full barrier covers any with real accesses.
+        let all = g([SYNC_ALL, SYNC_ALL], [ACCESS_UNORDERED_ACCESS | ACCESS_COPY_DEST, ACCESS_SHADER_RESOURCE | ACCESS_COPY_SOURCE]);
+        let mut kept = vec![narrow, all, wide];
+        assert_eq!(subsume(&mut kept), 2);
+        assert_eq!(kept, [all]);
+    }
+
+    #[test]
+    fn subsume_keeps_what_nothing_covers() {
+        let a = g([SYNC_COPY, SYNC_COPY], [ACCESS_COPY_DEST, ACCESS_COPY_SOURCE]);
+        // Another stage after: not covered either way.
+        let b = g([SYNC_COPY, SYNC_COMPUTE_SHADING], [ACCESS_COPY_DEST, ACCESS_COPY_SOURCE]);
+        // Wider sync before but narrower access after: neither covers the other.
+        let c = g([SYNC_COPY | SYNC_COMPUTE_SHADING, SYNC_COPY], [ACCESS_COPY_DEST, ACCESS_COPY_DEST]);
+        let mut kept = vec![a, b, c];
+        assert_eq!(subsume(&mut kept), 0);
+        assert_eq!(kept, [a, b, c]);
+    }
+
+    #[test]
+    fn subsume_never_treats_common_or_no_access_as_a_mask() {
+        // SyncAll with COMMON access (a host-given any access) and one with a mask: no cover between them.
+        let any = g([SYNC_ALL, SYNC_ALL], [ACCESS_COMMON, ACCESS_COMMON]);
+        let mask = g([SYNC_COPY, SYNC_COPY], [ACCESS_COPY_DEST, ACCESS_COPY_SOURCE]);
+        let none = g([SYNC_COPY, SYNC_COPY], [ACCESS_COPY_DEST, ACCESS_NO_ACCESS]);
+        let mut kept = vec![mask, any, none];
+        assert_eq!(subsume(&mut kept), 0);
+        assert_eq!(kept, [mask, any, none]);
+        // The same COMMON pair covers a copy of itself with narrower sync.
+        let narrow = g([SYNC_COPY, SYNC_COPY], [ACCESS_COMMON, ACCESS_COMMON]);
+        let mut kept = vec![narrow, any];
+        assert_eq!(subsume(&mut kept), 1);
+        assert_eq!(kept, [any]);
+    }
+
+    #[test]
+    fn subsume_keeps_one_of_equals_and_of_mutual_covers() {
+        let a = g([SYNC_ALL, SYNC_ALL], [ACCESS_COPY_DEST, ACCESS_COPY_SOURCE]);
+        // ALL covers every stage, so ALL and ALL | COPY cover each other: the first stays.
+        let b = g([SYNC_ALL | SYNC_COPY, SYNC_ALL], [ACCESS_COPY_DEST, ACCESS_COPY_SOURCE]);
+        let mut kept = vec![a, b, a];
+        assert_eq!(subsume(&mut kept), 2);
+        assert_eq!(kept, [a]);
+        let mut kept = vec![b, a];
+        assert_eq!(subsume(&mut kept), 1);
+        assert_eq!(kept, [b]);
+    }
+
+    #[test]
+    fn subsume_keeps_the_indirect_ordering_of_the_call() {
+        let indirect = g([SYNC_COMPUTE_SHADING, SYNC_EXECUTE_INDIRECT], [ACCESS_UNORDERED_ACCESS, ACCESS_INDIRECT_ARGUMENT]);
+        let wide = g([SYNC_COMPUTE_SHADING | SYNC_COPY, SYNC_EXECUTE_INDIRECT | SYNC_COPY], [ACCESS_UNORDERED_ACCESS | ACCESS_COPY_DEST, ACCESS_INDIRECT_ARGUMENT | ACCESS_COPY_SOURCE]);
+        assert!(indirect.orders_indirect() && wide.orders_indirect());
+        let mut kept = vec![indirect, wide];
+        subsume(&mut kept);
+        assert_eq!(kept, [wide]);
+        assert!(kept.iter().any(Global::orders_indirect));
+        // A covering barrier that does not order indirect fetches never covers one that does.
+        let plain = g([SYNC_COMPUTE_SHADING | SYNC_COPY, SYNC_COPY], [ACCESS_UNORDERED_ACCESS, ACCESS_COPY_SOURCE]);
+        let mut kept = vec![indirect, plain];
+        assert_eq!(subsume(&mut kept), 0);
+    }
+
+    #[test]
+    fn subsume_leaves_small_and_huge_calls_alone() {
+        let a = g([SYNC_COPY, SYNC_COPY], [ACCESS_COPY_DEST, ACCESS_COPY_SOURCE]);
+        let mut one = vec![a];
+        assert_eq!(subsume(&mut one), 0);
+        let mut huge = vec![a; SUBSUME_MOST + 1];
+        assert_eq!(subsume(&mut huge), 0);
+        assert_eq!(huge.len(), SUBSUME_MOST + 1);
+    }
+
+    #[test]
+    fn the_subsume_switch_is_off_without_its_variable() {
+        if std::env::var_os("VIGILANTE_BARRIER_SUBSUME").is_none() {
+            assert!(!crate::ports::barrier_subsume());
+        }
     }
 
     #[test]

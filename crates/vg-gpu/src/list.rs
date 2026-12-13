@@ -902,6 +902,7 @@ extern "system" fn reset(this: This, allocator: This, pipeline: This) -> HRESULT
     if allocator.is_null() {
         return E_INVALIDARG;
     }
+    crate::ports::recorder_thread();
     vg_tracy::title_thread_name("title: records lists");
     crate::threadcpu::title_role("title: records lists");
     let _zone = vg_tracy::zone!("list: reset");

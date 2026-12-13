@@ -937,17 +937,8 @@ fn is_view(start: usize, end: usize) -> bool {
 /// noting those not committed (unmapped) absent.
 fn protect(g: &mut Guards, from: usize, to: usize) {
     let _zone = vg_tracy::zone!("guards: protect blocks");
-    use windows_sys::Win32::System::Memory::{PAGE_READONLY, VirtualProtect};
-    let set = |from: usize, to: usize| {
-        let mut old = 0;
-        // SAFETY: title view memory; only its protection changes.
-        crate::vmcalls::timed(
-            || unsafe {
-                VirtualProtect((from * BLOCK) as *const _, (to - from) * BLOCK, PAGE_READONLY, &mut old)
-            },
-            |_| crate::vmcalls::Vm::Protect,
-        ) != 0
-    };
+    use windows_sys::Win32::System::Memory::PAGE_READONLY;
+    let set = |from: usize, to: usize| set_blocks(from, to, PAGE_READONLY);
     let now = hot().map(|_| std::time::Instant::now());
     let note = |g: &mut Guards, from: usize, to: usize| {
         g.protected.extend(from..to);
@@ -1041,13 +1032,7 @@ pub(crate) fn read_only_why(at: usize, len: usize) -> u8 {
 
 /// Sets one block's protection; true if it was set.
 fn set_block(block: usize, protection: u32) -> bool {
-    use windows_sys::Win32::System::Memory::VirtualProtect;
-    let mut old = 0;
-    // SAFETY: title view memory; only its protection changes.
-    crate::vmcalls::timed(
-        || unsafe { VirtualProtect((block * BLOCK) as *const _, BLOCK, protection, &mut old) },
-        |_| crate::vmcalls::Vm::Protect,
-    ) != 0
+    set_blocks(block, block + 1, protection)
 }
 
 /// Makes the other addresses of the guarded blocks among `[from, to)`
@@ -1055,6 +1040,9 @@ fn set_block(block: usize, protection: u32) -> bool {
 /// them faults and marks the block written.
 fn protect_aliases(g: &mut Guards, from: usize, to: usize) {
     use windows_sys::Win32::System::Memory::PAGE_READONLY;
+    if crate::ports::vprotect_coalesce() {
+        return protect_aliases_in_runs(g, from, to);
+    }
     for block in from..to {
         if !g.protected.contains(&block) {
             continue;
@@ -1074,6 +1062,58 @@ fn protect_aliases(g: &mut Guards, from: usize, to: usize) {
             if !read_only && !set_block(a, PAGE_READONLY) {
                 continue;
             }
+            g.alias.entry(a).or_default().insert(block);
+            g.alias_of.entry(block).or_default().insert(a);
+        }
+    }
+}
+
+/// [`protect_aliases`] with VIGILANTE_VPROTECT_COALESCE=1: the same links and the same read-only
+/// aliases, but the aliases still to be made read-only are collected first and each run of adjoining
+/// blocks is one protection change (block by block if that call fails, as [`protect`] does). An alias
+/// whose change failed gets no link, as in the loop that changes them one at a time.
+fn protect_aliases_in_runs(g: &mut Guards, from: usize, to: usize) {
+    use windows_sys::Win32::System::Memory::PAGE_READONLY;
+    use crate::ports::{Counter, add};
+    let mut links: Vec<(usize, usize)> = Vec::new();
+    let mut to_set: BTreeSet<usize> = BTreeSet::new();
+    for block in from..to {
+        if !g.protected.contains(&block) {
+            continue;
+        }
+        let aliases = crate::titleviews::aliases_of_block(block * BLOCK);
+        if aliases.len() >= MANY_VIEWS {
+            ALIASES[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            continue;
+        }
+        if !aliases.is_empty() && !g.alias_of.contains_key(&block) {
+            ALIASES[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+        for alias in aliases {
+            let a = alias / BLOCK;
+            // Read-only already, or about to be by this pass.
+            if !(g.protected.contains(&a) || g.alias.contains_key(&a)) {
+                to_set.insert(a);
+            }
+            links.push((block, a));
+        }
+    }
+    let wanted: Vec<usize> = to_set.into_iter().collect();
+    let mut failed: BTreeSet<usize> = BTreeSet::new();
+    for (first, end) in crate::ports::runs(&wanted) {
+        if set_blocks(first, end, PAGE_READONLY) {
+            if end - first > 1 {
+                add(Counter::VpAliasRuns, 1);
+                add(Counter::VpAliasCoalesced, (end - first) as u64);
+            }
+        } else if end - first > 1 {
+            failed.extend((first..end).filter(|&b| !set_block(b, PAGE_READONLY)));
+        } else {
+            failed.insert(first);
+        }
+    }
+    for (block, a) in links {
+        if !failed.contains(&a) {
             g.alias.entry(a).or_default().insert(block);
             g.alias_of.entry(block).or_default().insert(a);
         }
@@ -1216,13 +1256,19 @@ fn open_blocks(mut to_open: Vec<usize>) {
 
 /// Sets blocks `[from, to)`'s protection in one call; true if it was set.
 fn set_blocks(from: usize, to: usize, protection: u32) -> bool {
-    use windows_sys::Win32::System::Memory::VirtualProtect;
+    use windows_sys::Win32::System::Memory::{PAGE_READONLY, VirtualProtect};
     let mut old = 0;
+    // VIGILANTE_VPROTECT_LOG: the call counted and timed (one cached read when off).
+    let started = crate::ports::vprotect_log().then(std::time::Instant::now);
     // SAFETY: title view memory; only its protection changes.
-    crate::vmcalls::timed(
+    let set = crate::vmcalls::timed(
         || unsafe { VirtualProtect((from * BLOCK) as *const _, (to - from) * BLOCK, protection, &mut old) },
         |_| crate::vmcalls::Vm::Protect,
-    ) != 0
+    ) != 0;
+    if let Some(started) = started {
+        crate::ports::vprotect_call(protection == PAGE_READONLY, to - from, started.elapsed().as_micros() as u64);
+    }
+    set
 }
 
 /// Before our own write into title memory `[at, at + len)` through the
