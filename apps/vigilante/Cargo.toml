@@ -37,7 +37,10 @@ vg-tracy.workspace = true
 tracing.workspace = true
 # The deflate the other crates already use: unpacking the downloaded packages.
 zlib-rs.workspace = true
-windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_Networking_WinHttp", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_System_Com", "Win32_System_Console", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_Security", "Win32_Security_Cryptography", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust", "Win32_System_Registry", "Win32_System_Threading", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp"] }
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_Networking_WinHttp", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_System_Com", "Win32_System_Console", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_Security", "Win32_Security_Cryptography", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust", "Win32_System_Registry", "Win32_System_Threading", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Environment"] }
+# Optional allocator (MIT licence), from crates.io through cargo: `--features mimalloc` builds it in and
+# `VIGILANTE_MIMALLOC=1` selects it at run time (`src/allocator.rs`). Off in every build unless asked for.
+mimalloc = { version = "0.1.52", default-features = false, optional = true }
 
 [features]
 # Debug-level logs and the debugging switches (frame capture, stack dumps,
@@ -55,6 +58,7 @@ tracy = ["vg-tracy/tracy"]
 # NVIDIA's Aftermath on Windows (`vg-gpu` `aftermath.rs`, `VIGILANTE_AFTERMATH`): built only
 # when asked for (`--features aftermath`).
 aftermath = ["vg-hle/aftermath"]
+mimalloc = ["dep:mimalloc"]
 
 [lints]
 workspace = true

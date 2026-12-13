@@ -110,3 +110,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 Glyph outlines are rasterized with `ab_glyph` 0.2 (Apache-2.0) and its dependencies `ab_glyph_rasterizer` (Apache-2.0) and
 `owned_ttf_parser` / `ttf-parser` (MIT or Apache-2.0).
+
+## mimalloc (Rust crate, optional)
+
+A build made with `--features mimalloc` (not the default) carries `mimalloc` 0.1 and `libmimalloc-sys` 0.1 (MIT), which
+compile Microsoft's mimalloc allocator (MIT, Copyright (c) Microsoft Corporation, Daan Leijen). They are downloaded from
+crates.io by cargo. The allocator is used only when `VIGILANTE_MIMALLOC=1` is set.

@@ -25,6 +25,10 @@ pub fn run(
     if execute && let Some(path) = vg_core::logging::start_profile_file() {
         println!("profile log    {}", path.display());
     }
+    // Which allocator the process runs on (`VIGILANTE_MIMALLOC`, in a build with the `mimalloc` feature).
+    if execute {
+        tracing::info!("allocator: {}", crate::allocator::name());
+    }
     // `VIGILANTE_HEADLESS=1` (off by default): cores, priority and the per-second line, before the title's threads.
     if execute {
         vg_gpu::headless::start();
