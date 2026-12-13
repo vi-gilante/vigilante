@@ -237,3 +237,8 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - Only conflict: LOGBOOK/notes.md (both sides appended); kept both entries. No code conflicts.
 - ui-kit: launcher Advanced page picture regenerated (the two new env vars); `node tools/ui-kit.mjs --check` clean.
 - Tests: vg-core 20, vg-gpu 277 (+19 ignored) with the known a_wait_for_a_lock_names_its_line failure, vigilante 245.
+
+## 2026-12-13 feat/truekeys-unbound (from vigilante-main 24352b7a)
+- VIGILANTE_TRUEKEYS_LOG_UNBOUND=1 (needs VIGILANTE_TRUEKEYS=1, off by default): logs `TrueKeys: action read but not bound: <NAME|#id> (state ..) [source]` once a minute per action and a summary at exit, to find the action a prompt with no key cap (the plank "PULL") asks for. Sources: a prompt token whose action has no key, a prompt icon with no key, an action read through the hold/history rows that nothing binds; `prompt shows no key cap` for a bound action whose prompt still has no picture. Plain per-frame value reads are NOT used (the game polls ~all actions every frame).
+- Code: truekeys-host/src/unbound.rs (tracker + rate limiter, tests), Config::binds_action (config.rs), hist bit set in hooks.rs, drain in the per-frame step (lib.rs), prompt sightings in glyphs.rs, env + exit summary in vg-hle. The keycap code's own "keycaps: token" lines stay debug level.
+- fragile: the hold/history call sites are five unnamed game addresses; which actions they see is unknown until a run. Not played. Report benchmark/truekeys-pull-2026-12-13.md, package benchmark/test-vg-3.1.1-tkpull.

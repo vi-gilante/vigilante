@@ -809,6 +809,22 @@ impl Config {
         self.kinds.iter().find(|(k, _)| *k == kind).map(|(_, s)| s.as_str())
     }
 
+    /// Whether some key drives `action` (no `INPUT_`) in `state`: a `[native]` line names it, or
+    /// a section of the state's chain (aim and wheel layers included) has it as a target. A
+    /// `pad:` target is not counted: it names a button, not the action. VIgilante's, for the
+    /// unbound-action log.
+    pub fn binds_action(&self, state: &str, action: &str) -> bool {
+        if self.keybind.iter().any(|(n, _)| n == action) {
+            return true;
+        }
+        let plain = self.chain(state, false);
+        let with_wheel = self.with_wheel(plain.clone());
+        let aim = self.chain(state, true);
+        plain.iter().chain(&aim).chain(&with_wheel).any(|&si| {
+            self.sections[si].binds.iter().any(|(_, ts)| ts.iter().any(|t| matches!(&t.what, What::Action(n, _, _) if n == action)))
+        })
+    }
+
     /// Sections asked for a key in `state`, in order.
     pub fn chain(&self, state: &str, aim: bool) -> Vec<usize> {
         let mut out = Vec::new();
@@ -1037,6 +1053,24 @@ Space = VEH_HANDBRAKE
 [aim : -]
 WheelUp = SNIPER_ZOOM_IN_SECONDARY
 "#;
+
+    #[test]
+    fn binds_action_follows_the_states_chain_and_native_lines() {
+        let (c, _) = Config::parse(SAMPLE);
+        assert!(c.binds_action("foot", "JUMP"));
+        assert!(c.binds_action("foot", "OPEN_WHEEL_MENU"));
+        // Not named anywhere, and a pad: target names a button, not an action.
+        assert!(!c.binds_action("foot", "CONTEXT_RT"));
+        assert!(!c.binds_action("foot", "RB"));
+        // A car has its own section and the vehicle one above it; foot's keys are not its.
+        assert!(c.binds_action("car", "VEH_HANDBRAKE") && c.binds_action("car", "VEH_ACCELERATE"));
+        assert!(!c.binds_action("car", "JUMP"));
+        // The aim layer counts on foot only.
+        assert!(c.binds_action("foot", "SNIPER_ZOOM_IN_SECONDARY"));
+        // A [native] line binds for every state.
+        let (n, _) = Config::parse("[native]\nMouse1 = CONTEXT_RT\n[foot]\nW = @LS_UP\n");
+        assert!(n.binds_action("foot", "CONTEXT_RT") && n.binds_action("menu", "CONTEXT_RT"));
+    }
 
     #[test]
     fn pressure_options() {

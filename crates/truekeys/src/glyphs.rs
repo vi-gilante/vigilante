@@ -305,6 +305,11 @@ unsafe extern "system" fn icon_list(a: usize, list: *mut u32, c: usize, d: usize
                     saved[idx] = id;
                     let confirm_cap = if confirm_hint { icons::picker_accept_keycap(&st.keycaps, id) } else { None };
                     let to = confirm_cap.unwrap_or_else(|| st.map.iter().find(|(from, _)| *from == id).map_or(id, |&(_, to)| to));
+                    if to == id && id < icons::KEYCAP_BASE && truekeys_host::unbound::enabled() {
+                        // A picture no key stands for (the game's own button picture stays).
+                        let what = icons::BUTTONS.iter().find(|b| b.0 == id).map_or_else(|| alloc::format!("icon {id}"), |b| alloc::format!("button {}", b.2));
+                        truekeys_host::unbound::note(&what, st.state, truekeys_host::unbound::Source::Icon);
+                    }
                     shown[idx] = to;
                     list.add(idx).write(to);
                 }
@@ -494,6 +499,20 @@ fn key_now(st: &State, action: &str) -> Option<u16> {
     icons::key_for_action(&st.cfg, st.state, action).or_else(|| icons::key_for_action_anywhere(&st.cfg, action))
 }
 
+/// Opt-in (`VIGILANTE_TRUEKEYS_LOG_UNBOUND`): a prompt asked for `action` and no key stands for it
+/// in this state or any, and nothing in the ini drives it either: no key cap can be shown, and
+/// pressing keys will not do what the prompt says. (Called only for a prompt with no cap.)
+fn note_unbound_prompt(st: &State, action: &str) {
+    use truekeys_host::unbound::{enabled, note, Source};
+    if !enabled() {
+        return;
+    }
+    // A key but no picture for it, or an action the ini drives some other way (an axis, a spare
+    // key): the prompt is empty, but the action is not unbound.
+    let driven = key_now(st, action).is_some() || st.cfg.binds_action(st.state, action);
+    note(action, st.state, if driven { Source::NoCap } else { Source::Prompt });
+}
+
 /// Axes whose prompt shows both keys side by side (negative, then positive): the stash's
 /// horizontal axis and the claw's arm.
 fn stash_axis_icons(st: &State, action: &str) -> Option<[u32; 2]> {
@@ -575,6 +594,9 @@ fn keycap_for(st: &mut State, action: &str, token: &str) -> Option<u32> {
         return st.keycaps.iter().position(|&c| c == key).map(|i| icons::KEYCAP_BASE + i as u32);
     }
     if let Some(&c) = st.caps.get(&(String::from(action), state)) {
+        if c.is_none() {
+            note_unbound_prompt(st, action);
+        }
         return c;
     }
     // A key for the action in this state; else in any state (a minigame can take the player's
@@ -585,6 +607,9 @@ fn keycap_for(st: &mut State, action: &str, token: &str) -> Option<u32> {
         st.caps.clear();
     }
     st.caps.insert((String::from(action), state), cap);
+    if cap.is_none() {
+        note_unbound_prompt(st, action);
+    }
     if st.logged_tokens.len() < 300 && !st.logged_tokens.iter().any(|t| t == token) {
         st.logged_tokens.push(String::from(token));
         let shown = key.map(crate::config::key_name).unwrap_or_else(|| String::from("-"));
@@ -617,6 +642,13 @@ unsafe extern "system" fn icon_resolve(this: usize, token: *const u8, list: *mut
         }
         let ids: Vec<u32> = (0..count).map(|i| list.add(i).read()).collect();
         log_unknown(&text, "resolver", alloc::format!("{r}, icons {ids:?}"));
+        if truekeys_host::unbound::enabled() {
+            // A token that names no action of ours (an input group): by its text.
+            let body = text.trim_start_matches('~');
+            let body = &body[..body.find(['~', '|']).unwrap_or(body.len())];
+            let state = STATE.try_lock().and_then(|g| g.as_ref().map(|s| s.state)).unwrap_or("?");
+            truekeys_host::unbound::note(body, state, truekeys_host::unbound::Source::Prompt);
+        }
         return r;
     };
     if icons::is_script_trigger(&action) {

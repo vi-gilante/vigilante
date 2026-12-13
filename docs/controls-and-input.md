@@ -91,6 +91,17 @@ mouse: the run log, key learning, action trace and the F7 / F8 dump and recordin
 out. The only file it writes is `truekeys.ini`. The run log gets a few status lines (hooks placed,
 the game running TrueKeys' step, keyboard seen, controls read), never which key.
 
+#### A prompt that does nothing (TrueKeys, `VIGILANTE_TRUEKEYS_LOG_UNBOUND=1`)
+
+Some context prompts (a "PULL" with no key cap beside it) ask for a game action that no key in
+`truekeys.ini` drives. With `VIGILANTE_TRUEKEYS_LOG_UNBOUND=1` (off by default) the run log names it:
+`TrueKeys: action read but not bound: <NAME> (state foot) [prompt]`, once a minute per action, and a
+summary when the game ends. `[prompt]` / `[prompt icon]` is a button prompt whose action or button
+picture no key stands for; `[hold/history read]` is an action the game read through its hold rows.
+Stand at the prompt for ten seconds, then look at the names: bind one of them (or the pad button that
+sends it) to a key in `truekeys.ini`. The game polls nearly every action every frame, so a plain
+"read" says nothing; only the two sightings above are logged. Only action names are written, never keys.
+
 #### Keyboard layout (TrueKeys, `VIGILANTE_TRUEKEYS_LAYOUT`)
 
 `truekeys.ini` names keys as an English (US) keyboard has them, and the game's keyboard table is

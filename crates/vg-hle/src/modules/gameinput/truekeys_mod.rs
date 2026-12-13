@@ -26,6 +26,19 @@ fn flag(name: &str) -> Option<bool> {
     }
 }
 
+/// `VIGILANTE_TRUEKEYS_LOG_UNBOUND=1`: log the actions the game asks for that no key drives (off unless
+/// it is exactly `1`).
+fn log_unbound() -> bool {
+    flag("VIGILANTE_TRUEKEYS_LOG_UNBOUND") == Some(true)
+}
+
+/// The exit log's summary of the actions read but not bound (nothing unless the option is on).
+pub fn log_unbound_summary() {
+    for line in truekeys::unbound_summary() {
+        tracing::info!("{line}");
+    }
+}
+
 /// A sensitivity from the environment (0.05 to 10).
 fn factor(name: &str) -> Option<f32> {
     parse_factor(&std::env::var(name).ok()?)
@@ -151,6 +164,7 @@ pub unsafe fn install(blake3_hex: &str, base: usize) {
         vehicle_sensitivity: factor("VIGILANTE_TRUEKEYS_VEHICLE_SENS"),
         invert_y: flag("VIGILANTE_TRUEKEYS_INVERT_Y"),
         menus: flag("VIGILANTE_TRUEKEYS_MENUS"),
+        log_unbound: log_unbound(),
     };
     // The keyboard layout (before the key caps are made from it).
     let layout = layout();
@@ -281,6 +295,13 @@ mod tests {
         assert_eq!(held(&[0x08, 0x26]), super::super::B | super::super::UP);
         // Moving, jumping, sprinting and pausing are TrueKeys' alone.
         assert_eq!(held(&[b'W', b'A', b'S', b'D', 0x20, 0xA0, 0x1B, b'E', b'F']), 0);
+    }
+
+    #[test]
+    fn unbound_log_is_off_unless_asked() {
+        // The test process has no VIGILANTE_TRUEKEYS_LOG_UNBOUND.
+        assert!(!log_unbound());
+        assert!(truekeys::unbound_summary().is_empty());
     }
 
     #[test]
