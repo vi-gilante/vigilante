@@ -377,6 +377,8 @@
     "setting.upscaler_mode.label": "حالت ارتقادهنده",
     "setting.upscaler_sharpening.about": "واضح‌سازی تصویر ارتقایافته: واضح‌سازی خود FSR با FSR، NVIDIA Image Scaling با DLSS، و با ارتقادهندهٔ خود بازی هیچ. DittoSR با dittosr.ini خودش (sharpness) واضح می‌کند. واضح‌سازی خود بازی هرگز با ارتقادهنده اجرا نمی‌شود.",
     "setting.upscaler_sharpening.label": "واضح‌سازی ارتقادهنده",
+    "setting.uw_prompt_fix.about": "پیام‌های تمام‌صفحه (بارگذاری بازی ذخیره‌شده؟) را با نسبت ابعاد صفحه می‌کشد تا متن آن‌ها روی صفحه عریض کشیده نشود.",
+    "setting.uw_prompt_fix.label": "پیام‌های تمام‌صفحه در صفحه عریض",
     "setting.vehicle_hd_count.about": "خودروهای پرجزئیات هم‌زمان.",
     "setting.vehicle_hd_count.label": "خودروهای پرجزئیات",
     "setting.vehicle_lod_bias.about": "اریب جزئیات خودروها.",

@@ -377,6 +377,8 @@
     "setting.upscaler_mode.label": "업스케일러 모드",
     "setting.upscaler_sharpening.about": "업스케일된 화면의 샤프닝이에요: FSR에서는 FSR 자체, DLSS에서는 NVIDIA Image Scaling, 타이틀 자체 업스케일러에서는 없음. DittoSR은 자체 dittosr.ini(sharpness)로 샤프닝해요. 타이틀 자체 샤프닝은 업스케일러와 함께 실행되지 않아요.",
     "setting.upscaler_sharpening.label": "업스케일러 샤프닝",
+    "setting.uw_prompt_fix.about": "전체 화면 안내창(저장된 게임을 불러올까요?)을 화면 비율에 맞게 그려, 와이드 화면에서 글자가 늘어나지 않게 합니다.",
+    "setting.uw_prompt_fix.label": "와이드 전체 화면 안내창",
     "setting.vehicle_hd_count.about": "동시에 고디테일로 표시하는 차량 수예요.",
     "setting.vehicle_hd_count.label": "고디테일 차량",
     "setting.vehicle_lod_bias.about": "차량의 디테일 바이어스예요.",

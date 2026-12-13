@@ -377,6 +377,8 @@
     "setting.upscaler_mode.label": "מצב משדרג",
     "setting.upscaler_sharpening.about": "חידוד התמונה המשודרגת: זה של FSR עצמו תחת FSR, NVIDIA Image Scaling תחת DLSS, כלום עם המשדרג של המשחק. DittoSR מחדד לפי dittosr.ini שלו (sharpness). החידוד של המשחק עצמו אף פעם לא רץ עם משדרג.",
     "setting.upscaler_sharpening.label": "חידוד משדרג",
+    "setting.uw_prompt_fix.about": "מצייר את הודעות המסך המלא (לטעון משחק שמור?) ביחס הגובה-רוחב של המסך, כדי שהטקסט לא ימתח במסך רחב.",
+    "setting.uw_prompt_fix.label": "הודעות מסך מלא במסך רחב",
     "setting.vehicle_hd_count.about": "רכבים בפירוט גבוה בו-זמנית.",
     "setting.vehicle_hd_count.label": "רכבים בפירוט גבוה",
     "setting.vehicle_lod_bias.about": "הטיית פירוט של רכבים.",

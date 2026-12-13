@@ -377,6 +377,8 @@
     "setting.upscaler_mode.label": "Modalità upscaler",
     "setting.upscaler_sharpening.about": "Nitidezza dell'immagine con upscaling: quella propria di FSR con FSR, NVIDIA Image Scaling con DLSS, nessuna con l'upscaler del titolo. DittoSR applica la nitidezza tramite il proprio dittosr.ini (sharpness). La nitidezza propria del titolo non viene mai eseguita con un upscaler.",
     "setting.upscaler_sharpening.label": "Nitidezza dell'upscaler",
+    "setting.uw_prompt_fix.about": "Disegna le richieste a schermo intero (CARICARE IL GIOCO SALVATO?) con le proporzioni dello schermo, così il testo non è stirato su uno schermo largo.",
+    "setting.uw_prompt_fix.label": "Richieste a schermo intero su schermo largo",
     "setting.vehicle_hd_count.about": "Veicoli ad alto dettaglio contemporaneamente.",
     "setting.vehicle_hd_count.label": "Veicoli ad alto dettaglio",
     "setting.vehicle_lod_bias.about": "Bias di dettaglio dei veicoli.",

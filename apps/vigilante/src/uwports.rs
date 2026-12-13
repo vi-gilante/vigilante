@@ -40,6 +40,7 @@ pub(crate) struct Options {
     /// The safe zone minimum on each axis, the title's 0.93 for the axis not asked for.
     pub safezone: Option<(f32, f32)>,
     pub loading_fit: bool,
+    pub prompt_fix: bool,
 }
 
 /// The title's own lowest safe zone value, and the clamp of `UISafeZoneBox::SetSafeZone`.
@@ -54,11 +55,12 @@ impl Options {
         Options {
             safezone: (x.is_some() || y.is_some()).then(|| (x.unwrap_or(SAFEZONE_VANILLA_MIN), y.unwrap_or(SAFEZONE_VANILLA_MIN))),
             loading_fit: get("loading_art") == Some(1.0),
+            prompt_fix: get("uw_prompt_fix") == Some(1.0),
         }
     }
 
     fn any(&self) -> bool {
-        self.safezone.is_some() || self.loading_fit
+        self.safezone.is_some() || self.loading_fit || self.prompt_fix
     }
 }
 
@@ -239,6 +241,51 @@ pub(crate) fn loading_art_plan(base: usize, cave: usize) -> Result<Plan> {
     })
 }
 
+// ---- 3. The full-screen prompt canvas ----
+
+/// Where the title's layout asks a canvas for its design size (rbx its owner, rdi the
+/// viewport size, rcx the canvas): `call DESIGN_GETTER`.
+const PROMPT_HOOK: u32 = 0x012a_5002;
+const DESIGN_GETTER: u32 = 0x007b_cd50;
+
+/// "LOAD SAVED GAME?" and its like are full-screen canvases of 3840x2160 set to stretch, drawn
+/// stretched on a wider screen. Before the title fetches the design size of such a canvas, the
+/// design's width goes up to the viewport's aspect, so the stretch is uniform and the band
+/// still spans the screen. Any other fit mode, design size, or a screen no wider than 16:9 is
+/// left as it was. Only volatile registers the callee does not take (r11, xmm5) are used, and
+/// the cave ends in a jump to the getter, which returns to the call's caller.
+pub(crate) fn prompt_plan(base: usize, cave: usize) -> Result<Plan> {
+    let mut a = Asm::new(cave);
+    let pair = u64::from(3840.0f32.to_bits()) | u64::from(2160.0f32.to_bits()) << 32;
+    a.b(&[0x4c, 0x8b, 0x9b, 0xe8, 0x00, 0x00, 0x00, 0x4d, 0x85, 0xdb]) // mov r11, [rbx+0xe8]; test r11, r11
+        .jump(&[0x0f, 0x84], "out")
+        .b(&[0x41, 0x83, 0x7b, 0x1c, 0x01]) // cmp dword [r11+0x1c], 1: stretch
+        .jump(&[0x0f, 0x85], "out")
+        .b(&[0x80, 0xb9, 0x55, 0x01, 0x00, 0x00, 0x00]) // cmp byte [rcx+0x155], 0
+        .jump(&[0x0f, 0x84], "out")
+        .b(&[0x49, 0xbb]) // mov r11, (3840.0, 2160.0)
+        .b(&pair.to_le_bytes())
+        .b(&[0x4c, 0x39, 0x99, 0x98, 0x00, 0x00, 0x00]) // cmp [rcx+0x98], r11: the design size
+        .jump(&[0x0f, 0x85], "out")
+        .b(&[0x83, 0x7f, 0x04, 0x00]) // cmp dword [rdi+4], 0: a viewport height
+        .jump(&[0x0f, 0x84], "out")
+        .b(&[0xc5, 0xfa, 0x10, 0xa9, 0x9c, 0x00, 0x00, 0x00]) // vmovss xmm5, [rcx+0x9c]: design height
+        .b(&[0xc5, 0xd2, 0x59, 0x2f]) // vmulss xmm5, xmm5, [rdi]: * viewport width
+        .b(&[0xc5, 0xd2, 0x5e, 0x6f, 0x04]) // vdivss xmm5, xmm5, [rdi+4]: / viewport height
+        .b(&[0xc5, 0xd2, 0x5f, 0xa9, 0x98, 0x00, 0x00, 0x00]) // vmaxss xmm5, xmm5, [rcx+0x98]
+        .b(&[0xc5, 0xfa, 0x11, 0xa9, 0x98, 0x00, 0x00, 0x00]) // vmovss [rcx+0x98], xmm5: design width
+        .label("out")
+        .b(&[0xe9]);
+    a.to_address(base + DESIGN_GETTER as usize)?;
+    let code = a.finish()?;
+    let site = base + PROMPT_HOOK as usize;
+    let call = |to: usize| -> Result<Vec<u8>> { Ok([&[0xe8][..], &rel(to, site + 5)?].concat()) };
+    Ok(Plan {
+        cave: code,
+        edits: vec![Edit { at: site, old: call(base + DESIGN_GETTER as usize)?, new: call(cave)? }],
+    })
+}
+
 // ---- Applying a plan ----
 
 /// The first edit's bytes that differ from the image, as a line for the log.
@@ -322,6 +369,11 @@ fn install_options(blake3_hex: &str, base: usize, o: Options) {
         // SAFETY: as above.
         let r = unsafe { apply(base, &|cave| loading_art_plan(base, cave)) };
         report("loading art", r, "fit, the whole 16:9 picture centred");
+    }
+    if o.prompt_fix {
+        // SAFETY: as above.
+        let r = unsafe { apply(base, &|cave| prompt_plan(base, cave)) };
+        report("full-screen prompts", r, "drawn at the screen's aspect");
     }
 }
 
@@ -418,6 +470,7 @@ mod tests {
             _ => None,
         });
         assert_eq!(o.safezone, Some((0.5, SAFEZONE_VANILLA_MIN)));
+        assert!(o.loading_fit && o.prompt_fix);
         let y = Options::from_numbers(|k| (k == "safezone_min_y").then_some(0.6));
         assert_eq!(y.safezone, Some((SAFEZONE_VANILLA_MIN, 0.6)));
     }
@@ -549,6 +602,41 @@ mod tests {
         assert_eq!(stores, [(0xc0, Register::R9D), (0xc4, Register::R10D), (0xc8, Register::EAX), (0xcc, Register::R10D)]);
         let last_or = decode(&plan.cave, 0).into_iter().find(|i| i.mnemonic() == Mnemonic::Or).unwrap();
         assert_eq!((last_or.memory_displacement64(), last_or.immediate(1)), (0xd0, 4));
+    }
+
+    // ---- the prompt canvas ----
+
+    #[test]
+    fn prompt_expects_the_call_the_title_has() {
+        let plan = prompt_plan(BASE, CAVE).unwrap();
+        assert_eq!(plan.edits.len(), 1);
+        assert_eq!(plan.edits[0].at, BASE + 0x012a_5002);
+        assert_eq!(plan.edits[0].old, hex("e8497d51ff"));
+        let call = decode_at(&plan.edits[0].new, plan.edits[0].at);
+        assert_eq!((call.mnemonic(), call.near_branch_target()), (Mnemonic::Call, CAVE as u64));
+        applied(&plan);
+    }
+
+    #[test]
+    fn prompt_cave_ends_in_the_getter_and_writes_only_registers_the_callee_does_not_take() {
+        let plan = prompt_plan(BASE, CAVE).unwrap();
+        let code = decode(&plan.cave, 0);
+        let last = code.last().unwrap();
+        assert_eq!((last.mnemonic(), last.near_branch_target()), (Mnemonic::Jmp, (BASE + 0x007b_cd50) as u64));
+        for i in &code {
+            if i.op0_kind() == OpKind::Register && !matches!(i.mnemonic(), Mnemonic::Cmp | Mnemonic::Test) {
+                assert!(matches!(i.op0_register(), Register::R11 | Register::XMM5), "{:?} writes {:?}", i.mnemonic(), i.op0_register());
+            }
+            if i.near_branch_target() != 0 && i.mnemonic() != Mnemonic::Jmp {
+                // The early outs go to the jump at the end.
+                assert_eq!(i.near_branch_target(), last.ip());
+            }
+        }
+        // The design size it expects: 3840 x 2160 as two floats in one quadword.
+        let imm = code.iter().find(|i| i.mnemonic() == Mnemonic::Mov && i.op1_kind() == OpKind::Immediate64).unwrap();
+        assert_eq!(imm.immediate64(), u64::from(3840.0f32.to_bits()) | u64::from(2160.0f32.to_bits()) << 32);
+        let widened: Vec<Mnemonic> = code.iter().map(Instruction::mnemonic).filter(|m| matches!(m, Mnemonic::Vmulss | Mnemonic::Vdivss | Mnemonic::Vmaxss)).collect();
+        assert_eq!(widened, [Mnemonic::Vmulss, Mnemonic::Vdivss, Mnemonic::Vmaxss]);
     }
 
 }

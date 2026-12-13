@@ -376,6 +376,8 @@
     "setting.upscaler_mode.label": "超分模式",
     "setting.upscaler_sharpening.about": "超分畫面的銳化：FSR 使用內建 RCAS，DLSS 使用 NVIDIA Image Scaling，遊戲內建超分下不啟用。",
     "setting.upscaler_sharpening.label": "超分銳化",
+    "setting.uw_prompt_fix.about": "依螢幕比例繪製全螢幕提示(是否讀取存檔?),使文字在寬螢幕上不被拉伸。",
+    "setting.uw_prompt_fix.label": "寬螢幕全螢幕提示",
     "setting.vehicle_hd_count.about": "同時維持高精度模型的載具數量。",
     "setting.vehicle_hd_count.label": "高精度載具數",
     "setting.vehicle_lod_bias.about": "載具細節偏移。",

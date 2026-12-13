@@ -376,6 +376,8 @@
     "setting.upscaler_mode.label": "Modo del escalador",
     "setting.upscaler_sharpening.about": "Nitidez de la imagen escalada: la propia de FSR con FSR, NVIDIA Image Scaling con DLSS, ninguna con el escalador del juego. La nitidez del juego nunca se usa con un escalador.",
     "setting.upscaler_sharpening.label": "Nitidez del escalador",
+    "setting.uw_prompt_fix.about": "Dibuja los avisos a pantalla completa (¿CARGAR PARTIDA?) con la proporción de la pantalla, para que su texto no se estire en una pantalla ancha.",
+    "setting.uw_prompt_fix.label": "Avisos a pantalla completa en pantalla ancha",
     "setting.vehicle_hd_count.about": "Vehículos en alto detalle a la vez.",
     "setting.vehicle_hd_count.label": "Vehículos en alto detalle",
     "setting.vehicle_lod_bias.about": "Sesgo de detalle de los vehículos.",

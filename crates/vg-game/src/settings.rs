@@ -500,6 +500,16 @@ pub const SETTINGS: &[Setting] = &[
         env: Some("VIGILANTE_LOADING_ART"),
     },
     Setting {
+        key: "uw_prompt_fix",
+        page: Page::Picture,
+        label: "Wide full-screen prompts",
+        about: "Draws the full-screen prompts (LOAD SAVED GAME?) at the screen's aspect, so their text is not stretched on a wide screen.",
+        target: Target::PromptFix,
+        choices: SWITCH,
+        when: When::Start(START_PATCH),
+        env: Some("VIGILANTE_UW_PROMPT_FIX"),
+    },
+    Setting {
         key: "exposure",
         page: Page::Picture,
         label: "Exposure (EV)",

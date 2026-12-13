@@ -376,6 +376,8 @@
     "setting.upscaler_mode.label": "Modo do upscaler",
     "setting.upscaler_sharpening.about": "Nitidez após upscaling: RCAS no FSR, NVIDIA Image Scaling no DLSS e nenhuma no upscaler do jogo.",
     "setting.upscaler_sharpening.label": "Nitidez do upscaler",
+    "setting.uw_prompt_fix.about": "Desenha os avisos em tela cheia (CARREGAR JOGO SALVO?) na proporção da tela, para que o texto não fique esticado em uma tela larga.",
+    "setting.uw_prompt_fix.label": "Avisos em tela cheia em tela larga",
     "setting.vehicle_hd_count.about": "Veículos em alta definição ao mesmo tempo.",
     "setting.vehicle_hd_count.label": "Veículos em alta definição",
     "setting.vehicle_lod_bias.about": "Viés de detalhe de veículos.",

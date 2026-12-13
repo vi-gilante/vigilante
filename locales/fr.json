@@ -376,6 +376,8 @@
     "setting.upscaler_mode.label": "Mode upscaler",
     "setting.upscaler_sharpening.about": "Netteté de l'image mise à l'échelle : RCAS pour FSR, NVIDIA Image Scaling pour DLSS, aucune pour l'upscaler du jeu.",
     "setting.upscaler_sharpening.label": "Netteté upscaler",
+    "setting.uw_prompt_fix.about": "Dessine les invites plein écran (CHARGER LA PARTIE ?) au format de l'écran, pour que leur texte ne soit pas étiré sur un écran large.",
+    "setting.uw_prompt_fix.label": "Invites plein écran sur écran large",
     "setting.vehicle_hd_count.about": "Véhicules en haute définition simultanément.",
     "setting.vehicle_hd_count.label": "Véhicules HD",
     "setting.vehicle_lod_bias.about": "Biais de détail des véhicules.",

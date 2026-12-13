@@ -377,6 +377,8 @@
     "setting.upscaler_mode.label": "アップスケーラーモード",
     "setting.upscaler_sharpening.about": "アップスケール後の映像のシャープ化です: FSR では FSR 独自、DLSS では NVIDIA Image Scaling、タイトル独自のアップスケーラーではなし。DittoSR は独自の dittosr.ini (sharpness) でシャープ化します。タイトル独自のシャープ化はアップスケーラーとは同時に動作しません。",
     "setting.upscaler_sharpening.label": "アップスケーラーのシャープ化",
+    "setting.uw_prompt_fix.about": "全画面の確認表示(セーブデータを読み込みますか?)を画面の縦横比で描き、ワイド画面で文字が引き伸ばされないようにします。",
+    "setting.uw_prompt_fix.label": "ワイド画面の全画面確認",
     "setting.vehicle_hd_count.about": "同時に高ディテールで表示する車両の数です。",
     "setting.vehicle_hd_count.label": "高ディテール車両",
     "setting.vehicle_lod_bias.about": "車両のディテールバイアスです。",

@@ -377,6 +377,8 @@
     "setting.upscaler_mode.label": "وضع رافع الدقة",
     "setting.upscaler_sharpening.about": "زيادة حدة الصورة المرفوعة الدقة: حدة FSR نفسه مع FSR، وNVIDIA Image Scaling مع DLSS، ولا شيء مع رافع اللعبة نفسها. يزيد DittoSR الحدة بملفه dittosr.ini (sharpness). لا تعمل زيادة الحدة في اللعبة نفسها أبدًا مع رافع دقة.",
     "setting.upscaler_sharpening.label": "زيادة حدة رافع الدقة",
+    "setting.uw_prompt_fix.about": "يرسم رسائل ملء الشاشة (تحميل اللعبة المحفوظة؟) بنسبة أبعاد الشاشة حتى لا يتمدد نصها على الشاشة العريضة.",
+    "setting.uw_prompt_fix.label": "رسائل ملء الشاشة على الشاشة العريضة",
     "setting.vehicle_hd_count.about": "مركبات عالية التفاصيل في وقت واحد.",
     "setting.vehicle_hd_count.label": "مركبات عالية التفاصيل",
     "setting.vehicle_lod_bias.about": "انحياز تفاصيل المركبات.",

@@ -376,6 +376,8 @@
     "setting.upscaler_mode.label": "Upscaler mode",
     "setting.upscaler_sharpening.about": "Sharpening of the upscaled picture: FSR's own under FSR, NVIDIA Image Scaling's under DLSS, none with the title's own upscaler. DittoSR sharpens by its own dittosr.ini (sharpness). The title's own sharpening never runs with an upscaler.",
     "setting.upscaler_sharpening.label": "Upscaler sharpening",
+    "setting.uw_prompt_fix.about": "Draws the full-screen prompts (LOAD SAVED GAME?) at the screen's aspect, so their text is not stretched on a wide screen.",
+    "setting.uw_prompt_fix.label": "Wide full-screen prompts",
     "setting.vehicle_hd_count.about": "Vehicles in high detail at once.",
     "setting.vehicle_hd_count.label": "High-detail vehicles",
     "setting.vehicle_lod_bias.about": "Detail bias of vehicles.",

@@ -376,6 +376,8 @@
     "setting.upscaler_mode.label": "Tryb skalera",
     "setting.upscaler_sharpening.about": "Wyostrzanie obrazu po skalowaniu: RCAS dla FSR, NVIDIA Image Scaling dla DLSS, brak dla skalera gry.",
     "setting.upscaler_sharpening.label": "Wyostrzanie skalera",
+    "setting.uw_prompt_fix.about": "Rysuje monity pełnoekranowe (WCZYTAĆ ZAPISANĄ GRĘ?) w proporcjach ekranu, aby tekst nie był rozciągnięty na szerokim ekranie.",
+    "setting.uw_prompt_fix.label": "Szerokie monity pełnoekranowe",
     "setting.vehicle_hd_count.about": "Liczba pojazdów w wysokiej szczegółowości naraz.",
     "setting.vehicle_hd_count.label": "Pojazdy HD",
     "setting.vehicle_lod_bias.about": "Przesunięcie poziomu szczegółów pojazdów.",

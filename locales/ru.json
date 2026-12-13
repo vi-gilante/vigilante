@@ -377,6 +377,8 @@
     "setting.upscaler_mode.label": "Режим апскейлера",
     "setting.upscaler_sharpening.about": "Резкость апскейленного изображения: собственная у FSR при FSR, NVIDIA Image Scaling при DLSS, нет при собственном апскейлере игры. DittoSR повышает резкость по своему dittosr.ini (sharpness). Собственная резкость игры с апскейлером никогда не работает.",
     "setting.upscaler_sharpening.label": "Резкость апскейлера",
+    "setting.uw_prompt_fix.about": "Рисует полноэкранные запросы (ЗАГРУЗИТЬ СОХРАНЕНИЕ?) в пропорциях экрана, чтобы текст не растягивался на широком экране.",
+    "setting.uw_prompt_fix.label": "Широкие полноэкранные запросы",
     "setting.vehicle_hd_count.about": "Транспорт высокой детализации одновременно.",
     "setting.vehicle_hd_count.label": "Транспорт высокой детализации",
     "setting.vehicle_lod_bias.about": "Смещение детализации транспорта.",
