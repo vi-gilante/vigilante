@@ -1973,26 +1973,6 @@ mod game {
             k.scope_zoom = Default::default();
         }
         k.scope_zooming = zooming;
-        for &code in &held {
-            if phone_here && phone_mouse(code) {
-                continue;
-            }
-            let Some(targets) = k.cfg.lookup(&chain, code) else { continue };
-            let pressed = !k.down.get(&code).copied().unwrap_or(false);
-            if pressed {
-                if targets.iter().any(|t| t.toggle) {
-                    if let Some(i) = k.toggled.iter().position(|(c, _)| *c == code) {
-                        k.toggled.remove(i);
-                        let l = alloc::format!("TOGGLE {} off", config::key_name(code));
-                        k.log.line(&l);
-                    } else {
-                        k.toggled.push((code, targets.iter().filter(|t| t.toggle).cloned().collect()));
-                        let l = alloc::format!("TOGGLE {} on", config::key_name(code));
-                        k.log.line(&l);
-                    }
-                }
-            }
-        }
         if enabled {
             for &code in &held {
                 if phone_here && phone_mouse(code) {
@@ -2004,8 +1984,12 @@ mod game {
                     if targets.iter().any(|t| t.toggle) {
                         if let Some(i) = k.toggled.iter().position(|(c, _)| *c == code) {
                             k.toggled.remove(i);
+                            let l = alloc::format!("TOGGLE {} off", config::key_name(code));
+                            k.log.line(&l);
                         } else {
                             k.toggled.push((code, targets.iter().filter(|t| t.toggle).cloned().collect()));
+                            let l = alloc::format!("TOGGLE {} on", config::key_name(code));
+                            k.log.line(&l);
                         }
                     }
                 }
