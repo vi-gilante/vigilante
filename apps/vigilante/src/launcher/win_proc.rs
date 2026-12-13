@@ -150,6 +150,12 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                             wsaves::send_command(ui);
                             return true;
                         }
+                        if c == 9 {
+                            if let Some(done) = vg_online::commands::complete(ui.command.field.text()) {
+                                ui.command.field.set(&done);
+                            }
+                            return true;
+                        }
                         return !matches!(ui.command.character(c, hwnd, 200, |c| !c.is_control()), Typed::No);
                     }
                     if !(ui.efocus && ui.page == Page::Advanced) {

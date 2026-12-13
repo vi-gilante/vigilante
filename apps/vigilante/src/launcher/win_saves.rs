@@ -237,6 +237,7 @@ pub(super) fn watch(hwnd: HWND, child: std::process::Child) {
         ui.command_file = super::super::COMMAND_FILE.lock().unwrap_or_else(|e| e.into_inner()).clone();
         ui.cfocus = false;
         ui.command.field.clear();
+        ui.stop_asked = None;
         ui.log_head = "GAME RUNNING".to_owned();
         ui.say("Game running: its log is on the PLAY page", true);
     });
@@ -279,6 +280,7 @@ pub(super) fn tick() -> bool {
             ui.game = None;
             ui.command_file = None;
             ui.cfocus = false;
+            ui.stop_asked = None;
             ui.log_head = format!("GAME STOPPED ({status})");
             ui.say(&format!("The game stopped ({status})"), status.success());
             changed = true;
@@ -317,7 +319,10 @@ pub(super) fn draw_log(g: &mut G, ui: &mut Ui, (x, y, w, h): (i32, i32, i32, i32
     let view = ui.log.view();
     super::wscroll::main_bar(g, ui, track, view);
     if boxed {
-        let area = g.r(x + 20, y + h - 12 - COMMAND_H + 6, w - 40, COMMAND_H - 6);
+        // The hint line (what Tab offers) over the box.
+        let hint = vg_online::commands::hint(ui.command.field.text());
+        g.line(g.r(x + 20, y + h - 12 - 40 - 22, w - 40, 20), g.f.small, &hint, theme::DIM, DT_END_ELLIPSIS);
+        let area = g.r(x + 20, y + h - 12 - 40, w - 40, 40);
         let hot = g.hovered(Action::CommandBox);
         g.round(area, 8, Some(theme::BACKGROUND), Some(if ui.cfocus || hot { theme::ACCENT_FROM } else { theme::BORDER }));
         g.hit(area, Action::CommandBox);
@@ -332,7 +337,7 @@ pub(super) fn draw_log(g: &mut G, ui: &mut Ui, (x, y, w, h): (i32, i32, i32, i32
 }
 
 /// The height of the command box and the gap above it, in window units.
-const COMMAND_H: i32 = 46;
+const COMMAND_H: i32 = 66;
 
 /// Runs the line in the command box: appended to the file the server follows, and shown in the log.
 pub(super) fn send_command(ui: &mut Ui) {
@@ -341,6 +346,11 @@ pub(super) fn send_command(ui: &mut Ui) {
         return;
     }
     ui.command.field.clear();
+    append_command(ui, &line);
+}
+
+/// Appends `line` to the file the server follows, and echoes it in the log.
+fn append_command(ui: &mut Ui, line: &str) {
     let Some(file) = ui.command_file.clone() else { return };
     use std::io::Write;
     let wrote = std::fs::OpenOptions::new().create(true).append(true).open(&file).and_then(|mut f| writeln!(f, "{line}")).is_ok();
@@ -349,3 +359,23 @@ pub(super) fn send_command(ui: &mut Ui) {
         ui.log.push([format!("! the command could not be written to {}", file.display())]);
     }
 }
+
+/// STOP SERVER: the first press asks the server to stop (it tells its players and closes); a press after
+/// a few seconds with the game still running ends it.
+pub(super) fn stop_server(ui: &mut Ui) {
+    match ui.stop_asked {
+        None => {
+            append_command(ui, "/stop");
+            ui.stop_asked = Some(std::time::Instant::now());
+        }
+        Some(at) if at.elapsed() >= STOP_PATIENCE => {
+            if let Some(game) = ui.game.as_mut() {
+                let _ = game.kill();
+            }
+        }
+        Some(_) => {}
+    }
+}
+
+/// How long a stop is waited for before the button offers to end the game.
+pub(super) const STOP_PATIENCE: std::time::Duration = std::time::Duration::from_secs(8);

@@ -82,6 +82,8 @@ pub(super) struct Ui {
     /// and the file its lines are appended to while a server game runs.
     pub(super) command: super::wfield::Input,
     pub(super) cfocus: bool,
+    /// When STOP SERVER was pressed (the server was asked to stop).
+    pub(super) stop_asked: Option<std::time::Instant>,
     pub(super) command_file: Option<std::path::PathBuf>,
     pub(super) eonly: bool,
     /// The search box has the keyboard, and the group the list is narrowed to (empty: all).

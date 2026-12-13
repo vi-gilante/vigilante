@@ -99,6 +99,16 @@ fn footer(g: &mut G, ui: &Ui) {
     let r = g.r(28, y + 42, 700, 24);
     g.line(r, g.f.small, &shown, if g.hovered(Action::Browse) { theme::MARK } else { theme::DIM }, 0);
     g.hit(r, Action::Browse);
+    // While a Server/Online server runs, LAUNCH gives way to STOP SERVER (it cannot be closed gently otherwise).
+    if ui.game.is_some() && ui.command_file.is_some() {
+        let label = match ui.stop_asked {
+            None => "STOP SERVER",
+            Some(at) if at.elapsed() >= super::wsaves::STOP_PATIENCE => "FORCE STOP",
+            Some(_) => "STOPPING\u{2026}",
+        };
+        g.button(g.r(W - 28 - 270, y + 16, 270, 54), label, Action::StopServer, true, true);
+        return;
+    }
     let ready = ui.current().is_some() && !ui.title.is_empty();
     g.button(g.r(W - 28 - 270, y + 16, 270, 54), "LAUNCH", Action::Launch, true, ready);
 }

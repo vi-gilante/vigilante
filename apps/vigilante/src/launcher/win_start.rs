@@ -220,6 +220,7 @@ pub(super) fn blank_ui(scale: f32, fonts: Fonts, brush_bg: HBRUSH, store: Profil
         search: Default::default(),
         command: Default::default(),
         cfocus: false,
+        stop_asked: None,
         command_file: None,
         eonly: false,
         efocus: false,

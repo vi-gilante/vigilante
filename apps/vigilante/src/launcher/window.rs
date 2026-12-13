@@ -280,6 +280,8 @@ enum Action {
     LogEnd,
     /// The PLAY page's command box for a running Server/Online server.
     CommandBox,
+    /// LAUNCH's place while a Server/Online server runs: asks it to stop, and after a few seconds ends it.
+    StopServer,
 }
 
 fn wide(s: &str) -> Vec<u16> {

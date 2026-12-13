@@ -45,6 +45,8 @@ struct State {
 pub struct Server {
     state: Mutex<State>,
     game: GameSink,
+    /// What stopping the server does (the process exits); nothing in the tests.
+    stop: Box<dyn Fn() + Send + Sync>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -68,7 +70,14 @@ impl Server {
                 last_zones: String::new(),
             }),
             game,
+            stop: Box::new(|| {}),
         }
+    }
+
+    /// What `/stop` does once the players are told.
+    pub fn with_stop(mut self, stop: Box<dyn Fn() + Send + Sync>) -> Server {
+        self.stop = stop;
+        self
     }
 
     /// A player joins: the lowest free id, the welcome and the world as it stands.
@@ -213,6 +222,12 @@ impl Server {
                     vec![format!("zones: {} (the first is the one the server's stand-in player is in)", s.last_zones)]
                 }
             }
+            Command::WeatherList => commands::weather_list(),
+            Command::Stop => {
+                let n = Self::broadcast(&s, &ToClient::Game("NOTICE The server is stopping".into()));
+                (self.stop)();
+                vec![format!("stopping: told {n} player(s)")]
+            }
             Command::Say(text) => {
                 let n = Self::broadcast(&s, &ToClient::Game(format!("NOTICE {text}")));
                 vec![format!("said to {n} player(s)")]
@@ -302,7 +317,14 @@ pub fn run(addr: SocketAddr, max: usize, game: GameSink, commands_file: Option<s
             return;
         }
     };
-    let server = Arc::new(Server::new(max, game));
+    let server = Arc::new(Server::new(max, game).with_stop(Box::new(|| {
+        // Let the notice and the console line out, then end the process: the players see the connection close.
+        let _ = std::thread::Builder::new().name("vg-online-stop".into()).spawn(|| {
+            std::thread::sleep(Duration::from_millis(700));
+            println!("online: server stopped");
+            std::process::exit(0);
+        });
+    })));
     tracing::info!("online: server listening on {addr}, at most {max} players; type /help");
     println!("online: server listening on {addr}, at most {max} players; type /help");
     let s = Arc::clone(&server);
@@ -507,6 +529,18 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         assert_eq!(s.command("/clients list")[0], "clients: 0 of 1");
+    }
+
+    #[test]
+    fn stop_tells_the_players_then_runs_the_stop() {
+        let stopped = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = Arc::clone(&stopped);
+        let s = Server::new(2, Box::new(|_| {})).with_stop(Box::new(move || flag.store(true, std::sync::atomic::Ordering::SeqCst)));
+        let (_, rx) = joined(&s, "ann");
+        lines(&rx);
+        assert_eq!(s.command("/stop"), ["stopping: told 1 player(s)"]);
+        assert_eq!(lines(&rx), ["CMD NOTICE The server is stopping"]);
+        assert!(stopped.load(std::sync::atomic::Ordering::SeqCst));
     }
 
     #[test]
