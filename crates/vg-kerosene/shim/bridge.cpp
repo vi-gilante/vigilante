@@ -283,22 +283,37 @@ void removeBody(Actor& a) {
     a.weaponTries = 0;
 }
 
-// A player's body for the others. With friendly fire on it stands in a group that hates the player: the game gives no
-// lock-on, no aim and no damage against a friend, and the body (made in the player's own model) is in the player's own
-// group. With it off the body goes back to the group it was made in. The two hashes are logged once for each body.
+// A player's body for the others. With friendly fire on it stands in a relationship group of ours (VG_ONLINE_FOES) that
+// hates the player's group: the game gives no lock-on, no aim and no damage against a friend, and the body (made in the
+// player's own model) is in the player's own group. With it off the body goes back to the group it was made in. The
+// hashes are logged.
 void puppetSide(Actor& a) {
     if (g_role != 1 || !a.made) return;
-    static const uint32_t kHates = util::joaat("HATES_PLAYER");
+    static uint32_t foes = 0;  // a relationship group of ours that hates the player's: made once
+    static bool tried = false;
+    const Ped me = PLAYER::PLAYER_PED_ID();
+    const uint32_t mine = me.valid() ? static_cast<uint32_t>(PED::GET_PED_RELATIONSHIP_GROUP_HASH(me)) : 0;
+    if (!tried && mine) {
+        tried = true;
+        static const char kName[] = "VG_ONLINE_FOES";
+        uint32_t h = 0;
+        const bool ok = vh::invoke<BOOL>(0xD6A6DBC9C781CF9Aull, reinterpret_cast<uint64_t>(kName), reinterpret_cast<uint64_t>(&h)) != 0;
+        foes = h ? h : util::joaat(kName);
+        PED::SET_RELATIONSHIP_BETWEEN_GROUPS(5, foes, mine);  // 5: hate, both ways
+        PED::SET_RELATIONSHIP_BETWEEN_GROUPS(5, mine, foes);
+        util::log("online: a group of foes for the players' bodies: made %d, hash %08x, the player's group %08x", ok ? 1 : 0, foes, mine);
+    }
     const bool first = a.homeGroup == 0;
     if (first) a.homeGroup = PED::GET_PED_RELATIONSHIP_GROUP_HASH(a.e);
-    PED::SET_PED_RELATIONSHIP_GROUP_HASH(a.e, g_pvp ? kHates : a.homeGroup);
+    const uint32_t want = (g_pvp && foes) ? foes : a.homeGroup;
+    PED::SET_PED_RELATIONSHIP_GROUP_HASH(a.e, want);
     ENTITY::SET_ENTITY_CAN_BE_TARGETED_WITHOUT_LOS(a.e, TRUE);
     if (g_pvp) {
         ENTITY::SET_ENTITY_CAN_BE_DAMAGED(a.e, TRUE);
-        ENTITY::SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP(a.e, TRUE, PED::GET_PED_RELATIONSHIP_GROUP_HASH(PLAYER::PLAYER_PED_ID()));
+        ENTITY::SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP(a.e, TRUE, mine);
     }
     if (first || g_pvp)
-        util::log("online: a player's body: group was %08x, wanted %08x, now %08x", a.homeGroup, g_pvp ? kHates : a.homeGroup,
+        util::log("online: a player's body: group was %08x, wanted %08x, now %08x", a.homeGroup, want,
                   static_cast<uint32_t>(PED::GET_PED_RELATIONSHIP_GROUP_HASH(a.e)));
 }
 
