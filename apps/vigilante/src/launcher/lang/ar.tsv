@@ -1,0 +1,442 @@
+# Launcher texts: English, a tab, ar. MACHINE-TRANSLATED, needs review by a native speaker.
+PLAY	العب
+SETTINGS	الإعدادات
+MODS	المودات
+PROFILES	الملفات الشخصية
+SAVES	ملفات الحفظ
+SETUP	التثبيت
+ADVANCED	متقدم
+Language	اللغة
+Auto (Windows)	تلقائي (Windows)
+on	مفعّل
+off	متوقف
+ON	نعم
+OFF	لا
+Mods are built into VIgilante. Each is off until you switch it on, and is saved in the profile.	المودات مدمجة في VIgilante. كل مود متوقف حتى تشغّله، ويُحفظ في الملف الشخصي.
+Keys and the rest	المفاتيح وغيرها
+Open truekeys.ini	فتح truekeys.ini
+truekeys.ini, beside vigilante.exe, shared by all profiles. Saved changes apply in the running game.	truekeys.ini بجانب vigilante.exe، مشترك بين كل الملفات الشخصية. تُطبَّق التغييرات المحفوظة في اللعبة الجارية.
+Mouse sensitivity	حساسية الفأرة
+How far the camera turns on foot.	مقدار دوران الكاميرا أثناء المشي.
+Aim sensitivity	حساسية التصويب
+The same while aiming (truekeys.ini starts at 0.7).	نفسها أثناء التصويب (يبدأ truekeys.ini من 0.7).
+Vehicle sensitivity	حساسية المركبة
+The same in a vehicle.	نفسها داخل المركبة.
+Invert mouse Y	عكس المحور Y للفأرة
+Moving the mouse up looks down.	تحريك الفأرة للأعلى ينظر إلى الأسفل.
+Mouse in menus	الفأرة في القوائم
+A pointer in menus; the item under it gets the focus.	مؤشر في القوائم؛ يحصل العنصر الذي تحته على التركيز.
+Keyboard layout	تخطيط لوحة المفاتيح
+AZERTY: ZQSD walk, the keys of WASD. Key caps show what your keys print. Detect reads Windows at start.	AZERTY: ZQSD للمشي بدل مفاتيح WASD. تعرض أغطية المفاتيح ما تطبعه مفاتيحك. يقرأ الاكتشاف إعدادات Windows عند البدء.
+Key-cap prompts	أغطية المفاتيح
+Button prompts show the key to press. Off leaves them to the game or your prompt style.	تعرض الإرشادات المفتاح الذي يجب الضغط عليه. عند الإيقاف تُترك للعبة أو لنمط الإرشادات لديك.
+As truekeys.ini	حسب truekeys.ini
+English (QWERTY)	الإنجليزية (QWERTY)
+French (AZERTY)	الفرنسية (AZERTY)
+Belgian (AZERTY)	البلجيكية (AZERTY)
+German (QWERTZ)	الألمانية (QWERTZ)
+Swiss (QWERTZ)	السويسرية (QWERTZ)
+Spanish	الإسبانية
+Italian	الإيطالية
+Portuguese	البرتغالية
+British (UK)	البريطانية (UK)
+Nordic (SV FI DA NO)	الشمال الأوروبي (SV FI DA NO)
+US International	US International
+Detect from Windows	اكتشاف من Windows
+Native keyboard and mouse: every key drives the game's own control actions on foot, in each kind of vehicle and in menus, instead of pretending to be a controller. The mouse turns the camera, works menus and the world map, and prompts show key caps.	لوحة مفاتيح وفأرة أصلية: كل مفتاح يشغّل إجراءات التحكم الخاصة باللعبة سيرًا على الأقدام وفي كل نوع من المركبات وفي القوائم، بدل التظاهر بأنه ذراع تحكم. تدير الفأرة الكاميرا والقوائم وخريطة العالم، وتعرض الإرشادات أغطية المفاتيح.
+While on, it replaces VIgilante's own mouse and keyboard (mouse look, map and menu mouse, keyboard driving, controls.ini and bindings.ini). A real controller keeps working. Shift+F10 switches it off and on in the game.	عند التشغيل يحل محل فأرة ولوحة مفاتيح VIgilante الخاصتين (النظر بالفأرة، فأرة الخريطة والقوائم، القيادة بلوحة المفاتيح، وcontrols.ini وbindings.ini). يستمر ذراع التحكم الحقيقي في العمل. يشغّله Shift+F10 ويوقفه داخل اللعبة.
+A story-mode menu in the game: player, weapons, vehicle and ped spawner, wardrobe, animations, bodyguards, freecam, noclip, teleports, world, time and weather. Drawn in the look of the performance panel. For game build 1.0.2.1, offline only. Many options change your save or can crash the game: keep a backup of your saves.	قائمة في وضع القصة داخل اللعبة: اللاعب، الأسلحة، مولّد المركبات والشخصيات، خزانة الملابس، الحركات، الحراس الشخصيون، الكاميرا الحرة، noclip، الانتقال الفوري، العالم، الوقت والطقس. مرسومة بنمط لوحة الأداء. لإصدار اللعبة 1.0.2.1، بلا اتصال فقط. كثير من الخيارات تغيّر ملف حفظك أو قد تعطّل اللعبة: احتفظ بنسخة احتياطية من ملفات الحفظ.
+F9 opens its menu (pad: RB + d-pad left), F11 noclip, F12 ghost camera. While its menu is open the keyboard, the d-pad, A and B do not reach the game. Left out of the original: addons, the Visuals page, the speedometer and on-screen markers.	F9 يفتح قائمته (ذراع التحكم: RB + اليسار على لوحة الاتجاهات)، F11 noclip، F12 الكاميرا الشبحية. أثناء فتح قائمته لا تصل لوحة المفاتيح ولا لوحة الاتجاهات ولا A وB إلى اللعبة. حُذف من الأصل: الإضافات، صفحة المرئيات، عداد السرعة والعلامات على الشاشة.
+Cancel	إلغاء
+Yes	نعم
+No	لا
+Delete	حذف
+Duplicate	تكرار
+Rename	إعادة تسمية
+New	جديد
+New from this	جديد من هذا
+Open	فتح
+Save	حفظ
+Edit	تعديل
+Refresh	تحديث
+Install	تثبيت
+Installed	مثبّت
+Reinstall	إعادة التثبيت
+Browse	استعراض
+Choose	اختيار
+Skip	تخطي
+Done.	تم.
+Off	متوقف
+On	مفعّل
+Profile	الملف الشخصي
+Profiles	الملفات الشخصية
+Saves	ملفات الحفظ
+Setup	التثبيت
+Cache	الذاكرة المؤقتة
+Target	الهدف
+Output	الإخراج
+Show log	إظهار السجل
+Hide log	إخفاء السجل
+Check for updates	التحقق من وجود تحديثات
+Pre-warm	التسخين المسبق
+Import…	استيراد…
+Export…	تصدير…
+Change base…	تغيير الأساس…
+Make standalone	جعله مستقلًا
+No profile yet. Make one with New.	لا يوجد ملف شخصي بعد. أنشئ واحدًا بزر جديد.
+Ready to launch	جاهز للتشغيل
+Make or pick a profile first	أنشئ ملفًا شخصيًا أو اختر واحدًا أولًا
+Open saves folder	فتح مجلد ملفات الحفظ
+Open backups	فتح النسخ الاحتياطية
+Load a save	تحميل ملف حفظ
+Load selected	تحميل المحدد
+Restore a backup	استعادة نسخة احتياطية
+Environment variables	متغيرات البيئة
+Display & upscaling	العرض ورفع الدقة
+Shader & pipeline cache	ذاكرة الشيدرات وخطوط المعالجة المؤقتة
+Game folder	مجلد اللعبة
+Waiting for output…	في انتظار المخرجات…
+Point at an option to read what it does.	أشر إلى خيار لقراءة وظيفته.
+Game running: its log is on the PLAY page	اللعبة تعمل: سجلها في صفحة العب
+The game is running. Stop it first.	اللعبة تعمل. أوقفها أولًا.
+No title chosen. Click to browse.	لم تُختر لعبة. انقر للاستعراض.
+Title: {}	اللعبة: {}
+Choose the title: game_scarlett_master.exe	اختر اللعبة: game_scarlett_master.exe
+Saved profile "{}"	حُفظ الملف الشخصي «{}»
+default fps	fps الافتراضي
+{} fps	{} fps
+as last chosen	كما اختير آخر مرة
+no profile	لا ملف شخصي
+Profile  {}	الملف الشخصي  {}
+{} custom option{} · click to switch	{} خيار مخصص{} · انقر للتبديل
+Upscaler: {}	رافع الدقة: {}
+compiles before launch · click to turn off	يُصرَّف قبل التشغيل · انقر للإيقاف
+click to compile before launch	انقر للتصريف قبل التشغيل
+Launch	تشغيل
+LAUNCH	تشغيل
+Open NVIDIA's driver page	فتح صفحة برامج تشغيل NVIDIA
+Checking…	جارٍ التحقق…
+SELECTED	محدد
+{} override{}	{} تجاوز{}
+Based on: {} · {} overrides	مبني على: {} · {} تجاوزات
+Based on {} · {} override{}	مبني على {} · {} تجاوز{}
+Base "{}" not found: last values kept	الأساس «{}» غير موجود: أُبقيت آخر القيم
+Base "{}" not found: its last values are kept	الأساس «{}» غير موجود: أُبقيت آخر قيمه
+{} picture settings, {} start options, {} controls, {} variables	{} إعدادات للصورة، {} خيارات للبدء، {} عناصر تحكم، {} متغيرات
+Target: {} · {}	الهدف: {} · {}
+windowed	نافذة
+borderless	بلا إطار
+fullscreen	ملء الشاشة
+File: profiles/{}	الملف: profiles/{}
+Default profile: replaced at every update, cannot be renamed or deleted. Duplicate it to keep changes.	الملف الشخصي الافتراضي: يُستبدل مع كل تحديث ولا يمكن إعادة تسميته أو حذفه. كرّره للاحتفاظ بتغييراتك.
+Overrides ({})	التجاوزات ({})
+All options ({})	كل الخيارات ({})
+{} options	{} خيارات
+override ↺	تجاوز ↺
+base: {}	الأساس: {}
+from base	من الأساس
+Render target	هدف العرض
+Game & Cache	اللعبة والذاكرة المؤقتة
+Advanced Quality	جودة متقدمة
+Display & Output	العرض والإخراج
+Upscaling & Quality	رفع الدقة والجودة
+Engine & Memory	المحرك والذاكرة
+Key bindings	ربط المفاتيح
+Console	وحدة الألعاب
+Display mode	وضع العرض
+Window style of the title.	نمط نافذة اللعبة.
+Stretch to window	تمديد إلى النافذة
+Stretch the picture over the whole window.	يمدد الصورة على كامل النافذة.
+Button prompts	إرشادات الأزرار
+Which button glyphs the title shows.	أي رموز للأزرار تعرضها اللعبة.
+DualSense triggers	أزندة DualSense
+Adaptive trigger effects on a DualSense pad.	مؤثرات الأزندة التكيفية في ذراع DualSense.
+Frame-generation unlocker	فتح توليد الإطارات
+Loads MFG Unlocker, a third-party DLL (MIT licence, by dashdogy), so DLSS frame generation is offered on cards where it is otherwise hidden (RTX 20 and 30 series, some 40-series setups). Not needed where the game already lists DLSS frame generation. Download it on the SETUP page (nothing is downloaded unless you press Download). Not tested with VIgilante yet. Same as VIGILANTE_MFG_UNLOCKER=1.	يحمّل MFG Unlocker، وهو DLL من جهة خارجية (ترخيص MIT، من dashdogy)، ليُعرض توليد الإطارات في DLSS على البطاقات التي يكون مخفيًا فيها (سلسلتا RTX 20 و30، وبعض إعدادات سلسلة 40). غير مطلوب حيث تعرض اللعبة توليد الإطارات في DLSS أصلًا. نزّله من صفحة التثبيت (لا يُنزَّل شيء ما لم تضغط تنزيل). لم يُختبر مع VIgilante بعد. مثل VIGILANTE_MFG_UNLOCKER=1.
+Performance overlay	طبقة الأداء
+Frame time and memory overlay.	طبقة زمن الإطار والذاكرة.
+Pre-warm cache before launch	تسخين الذاكرة المؤقتة قبل التشغيل
+Ray tracing	تتبع الأشعة
+Even frame pacing	إيقاع إطارات منتظم
+Advisor	المستشار
+Start-up check of the machine with advice.	فحص الجهاز عند البدء مع نصائح.
+Streaming memory budget	ميزانية ذاكرة البث
+Card memory budget	ميزانية ذاكرة البطاقة
+Vehicle auto-centre	توسيط تلقائي في المركبة
+Centre the steering when the mouse is idle in a vehicle.	يعيد توسيط التوجيه حين تكون الفأرة ساكنة داخل المركبة.
+Invert wheel scroll	عكس تمرير العجلة
+Invert the mouse wheel in menus.	يعكس عجلة الفأرة في القوائم.
+Invert the vertical mouse look.	يعكس النظر الرأسي بالفأرة.
+Mouse look sensitivity, 0.1 to 10 (1 is the default).	حساسية النظر بالفأرة، من 0.1 إلى 10 (1 هو الافتراضي).
+No save archives yet	لا أرشيفات حفظ بعد
+Put save .zip files in the saves-library folder	ضع ملفات حفظ .zip في مجلد saves-library
+of the VIgilante folder, or load a .zip you have.	داخل مجلد VIgilante، أو حمّل ملف .zip لديك.
+Load a zip…	تحميل ملف zip…
+Restore a backup…	استعادة نسخة احتياطية…
+A backup is made before every load.	تُنشأ نسخة احتياطية قبل كل تحميل.
+{} backups kept	{} نسخ احتياطية محفوظة
+No saves folder yet	لا مجلد حفظ بعد
+Choose the title on the PLAY page, or start the game once so it makes its saves.	اختر اللعبة في صفحة العب، أو شغّل اللعبة مرة واحدة لتنشئ ملفات حفظها.
+The game is running: stop it before changing its saves.	اللعبة تعمل: أوقفها قبل تغيير ملفات حفظها.
+The game is running. Stop it first: it would write over the saves.	اللعبة تعمل. أوقفها أولًا: ستكتب فوق ملفات الحفظ.
+The save was not loaded	لم يُحمَّل ملف الحفظ
+Choose a save archive	اختر أرشيف حفظ
+Asking for the list of saves…	جارٍ طلب قائمة ملفات الحفظ…
+Fetching the saves	جارٍ جلب ملفات الحفظ
+The list was not fetched	لم تُجلب القائمة
+The backup was not restored	لم تُستعد النسخة الاحتياطية
+Newest ↓	الأحدث ↓
+There was nothing to back up.	لم يكن هناك ما يُنسخ احتياطيًا.
+Check for update	التحقق من وجود تحديث
+Checking for a new version...	جارٍ البحث عن إصدار جديد...
+Starting...	جارٍ البدء...
+Starting…	جارٍ البدء…
+Update	تحديث
+Update refused	رُفض التحديث
+Updating VIgilante	جارٍ تحديث VIgilante
+Downloading {}...	جارٍ تنزيل {}...
+Unpacking…	جارٍ فك الضغط…
+Putting the new version in place…	جارٍ وضع الإصدار الجديد في مكانه…
+Downloading from Microsoft…	جارٍ التنزيل من Microsoft…
+Checking Microsoft's signature…	جارٍ التحقق من توقيع Microsoft…
+Installing (Windows asks for administrator rights)…	جارٍ التثبيت (يطلب Windows صلاحيات المسؤول)…
+Waiting for Windows…	في انتظار Windows…
+Visual C++ runtime	بيئة تشغيل Visual C++
+Download and install…	تنزيل وتثبيت…
+Upscaler components	مكونات رفع الدقة
+Install component	تثبيت المكوّن
+Install missing	تثبيت المفقود
+Install missing components	تثبيت المكونات المفقودة
+Everything for this card is installed.	كل ما تحتاجه هذه البطاقة مثبّت.
+Folders: all there	المجلدات: كلها موجودة
+Create {} missing	إنشاء {} مفقود
+Folders saved. They apply the next time the game starts.	حُفظت المجلدات. تُطبَّق عند التشغيل التالي للعبة.
+Nothing to make: every folder and file is there.	لا شيء لإنشائه: كل المجلدات والملفات موجودة.
+First run	التشغيل الأول
+Not made	لم يُنشأ
+VIgilante home	مجلد VIgilante
+Logs, options.ini and the game folder note. VIgilante runs from here.	السجلات وoptions.ini وملاحظة مجلد اللعبة. يعمل VIgilante من هنا.
+Shader cache	ذاكرة الشيدرات المؤقتة
+Compiled shaders and pipelines. Large; safe to delete, it is rebuilt.	شيدرات وخطوط معالجة مُصرَّفة. كبيرة الحجم؛ يمكن حذفها بأمان فتُعاد بناؤها.
+Saves and settings	ملفات الحفظ والإعدادات
+The title's saves, settings.ini and crash logs. Back this one up.	ملفات حفظ اللعبة وsettings.ini وسجلات الأعطال. احتفظ بنسخة احتياطية منها.
+The unpacked game with game_scarlett_master.exe.	اللعبة بعد فك الضغط مع game_scarlett_master.exe.
+not chosen	لم يُختر
+not made yet	لم يُنشأ بعد
+exists	موجود
+FOLDERS	المجلدات
+COMPONENTS (fetched from the vendors' public repositories and the VIgilante release page, only when you ask)	المكونات (تُجلب من المستودعات العامة للشركات المطورة وصفحة إصدارات VIgilante، فقط عند طلبك)
+Replacement shaders	شيدرات بديلة
+The ready shader replacements the game needs, the set for your card (built from VIgilante's own sources; from the VIgilante release page).	الشيدرات البديلة الجاهزة التي تحتاجها اللعبة، المجموعة المناسبة لبطاقتك (مبنية من مصادر VIgilante نفسها؛ من صفحة إصدارات VIgilante).
+Direct3D 12 Agility runtime	بيئة Direct3D 12 Agility
+Optional · {} MB	اختياري · {} MB
+{} of {} files missing · {} MB	{} من {} ملفات مفقودة · {} MB
+Cache pre-warmed	الذاكرة المؤقتة مسخّنة
+Pre-warm off	التسخين المسبق متوقف
+Pre-warm on: LAUNCH compiles the cache first	التسخين المسبق مفعّل: يصرّف زر التشغيل الذاكرة المؤقتة أولًا
+Pre-warming the shader cache	جارٍ تسخين ذاكرة الشيدرات مسبقًا
+Compiling pipelines  {} / {}	جارٍ تصريف خطوط المعالجة  {} / {}
+Skip starts the game now; the game's own warm-up does the rest.	يشغّل التخطي اللعبة الآن؛ ويتولى تسخين اللعبة نفسها الباقي.
+Cold cache · shaders compile on first launch	ذاكرة مؤقتة باردة · تُصرَّف الشيدرات عند أول تشغيل
+Warm · {} files, {} GB	دافئة · {} ملفات، {} GB
+Unknown · no cache folder	غير معروفة · لا مجلد للذاكرة المؤقتة
+GPU unknown	GPU غير معروف
+Name of the new profile (every option at its default):	اسم الملف الشخصي الجديد (كل الخيارات على قيمها الافتراضية):
+New profile	ملف شخصي جديد
+New profile from this one	ملف شخصي جديد من هذا
+Rename profile	إعادة تسمية الملف الشخصي
+New name:	الاسم الجديد:
+Save profile	حفظ الملف الشخصي
+Open profile	فتح ملف شخصي
+Delete profile	حذف الملف الشخصي
+Delete the profile "{}"? Its file is removed.	حذف الملف الشخصي «{}»؟ سيُزال ملفه.
+Deleted "{}"	حُذف «{}»
+Made profile "{}"	أُنشئ الملف الشخصي «{}»
+Renamed to "{}"	أُعيدت التسمية إلى «{}»
+Duplicated as "{}"	كُرّر باسم «{}»
+Imported	تم الاستيراد
+Imported as "{}"	استُورد باسم «{}»
+Exported to {}	صُدّر إلى {}
+Not saved: {}	لم يُحفظ: {}
+Not made: {}	لم يُنشأ: {}
+Not changed: {}	لم يتغير: {}
+Not renamed: {}	لم تُعد تسميته: {}
+Not duplicated: {}	لم يُكرَّر: {}
+Not exported: {}	لم يُصدَّر: {}
+Not imported: {}	لم يُستورد: {}
+Not deleted: {}	لم يُحذف: {}
+Choose or make a profile first.	اختر ملفًا شخصيًا أو أنشئ واحدًا أولًا.
+Make or pick a profile first.	أنشئ ملفًا شخصيًا أو اختر واحدًا أولًا.
+Choose the title	اختر اللعبة
+The game is running already.	اللعبة تعمل بالفعل.
+Choose the title first: the game folder's game_scarlett_master.exe.	اختر اللعبة أولًا: ملف game_scarlett_master.exe في مجلد اللعبة.
+Graphics card: Windows chooses	بطاقة الرسوميات: يختارها Windows
+Graphics card: {} (used at the next start)	بطاقة الرسوميات: {} (تُستخدم عند التشغيل التالي)
+Automatic (Windows chooses)	تلقائي (يختار Windows)
+Clear all	مسح الكل
+Put every variable of this profile back to unset?	إعادة كل متغيرات هذا الملف الشخصي إلى «غير معيّن»؟
+Custom value	قيمة مخصصة
+Custom value…	قيمة مخصصة…
+Added by you	أضفتها أنت
+All groups	كل المجموعات
+Group: all ▾	المجموعة: الكل ▾
+Only set: ON	المعيّنة فقط: تشغيل
+Only set: OFF	المعيّنة فقط: إيقاف
+Nothing matches.	لا نتائج مطابقة.
+Search variables…  (words match name, text or group)	ابحث في المتغيرات…  (تطابق الكلمات الاسم أو النص أو المجموعة)
+{} shown of {} · {} set in this profile	{} معروضة من {} · {} معيّنة في هذا الملف الشخصي
+Add variable	إضافة متغير
+Add…	إضافة…
+Value (set it to 0 or 1 for a switch):	القيمة (اضبطها على 0 أو 1 للمفتاح):
+Not a variable: write VIGILANTE_NAME or VIGILANTE_NAME=value	ليس متغيرًا: اكتب VIGILANTE_NAME أو VIGILANTE_NAME=value
+All files	كل الملفات
+Nothing here to choose.	لا شيء للاختيار هنا.
+Folder	مجلد
+Name	الاسم
+File	ملف
+Only matching	المطابق فقط
+{} is already there. Replace it?	{} موجود بالفعل. استبداله؟
+NVIDIA shader heap	كومة شيدرات NVIDIA
+NVIDIA shader heap is at the 512 MiB default	كومة شيدرات NVIDIA على القيمة الافتراضية 512 MiB
+Compiled pipelines live in a heap of 512 MiB by default; a bigger one avoids Device Lost crashes on NVIDIA cards.	تعيش خطوط المعالجة المُصرَّفة افتراضيًا في كومة بحجم 512 MiB؛ والأكبر يتجنب أعطال «Device Lost» في بطاقات NVIDIA.
+The game can crash with a lost device (0x887A0005). A driver update puts the heap back to 512 MiB.	قد تتعطل اللعبة بفقدان الجهاز (0x887A0005). يعيد تحديث برنامج التشغيل الكومة إلى 512 MiB.
+Update the list	تحديث القائمة
+Not running	لا يعمل
+Default	افتراضي
+By {} · {} licence	من {} · ترخيص {}
+Not started	لم يبدأ
+Scoped copy barrier	حاجز نسخ محدد النطاق
+Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	اختياري، متوقف افتراضيًا. تذكر انتظارات الطبقة حول نسخ المخازن مراحل المخازن فقط بدل كامل GPU. لم يُقَس أي مكسب ملحوظ على RTX 4070 (ضمن تفاوت القياس بين التشغيلات)؛ وقد يفيد بطاقات أخرى. إذا رأيت بيانات قديمة أو وميضًا، فأوقفه.
+SESSIONS	الجلسات
+Sessions	الجلسات
+Average fps	متوسط fps
+Minimum fps	أدنى fps
+Maximum fps	أقصى fps
+Time in play	وقت اللعب
+Median frame time	وسيط زمن الإطار
+99th percentile	المئين 99
+Worst frame	أسوأ إطار
+Median draws per frame	وسيط عمليات الرسم لكل إطار
+FPS OVER TIME	FPS عبر الزمن
+FRAME TIME	زمن الإطار
+Median	الوسيط
+95th percentile	المئين 95
+No frame lines in this log.	لا أسطر إطارات في هذا السجل.
+No play in this session.	لا لعب في هذه الجلسة.
+Choose a session on the left.	اختر جلسة من اليسار.
+profile not recorded	الملف الشخصي غير مسجّل
+no play	لا لعب
+Reading the logs…	جارٍ قراءة السجلات…
+No sessions yet	لا جلسات بعد
+Every run of the game writes a log in the logs folder; the sessions you play appear here.	كل تشغيل للعبة يكتب سجلًا في مجلد السجلات؛ وتظهر هنا الجلسات التي تلعبها.
+Open this session's log	فتح سجل هذه الجلسة
+Copy the summary	نسخ الملخص
+Summary copied	نُسخ الملخص
+The summary could not be copied	تعذّر نسخ الملخص
+Shader & pipeline	الشيدرات وخطوط المعالجة
+Memory	الذاكرة
+Options on	الخيارات المفعّلة
+Mods	المودات
+None	لا شيء
+Pre-warm on	التسخين المسبق مفعّل
+what the log says is shown	يُعرض ما يقوله السجل
+Build {}	الإصدار {}
+Streaming {}	البث: {}
+Card {}	البطاقة: {}
+{} custom option{}	{} خيار مخصص{}
+Download MFG Unlocker v1.7.3 (about 6 MB)?\n\nA third-party DLL by dashdogy (github.com/dashdogy/MFG-Unlocker), MIT licence; it also holds Intel XeSS frame generation data under Intel's own licence terms. It is only needed where DLSS frame generation is otherwise hidden (RTX 20/30 cards, some 40-series setups).\n\nFrom https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nIts SHA-256 is checked against the pinned value first; if it does not match, nothing is installed. It goes to %LOCALAPPDATA%\VIgilante\mfg\winmm.dll (no administrator rights) and is loaded only when the option Frame-generation unlocker is on.	تنزيل MFG Unlocker v1.7.3 (نحو 6 MB)؟\n\nهو DLL من جهة خارجية من dashdogy (github.com/dashdogy/MFG-Unlocker)، ترخيص MIT؛ ويحتوي أيضًا على بيانات توليد الإطارات Intel XeSS بشروط ترخيص Intel نفسها. لا حاجة إليه إلا حيث يكون توليد الإطارات في DLSS مخفيًا (بطاقات RTX 20/30، وبعض إعدادات سلسلة 40).\n\nمن https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nيُقارَن SHA-256 الخاص به أولًا بالقيمة المثبّتة؛ فإن لم يطابق لا يُثبَّت شيء. يوضع في %LOCALAPPDATA%\VIgilante\mfg\winmm.dll (دون صلاحيات المسؤول) ولا يُحمَّل إلا عند تفعيل خيار فتح توليد الإطارات.
+A different winmm.dll is already in %LOCALAPPDATA%\VIgilante\mfg.\n\nReplace it with MFG Unlocker v1.7.3? Your file is not deleted: it is kept beside the new one as winmm.dll.old-<number>.	يوجد winmm.dll مختلف بالفعل في %LOCALAPPDATA%\VIgilante\mfg.\n\nاستبداله بـ MFG Unlocker v1.7.3؟ لا يُحذف ملفك: يُحفظ بجانب الجديد باسم winmm.dll.old-<number>.
+A different winmm.dll is already in {}.\n\nThe game loads that one first, so a downloaded copy would not be used. Nothing was changed. Move or rename that file, then press Download again.	يوجد winmm.dll مختلف بالفعل في {}.\n\nتحمّل اللعبة ذلك الملف أولًا، فلن تُستخدم نسخة منزَّلة. لم يتغير شيء. انقل ذلك الملف أو أعد تسميته، ثم اضغط تنزيل مرة أخرى.
+MFG Unlocker v1.7.3 is already in place in {}.	MFG Unlocker v1.7.3 موجود بالفعل في {}.
+MFG Unlocker is not installed, so this option has nothing to load yet.\n\nDownload MFG Unlocker v1.7.3 now (about 6 MB, from github.com/dashdogy/MFG-Unlocker, SHA-256 checked)? You can also do it later on the SETUP page.	MFG Unlocker غير مثبّت، فلا شيء يحمّله هذا الخيار بعد.\n\nتنزيل MFG Unlocker v1.7.3 الآن (نحو 6 MB، من github.com/dashdogy/MFG-Unlocker، مع التحقق من SHA-256)؟ يمكنك أيضًا فعل ذلك لاحقًا في صفحة التثبيت.
+Not installed yet: the SETUP page downloads MFG Unlocker.	غير مثبّت بعد: تنزّل صفحة التثبيت MFG Unlocker.
+Not installed	غير مثبّت
+Another file in use	ملف آخر قيد الاستخدام
+Download	تنزيل
+Replace	استبدال
+MFG Unlocker (third-party)	MFG Unlocker (جهة خارجية)
+Optional: only where DLSS frame generation is hidden (RTX 20/30). v1.7.3 by dashdogy, MIT licence.	اختياري: فقط حيث يكون توليد الإطارات في DLSS مخفيًا (RTX 20/30). الإصدار v1.7.3 من dashdogy، ترخيص MIT.
+The downloaded file is {} bytes, not the {} of the v1.7.3 release (cut short, or another file). It was refused; nothing was installed.	حجم الملف المنزَّل {} بايت، لا {} كما في الإصدار v1.7.3 (مقطوع، أو ملف آخر). رُفض؛ لم يُثبَّت شيء.
+The downloaded file does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	الملف المنزَّل لا يطابق SHA-256 المثبّت (الناتج {}، المتوقع {}). رُفض؛ لم يُثبَّت شيء.
+VISE files	ملفات VISE
+Get VISE	الحصول على VISE
+Update VISE	تحديث VISE
+VISE installed	VISE مثبّت
+Not installed. Get VISE downloads v{} (about {} MB, SHA-256 checked).	غير مثبّت. يُنزّل «الحصول على VISE» الإصدار v{} (نحو {} MB، مع التحقق من SHA-256).
+Installed: v{}. Update VISE downloads v{} and keeps the old files.	مثبّت: v{}. يُنزّل «تحديث VISE» الإصدار v{} ويُبقي الملفات القديمة.
+A VISE that VIgilante did not install is in {}. It is used as it is and never replaced.	يوجد VISE لم يثبّته VIgilante في {}. يُستخدم كما هو ولا يُستبدل أبدًا.
+VISE: downloading v{}	VISE: جارٍ تنزيل v{}
+VISE: downloading v{}   {} MB	VISE: جارٍ تنزيل v{}   {} MB
+VISE: checking the SHA-256	VISE: جارٍ التحقق من SHA-256
+VISE is on, but not downloaded yet: press Get VISE below. Until then the game starts without it.	VISE مفعّل، لكنه لم يُنزَّل بعد: اضغط «الحصول على VISE» أدناه. حتى ذلك الحين تبدأ اللعبة بدونه.
+VISE and Kerosene both hook the game's script thread: use one at a time.	يتصل VISE وKerosene كلاهما بخيط سكربتات اللعبة: استخدم أحدهما في كل مرة.
+Download VISE v{} (about {} MB)?\n\nA third-party mod loader, Luau scripting and trainer menu by letilav0 (github.com/letilav0/VISE), MIT licence. It runs inside the game and can edit the game and your save. It is not made by VIgilante, and VIgilante has not played with it. The file is checked against a pinned SHA-256 before anything is put in {}. Nothing is put beside vigilante.exe.\n\nDownload now?	تنزيل VISE v{} (نحو {} MB)؟\n\nمحمّل مودات وسكربتات Luau وقائمة تدريب من جهة خارجية من letilav0 (github.com/letilav0/VISE)، ترخيص MIT. يعمل داخل اللعبة ويمكنه تعديل اللعبة وملف حفظك. لم يصنعه VIgilante، ولم يجربه VIgilante. يُقارَن الملف بـ SHA-256 مثبّت قبل وضع أي شيء في {}. لا يوضع شيء بجانب vigilante.exe.\n\nالتنزيل الآن؟
+The VISE download is {} bytes, not the {} of the v0.4.0 release (cut short, or another file). It was refused; nothing was installed.	حجم تنزيل VISE {} بايت، لا {} كما في الإصدار v0.4.0 (مقطوع، أو ملف آخر). رُفض؛ لم يُثبَّت شيء.
+The VISE download does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	تنزيل VISE لا يطابق SHA-256 المثبّت (الناتج {}، المتوقع {}). رُفض؛ لم يُثبَّت شيء.
+A file in the VISE download ({}) does not match the checksum list inside it. It was refused; nothing was installed.	ملف في تنزيل VISE ({}) لا يطابق قائمة المجاميع الاختبارية داخله. رُفض؛ لم يُثبَّت شيء.
+The VISE download does not hold {}. It was refused; nothing was installed.	لا يحتوي تنزيل VISE على {}. رُفض؛ لم يُثبَّت شيء.
+A VISE file that VIgilante did not install is already in {}: {}. Nothing was replaced or changed. Move that folder away, then press the button again.	يوجد ملف VISE لم يثبّته VIgilante في {} بالفعل: {}. لم يُستبدل ولم يتغير شيء. انقل ذلك المجلد بعيدًا، ثم اضغط الزر مرة أخرى.
+VISE (VI Script Extender): a third-party mod loader with hot-reloading Luau scripts and a trainer menu (F4 or Insert) that runs inside the game. Not part of VIgilante: the button below downloads one pinned release from its GitHub page, checks its SHA-256 and keeps it in %LOCALAPPDATA%\VIgilante\vise. Game build 1.0.2.1, offline only.	VISE (VI Script Extender): محمّل مودات من جهة خارجية مع سكربتات Luau تُعاد تحميلها فورًا وقائمة تدريب (F4 أو Insert) تعمل داخل اللعبة. ليس جزءًا من VIgilante: ينزّل الزر أدناه إصدارًا مثبّتًا واحدًا من صفحته على GitHub، ويتحقق من SHA-256 ويحفظه في %LOCALAPPDATA%\VIgilante\vise. إصدار اللعبة 1.0.2.1، بلا اتصال فقط.
+Trainer menu	قائمة التدريب
+Luau scripts	سكربتات Luau
+vise-luau: runs the .luau files in the VISE folder's scripts folder, reloaded when they change.	vise-luau: يشغّل ملفات .luau في مجلد scripts داخل مجلد VISE، ويعيد تحميلها عند تغيّرها.
+Loose-file overrides	تجاوز بالملفات المنفصلة
+vise-vfs: the game reads files from the VISE folder's mods folder instead of its archives. Changes game data.	vise-vfs: تقرأ اللعبة الملفات من مجلد mods داخل مجلد VISE بدل أرشيفاتها. يغيّر بيانات اللعبة.
+Installed: v{} in {}	مثبّت: v{} في {}
+{} was changed after the install. Nothing is replaced; remove the folder {} to install again.	تغيّر {} بعد التثبيت. لا يُستبدل شيء؛ أزل المجلد {} لإعادة التثبيت.
+vise-menu: vehicles, peds, weapons, world, teleports (F4 or Insert).	vise-menu: المركبات، الشخصيات، الأسلحة، العالم، الانتقال الفوري (F4 أو Insert).
+It hooks the game's script thread, as Kerosene does: use one of them at a time. While its menu is open the keys still reach the game too. Its mouse and keyboard plugin is not installed: TrueKeys does that. Not played here; many options change your save: keep a backup.	يتصل بخيط سكربتات اللعبة كما يفعل Kerosene: استخدم أحدهما في كل مرة. أثناء فتح قائمته تصل المفاتيح إلى اللعبة أيضًا. إضافة الفأرة ولوحة المفاتيح فيه غير مثبّتة: يتولى TrueKeys ذلك. لم يُجرَّب هنا؛ كثير من الخيارات تغيّر ملف حفظك: احتفظ بنسخة احتياطية.
+Basics	الأساسيات
+NEW	جديد
+Console and window	وحدة الألعاب والنافذة
+Picture	الصورة
+Frame generation	توليد الإطارات
+World	العالم
+View distance	مسافة الرؤية
+also in {}	أيضًا في {}
+Auto (DLSS)	تلقائي (DLSS)
+Auto (FSR)	تلقائي (FSR)
+Auto (MVFG)	تلقائي (MVFG)
+Auto (the layer decides)	تلقائي (تقرر الطبقة)
+Native	أصلي
+Ultra quality	جودة فائقة
+Quality	جودة
+Balanced	متوازن
+Performance	أداء
+Ultra performance	أداء فائق
+{} (x{}, {})	{} (x{}, {})
+{} (x{})	{} (x{})
+Default: {} (x{}, {})	الافتراضي: {} (x{}, {})
+Default: {} (x{})	الافتراضي: {} (x{})
+Recommended memory preset	إعداد ذاكرة مسبق موصى به
+A memory preset for this PC's card. It is a suggestion: nothing changes until you press Apply preset, and it sets only the streaming and card memory budgets.	إعداد ذاكرة مسبق لبطاقة هذا الحاسوب. إنه اقتراح: لا يتغير شيء حتى تضغط تطبيق الإعداد المسبق، ولا يضبط إلا ميزانيتي البث وذاكرة البطاقة.
+Recommended for this PC: {}	موصى به لهذا الحاسوب: {}
+Recommended for this PC: not known	موصى به لهذا الحاسوب: غير معروف
+6 GB card or less	بطاقة 6 GB أو أقل
+8 GB card	بطاقة 8 GB
+12 GB card	بطاقة 12 GB
+16 GB card or more	بطاقة 16 GB أو أكثر
+Streaming {} · card {} (card {} · RAM {}). Suggestion only: press Apply preset to use it.	البث {} · البطاقة {} (البطاقة {} · RAM {}). اقتراح فقط: اضغط تطبيق الإعداد المسبق لاستخدامه.
+This profile has these values already.	هذا الملف الشخصي يحمل هذه القيم بالفعل.
+The card's memory could not be read, so no preset is suggested.	تعذّرت قراءة ذاكرة البطاقة، فلا يُقترح إعداد مسبق.
+Apply preset	تطبيق الإعداد المسبق
+unknown	غير معروفة
+default	افتراضي
+Frame generator set to MVFG, which is Auto on this card	ضُبط مولّد الإطارات على MVFG، وهو تلقائي على هذه البطاقة
+Memory preset applied ({}): streaming {}, card {}	طُبّق إعداد الذاكرة المسبق ({}): البث {}، البطاقة {}
+Cache archive	أرشيف الذاكرة المؤقتة
+CACHE ARCHIVE (many small cache files kept as a few large ones; nothing moves until you click)	أرشيف الذاكرة المؤقتة (ملفات ذاكرة مؤقتة صغيرة كثيرة تُحفظ في ملفات كبيرة قليلة؛ لا يتحرك شيء حتى تنقر)
+Looking at the cache for files that could move into the archive...	جارٍ فحص الذاكرة المؤقتة بحثًا عن ملفات يمكن نقلها إلى الأرشيف...
+Nothing to move: the cache files are all in the archive, or there are none.	لا شيء للنقل: ملفات الذاكرة المؤقتة كلها في الأرشيف، أو لا توجد ملفات.
+Stopped. What was written is kept; Migrate continues from there.	توقف. يُحفظ ما كُتب؛ ويكمل الترحيل من حيث وقف.
+{} files ({}) are not in an archive yet: {} shaders, {} pipelines.	{} ملفات ({}) ليست في أرشيف بعد: {} شيدرات، {} خطوط معالجة.
+Moving them takes about {}; translating and compiling them again takes the order of {} (an estimate, not measured on this PC).	يستغرق نقلها نحو {}؛ وإعادة ترجمتها وتصريفها تستغرق نحو {} (تقدير، لم يُقَس على هذا الحاسوب).
+Archives of earlier versions ({}) hold {} entries: they can be added to this version without copying data.	تحتوي أرشيفات الإصدارات السابقة ({}) على {} مدخلات: يمكن إضافتها إلى هذا الإصدار دون نسخ بيانات.
+Moving into the archive  {} / {}	جارٍ النقل إلى الأرشيف  {} / {}
+Done: {} entries added to the archive, {} left out. Your cache files were not changed.	تم: أُضيفت {} مدخلات إلى الأرشيف، وتُركت {}. لم تتغير ملفات ذاكرتك المؤقتة.
+The migration stopped: {}	توقف الترحيل: {}
+{} of free space is needed (this drive has {}).	يلزم {} من المساحة الفارغة (في هذا القرص {}).
+About {} of free space is needed.	يلزم نحو {} من المساحة الفارغة.
+Move {} files ({}) into the cache archive?\n\nYour cache files are only read: none is changed or deleted. The archive is built beside and put in place at the end.\n\n{}\nIt takes about {} (an estimate). Close the game first. You can stop it at any time and run it again later.	نقل {} ملفات ({}) إلى أرشيف الذاكرة المؤقتة؟\n\nملفات ذاكرتك المؤقتة تُقرأ فقط: لا يتغير منها شيء ولا يُحذف. يُبنى الأرشيف بجانبها ويوضع في مكانه في النهاية.\n\n{}\nيستغرق نحو {} (تقدير). أغلق اللعبة أولًا. يمكنك إيقافه في أي وقت وتشغيله لاحقًا.
+Migrate	ترحيل
+Check again	إعادة التحقق

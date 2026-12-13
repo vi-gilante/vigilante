@@ -72,6 +72,7 @@ fn mouse_move(hwnd: HWND, l: LPARAM) {
 }
 
 pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let l = if (0x200..=0x209).contains(&msg) { super::aa::mirror_mouse(hwnd, l) } else { l };
     // SAFETY: Win32 calls with this window's own handles.
     unsafe {
         match msg {
@@ -88,6 +89,7 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                 let (x, y) = xy(l);
                 let mut p = POINT { x, y };
                 ScreenToClient(hwnd, &mut p);
+                p.x = super::aa::mirror_x(hwnd, p.x);
                 let over = with_ui(|ui| p.y < (TOP as f32 * ui.scale) as i32 && !ui.hits.iter().any(|(r, _)| inside(r, p.x, p.y))).unwrap_or(false);
                 if over { HTCAPTION as LRESULT } else { HTCLIENT as LRESULT }
             }

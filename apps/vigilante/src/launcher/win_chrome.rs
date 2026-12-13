@@ -39,6 +39,9 @@ pub(super) fn paint(ui: &mut Ui, target: HDC) {
             // The window's one-pixel edge.
             g.window_edge(RECT { left: 0, top: 0, right: pw - 1, bottom: ph - 1 });
         }
+        if crate::launcher::i18n::rtl() {
+            super::aa::flip_dc(dc, pw, ph);
+        }
         BitBlt(target, 0, 0, pw, ph, dc, 0, 0, SRCCOPY);
         SelectObject(dc, old);
         DeleteObject(bmp);

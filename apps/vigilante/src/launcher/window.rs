@@ -151,6 +151,7 @@ const WM_MOUSELEAVE: u32 = 0x2A3;
 const DT_CENTER: u32 = 1;
 const DT_RIGHT: u32 = 2;
 const DT_VCENTER: u32 = 4;
+const DT_RTLREADING: u32 = 0x20000;
 const DT_WORDBREAK: u32 = 0x10;
 const DT_SINGLELINE: u32 = 0x20;
 const DT_NOPREFIX: u32 = 0x800;

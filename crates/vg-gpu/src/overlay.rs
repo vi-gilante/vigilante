@@ -435,13 +435,20 @@ pub(crate) fn preview(panel: &Panel, menu: bool, scale: f32) -> (u32, u32, Vec<[
 /// text keeps its shape at a scale that is not whole; at a whole scale
 /// every pixel is covered wholly or not at all.
 fn raster(panel: &Panel, look: Look) -> Picture {
+    raster_in(panel, look, vg_core::i18n::is_rtl())
+}
+
+/// [`raster`] for a panel that reads left to right or, mirrored, right to left.
+fn raster_in(panel: &Panel, look: Look, rtl: bool) -> Picture {
     let (w, h) = size(panel, &look);
     let px = |v: u32| look.px(v);
     let (width, height) = (px(w).max(1), px(h).max(1));
     let one = px(1).max(1);
     let mut pixels = vec![BACKGROUND; (width * height) as usize];
+    // A right-to-left language mirrors the panel: its bands, bars and text stand from the right edge.
     let mut fill = |x0: u32, y0: u32, x1: u32, y1: u32, colour: [u8; 3]| {
         let (x0, x1) = (x0.min(width), x1.min(width));
+        let (x0, x1) = if rtl { (width - x1.max(x0), width - x0.min(x1)) } else { (x0, x1) };
         for y in y0..y1.min(height) {
             let row = (y * width) as usize;
             if x0 < x1 {
@@ -522,10 +529,25 @@ fn raster(panel: &Panel, look: Look) -> Picture {
         y += rh;
     }
     accent_bar(&mut pixels, width, height, px(ACCENT_H));
+    if rtl {
+        for row in pixels.chunks_exact_mut(width as usize).take(px(ACCENT_H).min(height) as usize) {
+            row.reverse();
+        }
+    }
     let is_zh_tw = vg_core::i18n::language() == "zh-TW";
     for (column, top, big, text, colour) in texts {
+        // Right to left: the text in display order (Arabic joined, mixed text ordered), its cells counted without
+        // the marks that take none, and its column mirrored. A left-to-right language keeps its text and column.
+        let shown = if rtl { vg_core::i18n::visual(text) } else { std::borrow::Cow::Borrowed(text) };
         let mut col = column;
-        for c in text.chars() {
+        if rtl {
+            let cells: u32 = shown.chars().filter(|&c| !vg_core::bidi::is_mark(c)).map(|c| vg_core::i18n::char_width(c) as u32 * big).sum();
+            col = u32::from(panel.columns).saturating_sub(column + cells);
+        }
+        for c in shown.chars() {
+            if rtl && vg_core::bidi::is_mark(c) {
+                continue;
+            }
             let cw = vg_core::i18n::char_width(c) as u32 * big;
             if col + cw > u32::from(panel.columns) {
                 break;
@@ -1280,5 +1302,59 @@ mod fit_tests {
         // One that fits is left alone.
         let ok = Panel { columns: 40, rows: vec![Row { band: Band::Plain, spans: vec![span(0, "Loading"), span(27, count)] }] };
         assert_eq!(fit(ok.clone()), ok);
+    }
+}
+
+#[cfg(test)]
+mod mirror_tests {
+    use super::*;
+
+    fn panel() -> Panel {
+        let row = |band, text: &str| Row { band, spans: vec![Span { column: 1, text: text.into(), tone: Tone::Text }] };
+        Panel {
+            columns: 30,
+            rows: vec![
+                row(Band::Title, "Title"),
+                Row { band: Band::Meter { parts: vec![(20000, [255, 0, 0])], mark: None, thick: 3 }, spans: vec![] },
+                row(Band::Plain, "Hello"),
+            ],
+        }
+    }
+
+    /// The columns (first, last) of the picture's pixels that are pure red: the meter's part.
+    fn red_span(p: &Picture) -> Option<(u32, u32)> {
+        let reds: Vec<u32> = (0..p.width).filter(|&x| (0..p.height).any(|y| p.pixels[(y * p.width + x) as usize] == [255, 0, 0])).collect();
+        Some((*reds.first()?, *reds.last()?))
+    }
+
+    #[test]
+    fn a_mirrored_panel_lays_its_bars_from_the_right_and_a_left_to_right_one_is_unchanged() {
+        let look = Look::menu(1);
+        let ltr = raster_in(&panel(), look, false);
+        let rtl = raster_in(&panel(), Look::menu(1), true);
+        assert_eq!((ltr.width, ltr.height), (rtl.width, rtl.height));
+        let (a, b) = red_span(&ltr).expect("the part is drawn");
+        let (c, d) = red_span(&rtl).expect("the part is drawn");
+        assert!(a < ltr.width / 2 && d > rtl.width / 2, "left to right from the left, mirrored from the right");
+        assert_eq!((c, d), (ltr.width - 1 - b, ltr.width - 1 - a));
+        // The panel for a left-to-right language is what the plain entry point draws.
+        assert_eq!(raster(&panel(), Look::menu(1)).pixels, ltr.pixels);
+    }
+
+    #[test]
+    fn mirrored_text_stands_at_the_right_edge() {
+        let ink_x = |p: &Picture| {
+            // The first row of glyphs: ink columns of the last row's band, away from the border.
+            let y0 = p.height - 2 * 18;
+            let xs: Vec<u32> = (4..p.width - 4).filter(|&x| (y0..p.height - 2).any(|y| p.pixels[(y * p.width + x) as usize] == [0xE8, 0xE2, 0xF4])).collect();
+            (xs.first().copied(), xs.last().copied())
+        };
+        let ltr = raster_in(&panel(), Look::menu(1), false);
+        let rtl = raster_in(&panel(), Look::menu(1), true);
+        let (l_first, _) = ink_x(&ltr);
+        let (_, r_last) = ink_x(&rtl);
+        if let (Some(l), Some(r)) = (l_first, r_last) {
+            assert!(l < ltr.width / 3 && r > rtl.width * 2 / 3, "{l} {r}");
+        }
     }
 }

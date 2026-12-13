@@ -200,7 +200,7 @@ removal of Shift+F10 (the host depends on it, so it stays).
 
 The launcher speaks English, French, Spanish, German and Russian. The **Language** dropdown on the PLAY page (after
 Check for updates) picks one or **Auto**, kept in `profiles/language.txt`. Auto uses the Windows display
-language when it is one of these, else English. `VIGILANTE_LAUNCHER_LANG=fr` (or `en`, `es`, `de`, `ru`,
+language when it is one of these, else English. `VIGILANTE_LAUNCHER_LANG=fr` (or `en`, `es`, `de`, `ru`, `it`, `ko`, `ja`, `ar`, `fa`, `he`,
 `auto`) in the environment of `vigilante.exe` overrides both. Tables: `apps/vigilante/src/launcher/lang/<code>.tsv`
 (English text, tab, translation; made by `tools/launcher-lang.mjs`). A text with no entry shows in English. Texts with a name or a number in them ("Target: {} · {}") are
 translated by their pieces. Covered: the page names, the PLAY, PROFILES, SETTINGS (labels), MODS, SAVES,

@@ -87,7 +87,11 @@ impl G<'_> {
     }
 
     pub(super) fn text(&self, r: RECT, s: &str, font: HFONT, c: Rgb, flags: u32) {
-        let w = wide(&crate::launcher::i18n::tr(s));
+        let shown = crate::launcher::i18n::tr(s);
+        if crate::launcher::i18n::rtl() {
+            return self.text_for_mirror(r, &shown, font, c, flags);
+        }
+        let w = wide(&shown);
         let mut r = r;
         // SAFETY: a zero-ended string that lives through the call.
         unsafe {
@@ -96,6 +100,58 @@ impl G<'_> {
             SetBkMode(self.dc, 1);
             DrawTextW(self.dc, w.as_ptr(), -1, &mut r, flags | DT_NOPREFIX);
             SelectObject(self.dc, old);
+        }
+    }
+
+    /// Text of a window that is flipped as a whole when it is shown (right-to-left languages: everything is laid
+    /// out and drawn left to right, then [`win_aa::flip_dc`] mirrors the face). So that the letters are not mirrored
+    /// with it, the text is drawn here already flipped: white on black on a scratch bitmap by GDI (which shapes and
+    /// orders Arabic and Hebrew itself, reading right to left for a text that has such letters), turned into
+    /// coverage, flipped, and blended onto the face in the text's colour.
+    fn text_for_mirror(&self, r: RECT, s: &str, font: HFONT, c: Rgb, flags: u32) {
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        if w <= 0 || h <= 0 || s.is_empty() {
+            return;
+        }
+        let text = wide(s);
+        // The layout's alignment is mirrored with the rest (left becomes right; the centre stays): the text sits in
+        // its scratch box the other way round, because the box is flipped inside and then once more with the face.
+        let aligned = if flags & DT_CENTER == 0 { flags ^ DT_RIGHT } else { flags };
+        let flags = aligned | DT_NOPREFIX | if vg_core::bidi::has_rtl(s) { DT_RTLREADING } else { 0 };
+        // SAFETY: a DC and a DIB section made, used and freed here; the pixels are read and written while the bitmap lives.
+        unsafe {
+            let mut info: BITMAPINFO = std::mem::zeroed();
+            info.bmiHeader = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..std::mem::zeroed() };
+            let dc = CreateCompatibleDC(self.dc);
+            let mut bits = null_mut();
+            let bmp = CreateDIBSection(dc, &info, 0, &mut bits, null_mut(), 0);
+            if bmp.is_null() || bits.is_null() {
+                DeleteDC(dc);
+                return;
+            }
+            let (old_bmp, old_font) = (SelectObject(dc, bmp), SelectObject(dc, font));
+            std::ptr::write_bytes(bits.cast::<u8>(), 0, (w * h * 4) as usize);
+            SetTextColor(dc, rgb(theme::WHITE));
+            SetBkMode(dc, 1);
+            let mut box_ = RECT { left: 0, top: 0, right: w, bottom: h };
+            DrawTextW(dc, text.as_ptr(), -1, &mut box_, flags);
+            GdiFlush();
+            let pixels = std::slice::from_raw_parts_mut(bits.cast::<u32>(), (w * h) as usize);
+            for row in pixels.chunks_exact_mut(w as usize) {
+                row.reverse();
+                for p in row.iter_mut() {
+                    let [b, g, r_, _] = p.to_le_bytes();
+                    let cover = (u32::from(b) + u32::from(g) + u32::from(r_)) / 3;
+                    let ch = |v: u8| u32::from(v) * cover / 255;
+                    *p = (cover << 24) | (ch(c.0) << 16) | (ch(c.1) << 8) | ch(c.2);
+                }
+            }
+            let blend = BLENDFUNCTION { BlendOp: 0, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: 1 };
+            AlphaBlend(self.dc, r.left, r.top, w, h, dc, 0, 0, w, h, blend);
+            SelectObject(dc, old_font);
+            SelectObject(dc, old_bmp);
+            DeleteObject(bmp);
+            DeleteDC(dc);
         }
     }
 

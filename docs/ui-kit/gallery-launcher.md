@@ -110,6 +110,20 @@ Every story the code draws. Pictures are the launcher's own GDI painting; the `-
 
 ![Status footer no title](img/launcher/status-footer-no-title.png)
 
+## Right to left
+
+**ar** (`right-to-left-ar`, 420 x 150)
+
+![Right to left ar](img/launcher/right-to-left-ar.png)
+
+**fa** (`right-to-left-fa`, 420 x 150)
+
+![Right to left fa](img/launcher/right-to-left-fa.png)
+
+**he** (`right-to-left-he`, 420 x 150)
+
+![Right to left he](img/launcher/right-to-left-he.png)
+
 ## Window
 
 **PLAY** (`page-play`, 1344 x 864)
@@ -143,3 +157,15 @@ Every story the code draws. Pictures are the launcher's own GDI painting; the `-
 **SESSIONS** (`page-sessions`, 1344 x 864)
 
 ![Window SESSIONS](img/launcher/page-sessions.png)
+
+**PLAY (right to left)** (`page-play-rtl`, 1344 x 864)
+
+![Window PLAY (right to left)](img/launcher/page-play-rtl.png)
+
+**SETTINGS (right to left)** (`page-settings-rtl`, 1344 x 864)
+
+![Window SETTINGS (right to left)](img/launcher/page-settings-rtl.png)
+
+**MODS (right to left)** (`page-mods-rtl`, 1344 x 864)
+
+![Window MODS (right to left)](img/launcher/page-mods-rtl.png)

@@ -709,6 +709,10 @@ enum Line {
 #[derive(Clone)]
 struct View {
     chinese: bool,
+    /// The language reads right to left: the whole picture is mirrored (text drawn the right way round).
+    rtl: bool,
+    /// The face that draws the language's script instead of the look's own (Chinese, Arabic, Hebrew, Korean, Japanese).
+    face: Option<&'static str>,
     title: String,
     tabs: Vec<String>,
     tab: usize,
@@ -766,6 +770,8 @@ fn console_name(series_s: bool) -> &'static str {
 
 fn view(s: &State) -> View {
     let chinese = vg_core::i18n::language().starts_with("zh");
+    let rtl = vg_core::i18n::is_rtl();
+    let face = script_face(vg_core::i18n::language());
     let tabs = tabs(s);
     let tab = s.menu.look.tab.min(tabs.len() - 1);
     let list = rows(&tabs[tab]);
@@ -1065,6 +1071,8 @@ fn view(s: &State) -> View {
     };
     View {
         chinese,
+        rtl,
+        face,
         title: t("look.title").to_owned(),
         tabs: tabs.iter().map(|t_| upper(t(t_.name), chinese)).collect(),
         tab,
@@ -1202,6 +1210,22 @@ const TITLE_FACE: &str = "Bahnschrift SemiBold Condensed";
 const HEAD_FACE: &str = "Bahnschrift SemiBold Condensed";
 const BODY_FACE: &str = "Verdana";
 const CHINESE_FACE: &str = "Microsoft YaHei UI";
+/// Segoe UI draws Arabic, Persian and Hebrew (Windows ships it; no font is bundled).
+const RTL_FACE: &str = "Segoe UI";
+const KOREAN_FACE: &str = "Malgun Gothic";
+const JAPANESE_FACE: &str = "Yu Gothic UI";
+
+/// The face that replaces the look's own for the script of language `tag`; none for the Latin and Cyrillic ones.
+fn script_face(tag: &str) -> Option<&'static str> {
+    let main = tag.split(['-', '_']).next().unwrap_or("");
+    match main {
+        "zh" => Some(CHINESE_FACE),
+        "ar" | "fa" | "he" => Some(RTL_FACE),
+        "ko" => Some(KOREAN_FACE),
+        "ja" => Some(JAPANESE_FACE),
+        _ => None,
+    }
+}
 
 #[repr(C)]
 struct BitmapInfoHeader {
@@ -1264,6 +1288,7 @@ unsafe extern "system" {
     fn SetBkMode(hdc: *mut c_void, mode: i32) -> i32;
     fn SetTextColor(hdc: *mut c_void, color: u32) -> u32;
     fn TextOutW(hdc: *mut c_void, x: i32, y: i32, text: *const u16, count: i32) -> i32;
+    fn ExtTextOutW(hdc: *mut c_void, x: i32, y: i32, options: u32, rect: *const c_void, text: *const u16, count: i32, dx: *const i32) -> i32;
     fn GetTextExtentPoint32W(hdc: *mut c_void, text: *const u16, count: i32, size: *mut GdiSize) -> i32;
     fn GdiFlush() -> i32;
 }
@@ -1271,6 +1296,8 @@ unsafe extern "system" {
 const TRANSPARENT: i32 = 1;
 const ANTIALIASED_QUALITY: u32 = 4;
 const DEFAULT_CHARSET: u32 = 1;
+/// ExtTextOut: the text reads right to left (its letters are shaped and ordered by GDI as Arabic or Hebrew).
+const ETO_RTLREADING: u32 = 0x80;
 
 type Font = (&'static str, u32, i32);
 
@@ -1285,11 +1312,14 @@ struct Canvas {
     w: i32,
     h: i32,
     fonts: HashMap<Font, *mut c_void>,
-    chinese: bool,
+    face: Option<&'static str>,
+    /// Painted as if left to right and flipped at the end ([`Canvas::finish`]); text is drawn already flipped so it
+    /// comes out the right way round.
+    mirror: bool,
 }
 
 impl Canvas {
-    fn new(w: u32, h: u32, chinese: bool) -> Option<Canvas> {
+    fn new(w: u32, h: u32, face: Option<&'static str>, mirror: bool) -> Option<Canvas> {
         let info = BitmapInfo {
             header: BitmapInfoHeader {
                 size: size_of::<BitmapInfoHeader>() as u32,
@@ -1320,7 +1350,7 @@ impl Canvas {
             }
             let old = SelectObject(dc, bitmap);
             SetBkMode(dc, TRANSPARENT);
-            Some(Canvas { dc, bitmap, old, bits: bits.cast(), w: w as i32, h: h as i32, fonts: HashMap::new(), chinese })
+            Some(Canvas { dc, bitmap, old, bits: bits.cast(), w: w as i32, h: h as i32, fonts: HashMap::new(), face, mirror })
         }
     }
 
@@ -1334,7 +1364,7 @@ impl Canvas {
     }
 
     fn font(&mut self, (face, px, weight): Font) -> *mut c_void {
-        let face = if self.chinese { CHINESE_FACE } else { face };
+        let face = self.face.unwrap_or(face);
         *self.fonts.entry((face, px, weight)).or_insert_with(|| {
             let name: Vec<u16> = face.encode_utf16().chain([0]).collect();
             // SAFETY: a font of our own, deleted in `drop`.
@@ -1356,6 +1386,9 @@ impl Canvas {
 
     /// Text at `x` with its middle at `mid`.
     fn text(&mut self, x: f32, mid: f32, text: &str, font: Font, (r, g, b): Rgb) {
+        if self.mirror {
+            return self.text_for_mirror(x, mid, text, font, (r, g, b));
+        }
         let f = self.font(font);
         let wide: Vec<u16> = text.encode_utf16().collect();
         let top = mid - font.1 as f32 * if font.0 == BODY_FACE { 0.70 } else { 0.62 };
@@ -1364,6 +1397,83 @@ impl Canvas {
             SelectObject(self.dc, f);
             SetTextColor(self.dc, u32::from(r) | u32::from(g) << 8 | u32::from(b) << 16);
             TextOutW(self.dc, x.round() as i32, top.round() as i32, wide.as_ptr(), wide.len() as i32);
+        }
+    }
+
+    /// Text for a picture that is flipped at the end: drawn white on black on a scratch bitmap by GDI (which shapes
+    /// and orders Arabic and Hebrew itself, with the right-to-left reading order for a text that has such letters),
+    /// then laid onto the canvas flipped, so that the final flip puts it right.
+    fn text_for_mirror(&mut self, x: f32, mid: f32, text: &str, font: Font, (r, g, b): Rgb) {
+        let f = self.font(font);
+        let wide: Vec<u16> = text.encode_utf16().collect();
+        if wide.is_empty() {
+            return;
+        }
+        let top = mid - font.1 as f32 * if font.0 == BODY_FACE { 0.70 } else { 0.62 };
+        let mut size = GdiSize { cx: 0, cy: 0 };
+        // SAFETY: our DC and font; the text and size are ours.
+        unsafe {
+            SelectObject(self.dc, f);
+            GetTextExtentPoint32W(self.dc, wide.as_ptr(), wide.len() as i32, &mut size);
+        }
+        let (tw, th) = (size.cx.max(1), size.cy.max(1));
+        let info = BitmapInfo {
+            header: BitmapInfoHeader {
+                size: size_of::<BitmapInfoHeader>() as u32,
+                width: tw,
+                height: -th,
+                planes: 1,
+                bit_count: 32,
+                compression: 0,
+                size_image: 0,
+                x_pels_per_meter: 0,
+                y_pels_per_meter: 0,
+                clr_used: 0,
+                clr_important: 0,
+            },
+            colors: [0],
+        };
+        let options = if vg_core::bidi::has_rtl(text) { ETO_RTLREADING } else { 0 };
+        let mut coverage: Vec<u8> = Vec::new();
+        // SAFETY: a DC and a DIB section made, used and freed here; the pixels are read while the bitmap lives.
+        unsafe {
+            let dc = CreateCompatibleDC(std::ptr::null_mut());
+            if dc.is_null() {
+                return;
+            }
+            let mut bits: *mut c_void = std::ptr::null_mut();
+            let bitmap = CreateDIBSection(dc, &info, 0, &mut bits, std::ptr::null_mut(), 0);
+            if !bitmap.is_null() && !bits.is_null() {
+                let old_bitmap = SelectObject(dc, bitmap);
+                let old_font = SelectObject(dc, f);
+                std::ptr::write_bytes(bits.cast::<u8>(), 0, (tw * th * 4) as usize);
+                SetBkMode(dc, TRANSPARENT);
+                SetTextColor(dc, 0x00FF_FFFF);
+                ExtTextOutW(dc, 0, 0, options, std::ptr::null(), wide.as_ptr(), wide.len() as i32, std::ptr::null());
+                GdiFlush();
+                let raw = std::slice::from_raw_parts(bits.cast::<u8>(), (tw * th * 4) as usize);
+                coverage = raw.chunks_exact(4).map(|p| p[0].max(p[1]).max(p[2])).collect();
+                SelectObject(dc, old_font);
+                SelectObject(dc, old_bitmap);
+            }
+            if !bitmap.is_null() {
+                DeleteObject(bitmap);
+            }
+            DeleteDC(dc);
+        }
+        if coverage.is_empty() {
+            return;
+        }
+        let (x0, y0) = (x.round() as i32, top.round() as i32);
+        let (w, h) = (self.w, self.h);
+        let px = self.px();
+        for j in 0..th {
+            for i in 0..tw {
+                let v = coverage[(j * tw + i) as usize];
+                if v > 0 {
+                    Canvas::put(px, w, h, x0 + (tw - 1 - i), y0 + j, (r, g, b), f32::from(v) / 255.0, true);
+                }
+            }
         }
     }
 
@@ -1514,6 +1624,17 @@ impl Canvas {
 
     /// The picture as RGBA: GDI's letters (alpha left at 0) made solid.
     fn finish(mut self) -> Vec<[u8; 4]> {
+        if self.mirror {
+            let width = self.w as usize * 4;
+            for row in self.px().chunks_exact_mut(width) {
+                let n = row.len() / 4;
+                for i in 0..n / 2 {
+                    for b in 0..4 {
+                        row.swap(i * 4 + b, (n - 1 - i) * 4 + b);
+                    }
+                }
+            }
+        }
         self.px().chunks_exact(4).map(|p| [p[2], p[1], p[0], if p[3] == 0 { 255 } else { p[3] }]).collect()
     }
 }
@@ -1696,7 +1817,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
     if w < 64 || h < 36 {
         return None;
     }
-    let mut c = Canvas::new(w, h, v.chinese)?;
+    let mut c = Canvas::new(w, h, v.face, v.rtl)?;
     let mut zones: Vec<Zone> = Vec::new();
     let k = (w as f32 / 1920.0).min(h as f32 / 1080.0);
     let geo = Geo { k, ox: (w as f32 - 1920.0 * k) / 2.0, oy: (h as f32 - 1080.0 * k) / 2.0, text: v.text };
@@ -1882,9 +2003,14 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
         let (cf, cy) = ((BODY_FACE, geo.px(23.0), 400), geo.y(879.0));
         let here = counter.0.to_string();
         let rest = format!("  /  {}", counter.1);
-        c.text(geo.x(lx0), cy, &here, cf, WHITE);
-        let hw = c.width(&here, cf);
-        c.text(geo.x(lx0) + hw, cy, &rest, cf, DIM);
+        if v.rtl {
+            // A mirrored picture turns two pieces side by side over: one text keeps "17 / 24" in order.
+            c.text(geo.x(lx0), cy, &format!("{here}{rest}"), cf, WHITE);
+        } else {
+            c.text(geo.x(lx0), cy, &here, cf, WHITE);
+            let hw = c.width(&here, cf);
+            c.text(geo.x(lx0) + hw, cy, &rest, cf, DIM);
+        }
     }
     // More above or below: a thin light bar at the list's right, as long as the part shown.
     let total = content_end - top;
@@ -1986,6 +2112,17 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
         let left = foot_button(&mut c, geo, right, foot_mid, &v.words.yes, 'A', v.pad, foot_px);
         zones.push(Zone { x0: left, x1: end, y0: foot_mid - geo.s(24.0), y1: foot_mid + geo.s(24.0), hit: Hit::Foot('A') });
     }
+    if v.rtl {
+        // The picture is flipped at the end: so are the places the mouse hits (a slider's ends too: its value runs
+        // from the right then).
+        let flip = |x: f32| w as f32 - x;
+        for z in &mut zones {
+            (z.x0, z.x1) = (flip(z.x1), flip(z.x0));
+            if let Hit::Slide(_, a, b) = &mut z.hit {
+                (*a, *b) = (flip(*a), flip(*b));
+            }
+        }
+    }
     if w >= 640 {
         *ZONES.lock().unwrap_or_else(|e| e.into_inner()) = (w, h, zones);
     }
@@ -2027,6 +2164,8 @@ mod tests {
         };
         View {
             chinese: false,
+            rtl: false,
+            face: None,
             title: "VIgilante SETTINGS".into(),
             tabs: (0..7).map(|i| format!("TAB NUMBER {i}")).collect(),
             tab: 5,
@@ -2063,6 +2202,59 @@ mod tests {
         // The background is see-through.
         let (_, _, px) = paint(&sample(false), 1280, 720).unwrap();
         assert!(px.iter().any(|p| p[3] == 204));
+    }
+
+    fn rtl_sample() -> View {
+        let mut v = sample(false);
+        v.rtl = true;
+        v.face = Some(RTL_FACE);
+        v.title = "\u{0625}\u{0639}\u{062F}\u{0627}\u{062F}\u{0627}\u{062A} VIgilante".into();
+        v.help_text = "\u{0647}\u{0630}\u{0627} \u{0627}\u{062E}\u{062A}\u{0628}\u{0627}\u{0631} 144 fps (F1) \u{0644}\u{0644}\u{0646}\u{0638}\u{0627}\u{0645}".into();
+        v
+    }
+
+    #[test]
+    fn a_right_to_left_picture_is_the_left_to_right_one_flipped_and_its_zones_too() {
+        let (w, h, _) = paint(&sample(false), 1280, 720).unwrap();
+        let ltr = zones();
+        assert_eq!((ltr.0, ltr.1), (w, h));
+        // The same view, only mirrored (the face stays, so that the tabs fit the same).
+        let mut mirrored = sample(false);
+        mirrored.rtl = true;
+        let (_, _, px) = paint(&mirrored, 1280, 720).unwrap();
+        assert!(px.iter().any(|p| p[3] == 255));
+        let rtl = zones();
+        assert_eq!(ltr.2.len(), rtl.2.len());
+        for (a, b) in ltr.2.iter().zip(&rtl.2) {
+            assert!((b.x0 - (w as f32 - a.x1)).abs() < 0.01 && (b.x1 - (w as f32 - a.x0)).abs() < 0.01);
+            assert!(b.x0 <= b.x1);
+        }
+        // The first row's list zone stands at the right in the mirrored picture.
+        assert!(rtl.2.iter().any(|z| matches!(z.hit, Hit::Row(_)) && z.x1 > w as f32 * 0.9));
+        // And the Arabic sample paints.
+        paint(&rtl_sample(), 1280, 720).unwrap();
+    }
+
+    #[test]
+    fn a_left_to_right_language_never_takes_the_mirror_path() {
+        assert_eq!(script_face("en"), None);
+        assert_eq!(script_face("ru"), None);
+        assert_eq!(script_face("ar-SA"), Some(RTL_FACE));
+        assert_eq!(script_face("zh-TW"), Some(CHINESE_FACE));
+        assert!(!sample(false).rtl);
+    }
+
+    /// A picture of the mirrored look in `VIGILANTE_MENU_SHOT_RTL` (a .ppm file).
+    #[test]
+    #[ignore = "writes a picture; run with VIGILANTE_MENU_SHOT_RTL"]
+    fn look_picture_rtl() {
+        let Some(path) = std::env::var_os("VIGILANTE_MENU_SHOT_RTL") else { return };
+        let (w, h, px) = paint(&rtl_sample(), 1920, 1080).unwrap();
+        let mut ppm = format!("P6\n{w} {h}\n255\n").into_bytes();
+        for p in px {
+            ppm.extend_from_slice(&p[..3]);
+        }
+        std::fs::write(path, ppm).unwrap();
     }
 
     /// A picture of the look in `VIGILANTE_MENU_SHOT` (a .ppm file), to compare with Darner's.

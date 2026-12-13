@@ -4,7 +4,7 @@
 //! grown a few texts at a time, and texts built with `format!` stay English until their whole
 //! sentence is in a table.
 //!
-//! Which language: `VIGILANTE_LAUNCHER_LANG` (`en`, `fr`, `es`, `de`, `ru`, or `auto`), else the choice
+//! Which language: `VIGILANTE_LAUNCHER_LANG` (`en`, `fr`, `es`, `de`, `ru`, `it`, `ko`, `ja`, `ar`, `fa`, `he`, or `auto`), else the choice
 //! made in the dropdown on the PLAY page (`profiles/language.txt`), else the Windows display language
 //! when it is one of these, else English.
 
@@ -20,14 +20,31 @@ pub enum Lang {
     Es,
     De,
     Ru,
+    It,
+    Ko,
+    Ja,
+    Ar,
+    Fa,
+    He,
 }
 
-const ALL: [(Lang, &str, &str); 4] = [
+/// The languages with a table. Arabic, Persian, Hebrew, Korean, Japanese and Italian are machine translations
+/// (their tables say so in their first line) that no native speaker has reviewed yet.
+const ALL: [(Lang, &str, &str); 10] = [
     (Lang::Fr, "fr", include_str!("lang/fr.tsv")),
     (Lang::Es, "es", include_str!("lang/es.tsv")),
     (Lang::De, "de", include_str!("lang/de.tsv")),
     (Lang::Ru, "ru", include_str!("lang/ru.tsv")),
+    (Lang::It, "it", include_str!("lang/it.tsv")),
+    (Lang::Ko, "ko", include_str!("lang/ko.tsv")),
+    (Lang::Ja, "ja", include_str!("lang/ja.tsv")),
+    (Lang::Ar, "ar", include_str!("lang/ar.tsv")),
+    (Lang::Fa, "fa", include_str!("lang/fa.tsv")),
+    (Lang::He, "he", include_str!("lang/he.tsv")),
 ];
+
+/// Every language, in the order of [`Lang`]'s numbers.
+const ORDER: [Lang; 11] = [Lang::En, Lang::Fr, Lang::Es, Lang::De, Lang::Ru, Lang::It, Lang::Ko, Lang::Ja, Lang::Ar, Lang::Fa, Lang::He];
 
 impl Lang {
     /// A language by its code (`fr`, `fr-FR`, ...), `None` for one with no table.
@@ -47,7 +64,27 @@ impl Lang {
             0x0A => Lang::Es,
             0x07 => Lang::De,
             0x19 => Lang::Ru,
+            0x10 => Lang::It,
+            0x12 => Lang::Ko,
+            0x11 => Lang::Ja,
+            0x01 => Lang::Ar,
+            0x29 => Lang::Fa,
+            0x0D => Lang::He,
             _ => Lang::En,
+        }
+    }
+
+    /// Whether the language is written right to left: the launcher then mirrors its layout.
+    pub fn is_rtl(self) -> bool {
+        matches!(self, Lang::Ar | Lang::Fa | Lang::He)
+    }
+
+    /// The face that draws the language's letters. None: the launcher's own (Segoe UI), which covers it.
+    pub fn face(self) -> Option<&'static str> {
+        match self {
+            Lang::Ko => Some("Malgun Gothic"),
+            Lang::Ja => Some("Yu Gothic UI"),
+            _ => None,
         }
     }
 
@@ -71,18 +108,30 @@ pub fn set(lang: Lang) {
 }
 
 pub fn current() -> Lang {
-    match CURRENT.load(Ordering::Relaxed) {
-        1 => Lang::Fr,
-        2 => Lang::Es,
-        3 => Lang::De,
-        4 => Lang::Ru,
-        _ => Lang::En,
-    }
+    ORDER.get(usize::from(CURRENT.load(Ordering::Relaxed))).copied().unwrap_or(Lang::En)
+}
+
+/// Whether the launcher's language reads right to left.
+pub fn rtl() -> bool {
+    current().is_rtl()
 }
 
 /// The choices of the dropdown: the code kept in the file, the words shown (each in its own language;
 /// auto is translated).
-pub const CHOICES: [(&str, &str); 6] = [("auto", "Auto (Windows)"), ("en", "English"), ("fr", "Français"), ("es", "Español"), ("de", "Deutsch"), ("ru", "Русский")];
+pub const CHOICES: [(&str, &str); 12] = [
+    ("auto", "Auto (Windows)"),
+    ("en", "English"),
+    ("fr", "Français"),
+    ("es", "Español"),
+    ("de", "Deutsch"),
+    ("ru", "Русский"),
+    ("it", "Italiano"),
+    ("ko", "한국어"),
+    ("ja", "日本語"),
+    ("ar", "العربية"),
+    ("fa", "فارسی"),
+    ("he", "עברית"),
+];
 
 fn saved_file() -> std::path::PathBuf {
     crate::launcher::profile_dir().join("language.txt")
@@ -141,7 +190,7 @@ fn parse(text: &str) -> Table {
 }
 
 fn table(lang: Lang) -> Option<&'static Table> {
-    static MAPS: [OnceLock<Table>; 5] = [const { OnceLock::new() }; 5];
+    static MAPS: [OnceLock<Table>; 11] = [const { OnceLock::new() }; 11];
     let text = lang.table()?;
     Some(MAPS[lang as usize].get_or_init(|| parse(text)))
 }
@@ -212,9 +261,13 @@ mod tests {
         assert_eq!(choose(Some("auto"), 0x0407), Lang::De);
         assert_eq!(choose(None, 0x040A), Lang::Es);
         assert_eq!(choose(Some(""), 0x0419), Lang::Ru);
+        assert_eq!(choose(None, 0x0411), Lang::Ja);
+        assert_eq!(choose(None, 0x0401), Lang::Ar);
+        assert_eq!(choose(None, 0x0429), Lang::Fa);
+        assert_eq!(choose(None, 0x040D), Lang::He);
         // No table for it: English, whatever Windows says.
         assert_eq!(choose(Some("klingon"), 0x040C), Lang::En);
-        assert_eq!(choose(None, 0x0411), Lang::En);
+        assert_eq!(choose(None, 0x0415), Lang::En);
     }
 
     #[test]
@@ -242,6 +295,29 @@ mod tests {
         assert_eq!(tr("Target: Series S · windowed"), "Cible : Series S · fenêtré");
         assert_eq!(tr("Renamed to \"X\""), "Renommé en « X »");
         assert_eq!(tr("Something else {}"), "Something else {}");
+        set(Lang::En);
+    }
+
+    #[test]
+    fn only_arabic_persian_and_hebrew_read_right_to_left() {
+        for (lang, code, _) in ALL {
+            assert_eq!(lang.is_rtl(), matches!(code, "ar" | "fa" | "he"), "{code}");
+        }
+        assert!(!Lang::En.is_rtl());
+        let _turn = LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        set(Lang::Ar);
+        assert!(rtl());
+        set(Lang::En);
+        assert!(!rtl());
+    }
+
+    #[test]
+    fn the_numbers_of_the_languages_round_trip() {
+        let _turn = LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for lang in ORDER {
+            set(lang);
+            assert_eq!(current(), lang);
+        }
         set(Lang::En);
     }
 

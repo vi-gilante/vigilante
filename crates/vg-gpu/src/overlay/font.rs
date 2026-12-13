@@ -321,6 +321,18 @@ mod windows_gdi {
         static LATIN: OnceLock<Vec<u16>> = OnceLock::new();
         static CJK_SC: OnceLock<Vec<u16>> = OnceLock::new();
         static CJK_TC: OnceLock<Vec<u16>> = OnceLock::new();
+        static ARABIC_HEBREW: OnceLock<Vec<u16>> = OnceLock::new();
+        static HANGUL: OnceLock<Vec<u16>> = OnceLock::new();
+        static KANA: OnceLock<Vec<u16>> = OnceLock::new();
+        match c as u32 {
+            // Hebrew, Arabic and its presentation forms: Consolas has none of them.
+            0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF => {
+                return ARABIC_HEBREW.get_or_init(|| installed(&["Segoe UI", "Tahoma", "Arial"]));
+            }
+            0x1100..=0x11FF | 0x3130..=0x318F | 0xAC00..=0xD7A3 => return HANGUL.get_or_init(|| installed(&["Malgun Gothic", "Gulim"])),
+            0x3040..=0x30FF => return KANA.get_or_init(|| installed(&["Yu Gothic UI", "Meiryo UI", "MS Gothic"])),
+            _ => {}
+        }
         if vg_core::i18n::char_width(c) == 2 {
             if traditional_cjk {
                 CJK_TC.get_or_init(|| installed(&["Microsoft JhengHei UI", "Microsoft JhengHei", "Microsoft YaHei UI"]))

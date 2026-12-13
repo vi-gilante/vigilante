@@ -5,11 +5,15 @@ use std::fmt::Display;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub const LANGUAGE: &str = "VIGILANTE_LANGUAGE";
+/// `native` writes Arabic figures in Arabic-Indic digits (Persian always uses its own); anything else keeps Western digits.
+pub const DIGITS: &str = "VIGILANTE_DIGITS";
 
 struct Catalog {
     tag: &'static str,
     name: &'static str,
     aliases: &'static [&'static str],
+    /// `"machine"`: not yet reviewed by a native speaker; empty: reviewed.
+    review: &'static str,
     messages: &'static [(&'static str, &'static str)],
 }
 
@@ -137,6 +141,29 @@ pub fn language() -> &'static str {
     current_catalog().tag
 }
 
+/// Whether the active language is written right to left (Arabic, Persian, Hebrew). Everything that mirrors a
+/// layout asks this and nothing else: a left-to-right language never takes a mirrored path.
+pub fn is_rtl() -> bool {
+    crate::bidi::is_rtl_tag(language())
+}
+
+/// Whether the texts of `tag` are machine translations no native speaker has reviewed yet.
+pub fn machine_translated(tag: &str) -> bool {
+    find_index(tag).is_some_and(|idx| CATALOGS[idx].review == "machine")
+}
+
+/// The digits the active language writes its figures with.
+pub fn digits() -> crate::bidi::Digits {
+    let native = std::env::var(DIGITS).is_ok_and(|v| v.trim().eq_ignore_ascii_case("native"));
+    crate::bidi::Digits::for_tag(language(), native)
+}
+
+/// A line of text as it stands on screen from left to right: in a right-to-left language the Arabic letters joined
+/// and mixed text in display order; in every other language the text itself.
+pub fn visual(text: &str) -> Cow<'_, str> {
+    crate::bidi::visual(text, is_rtl())
+}
+
 pub fn lookup(key: &str) -> Option<&'static str> {
     lookup_in(current_catalog(), key)
 }
@@ -171,7 +198,12 @@ fn format_template(mut message: &str, args: &[&dyn Display]) -> String {
 }
 
 pub fn format(key: &str, args: &[&dyn Display]) -> String {
-    format_template(text(key), args)
+    let out = format_template(text(key), args);
+    // Left-to-right languages take no step here: the Western digits stay as they are.
+    match crate::bidi::localize_digits(&out, digits()) {
+        Cow::Borrowed(_) => out,
+        Cow::Owned(own) => own,
+    }
 }
 
 /// Terminal / overlay column width of a single Unicode scalar value:
@@ -256,6 +288,19 @@ mod tests {
     }
 
     #[test]
+    fn right_to_left_is_by_language_only() {
+        for tag in ["en", "de", "fr", "es", "pl", "pt-BR", "tr", "zh-CN", "zh-TW"] {
+            assert!(!crate::bidi::is_rtl_tag(tag), "{tag}");
+        }
+        for tag in ["ar", "fa", "he"] {
+            let idx = find_index(tag).unwrap_or_else(|| panic!("{tag} has a catalogue"));
+            assert!(crate::bidi::is_rtl_tag(CATALOGS[idx].tag), "{tag}");
+            assert!(machine_translated(tag), "{tag} is marked as machine translated");
+        }
+        assert!(!machine_translated("en") && !machine_translated("de"));
+    }
+
+    #[test]
     fn display_width_counts_cjk_double_and_latin_single() {
         assert_eq!(display_width("Settings"), 8);
         assert_eq!(display_width("Français / Türkçe / Łódź"), 24);
@@ -280,7 +325,7 @@ mod tests {
     #[test]
     fn every_catalog_is_sorted_unique_complete_and_keeps_english_placeholders() {
         let english = &CATALOGS[ENGLISH];
-        assert_eq!(CATALOGS.len(), 9, "expected 9 bundled languages");
+        assert!(CATALOGS.len() >= 9, "expected at least the 9 first bundled languages");
         let mut seen_names = Vec::<&str>::new();
         for locale in CATALOGS {
             for id in std::iter::once(locale.tag).chain(locale.aliases.iter().copied()) {

@@ -91,6 +91,7 @@ fn row_at(y: i32, k: f32) -> Option<usize> {
 }
 
 pub(super) unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let l = if (0x200..=0x209).contains(&msg) { super::aa::mirror_mouse(hwnd, l) } else { l };
     // SAFETY: Win32 calls with this window's own handles.
     unsafe {
         match msg {

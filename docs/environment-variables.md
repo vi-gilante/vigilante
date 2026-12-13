@@ -139,7 +139,8 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `vigilante.e
 | `VIGILANTE_COMMIT_FLOOR_MB` | `<MB>`, `0` | `4096` | Commit that must remain after a driver compile starts. `0`: not checked. |
 | `VIGILANTE_MEMORY_FLOOR_MB` | `<MB>`, `0` | `1024` | Soft floor of free physical memory: under it driver compiles go one at a time (none is refused for that alone). `0`: not checked. |
 | `VIGILANTE_COMMIT_GROWTH` | `0` | counted | `0`: commit left is the system's limit of the moment only; by default what the pagefiles may still grow by is counted too. |
-| `VIGILANTE_LANGUAGE` | `auto`, `en`, `de`, `fr`, `es`, `pl`, `pt-BR`, `tr`, `zh-CN`, `zh-TW` | `auto` (OS UI) | UI/overlay/CLI language (also switchable live in the `F1` menu or via `--lang`). |
+| `VIGILANTE_LANGUAGE` | `auto`, `en`, `de`, `fr`, `es`, `pl`, `pt-BR`, `tr`, `ru`, `it`, `ko`, `ja`, `zh-CN`, `zh-TW`, `ar`, `fa`, `he` | `auto` (OS UI) | UI/overlay/CLI language (also switchable live in the `F1` menu or via `--lang`). `ar`, `fa` and `he` read right to left and mirror the menu and the launcher; `ru`, `it`, `ko`, `ja`, `ar`, `fa`, `he` are machine translations a native speaker has not reviewed yet. |
+| `VIGILANTE_DIGITS` | `native` | unset | With `ar`: figures in Arabic-Indic digits. Persian (`fa`) always uses Persian digits; every other language keeps Western digits. |
 | `VIGILANTE_DSTORAGE_WORKERS` | `<1..64>` | logical cores | Worker thread count for DirectStorage decompression. |
 | `VIGILANTE_DSTORAGE_STAGING_MB` | `<16..512>` | `32` | DirectStorage staging buffer size in MiB for fast NVMe drives. |
 | `VIGILANTE_STACKS_AT_KILL` | `0`, `1` | `0` | `1` prints every thread's stack when the title's 30 s watchdog kills the run (write to address 0, `+0x23cf683`), to name what the frame loop was stuck in. |

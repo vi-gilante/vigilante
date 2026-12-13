@@ -1,0 +1,442 @@
+# Launcher texts: English, a tab, it. MACHINE-TRANSLATED, needs review by a native speaker.
+PLAY	GIOCA
+SETTINGS	IMPOSTAZIONI
+MODS	MOD
+PROFILES	PROFILI
+SAVES	SALVATAGGI
+SETUP	INSTALLAZIONE
+ADVANCED	AVANZATE
+Language	Lingua
+Auto (Windows)	Auto (Windows)
+on	attivo
+off	disattivo
+ON	ON
+OFF	OFF
+Mods are built into VIgilante. Each is off until you switch it on, and is saved in the profile.	Le mod sono integrate in VIgilante. Ciascuna è disattivata finché non la attivi, e viene salvata nel profilo.
+Keys and the rest	Tasti e altro
+Open truekeys.ini	Apri truekeys.ini
+truekeys.ini, beside vigilante.exe, shared by all profiles. Saved changes apply in the running game.	truekeys.ini, accanto a vigilante.exe, condiviso da tutti i profili. Le modifiche salvate si applicano al gioco in esecuzione.
+Mouse sensitivity	Sensibilità del mouse
+How far the camera turns on foot.	Di quanto ruota la camera a piedi.
+Aim sensitivity	Sensibilità di mira
+The same while aiming (truekeys.ini starts at 0.7).	Lo stesso durante la mira (truekeys.ini parte da 0.7).
+Vehicle sensitivity	Sensibilità in veicolo
+The same in a vehicle.	Lo stesso in veicolo.
+Invert mouse Y	Inverti Y del mouse
+Moving the mouse up looks down.	Spostando il mouse in alto si guarda in basso.
+Mouse in menus	Mouse nei menu
+A pointer in menus; the item under it gets the focus.	Un puntatore nei menu; l'elemento sotto di esso riceve il focus.
+Keyboard layout	Layout della tastiera
+AZERTY: ZQSD walk, the keys of WASD. Key caps show what your keys print. Detect reads Windows at start.	AZERTY: ZQSD per camminare, al posto di WASD. I tasti mostrati sono quelli stampati sulla tua tastiera. Rileva legge Windows all'avvio.
+Key-cap prompts	Icone dei tasti
+Button prompts show the key to press. Off leaves them to the game or your prompt style.	I suggerimenti dei pulsanti mostrano il tasto da premere. Disattivato lascia la scelta al gioco o al tuo stile di suggerimenti.
+As truekeys.ini	Come truekeys.ini
+English (QWERTY)	Inglese (QWERTY)
+French (AZERTY)	Francese (AZERTY)
+Belgian (AZERTY)	Belga (AZERTY)
+German (QWERTZ)	Tedesco (QWERTZ)
+Swiss (QWERTZ)	Svizzero (QWERTZ)
+Spanish	Spagnolo
+Italian	Italiano
+Portuguese	Portoghese
+British (UK)	Britannico (UK)
+Nordic (SV FI DA NO)	Nordico (SV FI DA NO)
+US International	US internazionale
+Detect from Windows	Rileva da Windows
+Native keyboard and mouse: every key drives the game's own control actions on foot, in each kind of vehicle and in menus, instead of pretending to be a controller. The mouse turns the camera, works menus and the world map, and prompts show key caps.	Tastiera e mouse nativi: ogni tasto aziona le azioni di controllo proprie del gioco, a piedi, in ogni tipo di veicolo e nei menu, invece di fingersi un controller. Il mouse ruota la camera, usa i menu e la mappa del mondo, e i suggerimenti mostrano i tasti.
+While on, it replaces VIgilante's own mouse and keyboard (mouse look, map and menu mouse, keyboard driving, controls.ini and bindings.ini). A real controller keeps working. Shift+F10 switches it off and on in the game.	Quando è attivo, sostituisce mouse e tastiera propri di VIgilante (vista con il mouse, mouse per mappa e menu, guida con la tastiera, controls.ini e bindings.ini). Un controller vero continua a funzionare. Maiusc+F10 lo attiva e disattiva nel gioco.
+A story-mode menu in the game: player, weapons, vehicle and ped spawner, wardrobe, animations, bodyguards, freecam, noclip, teleports, world, time and weather. Drawn in the look of the performance panel. For game build 1.0.2.1, offline only. Many options change your save or can crash the game: keep a backup of your saves.	Un menu della modalità storia nel gioco: giocatore, armi, generatore di veicoli e pedoni, guardaroba, animazioni, guardie del corpo, freecam, noclip, teletrasporti, mondo, ora e meteo. Disegnato con l'aspetto del pannello prestazioni. Per la build del gioco 1.0.2.1, solo offline. Molte opzioni modificano i tuoi salvataggi o possono mandare in crash il gioco: tieni una copia dei salvataggi.
+F9 opens its menu (pad: RB + d-pad left), F11 noclip, F12 ghost camera. While its menu is open the keyboard, the d-pad, A and B do not reach the game. Left out of the original: addons, the Visuals page, the speedometer and on-screen markers.	F9 apre il suo menu (pad: RB + croce sinistra), F11 noclip, F12 camera fantasma. Con il suo menu aperto, tastiera, croce direzionale, A e B non arrivano al gioco. Tolti dall'originale: addon, pagina Visuals, tachimetro e indicatori a schermo.
+Cancel	Annulla
+Yes	Sì
+No	No
+Delete	Elimina
+Duplicate	Duplica
+Rename	Rinomina
+New	Nuovo
+New from this	Nuovo da questo
+Open	Apri
+Save	Salva
+Edit	Modifica
+Refresh	Aggiorna
+Install	Installa
+Installed	Installato
+Reinstall	Reinstalla
+Browse	Sfoglia
+Choose	Scegli
+Skip	Salta
+Done.	Fatto.
+Off	Off
+On	On
+Profile	Profilo
+Profiles	Profili
+Saves	Salvataggi
+Setup	Installazione
+Cache	Cache
+Target	Destinazione
+Output	Output
+Show log	Mostra log
+Hide log	Nascondi log
+Check for updates	Cerca aggiornamenti
+Pre-warm	Pre-riscaldamento
+Import…	Importa…
+Export…	Esporta…
+Change base…	Cambia base…
+Make standalone	Rendi autonomo
+No profile yet. Make one with New.	Ancora nessun profilo. Creane uno con Nuovo.
+Ready to launch	Pronto per l'avvio
+Make or pick a profile first	Crea o scegli prima un profilo
+Open saves folder	Apri cartella dei salvataggi
+Open backups	Apri i backup
+Load a save	Carica un salvataggio
+Load selected	Carica selezionato
+Restore a backup	Ripristina un backup
+Environment variables	Variabili d'ambiente
+Display & upscaling	Schermo e upscaling
+Shader & pipeline cache	Cache di shader e pipeline
+Game folder	Cartella del gioco
+Waiting for output…	In attesa di output…
+Point at an option to read what it does.	Passa il puntatore su un'opzione per leggere cosa fa.
+Game running: its log is on the PLAY page	Gioco in esecuzione: il suo log è nella pagina GIOCA
+The game is running. Stop it first.	Il gioco è in esecuzione. Fermalo prima.
+No title chosen. Click to browse.	Nessun titolo scelto. Clicca per sfogliare.
+Title: {}	Titolo: {}
+Choose the title: game_scarlett_master.exe	Scegli il titolo: game_scarlett_master.exe
+Saved profile "{}"	Profilo "{}" salvato
+default fps	fps predefiniti
+{} fps	{} fps
+as last chosen	come scelto l'ultima volta
+no profile	nessun profilo
+Profile  {}	Profilo  {}
+{} custom option{} · click to switch	{} opzioni personalizzate · clicca per cambiare
+Upscaler: {}	Upscaler: {}
+compiles before launch · click to turn off	compila prima dell'avvio · clicca per disattivare
+click to compile before launch	clicca per compilare prima dell'avvio
+Launch	Avvia
+LAUNCH	AVVIA
+Open NVIDIA's driver page	Apri la pagina dei driver NVIDIA
+Checking…	Controllo…
+SELECTED	SELEZIONATO
+{} override{}	{} override
+Based on: {} · {} overrides	Basato su: {} · {} override
+Based on {} · {} override{}	Basato su {} · {} override
+Base "{}" not found: last values kept	Base "{}" non trovata: ultimi valori mantenuti
+Base "{}" not found: its last values are kept	Base "{}" non trovata: i suoi ultimi valori sono mantenuti
+{} picture settings, {} start options, {} controls, {} variables	{} impostazioni immagine, {} opzioni di avvio, {} comandi, {} variabili
+Target: {} · {}	Destinazione: {} · {}
+windowed	finestra
+borderless	senza bordi
+fullscreen	schermo intero
+File: profiles/{}	File: profiles/{}
+Default profile: replaced at every update, cannot be renamed or deleted. Duplicate it to keep changes.	Profilo predefinito: sostituito a ogni aggiornamento, non può essere rinominato né eliminato. Duplicalo per conservare le modifiche.
+Overrides ({})	Override ({})
+All options ({})	Tutte le opzioni ({})
+{} options	{} opzioni
+override ↺	override ↺
+base: {}	base: {}
+from base	dalla base
+Render target	Target di rendering
+Game & Cache	Gioco e cache
+Advanced Quality	Qualità avanzata
+Display & Output	Schermo e uscita
+Upscaling & Quality	Upscaling e qualità
+Engine & Memory	Motore e memoria
+Key bindings	Assegnazione tasti
+Console	Console
+Display mode	Modalità schermo
+Window style of the title.	Stile della finestra del titolo.
+Stretch to window	Adatta alla finestra
+Stretch the picture over the whole window.	Estende l'immagine su tutta la finestra.
+Button prompts	Suggerimenti dei pulsanti
+Which button glyphs the title shows.	Quali simboli dei pulsanti mostra il titolo.
+DualSense triggers	Grilletti DualSense
+Adaptive trigger effects on a DualSense pad.	Effetti dei grilletti adattivi su un pad DualSense.
+Frame-generation unlocker	Sblocco della generazione di frame
+Loads MFG Unlocker, a third-party DLL (MIT licence, by dashdogy), so DLSS frame generation is offered on cards where it is otherwise hidden (RTX 20 and 30 series, some 40-series setups). Not needed where the game already lists DLSS frame generation. Download it on the SETUP page (nothing is downloaded unless you press Download). Not tested with VIgilante yet. Same as VIGILANTE_MFG_UNLOCKER=1.	Carica MFG Unlocker, una DLL di terze parti (licenza MIT, di dashdogy), così la generazione di frame DLSS è disponibile sulle schede dove altrimenti è nascosta (serie RTX 20 e 30, alcune configurazioni serie 40). Non serve dove il gioco elenca già la generazione di frame DLSS. Scaricala nella pagina INSTALLAZIONE (non viene scaricato nulla finché non premi Scarica). Non ancora testato con VIgilante. Equivale a VIGILANTE_MFG_UNLOCKER=1.
+Performance overlay	Overlay delle prestazioni
+Frame time and memory overlay.	Overlay del tempo di frame e della memoria.
+Pre-warm cache before launch	Pre-riscalda la cache prima dell'avvio
+Ray tracing	Ray tracing
+Even frame pacing	Frame pacing uniforme
+Advisor	Advisor
+Start-up check of the machine with advice.	Controllo della macchina all'avvio, con consigli.
+Streaming memory budget	Budget di memoria per lo streaming
+Card memory budget	Budget di memoria della scheda
+Vehicle auto-centre	Centratura automatica in veicolo
+Centre the steering when the mouse is idle in a vehicle.	Centra lo sterzo quando il mouse è fermo in veicolo.
+Invert wheel scroll	Inverti scorrimento rotellina
+Invert the mouse wheel in menus.	Inverte la rotellina del mouse nei menu.
+Invert the vertical mouse look.	Inverte la vista verticale del mouse.
+Mouse look sensitivity, 0.1 to 10 (1 is the default).	Sensibilità della vista con il mouse, da 0.1 a 10 (1 è il predefinito).
+No save archives yet	Ancora nessun archivio di salvataggi
+Put save .zip files in the saves-library folder	Metti i file .zip dei salvataggi nella cartella saves-library
+of the VIgilante folder, or load a .zip you have.	della cartella VIgilante, oppure carica uno .zip che hai.
+Load a zip…	Carica uno zip…
+Restore a backup…	Ripristina un backup…
+A backup is made before every load.	Prima di ogni caricamento viene fatto un backup.
+{} backups kept	{} backup conservati
+No saves folder yet	Ancora nessuna cartella dei salvataggi
+Choose the title on the PLAY page, or start the game once so it makes its saves.	Scegli il titolo nella pagina GIOCA, oppure avvia il gioco una volta così crea i suoi salvataggi.
+The game is running: stop it before changing its saves.	Il gioco è in esecuzione: fermalo prima di modificare i suoi salvataggi.
+The game is running. Stop it first: it would write over the saves.	Il gioco è in esecuzione. Fermalo prima: sovrascriverebbe i salvataggi.
+The save was not loaded	Il salvataggio non è stato caricato
+Choose a save archive	Scegli un archivio di salvataggio
+Asking for the list of saves…	Richiesta dell'elenco dei salvataggi…
+Fetching the saves	Download dei salvataggi
+The list was not fetched	L'elenco non è stato recuperato
+The backup was not restored	Il backup non è stato ripristinato
+Newest ↓	Più recenti ↓
+There was nothing to back up.	Non c'era nulla da salvare.
+Check for update	Cerca aggiornamento
+Checking for a new version...	Ricerca di una nuova versione...
+Starting...	Avvio...
+Starting…	Avvio…
+Update	Aggiorna
+Update refused	Aggiornamento rifiutato
+Updating VIgilante	Aggiornamento di VIgilante
+Downloading {}...	Download di {}...
+Unpacking…	Decompressione…
+Putting the new version in place…	Installazione della nuova versione…
+Downloading from Microsoft…	Download da Microsoft…
+Checking Microsoft's signature…	Verifica della firma di Microsoft…
+Installing (Windows asks for administrator rights)…	Installazione (Windows chiede i diritti di amministratore)…
+Waiting for Windows…	In attesa di Windows…
+Visual C++ runtime	Runtime di Visual C++
+Download and install…	Scarica e installa…
+Upscaler components	Componenti dell'upscaler
+Install component	Installa il componente
+Install missing	Installa i mancanti
+Install missing components	Installa i componenti mancanti
+Everything for this card is installed.	Tutto il necessario per questa scheda è installato.
+Folders: all there	Cartelle: tutte presenti
+Create {} missing	Crea {} mancanti
+Folders saved. They apply the next time the game starts.	Cartelle salvate. Si applicano al prossimo avvio del gioco.
+Nothing to make: every folder and file is there.	Niente da creare: ogni cartella e file è presente.
+First run	Primo avvio
+Not made	Non creato
+VIgilante home	Cartella di VIgilante
+Logs, options.ini and the game folder note. VIgilante runs from here.	Log, options.ini e la nota della cartella del gioco. VIgilante viene eseguito da qui.
+Shader cache	Cache degli shader
+Compiled shaders and pipelines. Large; safe to delete, it is rebuilt.	Shader e pipeline compilati. Grande; si può eliminare, viene ricostruita.
+Saves and settings	Salvataggi e impostazioni
+The title's saves, settings.ini and crash logs. Back this one up.	I salvataggi del titolo, settings.ini e i log dei crash. Fanne un backup.
+The unpacked game with game_scarlett_master.exe.	Il gioco decompresso con game_scarlett_master.exe.
+not chosen	non scelta
+not made yet	non ancora creata
+exists	esiste
+FOLDERS	CARTELLE
+COMPONENTS (fetched from the vendors' public repositories and the VIgilante release page, only when you ask)	COMPONENTI (scaricati dai repository pubblici dei produttori e dalla pagina delle release di VIgilante, solo su tua richiesta)
+Replacement shaders	Shader sostitutivi
+The ready shader replacements the game needs, the set for your card (built from VIgilante's own sources; from the VIgilante release page).	Gli shader sostitutivi già pronti di cui il gioco ha bisogno, il set per la tua scheda (costruiti dai sorgenti di VIgilante; dalla pagina delle release di VIgilante).
+Direct3D 12 Agility runtime	Runtime Direct3D 12 Agility
+Optional · {} MB	Facoltativo · {} MB
+{} of {} files missing · {} MB	{} file mancanti su {} · {} MB
+Cache pre-warmed	Cache pre-riscaldata
+Pre-warm off	Pre-riscaldamento off
+Pre-warm on: LAUNCH compiles the cache first	Pre-riscaldamento on: AVVIA compila prima la cache
+Pre-warming the shader cache	Pre-riscaldamento della cache degli shader
+Compiling pipelines  {} / {}	Compilazione delle pipeline  {} / {}
+Skip starts the game now; the game's own warm-up does the rest.	Salta avvia subito il gioco; il riscaldamento del gioco fa il resto.
+Cold cache · shaders compile on first launch	Cache fredda · gli shader si compilano al primo avvio
+Warm · {} files, {} GB	Calda · {} file, {} GB
+Unknown · no cache folder	Sconosciuta · nessuna cartella di cache
+GPU unknown	GPU sconosciuta
+Name of the new profile (every option at its default):	Nome del nuovo profilo (ogni opzione al valore predefinito):
+New profile	Nuovo profilo
+New profile from this one	Nuovo profilo da questo
+Rename profile	Rinomina profilo
+New name:	Nuovo nome:
+Save profile	Salva profilo
+Open profile	Apri profilo
+Delete profile	Elimina profilo
+Delete the profile "{}"? Its file is removed.	Eliminare il profilo "{}"? Il suo file viene rimosso.
+Deleted "{}"	"{}" eliminato
+Made profile "{}"	Profilo "{}" creato
+Renamed to "{}"	Rinominato in "{}"
+Duplicated as "{}"	Duplicato come "{}"
+Imported	Importato
+Imported as "{}"	Importato come "{}"
+Exported to {}	Esportato in {}
+Not saved: {}	Non salvato: {}
+Not made: {}	Non creato: {}
+Not changed: {}	Non modificato: {}
+Not renamed: {}	Non rinominato: {}
+Not duplicated: {}	Non duplicato: {}
+Not exported: {}	Non esportato: {}
+Not imported: {}	Non importato: {}
+Not deleted: {}	Non eliminato: {}
+Choose or make a profile first.	Scegli o crea prima un profilo.
+Make or pick a profile first.	Crea o scegli prima un profilo.
+Choose the title	Scegli il titolo
+The game is running already.	Il gioco è già in esecuzione.
+Choose the title first: the game folder's game_scarlett_master.exe.	Scegli prima il titolo: il game_scarlett_master.exe della cartella del gioco.
+Graphics card: Windows chooses	Scheda grafica: sceglie Windows
+Graphics card: {} (used at the next start)	Scheda grafica: {} (usata al prossimo avvio)
+Automatic (Windows chooses)	Automatica (sceglie Windows)
+Clear all	Cancella tutto
+Put every variable of this profile back to unset?	Riportare tutte le variabili di questo profilo a non impostate?
+Custom value	Valore personalizzato
+Custom value…	Valore personalizzato…
+Added by you	Aggiunte da te
+All groups	Tutti i gruppi
+Group: all ▾	Gruppo: tutti ▾
+Only set: ON	Solo impostate: ON
+Only set: OFF	Solo impostate: OFF
+Nothing matches.	Nessuna corrispondenza.
+Search variables…  (words match name, text or group)	Cerca variabili…  (le parole corrispondono a nome, testo o gruppo)
+{} shown of {} · {} set in this profile	{} mostrate su {} · {} impostate in questo profilo
+Add variable	Aggiungi variabile
+Add…	Aggiungi…
+Value (set it to 0 or 1 for a switch):	Valore (0 o 1 per un interruttore):
+Not a variable: write VIGILANTE_NAME or VIGILANTE_NAME=value	Non è una variabile: scrivi VIGILANTE_NOME o VIGILANTE_NOME=valore
+All files	Tutti i file
+Nothing here to choose.	Qui non c'è nulla da scegliere.
+Folder	Cartella
+Name	Nome
+File	File
+Only matching	Solo corrispondenti
+{} is already there. Replace it?	{} esiste già. Sostituirlo?
+NVIDIA shader heap	Shader heap NVIDIA
+NVIDIA shader heap is at the 512 MiB default	Lo shader heap NVIDIA è al valore predefinito di 512 MiB
+Compiled pipelines live in a heap of 512 MiB by default; a bigger one avoids Device Lost crashes on NVIDIA cards.	Le pipeline compilate risiedono per impostazione predefinita in un heap di 512 MiB; uno più grande evita i crash Device Lost sulle schede NVIDIA.
+The game can crash with a lost device (0x887A0005). A driver update puts the heap back to 512 MiB.	Il gioco può andare in crash con un dispositivo perso (0x887A0005). Un aggiornamento del driver riporta l'heap a 512 MiB.
+Update the list	Aggiorna l'elenco
+Not running	Non in esecuzione
+Default	Predefinito
+By {} · {} licence	Di {} · licenza {}
+Not started	Non avviato
+Scoped copy barrier	Barriera di copia mirata
+Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	Facoltativa, disattivata per impostazione predefinita. Le attese del layer attorno alle copie dei buffer nominano solo le fasi dei buffer invece dell'intera GPU. Nessun guadagno significativo misurato su una RTX 4070 (entro il rumore tra una misura e l'altra); può aiutare altre schede. Se vedi dati obsoleti o sfarfallii, disattivala.
+SESSIONS	SESSIONI
+Sessions	Sessioni
+Average fps	Fps medi
+Minimum fps	Fps minimi
+Maximum fps	Fps massimi
+Time in play	Tempo di gioco
+Median frame time	Tempo di frame mediano
+99th percentile	99° percentile
+Worst frame	Frame peggiore
+Median draws per frame	Draw per frame (mediana)
+FPS OVER TIME	FPS NEL TEMPO
+FRAME TIME	TEMPO DI FRAME
+Median	Mediana
+95th percentile	95° percentile
+No frame lines in this log.	Nessuna riga di frame in questo log.
+No play in this session.	Nessun gioco in questa sessione.
+Choose a session on the left.	Scegli una sessione a sinistra.
+profile not recorded	profilo non registrato
+no play	nessun gioco
+Reading the logs…	Lettura dei log…
+No sessions yet	Ancora nessuna sessione
+Every run of the game writes a log in the logs folder; the sessions you play appear here.	Ogni esecuzione del gioco scrive un log nella cartella dei log; le sessioni giocate compaiono qui.
+Open this session's log	Apri il log di questa sessione
+Copy the summary	Copia il riepilogo
+Summary copied	Riepilogo copiato
+The summary could not be copied	Impossibile copiare il riepilogo
+Shader & pipeline	Shader e pipeline
+Memory	Memoria
+Options on	Opzioni attive
+Mods	Mod
+None	Nessuna
+Pre-warm on	Pre-riscaldamento on
+what the log says is shown	viene mostrato ciò che dice il log
+Build {}	Build {}
+Streaming {}	Streaming {}
+Card {}	Scheda {}
+{} custom option{}	{} opzioni personalizzate
+Download MFG Unlocker v1.7.3 (about 6 MB)?\n\nA third-party DLL by dashdogy (github.com/dashdogy/MFG-Unlocker), MIT licence; it also holds Intel XeSS frame generation data under Intel's own licence terms. It is only needed where DLSS frame generation is otherwise hidden (RTX 20/30 cards, some 40-series setups).\n\nFrom https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nIts SHA-256 is checked against the pinned value first; if it does not match, nothing is installed. It goes to %LOCALAPPDATA%\VIgilante\mfg\winmm.dll (no administrator rights) and is loaded only when the option Frame-generation unlocker is on.	Scaricare MFG Unlocker v1.7.3 (circa 6 MB)?\n\nUna DLL di terze parti di dashdogy (github.com/dashdogy/MFG-Unlocker), licenza MIT; contiene anche dati di generazione di frame Intel XeSS secondo i termini di licenza propri di Intel. Serve solo dove la generazione di frame DLSS è altrimenti nascosta (schede RTX 20/30, alcune configurazioni serie 40).\n\nDa https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nIl suo SHA-256 viene prima confrontato con il valore fissato; se non corrisponde, non viene installato nulla. Va in %LOCALAPPDATA%\VIgilante\mfg\winmm.dll (senza diritti di amministratore) e viene caricato solo quando l'opzione Sblocco della generazione di frame è attiva.
+A different winmm.dll is already in %LOCALAPPDATA%\VIgilante\mfg.\n\nReplace it with MFG Unlocker v1.7.3? Your file is not deleted: it is kept beside the new one as winmm.dll.old-<number>.	Un altro winmm.dll è già in %LOCALAPPDATA%\VIgilante\mfg.\n\nSostituirlo con MFG Unlocker v1.7.3? Il tuo file non viene eliminato: resta accanto al nuovo come winmm.dll.old-<numero>.
+A different winmm.dll is already in {}.\n\nThe game loads that one first, so a downloaded copy would not be used. Nothing was changed. Move or rename that file, then press Download again.	Un altro winmm.dll è già in {}.\n\nIl gioco carica prima quello, quindi una copia scaricata non verrebbe usata. Non è stato modificato nulla. Sposta o rinomina quel file, poi premi di nuovo Scarica.
+MFG Unlocker v1.7.3 is already in place in {}.	MFG Unlocker v1.7.3 è già presente in {}.
+MFG Unlocker is not installed, so this option has nothing to load yet.\n\nDownload MFG Unlocker v1.7.3 now (about 6 MB, from github.com/dashdogy/MFG-Unlocker, SHA-256 checked)? You can also do it later on the SETUP page.	MFG Unlocker non è installato, quindi questa opzione non ha ancora nulla da caricare.\n\nScaricare ora MFG Unlocker v1.7.3 (circa 6 MB, da github.com/dashdogy/MFG-Unlocker, SHA-256 verificato)? Puoi farlo anche dopo nella pagina INSTALLAZIONE.
+Not installed yet: the SETUP page downloads MFG Unlocker.	Non ancora installato: la pagina INSTALLAZIONE scarica MFG Unlocker.
+Not installed	Non installato
+Another file in use	Altro file in uso
+Download	Scarica
+Replace	Sostituisci
+MFG Unlocker (third-party)	MFG Unlocker (terze parti)
+Optional: only where DLSS frame generation is hidden (RTX 20/30). v1.7.3 by dashdogy, MIT licence.	Facoltativo: solo dove la generazione di frame DLSS è nascosta (RTX 20/30). v1.7.3 di dashdogy, licenza MIT.
+The downloaded file is {} bytes, not the {} of the v1.7.3 release (cut short, or another file). It was refused; nothing was installed.	Il file scaricato è di {} byte, non i {} della release v1.7.3 (troncato, o un altro file). È stato rifiutato; non è stato installato nulla.
+The downloaded file does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	Il file scaricato non corrisponde allo SHA-256 fissato (ottenuto {}, atteso {}). È stato rifiutato; non è stato installato nulla.
+VISE files	File VISE
+Get VISE	Ottieni VISE
+Update VISE	Aggiorna VISE
+VISE installed	VISE installato
+Not installed. Get VISE downloads v{} (about {} MB, SHA-256 checked).	Non installato. Ottieni VISE scarica la v{} (circa {} MB, SHA-256 verificato).
+Installed: v{}. Update VISE downloads v{} and keeps the old files.	Installato: v{}. Aggiorna VISE scarica la v{} e conserva i vecchi file.
+A VISE that VIgilante did not install is in {}. It is used as it is and never replaced.	Un VISE che VIgilante non ha installato si trova in {}. Viene usato così com'è e mai sostituito.
+VISE: downloading v{}	VISE: download della v{}
+VISE: downloading v{}   {} MB	VISE: download della v{}   {} MB
+VISE: checking the SHA-256	VISE: verifica dello SHA-256
+VISE is on, but not downloaded yet: press Get VISE below. Until then the game starts without it.	VISE è attivo, ma non ancora scaricato: premi Ottieni VISE qui sotto. Fino ad allora il gioco parte senza.
+VISE and Kerosene both hook the game's script thread: use one at a time.	VISE e Kerosene si agganciano entrambi al thread degli script del gioco: usane uno alla volta.
+Download VISE v{} (about {} MB)?\n\nA third-party mod loader, Luau scripting and trainer menu by letilav0 (github.com/letilav0/VISE), MIT licence. It runs inside the game and can edit the game and your save. It is not made by VIgilante, and VIgilante has not played with it. The file is checked against a pinned SHA-256 before anything is put in {}. Nothing is put beside vigilante.exe.\n\nDownload now?	Scaricare VISE v{} (circa {} MB)?\n\nUn mod loader di terze parti, con scripting Luau e menu trainer, di letilav0 (github.com/letilav0/VISE), licenza MIT. Viene eseguito dentro il gioco e può modificare il gioco e i tuoi salvataggi. Non è fatto da VIgilante, e VIgilante non ci ha giocato. Il file viene confrontato con uno SHA-256 fissato prima di mettere qualsiasi cosa in {}. Nulla viene messo accanto a vigilante.exe.\n\nScaricare ora?
+The VISE download is {} bytes, not the {} of the v0.4.0 release (cut short, or another file). It was refused; nothing was installed.	Il download di VISE è di {} byte, non i {} della release v0.4.0 (troncato, o un altro file). È stato rifiutato; non è stato installato nulla.
+The VISE download does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	Il download di VISE non corrisponde allo SHA-256 fissato (ottenuto {}, atteso {}). È stato rifiutato; non è stato installato nulla.
+A file in the VISE download ({}) does not match the checksum list inside it. It was refused; nothing was installed.	Un file nel download di VISE ({}) non corrisponde all'elenco di checksum al suo interno. È stato rifiutato; non è stato installato nulla.
+The VISE download does not hold {}. It was refused; nothing was installed.	Il download di VISE non contiene {}. È stato rifiutato; non è stato installato nulla.
+A VISE file that VIgilante did not install is already in {}: {}. Nothing was replaced or changed. Move that folder away, then press the button again.	Un file VISE che VIgilante non ha installato è già in {}: {}. Non è stato sostituito né modificato nulla. Sposta quella cartella, poi premi di nuovo il pulsante.
+VISE (VI Script Extender): a third-party mod loader with hot-reloading Luau scripts and a trainer menu (F4 or Insert) that runs inside the game. Not part of VIgilante: the button below downloads one pinned release from its GitHub page, checks its SHA-256 and keeps it in %LOCALAPPDATA%\VIgilante\vise. Game build 1.0.2.1, offline only.	VISE (VI Script Extender): un mod loader di terze parti con script Luau ricaricati a caldo e un menu trainer (F4 o Ins) eseguito dentro il gioco. Non fa parte di VIgilante: il pulsante qui sotto scarica una release fissata dalla sua pagina GitHub, ne verifica lo SHA-256 e la conserva in %LOCALAPPDATA%\VIgilante\vise. Build del gioco 1.0.2.1, solo offline.
+Trainer menu	Menu trainer
+Luau scripts	Script Luau
+vise-luau: runs the .luau files in the VISE folder's scripts folder, reloaded when they change.	vise-luau: esegue i file .luau nella cartella scripts della cartella VISE, ricaricati quando cambiano.
+Loose-file overrides	Override con file sciolti
+vise-vfs: the game reads files from the VISE folder's mods folder instead of its archives. Changes game data.	vise-vfs: il gioco legge i file dalla cartella mods della cartella VISE invece che dai suoi archivi. Modifica i dati del gioco.
+Installed: v{} in {}	Installato: v{} in {}
+{} was changed after the install. Nothing is replaced; remove the folder {} to install again.	{} è stato modificato dopo l'installazione. Nulla viene sostituito; rimuovi la cartella {} per installare di nuovo.
+vise-menu: vehicles, peds, weapons, world, teleports (F4 or Insert).	vise-menu: veicoli, pedoni, armi, mondo, teletrasporti (F4 o Ins).
+It hooks the game's script thread, as Kerosene does: use one of them at a time. While its menu is open the keys still reach the game too. Its mouse and keyboard plugin is not installed: TrueKeys does that. Not played here; many options change your save: keep a backup.	Si aggancia al thread degli script del gioco, come Kerosene: usane uno alla volta. Con il suo menu aperto i tasti arrivano comunque anche al gioco. Il suo plugin per mouse e tastiera non è installato: se ne occupa TrueKeys. Non provato qui; molte opzioni modificano i salvataggi: tieni un backup.
+Basics	Base
+NEW	NUOVO
+Console and window	Console e finestra
+Picture	Immagine
+Frame generation	Generazione di frame
+World	Mondo
+View distance	Distanza di visualizzazione
+also in {}	anche in {}
+Auto (DLSS)	Auto (DLSS)
+Auto (FSR)	Auto (FSR)
+Auto (MVFG)	Auto (MVFG)
+Auto (the layer decides)	Auto (decide il layer)
+Native	Nativo
+Ultra quality	Ultra qualità
+Quality	Qualità
+Balanced	Bilanciato
+Performance	Prestazioni
+Ultra performance	Ultra prestazioni
+{} (x{}, {})	{} (x{}, {})
+{} (x{})	{} (x{})
+Default: {} (x{}, {})	Predefinito: {} (x{}, {})
+Default: {} (x{})	Predefinito: {} (x{})
+Recommended memory preset	Preset di memoria consigliato
+A memory preset for this PC's card. It is a suggestion: nothing changes until you press Apply preset, and it sets only the streaming and card memory budgets.	Un preset di memoria per la scheda di questo PC. È un suggerimento: non cambia nulla finché non premi Applica preset, e imposta solo i budget di streaming e di memoria della scheda.
+Recommended for this PC: {}	Consigliato per questo PC: {}
+Recommended for this PC: not known	Consigliato per questo PC: sconosciuto
+6 GB card or less	Scheda da 6 GB o meno
+8 GB card	Scheda da 8 GB
+12 GB card	Scheda da 12 GB
+16 GB card or more	Scheda da 16 GB o più
+Streaming {} · card {} (card {} · RAM {}). Suggestion only: press Apply preset to use it.	Streaming {} · scheda {} (scheda {} · RAM {}). Solo un suggerimento: premi Applica preset per usarlo.
+This profile has these values already.	Questo profilo ha già questi valori.
+The card's memory could not be read, so no preset is suggested.	Non è stato possibile leggere la memoria della scheda, quindi non viene suggerito alcun preset.
+Apply preset	Applica preset
+unknown	sconosciuta
+default	predefinito
+Frame generator set to MVFG, which is Auto on this card	Generatore di frame impostato su MVFG, che è Auto su questa scheda
+Memory preset applied ({}): streaming {}, card {}	Preset di memoria applicato ({}): streaming {}, scheda {}
+Cache archive	Archivio della cache
+CACHE ARCHIVE (many small cache files kept as a few large ones; nothing moves until you click)	ARCHIVIO DELLA CACHE (molti piccoli file di cache conservati come pochi file grandi; nulla viene spostato finché non clicchi)
+Looking at the cache for files that could move into the archive...	Ricerca nella cache di file che potrebbero passare nell'archivio...
+Nothing to move: the cache files are all in the archive, or there are none.	Niente da spostare: i file della cache sono tutti nell'archivio, oppure non ce ne sono.
+Stopped. What was written is kept; Migrate continues from there.	Interrotto. Quanto scritto viene conservato; Migra riprende da lì.
+{} files ({}) are not in an archive yet: {} shaders, {} pipelines.	{} file ({}) non sono ancora in un archivio: {} shader, {} pipeline.
+Moving them takes about {}; translating and compiling them again takes the order of {} (an estimate, not measured on this PC).	Spostarli richiede circa {}; tradurli e compilarli di nuovo richiede dell'ordine di {} (una stima, non misurata su questo PC).
+Archives of earlier versions ({}) hold {} entries: they can be added to this version without copying data.	Gli archivi delle versioni precedenti ({}) contengono {} voci: possono essere aggiunti a questa versione senza copiare dati.
+Moving into the archive  {} / {}	Spostamento nell'archivio  {} / {}
+Done: {} entries added to the archive, {} left out. Your cache files were not changed.	Fatto: {} voci aggiunte all'archivio, {} escluse. I tuoi file di cache non sono stati modificati.
+The migration stopped: {}	La migrazione si è interrotta: {}
+{} of free space is needed (this drive has {}).	Servono {} di spazio libero (questa unità ne ha {}).
+About {} of free space is needed.	Servono circa {} di spazio libero.
+Move {} files ({}) into the cache archive?\n\nYour cache files are only read: none is changed or deleted. The archive is built beside and put in place at the end.\n\n{}\nIt takes about {} (an estimate). Close the game first. You can stop it at any time and run it again later.	Spostare {} file ({}) nell'archivio della cache?\n\nI tuoi file di cache vengono solo letti: nessuno viene modificato o eliminato. L'archivio viene costruito a parte e messo al suo posto alla fine.\n\n{}\nRichiede circa {} (una stima). Chiudi prima il gioco. Puoi interromperlo in qualsiasi momento e rieseguirlo più tardi.
+Migrate	Migra
+Check again	Ricontrolla
