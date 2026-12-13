@@ -58,6 +58,12 @@ Purpose: a closed drop-down: value, a cyan value when it differs from the defaul
 
 ![Drop-down value](img/launcher/drop-down-value-default--changed-and-hot.png)
 
+## Drop-down list
+
+Purpose: the open list under a drop-down (`win_popup`): plum box, pink accent edge, the chosen row marked with a dot, the lit row with a band. In a right-to-left language the field is turned over with the window and the list hangs from the field's right edge at the same width (`list_left`); its text is right aligned and the dot sits on the right, and clicks are turned back like the rest.
+
+![Drop-down list](img/launcher/drop-down-list-open--right-to-left.png)
+
 ## Chip
 
 Purpose: a pill filter or tab-like choice ("All options (40)", "Overrides (3)"). API: `g.chip(r, radius, lit_fill, lit_edge)`,

@@ -294,3 +294,8 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 ## 2026-12-13 3.1.1 published to Gitea (user's typed word, Gitea only)
 - `node tools/publish.mjs "VIgilante 3.1.1" --out <releases> --publish`: main fast-forwarded 78d19bf6 -> d2c567a9, tag v3.1.1 at d2c567a9 (made by the script), assets VIgilante-3.1.1.zip, .zip.sig, VIgilante-data-3.1.1.zip uploaded in that order; script read all three back (same bytes). Checked again from the public download URLs: zip and data zip sha256 equal SHA256SUMS.txt, .sig identical, API: tag commit d2c567a9, latest release v3.1.1.
 - No GitHub mirror, no README/downloads page change, no force push. exe sha256 e0a0c43d...ef3f7 (inside the zip).
+
+## 2026-12-13 fix/rtl-popups (merged into vigilante-main, not pushed)
+- Bug (Hebrew launcher): drop-down lists opened at the field's left-to-right position, so in a mirrored window they covered the sidebar / help box. `win_popup::list_left` now mirrors the field and hangs the list from its right edge; prompt edit field types from the right when rtl.
+- Message/update/files boxes are centred (symmetric): no change. Kit picture "Drop-down list, open, right to left" + doc section; test `a_mirrored_list_hangs_from_the_fields_right_edge`.
+- Tests: vigilante bins 252 ok (single-threaded); `ui-kit --check` clean (168 files). Not verified by hand in a live launcher.

@@ -235,6 +235,22 @@ fn stories() -> Vec<Made> {
         });
         crate::launcher::i18n::set(crate::launcher::i18n::Lang::En);
     }
+    // An open drop-down under a Hebrew UI: the field is turned over with the page, the list hangs from its right edge.
+    crate::launcher::i18n::set(crate::launcher::i18n::Lang::He);
+    specimen(&mut v, "Drop-down list", "open, right to left", (420, 190), None, |g| {
+        let field = g.r(20, 16, 230, 36);
+        g.dropdown_value(field, false, "\u{5D1}\u{5E8}\u{5D9}\u{5E8}\u{5EA} \u{5DE}\u{5D7}\u{5D3}\u{5DC}", false, "\u{25be}");
+        let items = ["default", "Series X", "Series S"];
+        let (w, h) = (field.right - field.left, g.s(12 + 30 * items.len() as i32));
+        // Drawn left to right under the field; the whole picture is then turned over like the window.
+        // SAFETY: moves the DC's origin for the list and puts it back.
+        unsafe {
+            SetViewportOrgEx(g.dc, field.left, field.bottom + g.s(4), null_mut());
+            popup::story_list(g, RECT { left: 0, top: 0, right: w, bottom: h }, &items);
+            SetViewportOrgEx(g.dc, 0, 0, null_mut());
+        }
+    });
+    crate::launcher::i18n::set(crate::launcher::i18n::Lang::En);
     v
 }
 
