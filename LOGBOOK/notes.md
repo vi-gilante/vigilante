@@ -153,3 +153,9 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - release-fast build 5m23s; tests: vg-core 20, vg-gpu 222 (+17 ignored), vg-pipeline 17, vigilante 235 (+10 ignored), 0 failed. Nothing played. Report: benchmark/reports/aggregate-311-2026-12-12.md.
 
 - Step 5: runtime packed archive (VIGILANTE_CACHE_ARCHIVE, opt-in) ported from perf/shader-archive onto vg_ names; key = loose key (package version inside); shader_cache build() hashes a frozen copy of the 3.1.0 text so the key stays equal to 3.1.0 (archive-migrate had changed it). Profile X193. Tests: vg-gpu 228, vigilante 237, vg-pipeline 17. Not played.
+
+## 2026-12-13 feat/loader-v2 (on integ/3.1.1-test)
+- The start-up bar "Loading cached pipelines" is now the F3 card's look (Inter, gradient border and bar, name, count with separators, percent, elapsed / remaining after 4 s). Code: `overlay/loader.rs` (formatting, `Gate`, content), `v2.rs` `Loader` + `layout_loader`, `overlay::show_card_at_top`, `pipeline/make.rs` `progress()`.
+- Visibility: only while the title's hold lasts (`holding_input`); the tick it ends hides the card and the thread returns, so the bar never returns. The old bar also showed in play for batches of 10 or more; that is gone in both looks.
+- Option `VIGILANTE_LOADER_STYLE=classic` (default v2, a chosen visual default); launcher table and docs/environment-variables.md updated; locale keys overlay.loader_elapsed / overlay.loader_remaining in 9 locales.
+- Tests: loader 14 new; vg-core 20; vg-gpu 241 ok + 1 known failure (cpusample freeze); vigilante 237. Never played. Report: benchmark/reports/loader-v2-2026-12-13.md.

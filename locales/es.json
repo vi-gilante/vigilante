@@ -160,6 +160,8 @@
     "menu.when.start": "próximo inicio",
     "overlay.compiling_pipelines": "Compilando pipelines",
     "overlay.loading_pipelines": "Cargando caché de pipelines",
+    "overlay.loader_elapsed": "Transcurrido",
+    "overlay.loader_remaining": "Restante",
     "perf.01pct_low": "0,1% mín.",
     "perf.1pct_low": "1% mín.",
     "perf.compiling": "compilando",

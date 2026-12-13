@@ -448,7 +448,7 @@ pub(crate) fn sample(level: u32) -> Inputs {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::super::v2::{self, Prim, WIDTH};
     use super::*;
 
@@ -582,7 +582,7 @@ mod tests {
     }
 
     /// A PNG of RGB bytes (stored deflate blocks: no compression, no dependency).
-    fn png(w: u32, h: u32, rgb: &[u8]) -> Vec<u8> {
+    pub(crate) fn png(w: u32, h: u32, rgb: &[u8]) -> Vec<u8> {
         fn crc(data: &[u8]) -> u32 {
             let mut c = 0xFFFF_FFFFu32;
             for &b in data {
