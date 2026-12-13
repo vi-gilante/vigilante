@@ -222,6 +222,19 @@ pub(super) fn click(hwnd: HWND, a: Action) {
         Action::CommandBox => {
             with_ui(|ui| ui.cfocus = true);
         }
+        Action::LogSend => {
+            with_ui(|ui| {
+                super::wsaves::send_command(ui);
+                ui.cfocus = true;
+            });
+        }
+        Action::LogFilter(n) => {
+            with_ui(|ui| {
+                if let Some(&(_, flag, _)) = super::wsaves::CHIPS.get(usize::from(n)) {
+                    ui.log.toggle(flag);
+                }
+            });
+        }
         Action::StopServer => {
             with_ui(|ui| super::wsaves::stop_server(ui));
         }

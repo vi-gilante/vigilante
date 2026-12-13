@@ -280,6 +280,10 @@ enum Action {
     LogEnd,
     /// The PLAY page's command box for a running Server/Online server.
     CommandBox,
+    /// The Send button next to the command box (Enter does the same).
+    LogSend,
+    /// One chip of the log filter, by its place in `win_saves::CHIPS`.
+    LogFilter(u8),
     /// LAUNCH's place while a Server/Online server runs: asks it to stop, and after a few seconds ends it.
     StopServer,
 }

@@ -297,10 +297,13 @@ pub(super) fn draw_log(g: &mut G, ui: &mut Ui, (x, y, w, h): (i32, i32, i32, i32
     let (head, text_top) = (y + 14, y + 50);
     // A running Server/Online server has a command box under the log.
     let boxed = ui.game.is_some() && ui.command_file.is_some();
-    let rows = ((y + h - 12 - text_top - if boxed { COMMAND_H } else { 0 }) / LINE_H).max(1);
+    let rows = ((y + h - 12 - text_top - if boxed { COMMAND_H } else { FILTER_H }) / LINE_H).max(1);
     ui.log.set_rows(rows as usize);
     let running = ui.game.is_some();
-    let words = format!("LIVE LOG \u{b7} {}", ui.log_head);
+    let mut words = format!("LIVE LOG \u{b7} {}", ui.log_head);
+    if ui.log.filtering() {
+        words.push_str(&format!(" \u{b7} filter: {} of {} lines", ui.log.len(), ui.log.total()));
+    }
     g.line(g.r(x + 20, head, 500, 24), g.f.small, &words, if running { theme::NOW } else { theme::ACCENT_FROM }, 0);
     g.button(g.r(x + w - 20 - 120, y + 10, 120, 32), "Hide log", Action::LogHide, false, true);
     if !ui.log.following() {
@@ -313,16 +316,30 @@ pub(super) fn draw_log(g: &mut G, ui: &mut Ui, (x, y, w, h): (i32, i32, i32, i32
         g.line(g.r(x + 20, text_top + n as i32 * LINE_H, w - 20 - 40, LINE_H), g.f.small, l, theme::TEXT, 0);
     }
     if ui.log.is_empty() {
-        g.line(g.r(x + 20, text_top, 600, LINE_H), g.f.small, "Waiting for output\u{2026}", theme::DIM, 0);
+        let words = if ui.log.total() == 0 { "Waiting for output\u{2026}".to_owned() } else { format!("No line matches the filter ({} hidden)", ui.log.total()) };
+        g.line(g.r(x + 20, text_top, 600, LINE_H), g.f.small, &words, theme::DIM, 0);
     }
     let track = g.r(x + w - 26, text_top, super::wscroll::WIDTH, rows * LINE_H);
     let view = ui.log.view();
     super::wscroll::main_bar(g, ui, track, view);
+    // The bar under the log: the filter chips at its right end (a running server's command box and Send fill the rest).
+    let bar = y + h - 12 - 40;
+    let chips_x = x + w - 20 - chips_width();
+    let mut cx = chips_x;
+    for (n, &(label, flag, cw)) in CHIPS.iter().enumerate() {
+        if n == LEVEL_CHIPS {
+            cx += CHIP_GAP_GROUP - CHIP_GAP;
+        }
+        g.button(g.r(cx, if boxed { bar + 7 } else { bar + 14 }, cw, 26), label, Action::LogFilter(n as u8), ui.log.picked(flag), true);
+        cx += cw + CHIP_GAP;
+    }
     if boxed {
         // The hint line (what Tab offers) over the box.
         let hint = vg_online::commands::hint(ui.command.field.text());
         g.line(g.r(x + 20, y + h - 12 - 40 - 22, w - 40, 20), g.f.small, &hint, theme::DIM, DT_END_ELLIPSIS);
-        let area = g.r(x + 20, y + h - 12 - 40, w - 40, 40);
+        let send = g.r(chips_x - 12 - SEND_W, bar, SEND_W, 40);
+        g.button(send, "Send", Action::LogSend, !ui.command.field.is_empty(), true);
+        let area = g.r(x + 20, bar, chips_x - 12 - SEND_W - 8 - (x + 20), 40);
         let hot = g.hovered(Action::CommandBox);
         g.round(area, 8, Some(theme::BACKGROUND), Some(if ui.cfocus || hot { theme::ACCENT_FROM } else { theme::BORDER }));
         g.hit(area, Action::CommandBox);
@@ -338,6 +355,30 @@ pub(super) fn draw_log(g: &mut G, ui: &mut Ui, (x, y, w, h): (i32, i32, i32, i32
 
 /// The height of the command box and the gap above it, in window units.
 const COMMAND_H: i32 = 66;
+/// The height the filter chips alone take under the log (no server running), in window units.
+const FILTER_H: i32 = 30;
+/// The Send button's width.
+const SEND_W: i32 = 84;
+/// The space between chips, and between the two groups.
+const CHIP_GAP: i32 = 6;
+const CHIP_GAP_GROUP: i32 = 20;
+/// The filter chips: label, flag, width. The first three pick a level, the rest a source (see `logview`).
+pub(super) const CHIPS: [(&str, u8, i32); 7] = [
+    ("Info", super::super::logview::INFO, 56),
+    ("Warn", super::super::logview::WARN, 58),
+    ("Error", super::super::logview::ERROR, 60),
+    ("Server", super::super::logview::SERVER, 72),
+    ("Commands", super::super::logview::COMMAND, 96),
+    ("Game", super::super::logview::GAME, 62),
+    ("Engine", super::super::logview::ENGINE, 72),
+];
+/// How many of the chips are levels.
+const LEVEL_CHIPS: usize = 3;
+
+/// The width of the whole chip row.
+fn chips_width() -> i32 {
+    CHIPS.iter().map(|c| c.2).sum::<i32>() + CHIP_GAP * (CHIPS.len() as i32 - 2) + CHIP_GAP_GROUP
+}
 
 /// Runs the line in the command box: appended to the file the server follows, and shown in the log.
 pub(super) fn send_command(ui: &mut Ui) {

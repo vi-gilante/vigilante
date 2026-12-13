@@ -85,12 +85,12 @@ fn the_play_page_fits_at_every_scale() {
             fill_log(&mut ui, 400);
             shoot(&mut ui, &format!("play-log-{pct}{}", if warn { "-warn" } else { "" }));
             let track = ui.bar.unwrap().track;
-            // The log reaches to within a line and a margin of the cells below it, and never into them.
+            // The log reaches to within a line, a margin and the filter chips of the cells below it, and never into them.
             let cells = rect_for(&ui, Action::ProfileCell).unwrap().top;
             assert!(track.bottom < cells, "{scale} {warn}");
             let gap = (cells - track.bottom) as f32 / scale;
-            assert!(gap <= 12.0 + 12.0 + 18.0, "{scale} {warn}: {gap} units of empty space under the log");
-            assert!(ui.log.rows() >= 20, "{scale} {warn}: {} rows", ui.log.rows());
+            assert!(gap <= 12.0 + 12.0 + 18.0 + 30.0, "{scale} {warn}: {gap} units of empty space under the log");
+            assert!(ui.log.rows() >= 18, "{scale} {warn}: {} rows", ui.log.rows());
             assert!(rect_for(&ui, Action::ScrollBar).is_some());
             assert_eq!(rect_for(&ui, Action::HeapFix).is_some(), warn);
             if let Some(fix) = rect_for(&ui, Action::HeapFix) {

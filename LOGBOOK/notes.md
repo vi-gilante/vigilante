@@ -149,3 +149,9 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 - Online: puppets are visible on a client (they were hidden: SHOW is a server-only toggle); first two-client run: weather/time/money reached both, puppet made but invisible. Ambient AI/traffic/crowd not synced (not built: needs the server world + client suppression).
 
 - Online v2 wire: player state (model, flags, speed, weapon, vehicle) -> puppets walk/arm/shoot/ride; /set pvp (HIT -> server checks zone -> HURT on the victim); /set crowd (server game emits ENT lines for peds/vehicles around its stand-in, clients mirror them and suppress their own crowd, HITENT back). bridge.cpp rewritten; all untested in game. Profile S312 = S310 + input script (package, untracked).
+
+## 2026-12-13 launcher: Send button and log filter
+- PLAY log bar: Send button (Enter still sends) and seven filter chips: levels Info/Warn/Error, sources Server/Commands/Game/Engine. First click solos a chip, more clicks add, last one off shows all. Filter applies to new lines; header shows "filter: N of M lines".
+- logview.rs: classify() tags each line (level + source); LogView keeps all lines and a shown index list. Server replies now print "< " (launcher echo is "> ") so they file under Commands.
+- The PLAY page test now allows 18 log rows (was 20) at 0.7 scale with the warning banner: the chip row takes the space.
+- Server crash in S312 (headless, input script): the title crashes ~2 s after the intro movie is skipped, before the world loads; not the online layer. S313 (windowed server) added for testing the crowd.

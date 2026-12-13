@@ -374,7 +374,8 @@ pub fn handle_line(server: &Server, line: &str) {
         return;
     }
     for out in server.command(line) {
-        println!("{out}");
+        // "< " marks a reply: the launcher's log filter files it under Commands (its own echo of what was typed starts "> ").
+        println!("< {out}");
         tracing::info!("online: {out}");
     }
 }
