@@ -266,6 +266,8 @@ pub fn run(
     crate::hooks::first_person(&hash, image.base());
     crate::hooks::population(&hash, image.base());
     crate::hooks::rain_height_range(&hash, image.base());
+    // The opt-in ultrawide patches (safe zone range and the others of `uwports`): none unless asked for.
+    crate::uwports::install(&hash, image.base());
     // The TrueKeys mod (`VIGILANTE_TRUEKEYS=1`). With it in, the layer's own mouse hooks stay out.
     // SAFETY: the mapped title image; no title thread runs yet.
     unsafe { vg_hle::modules::gameinput::truekeys_mod::install(&hash, image.base()) };

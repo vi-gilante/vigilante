@@ -43,6 +43,18 @@ pub enum Target {
     Exposure,
     HudPlacement,
     HudScale,
+    /// The lowest the HUD safe zone slider and the title's clamp go on one axis
+    /// (`apps/vigilante` `uwports`, read once at start): 0.1 to 0.93.
+    SafeZoneMin,
+    /// The loading screens' art: 0 fill (the title's zoom), 1 fit (the whole
+    /// 16:9 picture, centred), read once at start (`uwports`).
+    LoadingArt,
+    /// Full-screen prompts drawn at the screen's aspect: 0 off, 1 on, read
+    /// once at start (`uwports`).
+    PromptFix,
+    /// The camera's field of view multiplier, 0.5 to 2, read once at start
+    /// (`uwports`).
+    FovScale,
     /// The pictures frame generation makes to each of the title's frames
     /// (`vg_gpu::dlssfg`): 0 none, 1 to 3.
     FrameGeneration,
@@ -89,6 +101,10 @@ impl Target {
             Target::Exposure => Some("0.0 EV"),
             Target::HudPlacement => Some("centered"),
             Target::HudScale => Some("100%"),
+            Target::SafeZoneMin => Some("the title's (0.93)"),
+            Target::LoadingArt => Some("fill"),
+            Target::PromptFix => Some("off"),
+            Target::FovScale => Some("1"),
             Target::Reflex => Some("on"),
             Target::FrameGeneration => Some("off"),
             Target::FrameGenerator => Some("DLSS where the card has it, else FSR"),
@@ -112,6 +128,10 @@ impl Target {
             | Target::Sharpening
             | Target::HudPlacement
             | Target::HudScale
+            | Target::SafeZoneMin
+            | Target::LoadingArt
+            | Target::PromptFix
+            | Target::FovScale
             | Target::Exposure
             | Target::FrameGeneration
             | Target::FrameGenerator
@@ -123,6 +143,31 @@ impl Target {
             | Target::CrowdDensity
             | Target::TrafficDensity => false,
         }
+    }
+}
+
+/// The value an environment variable gives one of the options that patch
+/// the title's code at start (`vg_hle::settings::requested_number`): the
+/// safe zone minimum (0.1 to 0.93), the loading art (`fit` 1, `fill` 0), the
+/// prompt fix (on 1, off 0) or the field of view scale (0.5 to 2). `None` for
+/// anything else, which leaves the option at default.
+pub fn parse_start_option(target: Target, text: &str) -> Option<f64> {
+    let t = text.trim();
+    let number = |min: f64, max: f64| t.parse::<f64>().ok().filter(|v| v.is_finite() && (min..=max).contains(v));
+    match target {
+        Target::SafeZoneMin => number(0.1, 0.93),
+        Target::FovScale => number(0.5, 2.0),
+        Target::LoadingArt => match t.to_ascii_lowercase().as_str() {
+            "fill" => Some(0.0),
+            "fit" => Some(1.0),
+            _ => None,
+        },
+        Target::PromptFix => match t.to_ascii_lowercase().as_str() {
+            "0" | "off" | "false" | "no" => Some(0.0),
+            "1" | "on" | "true" | "yes" => Some(1.0),
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -243,6 +288,19 @@ const DRAW_SCALE: &[Choice] = &[
     c("100%", 1.0),
     c("125%", 1.25),
     c("150%", 1.50),
+];
+/// Why the options that patch the title's code wait for a start.
+const START_PATCH: &str = "the title's code is patched once, before it runs";
+const SAFE_ZONE_MIN: &[Choice] = &[
+    c("0.9", 0.9),
+    c("0.8", 0.8),
+    c("0.7", 0.7),
+    c("0.6", 0.6),
+    c("0.5", 0.5),
+    c("0.4", 0.4),
+    c("0.3", 0.3),
+    c("0.2", 0.2),
+    c("0.1", 0.1),
 ];
 const DENSITY_SCALE: &[Choice] = &[
     c("0%", 0.0),
@@ -410,6 +468,26 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("50%", 0.5), c("75%", 0.75), c("100%", 1.0), c("125%", 1.25), c("150%", 1.5)],
         when: When::Now,
         env: Some("VIGILANTE_HUD_SCALE"),
+    },
+    Setting {
+        key: "safezone_min_x",
+        page: Page::Picture,
+        label: "Safe zone minimum, sideways",
+        about: "How far the Safe Zone slider and the title's clamp let the HUD move toward the centre sideways (0.1 to 0.93; the title stops at 0.93). For 21:9 and 32:9.",
+        target: Target::SafeZoneMin,
+        choices: SAFE_ZONE_MIN,
+        when: When::Start(START_PATCH),
+        env: Some("VIGILANTE_SAFEZONE_MIN_X"),
+    },
+    Setting {
+        key: "safezone_min_y",
+        page: Page::Picture,
+        label: "Safe zone minimum, vertical",
+        about: "The same for the vertical axis (0.1 to 0.93; the title stops at 0.93).",
+        target: Target::SafeZoneMin,
+        choices: SAFE_ZONE_MIN,
+        when: When::Start(START_PATCH),
+        env: Some("VIGILANTE_SAFEZONE_MIN_Y"),
     },
     Setting {
         key: "exposure",
@@ -717,7 +795,7 @@ pub const SETTINGS: &[Setting] = &[
 
 #[cfg(test)]
 mod ultrawide_tests {
-    use super::{SETTINGS, Target, choice_label, is_native_ultrawide, size_of, wide_scene_may_not_fit};
+    use super::{SETTINGS, Target, When, choice_label, is_native_ultrawide, parse_start_option, size_of, wide_scene_may_not_fit};
 
     #[test]
     fn only_wider_outputs_are_shown_as_experimental() {
@@ -779,6 +857,42 @@ mod ultrawide_tests {
                 "{} exceeds the 4K pixel budget",
                 choice.text
             );
+        }
+    }
+
+    #[test]
+    fn start_options_read_their_variables_and_leave_the_rest_at_default() {
+        let p = parse_start_option;
+        assert_eq!(p(Target::SafeZoneMin, "0.5"), Some(0.5));
+        assert_eq!(p(Target::SafeZoneMin, " 0.1 "), Some(0.1));
+        assert_eq!(p(Target::SafeZoneMin, "0.93"), Some(0.93));
+        assert_eq!(p(Target::SafeZoneMin, "0.05"), None);
+        assert_eq!(p(Target::SafeZoneMin, "0.94"), None);
+        assert_eq!(p(Target::SafeZoneMin, "nan"), None);
+        assert_eq!(p(Target::SafeZoneMin, ""), None);
+        assert_eq!(p(Target::FovScale, "2"), Some(2.0));
+        assert_eq!(p(Target::FovScale, "0.4"), None);
+        assert_eq!(p(Target::FovScale, "2.1"), None);
+        assert_eq!(p(Target::LoadingArt, "FIT"), Some(1.0));
+        assert_eq!(p(Target::LoadingArt, "fill"), Some(0.0));
+        assert_eq!(p(Target::LoadingArt, "zoom"), None);
+        assert_eq!(p(Target::PromptFix, "1"), Some(1.0));
+        assert_eq!(p(Target::PromptFix, "off"), Some(0.0));
+        assert_eq!(p(Target::PromptFix, "2"), None);
+        assert_eq!(p(Target::Exposure, "1"), None);
+    }
+
+    #[test]
+    fn start_options_are_layer_options_that_wait_for_a_start() {
+        for s in SETTINGS.iter().filter(|s| matches!(s.target, Target::SafeZoneMin | Target::LoadingArt | Target::PromptFix | Target::FovScale)) {
+            assert!(!s.target.in_block(), "{}", s.key);
+            assert!(matches!(s.when, When::Start(_)), "{}", s.key);
+            assert!(s.target.layer_default().is_some(), "{}", s.key);
+            assert!(s.env.is_some_and(|e| e.starts_with("VIGILANTE_")), "{}", s.key);
+            // Every value the menu offers is one its variable takes too.
+            for choice in s.choices {
+                assert_eq!(parse_start_option(s.target, choice.text), Some(choice.value), "{} {}", s.key, choice.text);
+            }
         }
     }
 }

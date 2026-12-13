@@ -26,6 +26,7 @@ mod archive_migrate;
 mod migrate_cmd;
 mod subrender;
 mod translate;
+mod uwports;
 mod launcher;
 mod ziplogs;
 

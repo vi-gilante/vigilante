@@ -366,3 +366,37 @@ pub unsafe fn call_stub(target: usize, old: &[u8], stub: &[u8]) -> Result<(), De
     // SAFETY: as this function's contract.
     unsafe { patch(target, old, &new) }
 }
+
+/// A page of ours for code the caller builds, within reach of a 32-bit
+/// displacement of `target` (a branch from the title's code to it, and one
+/// back, fit `rel32`). Zeroed and writable; give it its code with
+/// [`cave_fill`] before any branch is aimed at it. Never freed.
+pub fn cave_alloc(target: usize, len: usize) -> Result<usize, DetourError> {
+    if len == 0 || len > PAGE {
+        return Err(DetourError::Length(len));
+    }
+    crate::tls::near_block(target, 0, PAGE).map(|p| p as usize).map_err(|_| DetourError::NoRoom(target))
+}
+
+/// Writes `code` at the start of the page [`cave_alloc`] gave and makes the
+/// page executable (read and execute only: a cave that keeps its data in
+/// the same page reads it, nothing writes it).
+///
+/// # Safety
+/// `at` is the address [`cave_alloc`] returned and `code` fits its page; no
+/// thread runs code in it yet.
+pub unsafe fn cave_fill(at: usize, code: &[u8]) -> Result<(), DetourError> {
+    if code.is_empty() || code.len() > PAGE {
+        return Err(DetourError::Length(code.len()));
+    }
+    // SAFETY: our own page, as the contract says.
+    unsafe {
+        std::ptr::copy_nonoverlapping(code.as_ptr(), at as *mut u8, code.len());
+        let mut was = 0u32;
+        if VirtualProtect(at as *const _, PAGE, PAGE_EXECUTE_READ, &mut was) == 0 {
+            return Err(DetourError::Protect(at));
+        }
+        FlushInstructionCache(GetCurrentProcess(), at as *const _, code.len());
+    }
+    Ok(())
+}
