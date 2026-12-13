@@ -342,3 +342,4 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 
 ## 2026-12-14 merge feat/uw-ports into vigilante-main (3.1.3 test build)
 - feat/strict-present was already merged (95c5f0f7) when this started. Conflicts: LOGBOOK/notes.md (both kept) and docs/environment-variables.md: both sides added rows at the same place; kept the overlay-default WORDMARK/PERF_OVERLAY/PERF_LEVEL rows (WORDMARK default off, newer) and the four ultrawide rows, dropped uw-ports' older WORDMARK row (default 1). No code conflicts.
+- 3.1.3 prepared locally (test build, nothing published): version 3.1.3, ui-kit --check clean (168 files), docs/release-notes/3.1.3.md draft. Cache key version still frozen at 3.1.0. Targets on C: (C:/vg-rc313-target) because E: had 2.9 GB free.
