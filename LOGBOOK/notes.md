@@ -153,3 +153,7 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - release-fast build 5m23s; tests: vg-core 20, vg-gpu 222 (+17 ignored), vg-pipeline 17, vigilante 235 (+10 ignored), 0 failed. Nothing played. Report: benchmark/reports/aggregate-311-2026-12-12.md.
 
 - Step 5: runtime packed archive (VIGILANTE_CACHE_ARCHIVE, opt-in) ported from perf/shader-archive onto vg_ names; key = loose key (package version inside); shader_cache build() hashes a frozen copy of the 3.1.0 text so the key stays equal to 3.1.0 (archive-migrate had changed it). Profile X193. Tests: vg-gpu 228, vigilante 237, vg-pipeline 17. Not played.
+
+## 2026-12-13 feat/default-profiles (from integ/3.1.1-test)
+- New [env] sets for the 16 default profiles: full (Series X Mid/High), lean (Series S, X Low: PREMAKE_EXTRA 10000, DRAWN_KEEP_MAX 20000, no UPLOAD_AHEAD), benchmark = full + its keys. Added READ_HANDLES, SAMPLER_ORDER, BARRIER_DEDUP, RT_COUNTERS_VRAM (all), UPLOAD_AHEAD (full). Removed COMPILE_ASYNC (1.8M skipped draws in a cold-cache run, no gain warm) and TEXTURE_AHEAD_MB (no-op without TEXTURE_AHEAD, which is barred for banding). CACHE_ARCHIVE, PACE, ZEROED_HEAPS, TILED_LANE_PAIRS, LOCAL_SHADOW_FIX, TRUEKEYS stay off.
+- No engine default changed. Tests in launcher/profile.rs updated and two added. Table and evidence: benchmark/default-profiles-2026-12-13.md; short form docs/default-profile-env.md. Gains are unmeasured (no-harm only). Nothing played.

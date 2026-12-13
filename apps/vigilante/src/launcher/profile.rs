@@ -858,16 +858,79 @@ mod tests {
         }
     }
 
-    /// What the 2.1.0 play tests ran with; the logging options of those tests stay out.
+    /// What the play tests ran with; the logging options of those tests stay out.
     #[test]
     fn every_shipped_profile_has_the_tested_smoothness_options_and_no_logging() {
         for p in shipped() {
-            for (name, value) in [("VIGILANTE_COMPILE_ASYNC", "1"), ("VIGILANTE_HEAP_ONE", "1"), ("VIGILANTE_PATCH_ZERO", "1"), ("VIGILANTE_PIPE_URGENT", "3")] {
+            for (name, value) in [
+                ("VIGILANTE_HEAP_ONE", "1"),
+                ("VIGILANTE_PATCH_ZERO", "1"),
+                ("VIGILANTE_PIPE_URGENT", "3"),
+                ("VIGILANTE_PREMAKE_DRAWN", "1"),
+                ("VIGILANTE_READ_HANDLES", "1"),
+                ("VIGILANTE_SAMPLER_ORDER", "1"),
+                ("VIGILANTE_BARRIER_DEDUP", "1"),
+                ("VIGILANTE_RT_COUNTERS_VRAM", "1"),
+            ] {
                 assert_eq!(p.env.get(name).map(String::as_str), Some(value), "{}: {name}", p.name);
             }
-            for name in ["VIGILANTE_FREEZE_LOG", "VIGILANTE_HEAP_TIMES", "VIGILANTE_PIPE_TIMES", "VIGILANTE_SLOW_FRAMES"] {
+            for name in ["VIGILANTE_FREEZE_LOG", "VIGILANTE_HEAP_TIMES", "VIGILANTE_PIPE_TIMES", "VIGILANTE_SLOW_FRAMES", "VIGILANTE_READINGS", "VIGILANTE_GPU_PASSES"] {
                 assert!(!p.env.contains_key(name), "{}: {name}", p.name);
             }
+        }
+    }
+
+    /// Draws skipped while their pipeline is made, a cache archive that hides the loose cache from
+    /// an existing install, and options that change the picture or are not measured are not shipped on.
+    /// A size setting of an option that is not on does nothing, so it is not shipped either.
+    #[test]
+    fn no_shipped_profile_turns_on_a_risky_or_unproven_option_or_sets_a_size_for_an_off_one() {
+        for p in shipped() {
+            for name in [
+                "VIGILANTE_COMPILE_ASYNC",
+                "VIGILANTE_CACHE_ARCHIVE",
+                "VIGILANTE_ZEROED_HEAPS",
+                "VIGILANTE_TILED_LANE_PAIRS",
+                "VIGILANTE_LOCAL_SHADOW_FIX",
+                "VIGILANTE_TRUEKEYS",
+            ] {
+                let value = p.env.get(name).map(String::as_str);
+                assert!(matches!(value, None | Some("0")), "{}: {name} = {value:?}", p.name);
+            }
+            for (size, option) in [("VIGILANTE_TEXTURE_AHEAD_MB", "VIGILANTE_TEXTURE_AHEAD"), ("VIGILANTE_COMPILE_ASYNC_AFTER", "VIGILANTE_COMPILE_ASYNC")] {
+                assert!(!p.env.contains_key(size) || p.env.get(option).map(String::as_str) == Some("1"), "{}: {size} without {option}", p.name);
+            }
+        }
+    }
+
+    /// The pipeline keep sizes: three sets (full, lean, benchmark = full), each key the same in every
+    /// profile of its set, and the kept pipelines never above the cap.
+    #[test]
+    fn shipped_profiles_keep_the_same_env_keys_per_class_and_a_sane_pipeline_keep() {
+        let all = shipped();
+        let keys = |p: &Profile| p.env.keys().cloned().collect::<Vec<_>>();
+        let lean = |p: &Profile| p.menu.get("console").map(String::as_str) == Some("series-s") || p.name.ends_with(" - Low");
+        let full: Vec<_> = all.iter().filter(|p| !lean(p) && !p.name.ends_with(" - Benchmark")).collect();
+        let lean_set: Vec<_> = all.iter().filter(|p| lean(p)).collect();
+        assert_eq!((full.len(), lean_set.len()), (6, 9));
+        for set in [&full, &lean_set] {
+            for p in set.iter() {
+                assert_eq!(p.env, set[0].env, "{}", p.name);
+            }
+        }
+        // The benchmark is the full set plus its measuring keys.
+        let bench = all.iter().find(|p| p.name.ends_with(" - Benchmark")).unwrap();
+        let mut plus = keys(bench);
+        plus.retain(|k| !full[0].env.contains_key(k));
+        plus.sort();
+        assert_eq!(plus, ["VIGILANTE_LICM", "VIGILANTE_PACE", "VIGILANTE_PERF_OVERLAY"]);
+        for p in &all {
+            let num = |k: &str| p.env.get(k).and_then(|v| v.parse::<u64>().ok()).unwrap_or_else(|| panic!("{}: {k}", p.name));
+            // Drawn pipelines (about 7,000 in a played cache) and the extras must fit under the cap.
+            assert!(num("VIGILANTE_DRAWN_KEEP_MAX") >= num("VIGILANTE_PREMAKE_EXTRA") + 7_000, "{}", p.name);
+            assert!(num("VIGILANTE_DRAWN_KEEP_MAX") <= 30_000, "{}", p.name);
+            // Upload memory made ahead (up to 768 MB of RAM) is for the full set only.
+            assert_eq!(p.env.contains_key("VIGILANTE_UPLOAD_AHEAD"), !lean(p), "{}", p.name);
         }
     }
 
