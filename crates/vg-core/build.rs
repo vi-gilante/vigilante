@@ -6,6 +6,8 @@ struct Locale {
     tag: String,
     name: String,
     aliases: Vec<String>,
+    /// `machine` when the texts are machine translations that no native speaker has reviewed yet.
+    review: String,
     messages: BTreeMap<String, String>,
 }
 
@@ -169,6 +171,7 @@ impl<'a> Parser<'a> {
         let mut tag = None;
         let mut name = None;
         let mut aliases = Vec::new();
+        let mut review = String::new();
         let mut messages = None;
 
         if self.peek() != Some(b'}') {
@@ -179,6 +182,7 @@ impl<'a> Parser<'a> {
                     "tag" => tag = Some(self.parse_string()?),
                     "name" => name = Some(self.parse_string()?),
                     "aliases" => aliases = self.parse_string_array()?,
+                    "review" => review = self.parse_string()?,
                     "messages" => messages = Some(self.parse_messages()?),
                     other => return Err(format!("unknown top-level field {other:?}")),
                 }
@@ -202,6 +206,7 @@ impl<'a> Parser<'a> {
             tag: tag.ok_or("missing \"tag\"")?,
             name: name.ok_or("missing \"name\"")?,
             aliases,
+            review,
             messages: messages.ok_or("missing \"messages\"")?,
         })
     }
@@ -248,8 +253,8 @@ fn main() {
         );
         writeln!(
             output,
-            "Catalog {{ tag: {:?}, name: {:?}, aliases: &{:?}, messages: &[",
-            locale.tag, locale.name, locale.aliases
+            "Catalog {{ tag: {:?}, name: {:?}, aliases: &{:?}, review: {:?}, messages: &[",
+            locale.tag, locale.name, locale.aliases, locale.review
         )
         .unwrap();
         for (key, text) in &locale.messages {
