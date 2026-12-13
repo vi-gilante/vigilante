@@ -272,3 +272,4 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 
 ## 2026-12-13 3.1.1-rc2 version bump (in progress)
 - Workspace version 3.1.1-rc2 (Cargo.toml, Cargo.lock), docs/release-notes/3.1.1-rc2.md (renamed from rc1, adds the dagorhir options and the TrueKeys fixes). Shader cache key still frozen at 3.1.0 (KEY_VERSION). Next: tests, ui-kit regenerate for the badge, tools/release.mjs, package benchmark/rc-3.1.1-rc2.
+- rc2 built by tools/release.mjs from 1c0f1bc6 (releases/3.1.1-rc2, package benchmark/rc-3.1.1-rc2), exe sha256 c73c5bdd...1540, mimalloc feature not built in. Tests: vg-core 20, vg-gpu 292 (+known freeze failure; cpusample names flaked once), vigilante 248 (search-box keyboard test flaked once, passes alone), truekeys* ok; ui-kit --check clean. Not played. LOGBOOK note committed with the next commit.
