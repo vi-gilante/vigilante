@@ -35,6 +35,7 @@ struct Puppet {
 };
 std::unordered_map<int, Puppet> g_puppets;
 bool g_show = false;
+int g_role = 0;  // 1 client, 2 server: a client sees the other players' bodies, the server's stay hidden unless SHOW 1
 bool g_standInReady = false;
 bool g_standInShown = true;
 double g_lastReport = 0;
@@ -78,7 +79,9 @@ void setClock(int h, int m) {
 }
 
 void setWeather(const std::string& name) {
-    const std::string n = util::lower(name);
+    std::string n = util::lower(name);
+    if (n == "sun") n = "sunny";
+    if (n == "storm") n = "thunder_storm";
     if (weather::applyName(n) || weather::applyName("am_" + n)) {
         util::log("online: weather set to %s", n.c_str());
     } else {
@@ -138,7 +141,7 @@ void puppet(int id, float x, float y, float z, float h) {
         ENTITY::FREEZE_ENTITY_POSITION(ped, TRUE);
         util::log("online: puppet %d made", id);
     }
-    hide(p.ped, g_show);
+    hide(p.ped, g_role == 1 || g_show);
     ENTITY::SET_ENTITY_COORDS(p.ped, vec(x, y, z), FALSE, FALSE, FALSE, FALSE, 0.0f);
     ENTITY::SET_ENTITY_HEADING(p.ped, h);
 }
@@ -173,6 +176,7 @@ void run(const char* line) {
 void onlineMain() {
     const int role = vg_kero_online_role();
     if (role == 0) return;
+    g_role = role;
     util::log("online: script running as the %s", role == 2 ? "server" : "client");
     static char line[512];
     for (;;) {
