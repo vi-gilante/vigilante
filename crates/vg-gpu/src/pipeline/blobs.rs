@@ -83,6 +83,34 @@ static WINDOWS_IDENTITY: OnceLock<Option<WindowsIdentity>> = OnceLock::new();
 /// Called once the native device and its capture mode have been selected.
 pub(crate) fn set_windows_identity(identity: Option<WindowsIdentity>) {
     let _ = WINDOWS_IDENTITY.set(identity);
+    // VIGILANTE_BLOB_EARLY_SCAN=1: from here the folder can be listed beside the rest of the start.
+    if identity.is_some() && crate::ports::blob_early_scan() {
+        early_scan();
+    }
+}
+
+/// Lists every shard of the blob folder on a thread of its own, below normal priority, so that the
+/// first lookups of a start find the index made ([`Shards::bucket`] makes a shard once, and a lookup
+/// that comes meanwhile waits for it, as it would have made it itself). Writes the files found and
+/// the time it took to the log and the experiments line.
+fn early_scan() {
+    let spawned = std::thread::Builder::new().name("vg-pipeline-blobs-scan".into()).spawn(|| {
+        // SAFETY: a plain call on our own thread.
+        unsafe {
+            use windows::Win32::System::Threading::*;
+            let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+        }
+        let started = Instant::now();
+        let Some(shards) = store().and_then(|s| s.shards.clone()) else { return };
+        let files = shards.scan_all();
+        let micros = started.elapsed().as_micros() as u64;
+        crate::ports::add(crate::ports::Counter::BlobScanFiles, files as u64);
+        crate::ports::add(crate::ports::Counter::BlobScanMicros, micros);
+        tracing::info!("experiments: blob folder listed early: {files} files in {:.1} ms", micros as f64 / 1000.0);
+    });
+    if let Err(e) = spawned {
+        tracing::warn!(error = %e, "pipeline blobs: the early scan thread did not start");
+    }
 }
 
 enum Scope<'a> {
@@ -155,6 +183,11 @@ impl Shards {
             }
             RwLock::new(map)
         })
+    }
+
+    /// Makes every shard's index now; the number of entries listed in all.
+    fn scan_all(&self) -> usize {
+        (0..SHARD_COUNT).map(|shard| self.bucket(shard).read().unwrap_or_else(|e| e.into_inner()).len()).sum()
     }
 
     fn contains_valid(&self, name: &str) -> Option<bool> {

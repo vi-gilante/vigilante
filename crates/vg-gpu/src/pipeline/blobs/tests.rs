@@ -429,3 +429,30 @@ fn the_packed_cache_serves_what_a_pipeline_stored_and_no_loose_file_is_made() {
     let names: Vec<_> = fs::read_dir(&scratch.0).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     assert!(names.iter().all(|n| n.starts_with("scope.")), "only the archive's files: {names:?}");
 }
+
+#[test]
+fn the_early_scan_lists_the_same_files_a_lookup_would_find() {
+    let scratch = Scratch::new();
+    let dir = scratch.0.join("folder");
+    for (shard, name) in [("0a", "aaaa.bin"), ("0a", "bbbb.bin"), ("ff", "cccc.bin")] {
+        fs::create_dir_all(dir.join(shard)).unwrap();
+        fs::write(dir.join(shard).join(name), vec![7u8; HEADER + 8]).unwrap();
+    }
+    // A temporary file is not an entry, and a file too short for a header is listed but not valid.
+    fs::write(dir.join("0a").join("dddd.tmp"), vec![7u8; HEADER + 8]).unwrap();
+    fs::write(dir.join("ff").join("eeee.bin"), b"x").unwrap();
+    let shards = Shards::new(dir);
+    assert_eq!(shards.scan_all(), 4);
+    assert_eq!(shards.contains_valid("0aaaaa.bin"), Some(true));
+    assert_eq!(shards.contains_valid("ffeeee.bin"), Some(false));
+    assert_eq!(shards.contains_any("ffeeee.bin"), Some(true));
+    // Scanning again changes nothing (the shards are made once).
+    assert_eq!(shards.scan_all(), 4);
+}
+
+#[test]
+fn the_early_scan_is_off_without_its_switch() {
+    if std::env::var_os("VIGILANTE_BLOB_EARLY_SCAN").is_none() {
+        assert!(!crate::ports::blob_early_scan());
+    }
+}
