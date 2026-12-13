@@ -53,10 +53,13 @@ pub(crate) fn counts() -> (u64, u64) {
     (HITS.load(Ordering::Relaxed), MISSES.load(Ordering::Relaxed))
 }
 
+/// The version the build hash names. Raise it only on purpose: every cached translation is then made again.
+const KEY_VERSION: &str = "3.1.0";
+
 /// What identifies this translator: the BLAKE3 of its sources
 /// (`vg_shader::sources`: the rules by hash are not among them, each
 /// program's key takes its own, [`cached`]), of this file (the entries' encoding), of
-/// the package version, and of the translation settings it runs with (the loop limit, the view heap's null slot and the
+/// the frozen key version (`KEY_VERSION`), and of the translation settings it runs with (the loop limit, the view heap's null slot and the
 /// end of the title's slots there, the clean-up passes, and every
 /// `LARP_` switch a translation reads, `vg_shader::SWITCHES`).
 fn build() -> &'static [u8; 32] {
@@ -78,7 +81,9 @@ fn build() -> &'static [u8; 32] {
             hash.update(&(source.len() as u64).to_le_bytes());
             hash.update(source.as_bytes());
         }
-        hash.update(env!("CARGO_PKG_VERSION").as_bytes());
+        // The version of the key is frozen at 3.1.0, not the package version: a release (or an RC) with the
+        // same translator keeps the shader caches of 3.1.0 valid (`the_key_names_a_frozen_version`).
+        hash.update(KEY_VERSION.as_bytes());
         hash.update(&limit.to_le_bytes());
         // So are the view heap's null slot (it differs by host GPU) and the
         // null slot that ends the title's slots there (it follows from the
@@ -683,6 +688,12 @@ mod packed_tests {
         );
         assert_eq!(blake3::hash(&encode(&shader(3))).to_hex().as_str(), "715d73db2623bafe68c3bbc004ed6b40a392bd39901576e2adfcb844cce05463", "the encoding of a shader changed");
         assert!(decode(&encode(&shader(3))).is_some());
+    }
+
+    /// A version bump (3.1.1, a release candidate) must not change the key of the translations cached by 3.1.0.
+    #[test]
+    fn the_key_names_a_frozen_version() {
+        assert_eq!(KEY_VERSION, "3.1.0", "changing this makes every user translate every shader again");
     }
 
     #[test]

@@ -246,3 +246,9 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - Only conflict: LOGBOOK/notes.md (both sides appended); kept both. No code conflicts; the shipped source profiles keep their "Default - ..." names, the profile.rs tests that pin names pass.
 - ui-kit --check clean, no picture changes. Tests: vg-core 20, vg-gpu 277 (+ the known freeze failure), vigilante 247.
 - Behaviour note (from the branch, not changed here): shipped profiles no longer set VIGILANTE_COMPILE_ASYNC; a test pins that risky options stay off.
+
+## 2026-12-13 3.1.1-rc1 version bump
+- Workspace version 3.1.1-rc1 (launcher badge, both overlay cards and log lines read it; the exe version resource splits to 3.1.1.0). No RC convention existed in the repo; chosen 3.1.1-rc1.
+- Shader cache: build() hashed CARGO_PKG_VERSION, so any bump invalidated every cached translation. It now hashes KEY_VERSION = "3.1.0" (test the_key_names_a_frozen_version). vg-shader sources and shader_cache_key.txt are unchanged since vg-3.1.0, so the key equals 3.1.0's. The archive version tag (cache_archive) still follows the package version by design (tags only).
+- fragile: update::newer ignores the -rc suffix (parts stops at "rc1"), so an RC copy is never offered the final 3.1.1.
+- ui-kit pictures regenerated (the badge text). docs/release-notes/3.1.1-rc1.md written.
