@@ -269,3 +269,6 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 ## 2026-12-13 merge feat/dagorhir-ports into vigilante-main (3.1.1-rc2 prep)
 - Conflicts: LOGBOOK/notes.md (both sides appended; kept both) and docs/ui-kit/img/launcher/page-advanced.png (generated; regenerated with node tools/ui-kit.mjs, --check clean). No code conflicts.
 - Checked in code: RECORD_PRIORITY, BARRIER_SUBSUME, VPROTECT_LOG/COALESCE, BLOB_EARLY_SCAN read their variable and are off without it; none is in a default or test profile. mimalloc: cargo feature `mimalloc` is not a default feature, the release build leaves it out (so VIGILANTE_MIMALLOC cannot take effect in this build).
+
+## 2026-12-13 3.1.1-rc2 version bump (in progress)
+- Workspace version 3.1.1-rc2 (Cargo.toml, Cargo.lock), docs/release-notes/3.1.1-rc2.md (renamed from rc1, adds the dagorhir options and the TrueKeys fixes). Shader cache key still frozen at 3.1.0 (KEY_VERSION). Next: tests, ui-kit regenerate for the badge, tools/release.mjs, package benchmark/rc-3.1.1-rc2.

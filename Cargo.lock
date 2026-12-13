@@ -634,7 +634,7 @@ dependencies = [
 
 [[package]]
 name = "truekeys"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "miniz_oxide 0.8.9",
  "png",
@@ -644,14 +644,14 @@ dependencies = [
 
 [[package]]
 name = "truekeys-controls"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "truekeys-host",
 ]
 
 [[package]]
 name = "truekeys-host"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "tracing",
  "windows-sys",
@@ -683,7 +683,7 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "vg-core"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "anyhow",
  "thiserror",
@@ -693,11 +693,11 @@ dependencies = [
 
 [[package]]
 name = "vg-formats"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 
 [[package]]
 name = "vg-game"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "memchr",
  "thiserror",
@@ -730,7 +730,7 @@ dependencies = [
 
 [[package]]
 name = "vg-hle"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "blake3",
  "opus-pure",
@@ -749,7 +749,7 @@ dependencies = [
 
 [[package]]
 name = "vg-kerosene"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "cc",
  "tracing",
@@ -760,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "vg-loader"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "anyhow",
  "blake3",
@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "vg-online"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "tracing",
  "vg-core",
@@ -785,7 +785,7 @@ dependencies = [
 
 [[package]]
 name = "vg-pe"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "object",
  "thiserror",
@@ -793,7 +793,7 @@ dependencies = [
 
 [[package]]
 name = "vg-pipeline"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "anyhow",
  "blake3",
@@ -806,7 +806,7 @@ dependencies = [
 
 [[package]]
 name = "vg-shader"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "blake3",
  "thiserror",
@@ -818,7 +818,7 @@ dependencies = [
 
 [[package]]
 name = "vg-tracy"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "tracy-client",
  "tracy-client-sys",
@@ -827,7 +827,7 @@ dependencies = [
 
 [[package]]
 name = "vigilante"
-version = "3.1.1-rc1"
+version = "3.1.1-rc2"
 dependencies = [
  "anyhow",
  "blake3",
