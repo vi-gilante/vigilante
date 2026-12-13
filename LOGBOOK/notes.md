@@ -147,3 +147,5 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 - Online console: /weather list, /stop, hint line + Tab completion under the launcher command box, footer LAUNCH becomes STOP SERVER (FORCE STOP after 8 s) while a server runs. First run: set time/weather reached the client; the server game had not entered the world (no server script yet).
 
 - Online: puppets are visible on a client (they were hidden: SHOW is a server-only toggle); first two-client run: weather/time/money reached both, puppet made but invisible. Ambient AI/traffic/crowd not synced (not built: needs the server world + client suppression).
+
+- Online v2 wire: player state (model, flags, speed, weapon, vehicle) -> puppets walk/arm/shoot/ride; /set pvp (HIT -> server checks zone -> HURT on the victim); /set crowd (server game emits ENT lines for peds/vehicles around its stand-in, clients mirror them and suppress their own crowd, HITENT back). bridge.cpp rewritten; all untested in game. Profile S312 = S310 + input script (package, untracked).

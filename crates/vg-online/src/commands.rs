@@ -18,6 +18,10 @@ pub enum Command {
     Stop,
     Say(String),
     Show(bool),
+    /// Whether a player's shots hurt the other players.
+    SetPvp(bool),
+    /// Whether the server's game supplies the crowd and traffic everyone sees.
+    SetCrowd(bool),
     Help,
 }
 
@@ -29,6 +33,8 @@ pub const HELP: &[&str] = &[
     "/clients list                     who is connected: id, name, zone, place",
     "/zones                            the zones and where each one's stand-in player is",
     "/say <text>                       a line in everyone's corner",
+    "/set pvp on|off                   friendly fire: whether the players' shots hurt each other (off at the start)",
+    "/set crowd on|off                 the server's crowd and traffic are what everyone sees (on at the start)",
     "/show on|off                      the stand-in and the puppets visible, for a look",
     "/stop                             tell the players, then stop the server (its game closes)",
 ];
@@ -43,6 +49,14 @@ fn time(text: &str) -> Result<(u8, u8), String> {
         return Err(format!("{text:?} is not a time (00:00 to 23:59)"));
     }
     Ok((h, m))
+}
+
+fn onoff(v: &str) -> Result<bool, String> {
+    match v.to_lowercase().as_str() {
+        "on" | "1" | "true" => Ok(true),
+        "off" | "0" | "false" => Ok(false),
+        _ => Err(format!("{v:?} is not on or off")),
+    }
 }
 
 pub fn parse(line: &str) -> Result<Command, String> {
@@ -61,11 +75,13 @@ pub fn parse(line: &str) -> Result<Command, String> {
             let who = if who.eq_ignore_ascii_case("all") { Target::All } else { Target::One(who.parse().map_err(|_| format!("{who:?} is not a player id (see /clients list)"))?) };
             Ok(Command::SetMoney { who, delta })
         }
-        ("set", _) => Err("/set time <HH:MM> | /set weather <name> | /set money <+n|-n> <playerID|all>".into()),
+        ("set", ["pvp", v]) => onoff(v).map(Command::SetPvp),
+        ("set", ["crowd", v]) => onoff(v).map(Command::SetCrowd),
+        ("set", _) => Err("/set time <HH:MM> | /set weather <name> | /set money <+n|-n> <playerID|all> | /set pvp on|off | /set crowd on|off".into()),
         ("clients", ["list"]) | ("clients", []) => Ok(Command::ClientsList),
         ("zones", _) => Ok(Command::Zones),
         ("stop" | "quit" | "exit", _) => Ok(Command::Stop),
-        ("weather", ["list"]) | ("set", ["weather", "list"]) => Ok(Command::WeatherList),
+        ("weather", ["list"]) => Ok(Command::WeatherList),
         ("say", words) if !words.is_empty() => Ok(Command::Say(words.join(" "))),
         ("show", ["on"]) => Ok(Command::Show(true)),
         ("show", ["off"]) => Ok(Command::Show(false)),
@@ -122,7 +138,8 @@ fn options(before: &[&str]) -> Vec<String> {
     let s = |v: &[&str]| v.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
     match before {
         [] => s(&["set", "clients", "zones", "say", "show", "weather", "stop", "help"]),
-        ["set"] => s(&["time", "weather", "money"]),
+        ["set"] => s(&["time", "weather", "money", "pvp", "crowd"]),
+        ["set", "pvp"] | ["set", "crowd"] => s(&["on", "off"]),
         ["set", "time"] => s(&["0:00", "6:00", "12:00", "18:00", "22:00"]),
         ["set", "weather"] => {
             let mut seen = std::collections::HashSet::new();
@@ -203,7 +220,7 @@ mod tests {
     #[test]
     fn candidates_follow_the_words_typed() {
         assert_eq!(candidates("/s"), ["/set", "/say", "/show", "/stop"]);
-        assert_eq!(candidates("/set "), ["/set time", "/set weather", "/set money"]);
+        assert_eq!(candidates("/set "), ["/set time", "/set weather", "/set money", "/set pvp", "/set crowd"]);
         assert_eq!(candidates("set we"), ["set weather"]);
         assert_eq!(candidates("/set money +5 "), ["/set money +5 all"]);
         assert_eq!(candidates("/set weather thunder"), ["/set weather thunder", "/set weather thunder_lightning", "/set weather thunder_storm", "/set weather thunderstorm"]);
@@ -222,7 +239,7 @@ mod tests {
     #[test]
     fn the_hint_lists_options_or_says_what_is_wrong() {
         assert!(hint("").contains("Tab completes"));
-        assert_eq!(hint("/set "), "Tab: time  weather  money");
+        assert_eq!(hint("/set "), "Tab: time  weather  money  pvp  crowd");
         assert_eq!(hint("/se"), "Tab: set");
         assert_eq!(parse("/stop"), Ok(Command::Stop));
         assert_eq!(hint("/set time 25:00"), "\"25:00\" is not a time (00:00 to 23:59)");

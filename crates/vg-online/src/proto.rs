@@ -2,20 +2,21 @@
 //! only carries who is where and the few world settings the server sets.
 //!
 //! ```text
-//! client -> server   HELLO 1 <name>            POS <x> <y> <z> <heading>        BYE
+//! client -> server   HELLO 2 <name>            POS <x> <y> <z> <heading> [state]        BYE
+//!                    HIT <player> <amount>        HITENT <id> <amount>
 //! server -> client   WELCOME <id> <max>        FULL        BAD
 //!                    CMD <TIME h m | WEATHER name | MONEY delta | NOTICE text>
-//!                    PEER <id> <x> <y> <z> <heading>        GONE <id>
+//!                    PEER <id> <x> <y> <z> <heading> [state]        GONE <id>
 //! ```
 
 /// The version in HELLO.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// The longest name a player gets.
 const NAME_MAX: usize = 24;
 
 /// The game commands a client takes from the server. Anything else is dropped.
-const CLIENT_COMMANDS: [&str; 4] = ["TIME", "WEATHER", "MONEY", "NOTICE"];
+const CLIENT_COMMANDS: [&str; 8] = ["TIME", "WEATHER", "MONEY", "NOTICE", "HURT", "ENT", "PVP", "CROWD"];
 
 /// A name without spaces or control characters, cut short; `player` when nothing is left.
 pub fn clean_name(raw: &str) -> String {
@@ -26,7 +27,13 @@ pub fn clean_name(raw: &str) -> String {
 #[derive(Debug, PartialEq)]
 pub enum ToServer {
     Hello { name: String },
-    Pos { x: f32, y: f32, z: f32, h: f32 },
+    /// `state` is what the game side makes of the player (model, flags, speed, weapon, vehicle): words the
+    /// layer carries and does not read.
+    Pos { x: f32, y: f32, z: f32, h: f32, state: String },
+    /// The player hit another player: the server decides whether it counts.
+    Hit { victim: u32, amount: i32 },
+    /// The player hit a figure of the server's crowd.
+    HitEnt { id: u32, amount: i32 },
     Bye,
 }
 
@@ -36,8 +43,18 @@ pub enum ToClient {
     Full,
     Bad,
     Game(String),
-    Peer { id: u32, x: f32, y: f32, z: f32, h: f32 },
+    Peer { id: u32, x: f32, y: f32, z: f32, h: f32, state: String },
     Gone(u32),
+}
+
+/// The state words of a line: only plain characters, a few of them, cut short.
+pub fn clean_state(it: impl Iterator<Item = impl AsRef<str>>) -> String {
+    let words: Vec<String> = it
+        .take(8)
+        .map(|w| w.as_ref().chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+' | '_')).take(20).collect::<String>())
+        .filter(|w| !w.is_empty())
+        .collect();
+    words.join(" ")
 }
 
 fn numbers<const N: usize>(it: &mut std::str::SplitWhitespace<'_>) -> Option<[f32; N]> {
@@ -61,8 +78,10 @@ impl ToServer {
             }
             "POS" => {
                 let [x, y, z, h] = numbers::<4>(&mut it)?;
-                Some(ToServer::Pos { x, y, z, h })
+                Some(ToServer::Pos { x, y, z, h, state: clean_state(it) })
             }
+            "HIT" => Some(ToServer::Hit { victim: it.next()?.parse().ok()?, amount: it.next()?.parse().ok()? }),
+            "HITENT" => Some(ToServer::HitEnt { id: it.next()?.parse().ok()?, amount: it.next()?.parse().ok()? }),
             "BYE" => Some(ToServer::Bye),
             _ => None,
         }
@@ -71,7 +90,9 @@ impl ToServer {
     pub fn line(&self) -> String {
         match self {
             ToServer::Hello { name } => format!("HELLO {VERSION} {name}\n"),
-            ToServer::Pos { x, y, z, h } => format!("POS {x:.2} {y:.2} {z:.2} {h:.1}\n"),
+            ToServer::Pos { x, y, z, h, state } => format!("POS {x:.2} {y:.2} {z:.2} {h:.3} {state}\n").replace(" \n", "\n"),
+            ToServer::Hit { victim, amount } => format!("HIT {victim} {amount}\n"),
+            ToServer::HitEnt { id, amount } => format!("HITENT {id} {amount}\n"),
             ToServer::Bye => "BYE\n".into(),
         }
     }
@@ -93,7 +114,7 @@ impl ToClient {
             "PEER" => {
                 let id = it.next()?.parse().ok()?;
                 let [x, y, z, h] = numbers::<4>(&mut it)?;
-                Some(ToClient::Peer { id, x, y, z, h })
+                Some(ToClient::Peer { id, x, y, z, h, state: clean_state(it) })
             }
             "GONE" => Some(ToClient::Gone(it.next()?.parse().ok()?)),
             _ => None,
@@ -106,7 +127,7 @@ impl ToClient {
             ToClient::Full => "FULL\n".into(),
             ToClient::Bad => "BAD\n".into(),
             ToClient::Game(text) => format!("CMD {}\n", text.replace(['\n', '\r'], " ")),
-            ToClient::Peer { id, x, y, z, h } => format!("PEER {id} {x:.2} {y:.2} {z:.2} {h:.1}\n"),
+            ToClient::Peer { id, x, y, z, h, state } => format!("PEER {id} {x:.2} {y:.2} {z:.2} {h:.3} {state}\n").replace(" \n", "\n"),
             ToClient::Gone(id) => format!("GONE {id}\n"),
         }
     }
@@ -115,7 +136,7 @@ impl ToClient {
     pub fn for_game(&self) -> Option<String> {
         match self {
             ToClient::Game(text) => Some(text.clone()),
-            ToClient::Peer { id, x, y, z, h } => Some(format!("PUPPET {id} {x} {y} {z} {h}")),
+            ToClient::Peer { id, x, y, z, h, state } => Some(format!("PUPPET {id} {x} {y} {z} {h} {state}").trim_end().to_owned()),
             ToClient::Gone(id) => Some(format!("DROP {id}")),
             _ => None,
         }
@@ -136,10 +157,11 @@ mod tests {
 
     #[test]
     fn client_messages_go_round() {
-        for m in [ToServer::Hello { name: "ann".into() }, ToServer::Pos { x: 1.5, y: -2.0, z: 30.25, h: 90.0 }, ToServer::Bye] {
+        for m in [ToServer::Hello { name: "ann".into() }, ToServer::Pos { x: 1.5, y: -2.0, z: 30.25, h: 90.0, state: "1a2b 3 4.5".into() }, ToServer::Pos { x: 0.0, y: 0.0, z: 0.0, h: 0.0, state: String::new() }, ToServer::Hit { victim: 2, amount: 30 }, ToServer::HitEnt { id: 9, amount: 5 }, ToServer::Bye] {
             assert_eq!(ToServer::parse(&m.line()), Some(m));
         }
-        assert_eq!(ToServer::parse("HELLO 2 ann"), None);
+        assert_eq!(ToServer::parse("HELLO 1 ann"), None);
+        assert_eq!(ToServer::parse("POS 1 2 3 4 a;b c\u{7}d").map(|m| m.line()), Some("POS 1.00 2.00 3.00 4.000 ab cd\n".into()));
         assert_eq!(ToServer::parse("POS 1 2 3"), None);
         assert_eq!(ToServer::parse("POS 1 2 3 nan"), None);
         assert_eq!(ToServer::parse("FLY"), None);
@@ -152,7 +174,7 @@ mod tests {
             ToClient::Full,
             ToClient::Bad,
             ToClient::Game("TIME 12 0".into()),
-            ToClient::Peer { id: 1, x: 1.0, y: 2.0, z: 3.0, h: 4.0 },
+            ToClient::Peer { id: 1, x: 1.0, y: 2.0, z: 3.0, h: 4.0, state: "ff 1".into() },
             ToClient::Gone(7),
         ] {
             assert_eq!(ToClient::parse(&m.line()), Some(m));
@@ -163,6 +185,8 @@ mod tests {
     fn a_client_takes_only_the_world_commands() {
         assert!(ToClient::parse("CMD WEATHER rain").is_some());
         assert!(ToClient::parse("CMD MONEY +1000").is_some());
+        assert!(ToClient::parse("CMD HURT 1 20").is_some());
+        assert!(ToClient::parse("CMD ENT p 5 ff 1 2 3 0 0 0").is_some());
         assert_eq!(ToClient::parse("CMD STANDIN 1 2 3 4"), None);
         assert_eq!(ToClient::parse("CMD"), None);
     }
@@ -170,7 +194,7 @@ mod tests {
     #[test]
     fn what_the_game_is_told() {
         assert_eq!(ToClient::Game("TIME 7 30".into()).for_game().as_deref(), Some("TIME 7 30"));
-        assert_eq!(ToClient::Peer { id: 2, x: 1.0, y: 2.0, z: 3.0, h: 4.0 }.for_game().as_deref(), Some("PUPPET 2 1 2 3 4"));
+        assert_eq!(ToClient::Peer { id: 2, x: 1.0, y: 2.0, z: 3.0, h: 4.0, state: "ff 1".into() }.for_game().as_deref(), Some("PUPPET 2 1 2 3 4 ff 1"));
         assert_eq!(ToClient::Gone(2).for_game().as_deref(), Some("DROP 2"));
         assert_eq!(ToClient::Full.for_game(), None);
     }

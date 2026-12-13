@@ -55,16 +55,14 @@ fn session(stream: &TcpStream, name: &str, addr: SocketAddr, step: &mut u64) -> 
             if let Ok(mut writer) = stream.try_clone() {
                 let alive = Arc::clone(&alive);
                 let _ = std::thread::Builder::new().name("vg-online-pos".into()).spawn(move || {
-                    let mut last = None;
+                    // What the game side has (its position and state, hits): checked, then sent.
                     while alive.load(Ordering::Relaxed) {
-                        std::thread::sleep(Duration::from_millis(100));
-                        let Some(p) = crate::game().position() else { continue };
-                        if last == Some(p) {
-                            continue;
-                        }
-                        last = Some(p);
-                        if writer.write_all(ToServer::Pos { x: p[0], y: p[1], z: p[2], h: p[3] }.line().as_bytes()).is_err() {
-                            break;
+                        std::thread::sleep(Duration::from_millis(25));
+                        for text in crate::game().take_out() {
+                            let Some(msg) = ToServer::parse(&text) else { continue };
+                            if writer.write_all(msg.line().as_bytes()).is_err() {
+                                return;
+                            }
                         }
                     }
                 });
@@ -92,6 +90,7 @@ fn session(stream: &TcpStream, name: &str, addr: SocketAddr, step: &mut u64) -> 
             for id in puppets {
                 crate::game().push(format!("DROP {id}"));
             }
+            crate::game().push("ENTCLEAR".into());
             Outcome::Lost
         }
         Some(ToClient::Full) => Outcome::Full,

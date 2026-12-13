@@ -87,7 +87,8 @@ pub fn wanted() -> bool {
 pub(crate) struct Game {
     role: i32,
     queue: Mutex<VecDeque<String>>,
-    pos: Mutex<Option<[f32; 4]>>,
+    /// What the game side has for the layer, oldest first (capped).
+    out: Mutex<VecDeque<String>>,
 }
 
 /// The commands kept for the game at most; the oldest go first.
@@ -95,7 +96,7 @@ const QUEUE_MAX: usize = 512;
 
 impl Game {
     fn new(role: i32) -> Game {
-        Game { role, queue: Mutex::new(VecDeque::new()), pos: Mutex::new(None) }
+        Game { role, queue: Mutex::new(VecDeque::new()), out: Mutex::new(VecDeque::new()) }
     }
 
     pub(crate) fn push(&self, line: String) {
@@ -106,8 +107,9 @@ impl Game {
         q.push_back(line);
     }
 
-    pub(crate) fn position(&self) -> Option<[f32; 4]> {
-        *self.pos.lock().unwrap_or_else(|e| e.into_inner())
+    /// The lines the game side gave since the last call.
+    pub(crate) fn take_out(&self) -> Vec<String> {
+        self.out.lock().unwrap_or_else(|e| e.into_inner()).drain(..).collect()
     }
 }
 
@@ -120,8 +122,12 @@ impl vg_kerosene::online::Driver for Game {
         self.queue.lock().unwrap_or_else(|e| e.into_inner()).pop_front()
     }
 
-    fn position(&self, x: f32, y: f32, z: f32, heading: f32) {
-        *self.pos.lock().unwrap_or_else(|e| e.into_inner()) = Some([x, y, z, heading]);
+    fn emit(&self, line: &str) {
+        let mut q = self.out.lock().unwrap_or_else(|e| e.into_inner());
+        if q.len() >= QUEUE_MAX {
+            q.pop_front();
+        }
+        q.push_back(line.to_owned());
     }
 }
 
@@ -204,6 +210,15 @@ mod tests {
         assert!(settings(env(&[("VIGILANTE_ONLINE", "server"), ("VIGILANTE_ONLINE_PORT", "0")]), 16).unwrap_err().contains("PORT"));
         assert!(settings(env(&[("VIGILANTE_ONLINE", "client"), ("VIGILANTE_ONLINE_REMOTE", "example.com:1")]), 16).unwrap_err().contains("REMOTE"));
         assert!(settings(env(&[("VIGILANTE_ONLINE", "server"), ("VIGILANTE_ONLINE_IP", "nope")]), 16).unwrap_err().contains("IP"));
+    }
+
+    #[test]
+    fn the_game_side_lines_are_taken_in_order() {
+        let g = Game::new(1);
+        vg_kerosene::online::Driver::emit(&g, "POS 1 2 3 4");
+        vg_kerosene::online::Driver::emit(&g, "HIT 1 5");
+        assert_eq!(g.take_out(), ["POS 1 2 3 4", "HIT 1 5"]);
+        assert!(g.take_out().is_empty());
     }
 
     #[test]

@@ -10,8 +10,9 @@ pub trait Driver: Send + Sync {
     fn role(&self) -> i32;
     /// The next command for the game (`TIME 12 0`, `WEATHER rain`, ...), if one waits.
     fn poll(&self) -> Option<String>;
-    /// Where the local player is, from the game (a few times a second, client only).
-    fn position(&self, x: f32, y: f32, z: f32, heading: f32);
+    /// A line the game side has for the layer: where the local player is and what it does (client), a hit
+    /// on a remote body, or a figure of the crowd (server).
+    fn emit(&self, line: &str);
 }
 
 static DRIVER: OnceLock<&'static dyn Driver> = OnceLock::new();

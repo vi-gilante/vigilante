@@ -102,9 +102,11 @@ unsafe extern "C" fn vg_kero_online_poll(buf: *mut c_char, cap: i32) -> i32 {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn vg_kero_online_pos(x: f32, y: f32, z: f32, heading: f32) {
+unsafe extern "C" fn vg_kero_online_send(text: *const c_char) {
+    // SAFETY: the shim gives a NUL-terminated line.
+    let line = unsafe { string(text) };
     if let Some(d) = crate::online::driver() {
-        d.position(x, y, z, heading);
+        d.emit(&line);
     }
 }
 

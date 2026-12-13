@@ -20,6 +20,8 @@ struct Client {
     id: u32,
     name: String,
     pos: Option<[f32; 4]>,
+    /// What the game side said about the player (model, flags, ...), passed on as it came.
+    state: String,
     tx: Sender<String>,
     /// The other players this one has been told about.
     seen: HashSet<u32>,
@@ -40,6 +42,12 @@ struct State {
     /// The players that have a puppet in the server's game.
     puppets: HashSet<u32>,
     last_zones: String,
+    /// Friendly fire: whether a player's shots hurt the other players.
+    pvp: bool,
+    /// Whether the server's game supplies the crowd and traffic.
+    crowd: bool,
+    /// The players of the zone the server's stand-in is in: the ones its crowd is sent to.
+    stand_zone: Vec<u32>,
 }
 
 pub struct Server {
@@ -68,6 +76,9 @@ impl Server {
                 world: World::default(),
                 puppets: HashSet::new(),
                 last_zones: String::new(),
+                pvp: false,
+                crowd: true,
+                stand_zone: Vec::new(),
             }),
             game,
             stop: Box::new(|| {}),
@@ -91,7 +102,13 @@ impl Server {
         if let Some(w) = &s.world.weather {
             let _ = tx.send(ToClient::Game(format!("WEATHER {w}")).line());
         }
-        s.clients.push(Client { id, name: name.to_owned(), pos: None, tx, seen: HashSet::new(), zone: None });
+        if s.pvp {
+            let _ = tx.send(ToClient::Game("PVP 1".into()).line());
+        }
+        if !s.crowd {
+            let _ = tx.send(ToClient::Game("CROWD 0".into()).line());
+        }
+        s.clients.push(Client { id, name: name.to_owned(), pos: None, state: String::new(), tx, seen: HashSet::new(), zone: None });
         s.clients.sort_by_key(|c| c.id);
         tracing::info!("online: player {id} ({name}) joined, {} of {}", s.clients.len(), s.max);
         Ok(id)
@@ -113,8 +130,49 @@ impl Server {
     }
 
     pub fn position(&self, id: u32, pos: [f32; 4]) {
+        self.state(id, pos, String::new());
+    }
+
+    /// A player's place and what its game says it is doing.
+    pub fn state(&self, id: u32, pos: [f32; 4], state: String) {
         if let Some(c) = lock(&self.state).clients.iter_mut().find(|c| c.id == id) {
             c.pos = Some(pos);
+            c.state = state;
+        }
+    }
+
+    /// A player hit another player. It counts when friendly fire is on and both are in one zone; the victim's
+    /// own game then takes the damage (a player is its own authority over its health).
+    pub fn hit(&self, from: u32, victim: u32, amount: i32) {
+        let s = lock(&self.state);
+        if !s.pvp || from == victim || !(1..=2000).contains(&amount) {
+            return;
+        }
+        let zone_of = |id: u32| s.clients.iter().find(|c| c.id == id).and_then(|c| c.zone);
+        if zone_of(from).is_none() || zone_of(from) != zone_of(victim) {
+            return;
+        }
+        if let Some(v) = s.clients.iter().find(|c| c.id == victim) {
+            let _ = v.tx.send(ToClient::Game(format!("HURT {from} {amount}")).line());
+        }
+    }
+
+    /// A player hit a figure of the crowd: the server's game, which owns it, takes the damage.
+    pub fn hit_crowd(&self, id: u32, amount: i32) {
+        if (1..=2000).contains(&amount) {
+            (self.game)(format!("HITENT {id} {amount}"));
+        }
+    }
+
+    /// A line the server's own game gave: its crowd, sent to the players of the zone it watches.
+    pub fn game_line(&self, line: &str) {
+        if !line.starts_with("ENT ") {
+            return;
+        }
+        let s = lock(&self.state);
+        let msg = ToClient::Game(line.to_owned()).line();
+        for c in s.clients.iter().filter(|c| s.stand_zone.contains(&c.id)) {
+            let _ = c.tx.send(msg.clone());
         }
     }
 
@@ -132,14 +190,14 @@ impl Server {
             c.zone = zones.iter().find(|z| z.members.contains(&c.id)).map(|z| z.id);
         }
         // Each player is told about the others of its zone, and when one leaves its view.
-        let places: Vec<(u32, Option<u32>, Option<[f32; 4]>)> = s.clients.iter().map(|c| (c.id, c.zone, c.pos)).collect();
+        let places: Vec<(u32, Option<u32>, Option<[f32; 4]>, String)> = s.clients.iter().map(|c| (c.id, c.zone, c.pos, c.state.clone())).collect();
         for c in &mut s.clients {
             let mut visible = HashSet::new();
-            for (id, zone, pos) in &places {
+            for (id, zone, pos, state) in &places {
                 if *id != c.id && c.zone.is_some() && *zone == c.zone {
                     if let Some(p) = pos {
                         visible.insert(*id);
-                        let _ = c.tx.send(ToClient::Peer { id: *id, x: p[0], y: p[1], z: p[2], h: p[3] }.line());
+                        let _ = c.tx.send(ToClient::Peer { id: *id, x: p[0], y: p[1], z: p[2], h: p[3], state: state.clone() }.line());
                     }
                 }
             }
@@ -150,11 +208,12 @@ impl Server {
         }
         // The server's own game: the stand-in in the biggest zone, a puppet for each of its players.
         let mut now = HashSet::new();
+        s.stand_zone = zones.first().map(|z| z.members.clone()).unwrap_or_default();
         if let Some(z) = zones.first() {
             (self.game)(format!("STANDIN {} {} {} 0", z.anchor[0], z.anchor[1], z.anchor[2]));
             for id in &z.members {
-                if let Some(p) = s.clients.iter().find(|c| c.id == *id).and_then(|c| c.pos) {
-                    (self.game)(format!("PUPPET {id} {} {} {} {}", p[0], p[1], p[2], p[3]));
+                if let Some((p, st)) = s.clients.iter().find(|c| c.id == *id).and_then(|c| c.pos.map(|p| (p, c.state.clone()))) {
+                    (self.game)(format!("PUPPET {id} {} {} {} {} {st}", p[0], p[1], p[2], p[3]).trim_end().to_owned());
                     now.insert(*id);
                 }
             }
@@ -222,6 +281,17 @@ impl Server {
                     vec![format!("zones: {} (the first is the one the server's stand-in player is in)", s.last_zones)]
                 }
             }
+            Command::SetPvp(on) => {
+                s.pvp = on;
+                let n = Self::broadcast(&s, &ToClient::Game(format!("PVP {}", u8::from(on))));
+                vec![format!("friendly fire {} for {n} player(s)", if on { "on: the players' shots hurt each other" } else { "off" })]
+            }
+            Command::SetCrowd(on) => {
+                s.crowd = on;
+                let n = Self::broadcast(&s, &ToClient::Game(format!("CROWD {}", u8::from(on))));
+                (self.game)(format!("CROWD {}", u8::from(on)));
+                vec![format!("the server's crowd and traffic {} for {n} player(s)", if on { "on" } else { "off (each game runs its own)" })]
+            }
             Command::WeatherList => commands::weather_list(),
             Command::Stop => {
                 let n = Self::broadcast(&s, &ToClient::Game("NOTICE The server is stopping".into()));
@@ -278,7 +348,9 @@ fn peer(stream: TcpStream, server: Arc<Server>) {
     line.clear();
     while reader.read_line(&mut line).is_ok_and(|n| n > 0) {
         match ToServer::parse(&line) {
-            Some(ToServer::Pos { x, y, z, h }) => server.position(id, [x, y, z, h]),
+            Some(ToServer::Pos { x, y, z, h, state }) => server.state(id, [x, y, z, h], state),
+            Some(ToServer::Hit { victim, amount }) => server.hit(id, victim, amount),
+            Some(ToServer::HitEnt { id: ent, amount }) => server.hit_crowd(ent, amount),
             Some(ToServer::Bye) => break,
             _ => {}
         }
@@ -331,9 +403,16 @@ pub fn run(addr: SocketAddr, max: usize, game: GameSink, commands_file: Option<s
     let _ = std::thread::Builder::new().name("vg-online-accept".into()).spawn(move || accept(listener, s));
     let s = Arc::clone(&server);
     let _ = std::thread::Builder::new().name("vg-online-tick".into()).spawn(move || {
+        let mut n = 0u32;
         loop {
-            std::thread::sleep(Duration::from_millis(100));
-            s.tick();
+            std::thread::sleep(Duration::from_millis(50));
+            for line in crate::game().take_out() {
+                s.game_line(&line);
+            }
+            n += 1;
+            if n % 2 == 0 {
+                s.tick();
+            }
         }
     });
     let s = Arc::clone(&server);
@@ -441,6 +520,73 @@ mod tests {
     }
 
     #[test]
+    fn hits_count_only_with_friendly_fire_on_and_in_one_zone() {
+        let (s, _) = server(4);
+        let (_, a) = joined(&s, "ann");
+        let (_, b) = joined(&s, "bob");
+        s.position(0, [0.0, 0.0, 0.0, 0.0]);
+        s.position(1, [10.0, 0.0, 0.0, 0.0]);
+        s.tick();
+        lines(&a);
+        lines(&b);
+        s.hit(0, 1, 30);
+        assert!(lines(&b).is_empty(), "friendly fire is off at the start");
+        s.command("/set pvp on");
+        assert_eq!(lines(&a), ["CMD PVP 1"]);
+        assert_eq!(lines(&b), ["CMD PVP 1"]);
+        s.hit(0, 1, 30);
+        assert_eq!(lines(&b), ["CMD HURT 0 30"]);
+        assert!(lines(&a).is_empty());
+        s.hit(0, 0, 30);
+        s.hit(0, 1, 0);
+        s.hit(0, 1, 99999);
+        assert!(lines(&b).is_empty());
+        s.position(1, [9000.0, 0.0, 0.0, 0.0]);
+        s.tick();
+        lines(&b);
+        s.hit(0, 1, 30);
+        assert!(lines(&b).is_empty(), "players in other zones cannot hit each other");
+        let (_, late) = joined(&s, "cy");
+        assert_eq!(lines(&late), ["WELCOME 2 4", "CMD PVP 1"]);
+    }
+
+    #[test]
+    fn the_crowd_goes_to_the_stand_in_zone_and_hits_on_it_to_the_servers_game() {
+        let (s, game) = server(4);
+        let (_, a) = joined(&s, "ann");
+        let (_, far) = joined(&s, "far");
+        s.position(0, [0.0, 0.0, 0.0, 0.0]);
+        s.position(1, [9000.0, 0.0, 0.0, 0.0]);
+        s.tick();
+        lines(&a);
+        lines(&far);
+        s.game_line("ENT p 7 ff 1 2 3 0 0 0");
+        s.game_line("SOMETHING else");
+        assert_eq!(lines(&a), ["CMD ENT p 7 ff 1 2 3 0 0 0"]);
+        assert!(lines(&far).is_empty(), "the crowd is for the zone the stand-in watches");
+        s.hit_crowd(7, 25);
+        s.hit_crowd(7, -3);
+        assert!(game.lock().unwrap().contains(&"HITENT 7 25".to_owned()));
+        assert!(!game.lock().unwrap().iter().any(|l| l.contains("-3")));
+        s.command("/set crowd off");
+        assert_eq!(lines(&a), ["CMD CROWD 0"]);
+        assert!(game.lock().unwrap().contains(&"CROWD 0".to_owned()));
+    }
+
+    #[test]
+    fn the_state_a_player_reports_reaches_the_others_and_the_servers_game() {
+        let (s, game) = server(4);
+        let (_, a) = joined(&s, "ann");
+        let (_, b) = joined(&s, "bob");
+        s.state(0, [0.0, 0.0, 0.0, 1.5], "1a2b 4 3.5".into());
+        s.state(1, [5.0, 0.0, 0.0, 0.0], String::new());
+        s.tick();
+        assert!(lines(&b).contains(&"PEER 0 0.00 0.00 0.00 1.500 1a2b 4 3.5".to_owned()));
+        assert!(lines(&a).contains(&"PEER 1 5.00 0.00 0.00 0.000".to_owned()));
+        assert!(game.lock().unwrap().contains(&"PUPPET 0 0 0 0 1.5 1a2b 4 3.5".to_owned()));
+    }
+
+    #[test]
     fn clients_list_shows_ids_names_zones_and_places() {
         let (s, _) = server(4);
         let (_, _ra) = joined(&s, "ann");
@@ -466,8 +612,8 @@ mod tests {
             lines(rx);
         }
         s.tick();
-        assert_eq!(lines(&a), ["PEER 1 40.00 0.00 0.00 90.0"]);
-        assert_eq!(lines(&b), ["PEER 0 0.00 0.00 0.00 0.0"]);
+        assert_eq!(lines(&a), ["PEER 1 40.00 0.00 0.00 90.000"]);
+        assert_eq!(lines(&b), ["PEER 0 0.00 0.00 0.00 0.000"]);
         assert!(lines(&c).is_empty(), "far away: sees nobody");
         let g = game.lock().unwrap().clone();
         assert_eq!(g[0], "STANDIN 20 0 0 0");
@@ -501,7 +647,7 @@ mod tests {
         let mut line = String::new();
         r.read_line(&mut line).unwrap();
         assert_eq!(ToClient::parse(&line), Some(ToClient::Welcome { id: 0, max: 1 }));
-        (&stream).write_all(ToServer::Pos { x: 1.0, y: 2.0, z: 3.0, h: 4.0 }.line().as_bytes()).unwrap();
+        (&stream).write_all(ToServer::Pos { x: 1.0, y: 2.0, z: 3.0, h: 4.0, state: String::new() }.line().as_bytes()).unwrap();
         // A second player finds the server full.
         let other = TcpStream::connect(addr).unwrap();
         other.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
