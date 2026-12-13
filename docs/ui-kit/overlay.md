@@ -131,6 +131,16 @@ Purpose: classic one-line notices ("Waiting to connect to server", "Server is fu
 
 ![Banner](img/overlay/banner-waiting.png)
 
+## Right to left
+
+Purpose: the in-game menu and the classic panel in Arabic, Persian and Hebrew (chosen only by the language). The F1 new look (`vg-hle/src/settings/look.rs`)
+is painted left to right and flipped as a whole, its text drawn already flipped through GDI; the mouse zones are flipped with it. The classic panel
+(`overlay.rs`, `raster_in`) mirrors its bands, bars and text columns. The F3 card, the loading card and banners are not mirrored (figures and ASCII labels).
+Do: add a menu element the usual way and it mirrors. Don't: position anything from the right edge by hand.
+The picture is made by `VIGILANTE_MENU_SHOT_RTL=<file.ppm> cargo test -p vg-hle --lib look_picture_rtl -- --ignored` (not part of `ui-kit.mjs`, which cannot reach vg-hle).
+
+![Settings menu, right to left](img/menu-rtl.png)
+
 ## What the audit found and fixed
 
 - The card frame was built twice (F3 layout and loader layout): now one `Pen::card`.
