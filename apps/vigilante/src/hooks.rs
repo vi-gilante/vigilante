@@ -1014,6 +1014,9 @@ pub fn render_phases(blake3_hex: &str, base: usize) {
         return;
     };
     PHASE_ID.store(phases.id, Ordering::Relaxed);
+    if vg_hle::cardzones::passes_detail() {
+        vg_hle::cardzones::set_phase_hints(vg_game::phasehints::hints(phases.names));
+    }
     let _ = PHASE_NAMES.set(
         (0..256u32)
             .map(|id| -> (&'static str, &'static str) {

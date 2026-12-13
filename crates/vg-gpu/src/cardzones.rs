@@ -122,6 +122,14 @@ pub fn passes() -> bool {
     crate::gpupasses::asked() && !times()
 }
 
+/// Whether the phase table also marks each pipeline inside a phase (`VIGILANTE_GPU_PASSES_DETAIL`, only with the
+/// phases summed): one more timestamp wherever the pipeline changes, so the detail line can say which pipelines
+/// make a phase. Off: no such mark is ever taken, the lists stamp as before.
+#[inline(always)]
+pub fn passes_detail() -> bool {
+    passes() && crate::gpupasses::detail().is_some()
+}
+
 /// Whether the lists take only the two timestamps of `VIGILANTE_READINGS` (the first mark, at the list's
 /// start, and the close): the readings alone, no sums and no profiler. A list then keeps no more marks
 /// and does not build their names.
@@ -150,6 +158,9 @@ pub(crate) fn opened(list: &HostList) {
 fn limit() -> usize {
     if times() {
         4095
+    } else if passes_detail() {
+        // One mark a pipeline change inside a phase: a list holds many more than phase changes.
+        DETAIL_MARKS
     } else if passes() {
         127
     } else if lean() {
@@ -159,8 +170,17 @@ fn limit() -> usize {
     }
 }
 
+/// Marks a list keeps with the pipelines inside phases marked ([`passes_detail`]).
+pub(crate) const DETAIL_MARKS: usize = 511;
+
 /// Marks not taken since the last report because their list was full.
 static FULL: AtomicU64 = AtomicU64::new(0);
+
+/// The marks a full list did not take since the last call (the detail line reports them: their work is in the
+/// stretch of the list's last mark).
+pub(crate) fn take_full() -> u64 {
+    FULL.swap(0, Ordering::Relaxed)
+}
 
 /// Frames presented since the last report: what the sums are divided by.
 /// (The frame line's own count is of its last second only, and the line
@@ -178,6 +198,12 @@ pub(crate) fn frame() {
 thread_local! {
     /// What the title is recording on this thread ([`title_records`]).
     static SCOPE: Cell<Option<&'static str>> = const { Cell::new(None) };
+}
+
+/// Registers the notes on the phases the title's table does not name, for the detail line of
+/// `VIGILANTE_GPU_PASSES_DETAIL`.
+pub fn set_phase_hints(hints: Vec<(String, String)>) {
+    crate::gpupasses::set_hints(hints);
 }
 
 /// Says what the title records on this thread from here on (`None`:
@@ -361,8 +387,14 @@ const PASS: u64 = 0x9A55_0001;
 /// (names by `VIGILANTE_SHADER_NAMES` or stage and hash), so the table still says what ran.
 #[inline(always)]
 pub(crate) fn pass(list: &HostList, p: &crate::pipeline::host::HostPipeline) {
-    if SCOPE.get().is_some() {
-        mark(list, PASS, || Cow::Borrowed(SCOPE.get().unwrap_or_default()));
+    if let Some(phase) = SCOPE.get() {
+        if passes_detail() {
+            // A mark per pipeline within the phase: the name carries both, split by `gpupasses`. The key (the
+            // mark's own XOR the phase's) changes with the pipeline, so a run of draws of one pipeline is one mark.
+            mark(list, PASS ^ (p.pso.as_raw() as u64), || Cow::Owned(crate::gpupasses::detail_name(phase, &pipeline(p))));
+        } else {
+            mark(list, PASS, || Cow::Borrowed(phase));
+        }
     } else {
         mark(list, p.pso.as_raw() as u64, || pipeline(p));
     }
@@ -1043,7 +1075,7 @@ pub(crate) fn program(stage: &str, hash: &str) -> Cow<'static, str> {
             .collect()
     });
     match names.get(hash) {
-        Some(name) if times() => Cow::Owned(format!("{name} [{stage} {hash}]")),
+        Some(name) if times() || passes_detail() => Cow::Owned(format!("{name} [{stage} {hash}]")),
         Some(name) => Cow::Owned(name.clone()),
         None => Cow::Owned(format!("{stage} {hash}")),
     }

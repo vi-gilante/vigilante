@@ -227,3 +227,13 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 
 ## 2026-12-13 feat/headless-server merged into vigilante-main (experimental)
 - Server/Online, the headless mode, the net graph and the world sync are EXPERIMENTAL: each is opt-in and off by default, and nothing changes for a normal launch. Merge conflicts with the UI kit work: the STOP SERVER footer now goes through the kit (G::status_footer_with) and the console box uses the kit field. vigilante tests 245 passed, vg-online passed.
+
+## 2026-12-12 feat/gpu-names (from integ/3.1.1-test ba4b3f56)
+- VIGILANTE_GPU_PASSES_DETAIL=<1|N> (+ _PHASES, default 3): with GPU_PASSES, one more stamp per pipeline change inside a phase (mark limit 127 -> 511), every 10 s one log line per heavy phase listing the top pipelines (stage, hash, name via VIGILANTE_SHADER_NAMES, ms, share, draws). Off: nothing extra stamped, phase table unchanged. Code: gpupasses.rs (add_into, render_detail, parse_detail), cardzones.rs (pass, passes_detail, DETAIL_MARKS).
+- Unnamed phases (67, 36, 71, 14, 13, 68, 75, 84): the real log has no hashes inside a phase, so nothing was added to hooks.rs names; vg-game/src/phasehints.rs prints neighbours and labelled guesses in the detail line only.
+- fragile: stretch = first draw of a pipeline to next mark, upper bound of its own time; draws recorded off the phase scope (~3500 a frame in a heavy window) are in no detail line. Tests: vg-game phasehints 3, vg-gpu 234 + 1 known failure (cpusample freeze), vigilante 237. Not played. Report benchmark/reports/gpu-names-2026-12-12.md, package benchmark/test-vg-3.1.1-names.
+
+## 2026-12-13 merge feat/gpu-names into vigilante-main (3.1.1 RC prep)
+- Only conflict: LOGBOOK/notes.md (both sides appended); kept both entries. No code conflicts.
+- ui-kit: launcher Advanced page picture regenerated (the two new env vars); `node tools/ui-kit.mjs --check` clean.
+- Tests: vg-core 20, vg-gpu 277 (+19 ignored) with the known a_wait_for_a_lock_names_its_line failure, vigilante 245.
