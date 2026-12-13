@@ -99,6 +99,11 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `vigilante.e
 | `VIGILANTE_MOUSE_CAMERA` | `direct`, `1`, `native` | unset (right stick) | Opt-in direct 1:1 mouse camera (no stick deadzone/smoothing) ported from Darner; `VIGILANTE_MOUSE_CAMERA_SENS` sets radians per mouse count (default `0.0015`). |
 | `VIGILANTE_MAP_MOUSE` | `0` to disable | on (mouse & keyboard) | Mouse on the world map: click = waypoint, drag = pan, wheel = zoom, right click = back. |
 | `VIGILANTE_FIRST_PERSON` | `0`, `1` | `0` | The title's own first-person view (also the `F1` `first_person` row and `F7` in game). Game build 1.0.2.1 only. |
+| `VIGILANTE_SAFEZONE_MIN_X` | `0.1` to `0.93` | unset (the title's `0.93`) | Opt-in, for 21:9 and 32:9: lowers the lowest value of the Settings > Display > Safe Zone slider and the title's clamp on the sideways axis, so the HUD can be moved toward the centre. Also the `F1` row `safezone_min_x`. Takes effect at the next start; an out-of-range value or an empty variable leaves the title as it is. Game build 1.0.2.1 only; the log says if it stood aside. |
+| `VIGILANTE_SAFEZONE_MIN_Y` | `0.1` to `0.93` | unset (the title's `0.93`) | The same for the vertical axis (`F1` row `safezone_min_y`). |
+| `VIGILANTE_LOADING_ART` | `fit`, `fill` | `fill` (the title's zoom) | Opt-in: `fit` shows the whole 16:9 loading picture, centred, the sides black, instead of the zoom that cuts its top and bottom on a wide screen. `F1` row `loading_art`; next start; game build 1.0.2.1 only. |
+| `VIGILANTE_UW_PROMPT_FIX` | `0`, `1` | `0` | Opt-in: the full-screen prompts ("LOAD SAVED GAME?") are drawn at the screen's aspect, so their text is not stretched on a wide screen. `F1` row `uw_prompt_fix`; next start; game build 1.0.2.1 only. |
+| `VIGILANTE_FOV_SCALE` | `0.5` to `2` | unset (`1`) | Opt-in: multiplies the camera's field of view. `F1` row `fov_scale`; next start; game build 1.0.2.1 only. |
 | `VIGILANTE_WORDMARK` | `0`, `1` | `1` | The VIgilante name in the top left corner of the game, above the performance overlay. `F2` in game and the `F1` menu switch it and remember the choice. |
 
 ### Mods, AMD Workarounds, Performance & Diagnostics
