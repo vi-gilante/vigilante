@@ -636,7 +636,7 @@ mod tests {
         let adv = Item::Start(STARTS.iter().position(|s| s.key == "advisor").unwrap());
         assert_eq!(adv.switch(), Some((1, 0)));
         let ov = Item::Start(STARTS.iter().position(|s| s.key == "perf_overlay").unwrap());
-        assert_eq!(ov.switch(), Some((0, 1)));
+        assert_eq!(ov.switch(), Some((1, 0)));
         let console = Item::Start(STARTS.iter().position(|s| s.key == "console").unwrap());
         assert_eq!(console.switch(), None);
     }

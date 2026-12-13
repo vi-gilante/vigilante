@@ -99,7 +99,9 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `vigilante.e
 | `VIGILANTE_MOUSE_CAMERA` | `direct`, `1`, `native` | unset (right stick) | Opt-in direct 1:1 mouse camera (no stick deadzone/smoothing) ported from Darner; `VIGILANTE_MOUSE_CAMERA_SENS` sets radians per mouse count (default `0.0015`). |
 | `VIGILANTE_MAP_MOUSE` | `0` to disable | on (mouse & keyboard) | Mouse on the world map: click = waypoint, drag = pan, wheel = zoom, right click = back. |
 | `VIGILANTE_FIRST_PERSON` | `0`, `1` | `0` | The title's own first-person view (also the `F1` `first_person` row and `F7` in game). Game build 1.0.2.1 only. |
-| `VIGILANTE_WORDMARK` | `0`, `1` | `1` | The VIgilante name in the top left corner of the game, above the performance overlay. `F2` in game and the `F1` menu switch it and remember the choice. |
+| `VIGILANTE_WORDMARK` | `0`, `1` | `0` (off) | The bare VIgilante name in the top left corner of the game, above the performance overlay (which carries the name in its own header). Off by default; `F2` in game and the `F1` menu switch it and remember the choice. |
+| `VIGILANTE_PERF_OVERLAY` | `0`, `1` | on (first step) | The F3 performance overlay at the start. Not set: shown at its first step, the card with the name, version, frame rate and time (not drawn while the start-up loader's card shows). `1`: shown at level 3. `0`, `off`, `false`, `no`: hidden until F3. The F1 menu's choice and a profile's variable do the same; the Series X 1440p Benchmark profile sets 0. |
+| `VIGILANTE_PERF_LEVEL` | `1`-`3` | first step (0) | The level the overlay starts at: 1 frame rate, 2 with graph, lows and basic figures, 3 everything. |
 
 ### Mods, AMD Workarounds, Performance & Diagnostics
 | Variable | Values | Default | Description |

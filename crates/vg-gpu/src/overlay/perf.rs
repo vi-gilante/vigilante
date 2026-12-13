@@ -9,7 +9,7 @@
 //! kept textures / budget), what of the card's memory each of the layer's
 //! pools holds (`crate::hostmem`), and the host pipelines made and being
 //! made. Toggled with F3 (`vg_hle`'s
-//! gameinput), shown from the start with `VIGILANTE_PERF_OVERLAY=1`. The
+//! gameinput), shown from the start (at the first step of F3's loop) unless `VIGILANTE_PERF_OVERLAY` says no. The
 //! settings menu, in the middle, shows beside it.
 //!
 //! Hidden, a present reads one atomic here. Shown, each of the title's
@@ -31,13 +31,25 @@ fn toggles() -> u32 {
     if t != UNREAD {
         return t;
     }
-    // Off for 0, off, false, no (any case) or nothing: only a word that asks for it shows the panel.
-    let on = std::env::var("VIGILANTE_PERF_OVERLAY").is_ok_and(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "" | "0" | "off" | "false" | "no"));
-    if let Some(l) = std::env::var("VIGILANTE_PERF_LEVEL").ok().and_then(|v| v.trim().parse::<u32>().ok()) {
-        LEVEL.store(l.clamp(1, 3), Ordering::Relaxed);
-    }
+    let (on, level) = start_choice(std::env::var("VIGILANTE_PERF_OVERLAY").ok().as_deref(), std::env::var("VIGILANTE_PERF_LEVEL").ok().as_deref());
+    LEVEL.store(level, Ordering::Relaxed);
     let _ = TOGGLES.compare_exchange(UNREAD, u32::from(on), Ordering::AcqRel, Ordering::Acquire);
     TOGGLES.load(Ordering::Acquire)
+}
+
+/// Whether the panel shows at the start, and at which level, from the two variables (None: not set).
+///
+/// With no `VIGILANTE_PERF_OVERLAY` the panel is on at the first step of F3's loop: the v2 card's frame rate and
+/// time (level 0; the classic panel, which has no such step, starts at its level 1). A word that asks for it
+/// (`1`) shows it at level 3, as before. 0, off, false, no (any case) or nothing is off. `VIGILANTE_PERF_LEVEL`
+/// (1 to 3) chooses the level in either case.
+fn start_choice(overlay: Option<&str>, level: Option<&str>) -> (bool, u32) {
+    let (on, first) = match overlay {
+        None => (true, 0),
+        Some(v) => (!matches!(v.trim().to_ascii_lowercase().as_str(), "" | "0" | "off" | "false" | "no"), 3),
+    };
+    let level = level.and_then(|v| v.trim().parse::<u32>().ok()).map_or(first, |l| l.clamp(1, 3));
+    (on, level)
 }
 
 /// Shows the panel if it is hidden, hides it if it shows.
@@ -53,8 +65,9 @@ pub fn toggle() {
 
 /// How much the panel shows: 1 the frame rate (and the rate frame generation presents at, while
 /// it runs); 2 that with the frame graph, the lows and the basic figures (card busy, RAM, VRAM,
-/// pipelines); 3 everything, with the card's memory by pool. Shown from the start
-/// (`VIGILANTE_PERF_OVERLAY=1`) it is 3, or `VIGILANTE_PERF_LEVEL`.
+/// pipelines); 3 everything, with the card's memory by pool. Shown from the start by default it is 0 (the v2
+/// card's frame rate and time; 1 in the classic look), with `VIGILANTE_PERF_OVERLAY=1` it is 3, or
+/// `VIGILANTE_PERF_LEVEL` (see [`start_choice`]).
 static LEVEL: AtomicU32 = AtomicU32::new(3);
 
 fn level() -> u32 {
@@ -699,5 +712,29 @@ mod cycle_tests {
         assert_eq!(seen, [Some(0), Some(1), Some(2), Some(3), None]);
         // And around again from hidden.
         assert_eq!(card_next(false, 3), Some(0));
+    }
+}
+
+#[cfg(test)]
+mod start_tests {
+    use super::start_choice;
+
+    /// No setting: the overlay is on at the first step of F3's loop (the card's frame rate and time, level 0).
+    #[test]
+    fn with_no_setting_the_overlay_starts_on_at_the_first_step() {
+        assert_eq!(start_choice(None, None), (true, 0));
+        assert_eq!(start_choice(None, Some("2")), (true, 2));
+        assert_eq!(start_choice(None, Some("9")), (true, 3));
+        assert_eq!(start_choice(None, Some("0")), (true, 1));
+    }
+
+    /// An explicit choice wins: a word that says no is off, `1` is as before (level 3).
+    #[test]
+    fn an_explicit_choice_wins() {
+        for no in ["0", "off", " False ", "NO", ""] {
+            assert!(!start_choice(Some(no), None).0, "{no}");
+        }
+        assert_eq!(start_choice(Some("1"), None), (true, 3));
+        assert_eq!(start_choice(Some("1"), Some("1")), (true, 1));
     }
 }

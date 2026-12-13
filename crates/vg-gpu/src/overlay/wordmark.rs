@@ -1,7 +1,7 @@
 //! The VIgilante name in the output's top left corner, on top of the performance panel
-//! ([`super::perf`]) or alone while that is hidden. Shown from the start unless
-//! `VIGILANTE_WORDMARK=0` (or the F1 menu's file says so, which `vigilante run` turns into it); F2 and
-//! the F1 menu switch it (`vg_hle`).
+//! ([`super::perf`]) or alone while that is hidden. Off from the start (the performance card, which is on, carries
+//! the name); shown at the start only with `VIGILANTE_WORDMARK=1` (or the F1 menu's file says so, which
+//! `vigilante run` turns into it). F2 and the F1 menu switch it (`vg_hle`).
 //!
 //! Drawn once per output into a buffer of its own, so a present copies a small picture and does
 //! nothing else. It does not count as a panel for the card's clock
@@ -36,13 +36,13 @@ pub fn set(on: bool) {
     }
 }
 
-/// The label as the run starts: shown unless the variable says no.
+/// The label as the run starts: hidden unless the variable asks for it.
 pub fn start() {
-    set(!off(std::env::var("VIGILANTE_WORDMARK").ok().as_deref()));
+    set(wanted(std::env::var("VIGILANTE_WORDMARK").ok().as_deref()));
 }
 
-fn off(value: Option<&str>) -> bool {
-    value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
+fn wanted(value: Option<&str>) -> bool {
+    value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"))
 }
 
 /// The label drawn at `look`'s scale: the panels' ground and accent bar, the name antialiased on
@@ -77,12 +77,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_label_is_on_unless_told_off() {
-        assert!(!off(None));
-        assert!(!off(Some("1")));
-        assert!(!off(Some("")));
+    fn the_label_is_off_unless_asked_for() {
+        assert!(!wanted(None));
+        assert!(!wanted(Some("")));
         for no in ["0", "off", " False ", "NO"] {
-            assert!(off(Some(no)), "{no}");
+            assert!(!wanted(Some(no)), "{no}");
+        }
+        for yes in ["1", "on", " True ", "YES"] {
+            assert!(wanted(Some(yes)), "{yes}");
         }
     }
 

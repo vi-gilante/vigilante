@@ -133,6 +133,14 @@ enum Content {
 
 /// Whether the corner shows the card (its header carries the VIgilante name, so the label above it is not drawn).
 static CARD_ON: AtomicBool = AtomicBool::new(false);
+/// Whether the start-up loader's card shows at the top: the performance card (it carries the same name) waits
+/// until it is over.
+static LOADER_ON: AtomicBool = AtomicBool::new(false);
+/// Whether `place` is left out of a present: the label while the card carries the name, the corner's card
+/// while the loader's card shows.
+fn left_out(place: Place, card_on: bool, loader_on: bool) -> bool {
+    (place == Place::Label && card_on) || (place == Place::Corner && loader_on)
+}
 /// The output's size as the last present drew it: the upscaler line says it.
 static OUTPUT_W: AtomicU32 = AtomicU32::new(0);
 static OUTPUT_H: AtomicU32 = AtomicU32::new(0);
@@ -261,11 +269,13 @@ pub fn show_at_top(panel: Panel) {
 /// Shows the card at the top from the next present on, in place of what is shown there: the start-up loader
 /// ([`loader`]).
 pub(crate) fn show_card_at_top(data: v2::Data) {
+    LOADER_ON.store(true, Ordering::Relaxed);
     put_content(Place::Top, Content::Card(std::sync::Arc::new(data)));
 }
 
 /// Shows no panel at the top from the next present on.
 pub fn hide_top() {
+    LOADER_ON.store(false, Ordering::Relaxed);
     take_away(Place::Top);
 }
 
@@ -1103,8 +1113,8 @@ mod copy {
         let buffers: Vec<ID3D12Resource> = PLACES
             .iter()
             .filter(|&&place| SLOTS[place as usize].shown.load(std::sync::atomic::Ordering::Acquire))
-            // The card carries the name in its header: no label above it.
-            .filter(|&&place| !(place == Place::Label && super::card_on()))
+            // The card carries the name in its header: no label above it. The loader's card is alone at the start.
+            .filter(|&&place| !super::left_out(place, super::card_on(), super::LOADER_ON.load(std::sync::atomic::Ordering::Relaxed)))
             .filter_map(|&place| record_one(host, list, back, format, texel, width, height, place))
             .collect();
         (!buffers.is_empty()).then_some(buffers)
@@ -1355,6 +1365,25 @@ mod mirror_tests {
         let (_, r_last) = ink_x(&rtl);
         if let (Some(l), Some(r)) = (l_first, r_last) {
             assert!(l < ltr.width / 3 && r > rtl.width * 2 / 3, "{l} {r}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod left_out_tests {
+    use super::{Place, left_out};
+
+    /// The loader's card is alone at the start: the corner's card (same name) waits until it is over, and the
+    /// label never shows over a card.
+    #[test]
+    fn the_corner_card_waits_for_the_loader_and_nothing_else_is_left_out() {
+        assert!(left_out(Place::Corner, true, true));
+        assert!(!left_out(Place::Corner, true, false));
+        assert!(!left_out(Place::Top, true, true));
+        assert!(left_out(Place::Label, true, false));
+        assert!(!left_out(Place::Label, false, true));
+        for p in [Place::Middle, Place::Side, Place::Top] {
+            assert!(!left_out(p, true, true));
         }
     }
 }
