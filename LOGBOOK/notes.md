@@ -139,3 +139,5 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
 - First user run of the headless build: ran 90 s at 30 ticks/s, no stop; title shows its own window (fixed: WM_WINDOWPOSCHANGING hides). Stayed at first screen; world not entered. Next: input script; launcher --cli --headless later.
 
 - Server link: VIGILANTE_SERVER_PORT/IP/MAX_PLAYERS (default cores/2), VIGILANTE_REMOTE_SERVER; headless listener, client waiting overlay (locale keys overlay.waiting_server/server_full in 9 files), zones() merge rule unused yet. Hello-only protocol; game traffic left to the user.
+
+- Prepared (not run): benchmark test-vg-3.1.1-headless load-save.ps1, scripts/enter-world.txt, profile S302 (input script, blind).
