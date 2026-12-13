@@ -13,6 +13,11 @@ pub mod pad;
 pub mod policy;
 pub mod shader_folders;
 
+/// The build version the launcher shows as its `v3.1.0` badge: the workspace package version, read at build time
+/// (not a crate's own, which may differ: `vg-gpu` carries the shader-cache version). The overlays' name label
+/// shows this one.
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub use config::Config;
 pub use policy::{PolicyError, ensure_outside_repo};
 
