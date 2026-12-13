@@ -28,6 +28,7 @@ pub fn run(
     // `VIGILANTE_HEADLESS=1` (off by default): cores, priority and the per-second line, before the title's threads.
     if execute {
         vg_gpu::headless::start();
+        vg_gpu::mute::start();
         vg_gpu::server::start();
     }
     let cfg = vg_core::Config::load()?;

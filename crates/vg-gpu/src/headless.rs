@@ -300,6 +300,21 @@ static SKIP_COUNT: [AtomicU64; SKIP_SLOTS] = [const { AtomicU64::new(0) }; SKIP_
 /// The same place this often is a loop, not a check: it is no longer stepped over.
 const SKIP_LIMIT: u64 = 1_000_000;
 
+/// Error exceptions already said, by a key of the code and the address (nonzero), for [`first_time`].
+static EXC_SEEN: [AtomicU64; 128] = [const { AtomicU64::new(0) }; 128];
+
+/// True the first time `key` is seen (false for a key seen, or when the table is full).
+fn first_time(key: u64) -> bool {
+    for slot in &EXC_SEEN {
+        match slot.compare_exchange(0, key, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return true,
+            Err(other) if other == key => return false,
+            Err(_) => {}
+        }
+    }
+    false
+}
+
 /// Counts a breakpoint at `addr`; the count so far, or `None` when the table is full.
 fn note_skipped(addr: u64) -> Option<u64> {
     for i in 0..SKIP_SLOTS {
@@ -329,10 +344,24 @@ fn forgive_breakpoints() {
         // address of the `int3` itself (the dump of a stopped title showed it so), which is readable as it ran.
         unsafe {
             let r = &*(*info).ExceptionRecord;
+            let context = &mut *(*info).ContextRecord;
             if r.ExceptionCode != EXCEPTION_BREAKPOINT as NTSTATUS {
+                // An error exception (0xC...: an access violation, an illegal instruction ...) is said once for each
+                // place, on the standard error (the launcher's log shows it; the dump of a stopped run may not be
+                // written again), then left to whoever handles it: the title's handler or the title's crash report.
+                let code = r.ExceptionCode as u32;
+                if code >> 28 == 0xC && first_time((context.Rip << 8) ^ u64::from(code) | 1) {
+                    let (base, name) = module_of(context.Rip);
+                    eprintln!(
+                        "headless: exception {code:#x} at {:#x} ({name} + {:#x}), information {:#x} {:#x} (may be one the layer or the title handles)",
+                        context.Rip,
+                        context.Rip - base,
+                        r.ExceptionInformation[0],
+                        r.ExceptionInformation[1]
+                    );
+                }
                 return EXCEPTION_CONTINUE_SEARCH;
             }
-            let context = &mut *(*info).ContextRecord;
             if (context.Rip as *const u8).read() != 0xCC {
                 return EXCEPTION_CONTINUE_SEARCH;
             }

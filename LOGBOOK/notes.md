@@ -193,3 +193,8 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - S312 headless crash after the intro: the minidump shows the title executing its own int3 right after device method 0x428 (create_at_address) returned a failure. At a loaded texture handle with no host texture (no device) it answered E_OUTOFMEMORY. Now headless hands out no object and S_OK (counter object_none), like a mip texture.
 - Catch-all: in headless a vectored handler steps over the title int3 after a failed check (int3 then jmp back), counts each address, logs "headless: the title breakpoint at ... was stepped over" once. Loop guard at 1e6 hits per address.
 - Not done: nulling the sound output (host xaudio2_9 passthrough, host.rs policy); needs a stub XAudio2 or a policy switch, untested what the title does when XAudio2Create fails.
+
+## 2026-12-13 headless: world reached, exception log, VIGILANTE_MUTE
+- After the texture-object and CPU-reader fixes the S312 run got into the world (camera in the city, frame 690, 57 s) and then the title crashed (Breakpad) with no int3 and no mips abort; the stale T:\ dump hid the cause (the title does not overwrite it), so the old dump was moved to stale-1239.dmp.bak in data/7952987A/temp.
+- headless.rs: the vectored handler now also says every new 0xC... exception once per (code, address) on stderr ("headless: exception ... at ... (module + off)").
+- New VIGILANTE_MUTE=1 (mute.rs, Core Audio: this process session muted, volume 0, retried every 5 s). Server profiles S310/S312/S313 set it.

@@ -79,6 +79,7 @@ pub mod dxgi;
 pub mod fence;
 pub mod frame;
 pub mod headless;
+pub mod mute;
 pub mod server;
 mod finals;
 pub mod cardzones;
