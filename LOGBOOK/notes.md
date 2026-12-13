@@ -285,3 +285,7 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - Kit pictures regenerated with `node tools/ui-kit.mjs`; `--check` clean (166 files).
 - Tests: vg-core 36 ok; vg-hle lib 103 ok; vg-gpu lib 295 ok + 1 known failure (cpusample::freeze::tests::a_wait_for_a_lock_names_its_line); vigilante bins 251 ok.
 - Drive E: hit 0 free mid-merge; git index stayed intact (checked: no empty staged files, no markers). Verification build used C:/vg-lang-target.
+
+## 2026-12-13 3.1.1 final (prep)
+- Version 3.1.1 (no rc suffix), Cargo.lock, ui-kit pictures regenerated for the badge (--check clean, 166 files). Shader cache key still frozen at 3.1.0 (KEY_VERSION). docs/release-notes/3.1.1.md written (rc2 notes renamed and rewritten: on by default / options off by default / not played).
+- Mirror scan (read-only, `node tools/vig.mjs scan vigilante-main`): no secrets, tokens, user name, email, machine name or internal hosts. Personal drive paths: 5 files in HISTORY only (LOGBOOK/notes.md, docs/decisions/0002, docs/making-a-release.md, tools/publish.mjs, tools/release.mjs). Gitea host: 27 (launcher update URLs, README, docs; expected). Big files at the tip: two .bin, two ui-kit PNGs, eight saves-library zips, three replacement .hlsl.

@@ -10,29 +10,29 @@ Every story the code draws. Pictures are the game's own layout and raster code, 
 
 ![Card frame](img/overlay/card-frame.png)
 
-**compact** (`card-compact`, 626 x 140)
+**compact** (`card-compact`, 582 x 140)
 
 ![Card compact](img/overlay/card-compact.png)
 
 ## Header
 
-**fps and ms** (`header-fps-and-ms`, 626 x 140)
+**fps and ms** (`header-fps-and-ms`, 582 x 140)
 
 ![Header fps and ms](img/overlay/header-fps-and-ms.png)
 
-**frame generation** (`header-frame-generation`, 682 x 140)
+**frame generation** (`header-frame-generation`, 638 x 140)
 
 ![Header frame generation](img/overlay/header-frame-generation.png)
 
-**widest numbers** (`header-widest-numbers`, 748 x 140)
+**widest numbers** (`header-widest-numbers`, 706 x 140)
 
 ![Header widest numbers](img/overlay/header-widest-numbers.png)
 
-**no reading** (`header-no-reading`, 434 x 140)
+**no reading** (`header-no-reading`, 390 x 140)
 
 ![Header no reading](img/overlay/header-no-reading.png)
 
-**percent** (`header-percent`, 502 x 140)
+**percent** (`header-percent`, 458 x 140)
 
 ![Header percent](img/overlay/header-percent.png)
 
@@ -144,7 +144,7 @@ Every story the code draws. Pictures are the game's own layout and raster code, 
 
 ## F3 card
 
-**level 0, rate and time only** (`f3-card-level-0--rate-and-time-only`, 682 x 140)
+**level 0, rate and time only** (`f3-card-level-0--rate-and-time-only`, 638 x 140)
 
 ![F3 card level 0, rate and time only](img/overlay/f3-card-level-0--rate-and-time-only.png)
 
@@ -160,7 +160,7 @@ Every story the code draws. Pictures are the game's own layout and raster code, 
 
 ![F3 card level 3, full](img/overlay/f3-card-level-3--full.png)
 
-**level 0 small** (`f3-card-level-0-small`, 626 x 140)
+**level 0 small** (`f3-card-level-0-small`, 582 x 140)
 
 ![F3 card level 0 small](img/overlay/f3-card-level-0-small.png)
 
