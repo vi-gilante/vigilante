@@ -299,3 +299,8 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - Bug (Hebrew launcher): drop-down lists opened at the field's left-to-right position, so in a mirrored window they covered the sidebar / help box. `win_popup::list_left` now mirrors the field and hangs the list from its right edge; prompt edit field types from the right when rtl.
 - Message/update/files boxes are centred (symmetric): no change. Kit picture "Drop-down list, open, right to left" + doc section; test `a_mirrored_list_hangs_from_the_fields_right_edge`.
 - Tests: vigilante bins 252 ok (single-threaded); `ui-kit --check` clean (168 files). Not verified by hand in a live launcher.
+
+## 2026-12-13 3.1.2 (RTL drop-down fix), prepared
+- Version 3.1.2 (Cargo.toml, lock), ui-kit pictures regenerated (--check clean, 168 files), docs/release-notes/3.1.2.md, Discord post in benchmark/release-3.1.2/DISCORD.md. Cache key version still frozen at 3.1.0. Only code change since 3.1.1: fix/rtl-popups (merge 7aaa7f3e).
+- Disk: D: had 360 MB free because main/target/debug (ui-kit build cache) was 15 GB; removed target/debug (regenerable cache), now ~16 GB free. fragile: ui-kit.mjs builds into main/target/debug on D: whatever CARGO_TARGET_DIR says.
+- Tests (single-threaded): vg-core 36, vg-hle 103, vg-gpu 295 + the known freeze failure, vigilante 252. Not run: vg-online, vg-pipeline, truekeys* (no change since 3.1.1).
