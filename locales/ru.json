@@ -248,6 +248,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "Сдвиг разрешения бликов линз",
     "setting.lighting_quality.about": "Качество освещения.",
     "setting.lighting_quality.label": "Качество освещения",
+    "setting.loading_art.about": "fit показывает всю заставку 16:9 по центру с чёрными полями по бокам; fill — масштаб игры, который обрезает картинку на широком экране.",
+    "setting.loading_art.label": "Заставка загрузки",
     "setting.local_shadow_quality.about": "Качество теней локальных источников света.",
     "setting.local_shadow_quality.label": "Качество локальных теней",
     "setting.lod_scale.about": "Масштаб дальности детализации объектов.",

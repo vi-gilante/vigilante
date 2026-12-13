@@ -248,6 +248,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "Scarto risoluzione lens flare",
     "setting.lighting_quality.about": "Qualità dell'illuminazione.",
     "setting.lighting_quality.label": "Qualità illuminazione",
+    "setting.loading_art.about": "fit mostra tutta l'immagine di caricamento 16:9, centrata, con i lati neri; fill è lo zoom del gioco, che taglia l'immagine su uno schermo largo.",
+    "setting.loading_art.label": "Immagine di caricamento",
     "setting.local_shadow_quality.about": "Qualità delle ombre delle luci locali.",
     "setting.local_shadow_quality.label": "Qualità ombre locali",
     "setting.lod_scale.about": "Scala della distanza del dettaglio degli oggetti.",

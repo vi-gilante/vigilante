@@ -247,6 +247,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "Rozdzielczość flar",
     "setting.lighting_quality.about": "Jakość oświetlenia.",
     "setting.lighting_quality.label": "Jakość oświetlenia",
+    "setting.loading_art.about": "fit pokazuje cały obraz wczytywania 16:9 na środku, z czarnymi bokami; fill to powiększenie gry, które przycina obraz na szerokim ekranie.",
+    "setting.loading_art.label": "Ekran wczytywania",
     "setting.local_shadow_quality.about": "Jakość cieni lokalnych źródeł światła.",
     "setting.local_shadow_quality.label": "Cienie lokalne",
     "setting.lod_scale.about": "Skala zasięgu szczegółów obiektów.",

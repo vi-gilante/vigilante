@@ -39,6 +39,7 @@ pub(crate) struct Plan {
 pub(crate) struct Options {
     /// The safe zone minimum on each axis, the title's 0.93 for the axis not asked for.
     pub safezone: Option<(f32, f32)>,
+    pub loading_fit: bool,
 }
 
 /// The title's own lowest safe zone value, and the clamp of `UISafeZoneBox::SetSafeZone`.
@@ -52,11 +53,12 @@ impl Options {
         let (x, y) = (below_vanilla("safezone_min_x"), below_vanilla("safezone_min_y"));
         Options {
             safezone: (x.is_some() || y.is_some()).then(|| (x.unwrap_or(SAFEZONE_VANILLA_MIN), y.unwrap_or(SAFEZONE_VANILLA_MIN))),
+            loading_fit: get("loading_art") == Some(1.0),
         }
     }
 
     fn any(&self) -> bool {
-        self.safezone.is_some()
+        self.safezone.is_some() || self.loading_fit
     }
 }
 
@@ -170,6 +172,73 @@ pub(crate) fn safezone_plan(base: usize, cave: usize, (min_x, min_y): (f32, f32)
     })
 }
 
+// ---- 2. The loading art ----
+
+/// The entry of Scaleform's `MovieImpl` view update (rcx the movie): `push rsi; push rdi;
+/// push rbp; push rbx; sub rsp, 0xc8`.
+const VIEW_UPDATE: u32 = 0x013c_c090;
+const VIEW_ENTRY: [u8; 11] = [0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xec, 0xc8, 0x00, 0x00, 0x00];
+/// `mov eax, [rsi+0xf0]` in the same function: the movie's scale mode, a jump table over 0 to 3 next.
+const SCALE_MODE_READ: u32 = 0x013c_c16f;
+const SCALE_MODE_BYTES: [u8; 6] = [0x8b, 0x86, 0xf0, 0x00, 0x00, 0x00];
+
+/// The loading screens are movies of scale mode 3 (NoBorder), which zooms the 16:9 stage until
+/// it covers the viewport: on a wider screen the art loses its top and bottom. Taking mode 3
+/// as mode 1 (ShowAll) shows the whole stage, centred; the art's layers reach past the stage,
+/// so the movie also gets a scissor rectangle of the 16:9 stage, which the title's update
+/// applies when the flag 4 of the viewport is set. The movie's viewport is at `+0xa8`: left,
+/// top, width and height at `+0xb0` to `+0xbc`, the scissor at `+0xc0` to `+0xcc`, flags `+0xd0`.
+pub(crate) fn loading_art_plan(base: usize, cave: usize) -> Result<Plan> {
+    let mut a = Asm::new(cave);
+    a.b(&[0x83, 0xb9, 0xf0, 0x00, 0x00, 0x00, 0x03]) // cmp dword [rcx+0xf0], 3
+        .jump(&[0x0f, 0x85], "out") // jne out: not NoBorder
+        .b(&[0x50, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52]) // push rax, rdx, r8, r9, r10
+        .b(&[0x8b, 0x81, 0xbc, 0x00, 0x00, 0x00]) // mov eax, [rcx+0xbc]: the height
+        .b(&[0x6b, 0xc0, 0x10, 0x99]) // imul eax, eax, 16; cdq
+        .b(&[0x41, 0xb8, 0x09, 0x00, 0x00, 0x00, 0x41, 0xf7, 0xf8]) // mov r8d, 9; idiv r8d: the stage's width
+        .b(&[0x44, 0x8b, 0x89, 0xb8, 0x00, 0x00, 0x00]) // mov r9d, [rcx+0xb8]: the width
+        .b(&[0x44, 0x39, 0xc8]) // cmp eax, r9d
+        .jump(&[0x0f, 0x8d], "restore") // jge restore: no wider than 16:9
+        .b(&[0x41, 0x29, 0xc1, 0x41, 0xd1, 0xf9]) // sub r9d, eax; sar r9d, 1
+        .b(&[0x44, 0x03, 0x89, 0xb0, 0x00, 0x00, 0x00]) // add r9d, [rcx+0xb0]: left + (width - stage) / 2
+        .b(&[0x44, 0x89, 0x89, 0xc0, 0x00, 0x00, 0x00]) // mov [rcx+0xc0], r9d: scissor left
+        .b(&[0x44, 0x8b, 0x91, 0xb4, 0x00, 0x00, 0x00]) // mov r10d, [rcx+0xb4]
+        .b(&[0x44, 0x89, 0x91, 0xc4, 0x00, 0x00, 0x00]) // mov [rcx+0xc4], r10d: scissor top
+        .b(&[0x89, 0x81, 0xc8, 0x00, 0x00, 0x00]) // mov [rcx+0xc8], eax: scissor width
+        .b(&[0x44, 0x8b, 0x91, 0xbc, 0x00, 0x00, 0x00]) // mov r10d, [rcx+0xbc]
+        .b(&[0x44, 0x89, 0x91, 0xcc, 0x00, 0x00, 0x00]) // mov [rcx+0xcc], r10d: scissor height
+        .b(&[0x83, 0x89, 0xd0, 0x00, 0x00, 0x00, 0x04]) // or dword [rcx+0xd0], 4: use the scissor
+        .label("restore")
+        .b(&[0x41, 0x5a, 0x41, 0x59, 0x41, 0x58, 0x5a, 0x58]) // pop r10, r9, r8, rdx, rax
+        .label("out")
+        .b(&VIEW_ENTRY) // the instructions the jump displaced
+        .b(&[0xe9]);
+    a.to_address(base + VIEW_UPDATE as usize + VIEW_ENTRY.len())?;
+    a.label("mode")
+        .b(&[0x9c]) // pushfq
+        .b(&SCALE_MODE_BYTES) // mov eax, [rsi+0xf0]
+        .b(&[0x83, 0xf8, 0x03, 0x75, 0x05, 0xb8, 0x01, 0x00, 0x00, 0x00]) // cmp eax, 3; jne +5; mov eax, 1
+        .b(&[0x9d, 0xe9]); // popfq; jmp
+    a.to_address(base + SCALE_MODE_READ as usize + SCALE_MODE_BYTES.len())?;
+    let mode = a.offset("mode");
+    let code = a.finish()?;
+
+    let (entry, read) = (base + VIEW_UPDATE as usize, base + SCALE_MODE_READ as usize);
+    let jump = |from: usize, to: usize, len: usize| -> Result<Vec<u8>> {
+        let mut j = vec![0xe9];
+        j.extend_from_slice(&rel(to, from + 5)?);
+        j.resize(len, 0x90);
+        Ok(j)
+    };
+    Ok(Plan {
+        cave: code,
+        edits: vec![
+            Edit { at: entry, old: VIEW_ENTRY.to_vec(), new: jump(entry, cave, VIEW_ENTRY.len())? },
+            Edit { at: read, old: SCALE_MODE_BYTES.to_vec(), new: jump(read, cave + mode, SCALE_MODE_BYTES.len())? },
+        ],
+    })
+}
+
 // ---- Applying a plan ----
 
 /// The first edit's bytes that differ from the image, as a line for the log.
@@ -249,12 +318,17 @@ fn install_options(blake3_hex: &str, base: usize, o: Options) {
         let r = unsafe { apply(base, &|cave| safezone_plan(base, cave, (x, y))) };
         report("safe zone range", r, &format!("the slider and the clamp go down to {x} sideways, {y} vertically"));
     }
+    if o.loading_fit {
+        // SAFETY: as above.
+        let r = unsafe { apply(base, &|cave| loading_art_plan(base, cave)) };
+        report("loading art", r, "fit, the whole 16:9 picture centred");
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use iced_x86::{Code, Decoder, DecoderOptions, Instruction, Mnemonic, Register};
+    use iced_x86::{Code, Decoder, DecoderOptions, Instruction, Mnemonic, OpKind, Register};
 
     const BASE: usize = 0x1_4000_0000;
     const CAVE: usize = 0x1_3000_0000;
@@ -411,6 +485,70 @@ mod tests {
     #[test]
     fn safezone_is_out_of_reach_of_a_far_cave_and_says_so() {
         assert!(safezone_plan(BASE, BASE + (4 << 30), (0.5, 0.5)).is_err());
+    }
+
+    // ---- the loading art ----
+
+    #[test]
+    fn loading_art_expects_the_bytes_the_title_has() {
+        let plan = loading_art_plan(BASE, CAVE).unwrap();
+        assert_eq!(plan.edits.len(), 2);
+        assert_eq!(plan.edits[0].at, BASE + 0x013c_c090);
+        assert_eq!(plan.edits[0].old, hex("565755534881ecc8000000"));
+        assert_eq!(plan.edits[1].at, BASE + 0x013c_c16f);
+        assert_eq!(plan.edits[1].old, hex("8b86f0000000"));
+        applied(&plan);
+    }
+
+    #[test]
+    fn loading_art_cave_is_whole_instructions_and_keeps_the_registers_it_uses() {
+        let plan = loading_art_plan(BASE, CAVE).unwrap();
+        let code = decode(&plan.cave, 0);
+        let m: Vec<Mnemonic> = code.iter().map(Instruction::mnemonic).collect();
+        let pushes = m.iter().filter(|&&m| m == Mnemonic::Push).count();
+        let pops = m.iter().filter(|&&m| m == Mnemonic::Pop).count();
+        // The five volatile registers it computes in are given back on the one path that takes them.
+        assert_eq!((pushes, pops), (5 + 4, 5), "five saved, the displaced entry's four pushes");
+        assert!(m.contains(&Mnemonic::Idiv) && m.contains(&Mnemonic::Pushfq) && m.contains(&Mnemonic::Popfq));
+        // Every jump goes into the cave or to the instruction after the displaced bytes.
+        let (start, end) = (CAVE as u64, (CAVE + plan.cave.len()) as u64);
+        for i in code.iter().filter(|i| i.near_branch_target() != 0) {
+            let t = i.near_branch_target();
+            let inside = (start..end).contains(&t);
+            assert!(inside || t == (BASE + 0x013c_c090 + 11) as u64 || t == (BASE + 0x013c_c16f + 6) as u64, "{t:#x}");
+        }
+        // The two sites jump to the cave's two entries and fill what is left with no-ops.
+        let (entry, mode) = (&plan.edits[0], &plan.edits[1]);
+        assert_eq!(entry.new.len(), 11);
+        assert_eq!(decode_at(&entry.new, entry.at).near_branch_target(), CAVE as u64);
+        assert!(entry.new[5..].iter().all(|&b| b == 0x90));
+        let to_mode = decode_at(&mode.new, mode.at).near_branch_target() as usize;
+        assert!(to_mode > CAVE && to_mode < CAVE + plan.cave.len());
+        assert_eq!(mode.new[5], 0x90);
+        // The mode entry reads the scale mode, takes 3 as 1, and jumps back after the read.
+        let tail = decode(&plan.cave, to_mode - CAVE);
+        assert_eq!(
+            tail.iter().map(Instruction::mnemonic).collect::<Vec<_>>(),
+            [Mnemonic::Pushfq, Mnemonic::Mov, Mnemonic::Cmp, Mnemonic::Jne, Mnemonic::Mov, Mnemonic::Popfq, Mnemonic::Jmp]
+        );
+        assert_eq!(tail.last().unwrap().near_branch_target(), (BASE + 0x013c_c16f + 6) as u64);
+        assert_eq!(tail[2].immediate(1), 3);
+        assert_eq!(tail[4].immediate(1), 1);
+    }
+
+    #[test]
+    fn loading_art_scissor_is_the_16_by_9_stage_centred() {
+        // The stage's width is the height * 16 / 9; the scissor's left is the viewport's left plus
+        // half of what is left over; its flag 4 is set last.
+        let plan = loading_art_plan(BASE, CAVE).unwrap();
+        let stores: Vec<(i64, Register)> = decode(&plan.cave, 0)
+            .iter()
+            .filter(|i| i.mnemonic() == Mnemonic::Mov && i.op0_kind() == OpKind::Memory && i.memory_base() == Register::RCX)
+            .map(|i| (i.memory_displacement64() as i64, i.op1_register()))
+            .collect();
+        assert_eq!(stores, [(0xc0, Register::R9D), (0xc4, Register::R10D), (0xc8, Register::EAX), (0xcc, Register::R10D)]);
+        let last_or = decode(&plan.cave, 0).into_iter().find(|i| i.mnemonic() == Mnemonic::Or).unwrap();
+        assert_eq!((last_or.memory_displacement64(), last_or.immediate(1)), (0xd0, 4));
     }
 
 }

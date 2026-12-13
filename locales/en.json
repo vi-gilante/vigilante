@@ -247,6 +247,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "Lens flare resolution shift",
     "setting.lighting_quality.about": "Quality of the lighting.",
     "setting.lighting_quality.label": "Lighting quality",
+    "setting.loading_art.about": "fit shows the whole 16:9 loading picture, centred, the sides black; fill is the title's zoom, which cuts the picture on a wide screen.",
+    "setting.loading_art.label": "Loading art",
     "setting.local_shadow_quality.about": "Quality of the shadows of local lights.",
     "setting.local_shadow_quality.label": "Local shadow quality",
     "setting.lod_scale.about": "Distance scale of object detail.",

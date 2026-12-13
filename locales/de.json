@@ -247,6 +247,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "Lens-Flare-Auflösung",
     "setting.lighting_quality.about": "Qualität der Beleuchtung.",
     "setting.lighting_quality.label": "Beleuchtungsqualität",
+    "setting.loading_art.about": "fit zeigt das ganze 16:9-Ladebild zentriert, die Seiten schwarz; fill ist der Zoom des Spiels, der das Bild auf einem breiten Bildschirm beschneidet.",
+    "setting.loading_art.label": "Ladebild",
     "setting.local_shadow_quality.about": "Qualität der Schatten lokaler Lichter.",
     "setting.local_shadow_quality.label": "Lokale Schatten",
     "setting.lod_scale.about": "Distanzskala der Objektdetails.",

@@ -248,6 +248,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "جابه‌جایی وضوح لنز فلر",
     "setting.lighting_quality.about": "کیفیت نورپردازی.",
     "setting.lighting_quality.label": "کیفیت نورپردازی",
+    "setting.loading_art.about": "fit کل تصویر ۱۶:۹ بارگذاری را در مرکز و با کناره‌های سیاه نشان می‌دهد؛ fill بزرگ‌نمایی خود بازی است که روی صفحه عریض تصویر را می‌برد.",
+    "setting.loading_art.label": "تصویر بارگذاری",
     "setting.local_shadow_quality.about": "کیفیت سایهٔ نورهای محلی.",
     "setting.local_shadow_quality.label": "کیفیت سایهٔ محلی",
     "setting.lod_scale.about": "مقیاس فاصلهٔ جزئیات اشیا.",

@@ -248,6 +248,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "הזזת רזולוציית הבהוב עדשה",
     "setting.lighting_quality.about": "איכות התאורה.",
     "setting.lighting_quality.label": "איכות תאורה",
+    "setting.loading_art.about": "fit מציג את כל תמונת הטעינה 16:9 במרכז, כשהצדדים שחורים; fill הוא הזום של המשחק, שחותך את התמונה במסך רחב.",
+    "setting.loading_art.label": "תמונת טעינה",
     "setting.local_shadow_quality.about": "איכות הצללים של אורות מקומיים.",
     "setting.local_shadow_quality.label": "איכות צללים מקומיים",
     "setting.lod_scale.about": "קנה מידה של מרחק הפירוט של עצמים.",

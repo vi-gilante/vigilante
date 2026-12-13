@@ -247,6 +247,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "鏡頭光暈解析度",
     "setting.lighting_quality.about": "光照品質。",
     "setting.lighting_quality.label": "光照品質",
+    "setting.loading_art.about": "fit 置中顯示完整的 16:9 載入畫面,兩側為黑色;fill 是遊戲內建的放大,在寬螢幕上會裁掉畫面。",
+    "setting.loading_art.label": "載入畫面",
     "setting.local_shadow_quality.about": "局部光源陰影品質。",
     "setting.local_shadow_quality.label": "局部陰影品質",
     "setting.lod_scale.about": "物件細節的距離縮放。",

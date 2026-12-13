@@ -247,6 +247,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "Reducción de destellos de lente",
     "setting.lighting_quality.about": "Calidad de la iluminación.",
     "setting.lighting_quality.label": "Calidad de iluminación",
+    "setting.loading_art.about": "fit muestra toda la imagen de carga en 16:9, centrada, con los lados negros; fill es el zoom del juego, que recorta la imagen en una pantalla ancha.",
+    "setting.loading_art.label": "Imagen de carga",
     "setting.local_shadow_quality.about": "Calidad de las sombras de luces locales.",
     "setting.local_shadow_quality.label": "Calidad de sombras locales",
     "setting.lod_scale.about": "Escala de distancia del detalle de objetos.",

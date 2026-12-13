@@ -248,6 +248,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "レンズフレア解像度シフト",
     "setting.lighting_quality.about": "ライティングの品質です。",
     "setting.lighting_quality.label": "ライティング品質",
+    "setting.loading_art.about": "fit は 16:9 のロード画像全体を中央に表示し、左右を黒にします。fill はゲーム標準の拡大で、ワイド画面では画像が切れます。",
+    "setting.loading_art.label": "ロード画面",
     "setting.local_shadow_quality.about": "ローカルライトの影の品質です。",
     "setting.local_shadow_quality.label": "ローカルシャドウ品質",
     "setting.lod_scale.about": "オブジェクトのディテールの距離スケールです。",

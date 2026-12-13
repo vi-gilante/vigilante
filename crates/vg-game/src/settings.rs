@@ -490,6 +490,16 @@ pub const SETTINGS: &[Setting] = &[
         env: Some("VIGILANTE_SAFEZONE_MIN_Y"),
     },
     Setting {
+        key: "loading_art",
+        page: Page::Picture,
+        label: "Loading art",
+        about: "fit shows the whole 16:9 loading picture, centred, the sides black; fill is the title's zoom, which cuts the picture on a wide screen.",
+        target: Target::LoadingArt,
+        choices: &[c("fill", 0.0), c("fit", 1.0)],
+        when: When::Start(START_PATCH),
+        env: Some("VIGILANTE_LOADING_ART"),
+    },
+    Setting {
         key: "exposure",
         page: Page::Picture,
         label: "Exposure (EV)",

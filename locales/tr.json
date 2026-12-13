@@ -247,6 +247,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "Mercek parlaması çöz.",
     "setting.lighting_quality.about": "Aydınlatma kalitesi.",
     "setting.lighting_quality.label": "Aydınlatma kalitesi",
+    "setting.loading_art.about": "fit, 16:9 yükleme görselinin tamamını ortalanmış ve yanları siyah olarak gösterir; fill, oyunun geniş ekranda görseli kesen yakınlaştırmasıdır.",
+    "setting.loading_art.label": "Yükleme görseli",
     "setting.local_shadow_quality.about": "Yerel ışık gölgelerinin kalitesi.",
     "setting.local_shadow_quality.label": "Yerel gölge kalitesi",
     "setting.lod_scale.about": "Nesne ayrıntısı mesafe ölçeği.",

@@ -248,6 +248,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "إزاحة دقة وهج العدسة",
     "setting.lighting_quality.about": "جودة الإضاءة.",
     "setting.lighting_quality.label": "جودة الإضاءة",
+    "setting.loading_art.about": "fit يعرض صورة التحميل 16:9 كاملة في المنتصف وجانباها أسودان؛ fill هو تكبير اللعبة الذي يقص الصورة على الشاشة العريضة.",
+    "setting.loading_art.label": "صورة التحميل",
     "setting.local_shadow_quality.about": "جودة ظلال الأضواء المحلية.",
     "setting.local_shadow_quality.label": "جودة الظلال المحلية",
     "setting.lod_scale.about": "مقياس مسافة تفاصيل الأجسام.",

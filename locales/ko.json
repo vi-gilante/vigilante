@@ -248,6 +248,8 @@
     "setting.lens_flares_screen_res_div_exponent.label": "렌즈 플레어 해상도 시프트",
     "setting.lighting_quality.about": "조명의 품질이에요.",
     "setting.lighting_quality.label": "조명 품질",
+    "setting.loading_art.about": "fit은 16:9 로딩 이미지 전체를 가운데에 두고 양옆을 검게 표시합니다. fill은 게임 기본 확대로, 와이드 화면에서 이미지가 잘립니다.",
+    "setting.loading_art.label": "로딩 화면",
     "setting.local_shadow_quality.about": "국소 광원 그림자의 품질이에요.",
     "setting.local_shadow_quality.label": "국소 그림자 품질",
     "setting.lod_scale.about": "오브젝트 디테일의 거리 배율이에요.",
