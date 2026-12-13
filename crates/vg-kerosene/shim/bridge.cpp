@@ -72,6 +72,9 @@ struct Actor {
     uint64_t vmodel = 0;                 // a player in a vehicle: the vehicle's model
     Vehicle car;
     bool inCar = false;
+    int ride = 0, seat = 0;              // a player riding in another player's vehicle: that player's id + 1 (0: none), and the seat
+    Vehicle seated;                      // the vehicle this body was last put into as a rider
+    double lastHurt = 0;                 // a player's body: when a hit was last sent for it
     Actor() {
         t.x = t.y = t.z = 0;
         vel = t;
@@ -92,6 +95,7 @@ Vehicle g_myCars[kMyCars];
 // Metres. The client wipes its own crowd inside kWipe of the player, and makes the server's figures inside the same
 // distance, so that the two cover the same ground (no local figure beside a server's one, no hole between them). The
 // server's game reports a ring wider than that, from the stand-in (which sits up to a zone's half width from a player).
+constexpr int kShotDamage = 25;  // a shot that hits a player's body when the game gives no damage
 constexpr float kWipe = 180.0f;
 constexpr float kServerRadius = 260.0f;
 constexpr float kMakeSlack = 25.0f;  // a made figure goes away only this much further out: no flicker at the edge
@@ -289,6 +293,10 @@ void puppetSide(Actor& a) {
     if (first) a.homeGroup = PED::GET_PED_RELATIONSHIP_GROUP_HASH(a.e);
     PED::SET_PED_RELATIONSHIP_GROUP_HASH(a.e, g_pvp ? kHates : a.homeGroup);
     ENTITY::SET_ENTITY_CAN_BE_TARGETED_WITHOUT_LOS(a.e, TRUE);
+    if (g_pvp) {
+        ENTITY::SET_ENTITY_CAN_BE_DAMAGED(a.e, TRUE);
+        ENTITY::SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP(a.e, TRUE, PED::GET_PED_RELATIONSHIP_GROUP_HASH(PLAYER::PLAYER_PED_ID()));
+    }
     if (first || g_pvp)
         util::log("online: a player's body: group was %08x, wanted %08x, now %08x", a.homeGroup, g_pvp ? kHates : a.homeGroup,
                   static_cast<uint32_t>(PED::GET_PED_RELATIONSHIP_GROUP_HASH(a.e)));
@@ -372,9 +380,25 @@ void stepPed(Actor& a, int id, bool player, double now) {
             const int dmg = std::min(a.full - hp, 2000);
             if (ENTITY::IS_ENTITY_DEAD(a.e)) PED::RESURRECT_PED(a.e);
             ENTITY::SET_ENTITY_HEALTH(a.e, a.full, Entity(), FALSE, FALSE);
-            if (player) send("HIT %d %d", id, dmg);
+            if (player) {
+                a.lastHurt = now;
+                send("HIT %d %d", id, dmg);
+            }
             else send("HITENT %d %d", id, dmg);
             util::log("online: hit %s %d for %d", player ? "player" : "figure", id, dmg);
+        }
+    }
+    // The game gives no damage to a body it counts as a friend, whatever group it is put in. A shot of this player's that
+    // is aimed at the body counts as a hit all the same (a fixed damage; the game's own, when it does damage, is the other path).
+    if (g_role == 1 && player && g_pvp && now - a.lastHurt > 0.25) {
+        const Ped me = PLAYER::PLAYER_PED_ID();
+        if (me.valid() && PED::IS_PED_SHOOTING(me)) {
+            const Entity aimed = game::aimedEntity();
+            if (aimed.valid() && aimed == a.e) {
+                a.lastHurt = now;
+                send("HIT %d %d", id, kShotDamage);
+                util::log("online: shot at player %d: a hit of %d (the game gave no damage)", id, kShotDamage);
+            }
         }
     }
     equip(a);
@@ -465,6 +489,39 @@ void stepPlayer(Actor& a, int id, double now) {
         a.made = false;
         return;
     }
+    // A player riding in another player's vehicle sits in that vehicle (the owner's own, or its stand-in here), and no vehicle
+    // is made for the rider: the rider's vehicle word is the same vehicle.
+    if (a.ride > 0 && !(a.flags & F_DEAD)) {
+        Vehicle rv;
+        auto owner = g_players.find(a.ride - 1);
+        if (owner != g_players.end()) {
+            if (owner->second.inCar && game::exists(owner->second.car)) rv = owner->second.car;
+        } else {
+            rv = game::vehicle();  // no body for it here: the vehicle is this player's own
+        }
+        if (a.inCar) {
+            Entity car = a.car;
+            game::deleteEntity(car);
+            a.inCar = false;
+            a.car = Entity();
+        }
+        if (rv.valid()) {
+            if (!(a.seated.valid() && a.seated == rv)) {
+                PED::SET_PED_INTO_VEHICLE(a.e, rv, a.seat);
+                a.seated = rv;
+                util::log("online: player %d rides with player %d (seat %d)", id, a.ride - 1, a.seat);
+            }
+            return;
+        }
+        a.seated = Vehicle();
+        stepPed(a, id, true, now);
+        return;
+    }
+    if (a.seated.valid()) {  // got out
+        a.seated = Vehicle();
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(a.e, FALSE, FALSE);
+        ENTITY::SET_ENTITY_COORDS(a.e, a.t, FALSE, FALSE, FALSE, FALSE, 0.0f);
+    }
     if ((a.flags & F_VEH) && a.vmodel && !(a.flags & F_DEAD)) {
         if (!a.inCar) {
             Actor tmp;
@@ -526,6 +583,8 @@ void puppet(const std::vector<std::string>& w, double now) {
         a.pkPos = vec(f(12), f(13), f(14));
         a.pkH = f(15);
     }
+    a.ride = w.size() > 17 ? std::max(0, atoi(w[16].c_str())) : 0;
+    a.seat = w.size() > 17 ? std::clamp(atoi(w[17].c_str()), -1, 6) : 0;
     aim(a, p, f(5), w.size() > 8 ? f(8) : 0.0f, flags, now);
     if (a.made && model && model != a.model) removeBody(a);  // it changed into someone else
     if (!a.made) {
@@ -655,9 +714,23 @@ void report(double now) {
         pk = coordsOf(g_myCars[0]);
         pkH = ENTITY::GET_ENTITY_HEADING(g_myCars[0]);
     }
-    send("POS %.2f %.2f %.2f %.3f %llx %u %.2f %x %llx %llx %.2f %.2f %.2f %.3f", p.x, p.y, p.z, ENTITY::GET_ENTITY_HEADING(body),
+    // In another player's vehicle (the stand-in of it here): who, and in which seat, so that player's client seats this
+    // body in its own vehicle instead of making another.
+    int ride = 0, seat = 0;
+    if (inCar)
+        for (const auto& kv : g_players)
+            if (kv.second.inCar && kv.second.car.valid() && kv.second.car == car) {
+                ride = kv.first + 1;
+                for (int s = -1; s < 6; ++s)
+                    if (VEHICLE::GET_PED_IN_VEHICLE_SEAT(car, s) == me) {
+                        seat = s;
+                        break;
+                    }
+                break;
+            }
+    send("POS %.2f %.2f %.2f %.3f %llx %u %.2f %x %llx %llx %.2f %.2f %.2f %.3f %d %d", p.x, p.y, p.z, ENTITY::GET_ENTITY_HEADING(body),
          static_cast<unsigned long long>(game::modelOf(me)), flags, ENTITY::GET_ENTITY_SPEED(body), static_cast<uint32_t>(cur[0]),
-         inCar ? static_cast<unsigned long long>(game::modelOf(car)) : 0ull, pkModel, pk.x, pk.y, pk.z, pkH);
+         inCar ? static_cast<unsigned long long>(game::modelOf(car)) : 0ull, pkModel, pk.x, pk.y, pk.z, pkH, ride, seat);
 }
 
 // The server tells which figures are around its stand-in.
