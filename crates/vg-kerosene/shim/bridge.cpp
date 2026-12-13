@@ -62,6 +62,7 @@ struct Actor {
     int weaponTries = 0;
     double seen = 0, tSet = 0, lastTask = 0, lastShot = 0;
     int full = 0;                        // its health when whole; a loss from it is a hit
+    uint32_t homeGroup = 0;              // a player's body: the relationship group it was made in
     uint64_t vmodel = 0;                 // a player in a vehicle: the vehicle's model
     Vehicle car;
     bool inCar = false;
@@ -78,7 +79,9 @@ std::unordered_set<uint64_t> g_bad;           // models that would not load or b
 bool g_show = false, g_pvp = false, g_crowdOn = true;
 int g_role = 0;  // 1 client, 2 server: a client sees the other players' bodies, the server's stay hidden unless SHOW 1
 bool g_standInReady = false;
-double g_lastReport = 0, g_lastEnt = 0, g_lastSweep = 0, g_shotUntil = 0;
+double g_lastReport = 0, g_lastEnt = 0, g_lastSweep = 0, g_shotUntil = 0, g_lastStat = 0;
+Vehicle g_lastCar;                           // the last vehicle this player was in, or is entering: never swept
+unsigned g_entRecv = 0, g_entSent = 0, g_swept = 0, g_spared = 0;  // counted for the line every ten seconds
 constexpr int kFull = 100000;
 constexpr double kStale = 3.0;  // a figure not heard of for this long is gone
 
@@ -212,6 +215,21 @@ void removeBody(Actor& a) {
     a.weaponTries = 0;
 }
 
+// A player's body for the others. With friendly fire on it stands in a group that hates the player: the game gives no
+// lock-on, no aim and no damage against a friend, and the body (made in the player's own model) is in the player's own
+// group. With it off the body goes back to the group it was made in. The two hashes are logged once for each body.
+void puppetSide(Actor& a) {
+    if (g_role != 1 || !a.made) return;
+    static const uint32_t kHates = util::joaat("HATES_PLAYER");
+    const bool first = a.homeGroup == 0;
+    if (first) a.homeGroup = PED::GET_PED_RELATIONSHIP_GROUP_HASH(a.e);
+    PED::SET_PED_RELATIONSHIP_GROUP_HASH(a.e, g_pvp ? kHates : a.homeGroup);
+    ENTITY::SET_ENTITY_CAN_BE_TARGETED_WITHOUT_LOS(a.e, TRUE);
+    if (first || g_pvp)
+        util::log("online: a player's body: group was %08x, wanted %08x, now %08x", a.homeGroup, g_pvp ? kHates : a.homeGroup,
+                  static_cast<uint32_t>(PED::GET_PED_RELATIONSHIP_GROUP_HASH(a.e)));
+}
+
 void setupPed(Actor& a, bool player) {
     ENTITY::SET_ENTITY_MAX_HEALTH(a.e, kFull);
     ENTITY::SET_ENTITY_HEALTH(a.e, kFull, Entity(), FALSE, FALSE);
@@ -219,6 +237,7 @@ void setupPed(Actor& a, bool player) {
     // The server's bodies only stand for the players; a client's can be hurt when friendly fire is on.
     ENTITY::SET_ENTITY_INVINCIBLE(a.e, (g_role == 2 || (player && !g_pvp)) ? TRUE : FALSE);
     hide(a.e, g_role == 1 || g_show);
+    if (player) puppetSide(a);
 }
 
 // Where the figure is said to be now: the new place, and how fast that has been moving.
@@ -422,7 +441,10 @@ void clearCrowd() {
 void setPvp(bool on) {
     g_pvp = on;
     for (auto& kv : g_players)
-        if (kv.second.made) ENTITY::SET_ENTITY_INVINCIBLE(kv.second.e, (g_role == 2 || !on) ? TRUE : FALSE);
+        if (kv.second.made) {
+            ENTITY::SET_ENTITY_INVINCIBLE(kv.second.e, (g_role == 2 || !on) ? TRUE : FALSE);
+            puppetSide(kv.second);
+        }
     util::log("online: friendly fire %s", on ? "on" : "off");
 }
 
@@ -443,6 +465,7 @@ void ent(const std::vector<std::string>& w, double now) {
     if (g_role != 1 || !g_crowdOn || w.size() < 10) return;
     const uint32_t id = static_cast<uint32_t>(strtoul(w[2].c_str(), nullptr, 10));
     auto f = [&](size_t i) { return static_cast<float>(atof(w[i].c_str())); };
+    ++g_entRecv;
     Actor& a = g_crowd[id];
     a.isVeh = w[1] == "v";
     const uint64_t model = hex(w[3]);
@@ -526,6 +549,7 @@ void emitCrowd(double now) {
         if (TASK::IS_PED_SPRINTING(p)) flags |= F_SPRINT;
         const uint32_t id = netId(p);
         g_sent[id] = p;
+        ++g_entSent;
         send("ENT p %u %llx %.2f %.2f %.2f %.3f %.2f %u", id, static_cast<unsigned long long>(game::modelOf(p)), c.x, c.y, c.z,
              ENTITY::GET_ENTITY_HEADING(p), ENTITY::GET_ENTITY_SPEED(p), flags);
     }
@@ -533,6 +557,7 @@ void emitCrowd(double now) {
         if (isOurs(v)) continue;
         const Vector3 c = coordsOf(v);
         const uint32_t id = netId(v);
+        ++g_entSent;
         send("ENT v %u %llx %.2f %.2f %.2f %.3f %.2f 0", id, static_cast<unsigned long long>(game::modelOf(v)), c.x, c.y, c.z,
              ENTITY::GET_ENTITY_HEADING(v), ENTITY::GET_ENTITY_SPEED(v));
     }
@@ -546,14 +571,40 @@ void suppress(double now, bool active) {
     VEHICLE::SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.0f);
     VEHICLE::SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.0f);
     VEHICLE::SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.0f);
+    const Ped me = PLAYER::PLAYER_PED_ID();
+    if (!me.valid()) return;
+    // The vehicle the player is in or entering is remembered, and never swept (it was, with the player in it).
+    const Vehicle cur = PED::GET_VEHICLE_PED_IS_USING(me, FALSE);
+    if (cur.valid()) g_lastCar = cur;
     if (now - g_lastSweep < 1.5) return;
     g_lastSweep = now;
-    int gone = 0;
-    for (Ped p : game::nearbyPeds(150.0f, 30))
-        if (!isOurs(p) && game::deleteEntity(p)) ++gone;
-    for (Vehicle v : game::nearbyVehicles(150.0f, 20))
-        if (!isOurs(v) && game::deleteEntity(v)) ++gone;
-    if (gone) util::log("online: %d figure(s) of this game's own crowd taken away", gone);
+    const Vector3 here = coordsOf(me);
+    const Entity aimed = game::aimedEntity();
+    // What stays: ours, the player's vehicle and whoever sits in it, what the player aims at, and anything close enough
+    // to be touched, driven, entered or fought (a figure the player has reached is the player's to deal with).
+    auto spared = [&](const Entity& e, bool ped) {
+        if (isOurs(e)) return true;
+        if (g_lastCar.valid() && e == g_lastCar) return true;
+        if (aimed.valid() && e == aimed) return true;
+        if (ped) {
+            const Vehicle in = PED::GET_VEHICLE_PED_IS_USING(e, FALSE);
+            if (in.valid() && g_lastCar.valid() && in == g_lastCar) return true;
+        }
+        return dist(coordsOf(e), here) < 14.0f;
+    };
+    int gone = 0, kept = 0;
+    for (Ped p : game::nearbyPeds(150.0f, 30)) {
+        if (p == me) continue;
+        if (spared(p, true)) ++kept;
+        else if (game::deleteEntity(p)) ++gone;
+    }
+    for (Vehicle v : game::nearbyVehicles(150.0f, 20)) {
+        if (spared(v, false)) ++kept;
+        else if (game::deleteEntity(v)) ++gone;
+    }
+    g_swept += gone;
+    g_spared += kept;
+    if (gone) util::log("online: %d figure(s) of this game's own crowd taken away, %d kept near the player", gone, kept);
 }
 
 void stepCrowd(double now) {
@@ -580,6 +631,22 @@ void stepCrowd(double now) {
     }
 }
 
+// Every ten seconds: how much of the crowd moved, so a silent crowd is seen as one.
+void stats(double now) {
+    if (now - g_lastStat < 10.0) return;
+    g_lastStat = now;
+    if (g_role == 2) {
+        if (g_standInReady) util::log("online: crowd: %u entries sent in 10 s", g_entSent);
+    } else {
+        unsigned made = 0;
+        for (const auto& kv : g_crowd)
+            if (kv.second.made) ++made;
+        util::log("online: crowd: %u entries received in 10 s, %zu known, %u made here; own crowd taken away %u, kept %u", g_entRecv,
+                  g_crowd.size(), made, g_swept, g_spared);
+    }
+    g_entSent = g_entRecv = g_swept = g_spared = 0;
+}
+
 void onlineMain() {
     const int role = vg_kero_online_role();
     if (role == 0) return;
@@ -589,6 +656,7 @@ void onlineMain() {
     for (;;) {
         scriptWait(0);
         const double now = util::now();
+        stats(now);
         while (vg_kero_online_poll(line, sizeof(line)) > 0) run(line, now);
         if (role == 1) {
             report(now);
