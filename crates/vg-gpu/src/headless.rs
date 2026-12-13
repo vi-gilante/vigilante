@@ -300,6 +300,60 @@ static SKIP_COUNT: [AtomicU64; SKIP_SLOTS] = [const { AtomicU64::new(0) }; SKIP_
 /// The same place this often is a loop, not a check: it is no longer stepped over.
 const SKIP_LIMIT: u64 = 1_000_000;
 
+/// The length and kind of the `div`/`idiv` instruction at `code` (the bytes at an instruction pointer): prefixes, an
+/// optional REX, `F6`/`F7` with a /6 or /7 register field, the mod-r/m, an optional SIB and the displacement.
+/// `Some((length, width))` with width 8, 16, 32 or 64 (the operand's), `None` for anything else.
+pub(crate) fn div_at(code: &[u8]) -> Option<(usize, u32)> {
+    let mut i = 0;
+    let mut word = false;
+    while let Some(b) = code.get(i) {
+        match b {
+            0x66 => word = true,
+            0x67 | 0xF2 | 0xF3 | 0x2E | 0x3E | 0x26 | 0x36 | 0x64 | 0x65 => {}
+            _ => break,
+        }
+        i += 1;
+    }
+    let mut rex = 0u8;
+    if let Some(b @ 0x40..=0x4F) = code.get(i).copied() {
+        rex = b;
+        i += 1;
+    }
+    let op = *code.get(i)?;
+    let modrm = *code.get(i + 1)?;
+    if (op != 0xF6 && op != 0xF7) || !matches!((modrm >> 3) & 7, 6 | 7) {
+        return None;
+    }
+    let (md, rm) = (modrm >> 6, modrm & 7);
+    let mut len = i + 2;
+    if md != 3 {
+        if rm == 4 {
+            let sib = *code.get(len)?;
+            len += 1;
+            if md == 0 && sib & 7 == 5 {
+                len += 4;
+            }
+        } else if md == 0 && rm == 5 {
+            len += 4;
+        }
+        len += match md {
+            1 => 1,
+            2 => 4,
+            _ => 0,
+        };
+    }
+    let width = if op == 0xF6 {
+        8
+    } else if rex & 8 != 0 {
+        64
+    } else if word {
+        16
+    } else {
+        32
+    };
+    Some((len, width))
+}
+
 /// Error exceptions already said, by a key of the code and the address (nonzero), for [`first_time`].
 static EXC_SEEN: [AtomicU64; 128] = [const { AtomicU64::new(0) }; 128];
 
@@ -350,6 +404,37 @@ fn forgive_breakpoints() {
                 // place, on the standard error (the launcher's log shows it; the dump of a stopped run may not be
                 // written again), then left to whoever handles it: the title's handler or the title's crash report.
                 let code = r.ExceptionCode as u32;
+                // A division by zero (or a quotient too big): the value the title divides by comes from a reading
+                // the layer had to make up (headless has no GPU to ask). The instruction is stepped over with the
+                // quotient and the remainder 0, said once for each place.
+                if matches!(code, 0xC000_0094 | 0xC000_0095) {
+                    let bytes = std::slice::from_raw_parts(context.Rip as *const u8, 16);
+                    if let (Some((len, width)), Some(n)) = (div_at(bytes), note_skipped(context.Rip ^ 0x5a5a_0000_0000_0000)) {
+                        if n <= SKIP_LIMIT {
+                            match width {
+                                8 => context.Rax &= !0xFFFF,
+                                16 => {
+                                    context.Rax &= !0xFFFF;
+                                    context.Rdx &= !0xFFFF;
+                                }
+                                _ => {
+                                    context.Rax = 0;
+                                    context.Rdx = 0;
+                                }
+                            }
+                            if n == 1 {
+                                let (base, name) = module_of(context.Rip);
+                                eprintln!(
+                                    "headless: a division by zero at {:#x} ({name} + {:#x}) was stepped over (quotient and remainder 0; counted, said once)",
+                                    context.Rip,
+                                    context.Rip - base
+                                );
+                            }
+                            context.Rip += len as u64;
+                            return EXCEPTION_CONTINUE_EXECUTION;
+                        }
+                    }
+                }
                 if code >> 28 == 0xC && first_time((context.Rip << 8) ^ u64::from(code) | 1) {
                     let (base, name) = module_of(context.Rip);
                     eprintln!(
@@ -567,6 +652,25 @@ fn report_loop() {
 mod tests {
     use super::*;
     use crate::ecores::CpuSet;
+
+    #[test]
+    fn the_division_at_the_crash_has_its_length() {
+        // div dword ptr [rdi+10Ch]: F7 B7 0C 01 00 00 (mod 2, reg 6, rm 7), disp32.
+        assert_eq!(div_at(&[0xF7, 0xB7, 0x0C, 0x01, 0x00, 0x00, 0x48, 0x63]), Some((6, 32)));
+        // div ecx: F7 F1.
+        assert_eq!(div_at(&[0xF7, 0xF1, 0x90]), Some((2, 32)));
+        // idiv r9 (REX.WB): 49 F7 F9.
+        assert_eq!(div_at(&[0x49, 0xF7, 0xF9, 0x90]), Some((3, 64)));
+        // div byte ptr [rsp+8]: F6 74 24 08 (SIB, disp8).
+        assert_eq!(div_at(&[0xF6, 0x74, 0x24, 0x08, 0x90]), Some((4, 8)));
+        // div dword ptr [rip+disp32]: F7 35 xx xx xx xx.
+        assert_eq!(div_at(&[0xF7, 0x35, 1, 2, 3, 4, 0x90]), Some((6, 32)));
+        // div word ptr [rax]: 66 F7 30.
+        assert_eq!(div_at(&[0x66, 0xF7, 0x30, 0x90]), Some((3, 16)));
+        // not a division: mul (F7 /4), a mov.
+        assert_eq!(div_at(&[0xF7, 0xE1]), None);
+        assert_eq!(div_at(&[0x8B, 0x07]), None);
+    }
 
     #[test]
     fn a_breakpoint_place_is_counted_by_its_address() {

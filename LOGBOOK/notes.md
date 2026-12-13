@@ -198,3 +198,5 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - After the texture-object and CPU-reader fixes the S312 run got into the world (camera in the city, frame 690, 57 s) and then the title crashed (Breakpad) with no int3 and no mips abort; the stale T:\ dump hid the cause (the title does not overwrite it), so the old dump was moved to stale-1239.dmp.bak in data/7952987A/temp.
 - headless.rs: the vectored handler now also says every new 0xC... exception once per (code, address) on stderr ("headless: exception ... at ... (module + off)").
 - New VIGILANTE_MUTE=1 (mute.rs, Core Audio: this process session muted, volume 0, retried every 5 s). Server profiles S310/S312/S313 set it.
+
+- The 14:35 crash was an integer divide by zero (0xC0000094) in the title, right after faked reads; headless now steps over a div/idiv with quotient and remainder 0 (div_at decodes the length), said once. Not run in the game.
