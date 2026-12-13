@@ -4,7 +4,6 @@
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 
 use super::super::modlist::{self, Kind, MODS};
-use super::chrome::PINK2;
 use super::*;
 
 /// A setting's row at most this high; with more settings than fit above the note, lower.
@@ -20,16 +19,7 @@ fn row_height(n: usize) -> i32 {
 /// An OFF / ON switch of 150 by 36 at (x, y).
 fn switch(g: &mut G, x: i32, y: i32, on: bool, enabled: bool, action: impl Fn(bool) -> Action) {
     let sw = g.r(x, y, 150, 36);
-    g.round(sw, 8, Some(theme::BACKGROUND), Some(theme::BORDER));
-    let half = (sw.right - sw.left) / 2;
-    let (l, r) = (RECT { right: sw.left + half, ..sw }, RECT { left: sw.left + half, ..sw });
-    let lit = if on { r } else { l };
-    if enabled {
-        g.grad_round(RECT { left: lit.left + 2, top: lit.top + 2, right: lit.right - 2, bottom: lit.bottom - 2 }, 6, theme::ACCENT_FROM, PINK2);
-    }
-    let ink = |this: bool| if enabled && this { (255, 255, 255) } else { theme::DIM };
-    g.line(l, g.f.bold, "OFF", ink(!on), DT_CENTER);
-    g.line(r, g.f.bold, "ON", ink(on), DT_CENTER);
+    let (l, r) = g.switch(sw, on, enabled);
     if enabled {
         g.hit(l, action(false));
         g.hit(r, action(true));
@@ -43,20 +33,14 @@ pub(super) fn page_mods(g: &mut G, ui: &mut Ui) {
         let r = g.r(28, 70 + n as i32 * 50, 250, 46);
         let on = n == chosen;
         let a = Action::ModPick(n);
-        if on || g.hovered(a) {
-            let fill = if on { theme::SELECTED_BAND } else { theme::TITLE_BAND };
-            g.item(r, 8, fill, fill);
-        }
-        if on {
-            g.stripe(r);
-        }
+        g.list_row(r, on, g.hovered(a));
         let running = env.as_ref().is_some_and(|e| modlist::is_on(e, m));
         g.line(RECT { left: r.left + g.s(18), right: r.right - g.s(60), ..r }, g.f.body, m.name, if on { theme::MARK } else { theme::TEXT }, 0);
         g.line(RECT { right: r.right - g.s(14), ..r }, g.f.small, if running { "on" } else { "off" }, if running { theme::ACCENT_FROM } else { theme::DIM }, DT_RIGHT);
         g.hit(r, a);
     }
     let note = g.r(28, H - FOOT - 150, 250, 138);
-    g.round(note, 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(note, theme::radius::PANEL);
     g.text(g.r(44, H - FOOT - 138, 218, 118), "Mods are built into VIgilante. Each is off until you switch it on, and is saved in the profile.", g.f.small, theme::DIM, DT_WORDBREAK);
 
     let m = &MODS[chosen];
@@ -96,7 +80,7 @@ pub(super) fn page_mods(g: &mut G, ui: &mut Ui) {
                 let (unset, options) = s.kind.options().unwrap_or(("", Vec::new()));
                 let dr = g.r(right - 230, y + 13, 230, 36);
                 let a = Action::ModDrop(chosen, i);
-                g.round(dr, 8, Some(theme::BACKGROUND), Some(if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
+                g.field(dr, theme::radius::CONTROL, g.hovered(a));
                 let value = env.as_ref().and_then(|e| e.get(s.env));
                 let text = RECT { left: dr.left + g.s(14), right: dr.right - g.s(34), ..dr };
                 let shown = value.map_or(unset, |v| options.iter().find(|o| o.0 == v.as_str()).map_or(v.as_str(), |o| o.1));
@@ -116,7 +100,7 @@ pub(super) fn page_mods(g: &mut G, ui: &mut Ui) {
     }
 
     let sy = H - FOOT - 86;
-    g.round(g.r(cx, sy, cwid, 74), 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(g.r(cx, sy, cwid, 74), theme::radius::PANEL);
     g.text(g.r(cx + 20, sy + 14, cwid - 40, 52), m.takes_over, g.f.small, theme::TEXT, DT_WORDBREAK);
 }
 

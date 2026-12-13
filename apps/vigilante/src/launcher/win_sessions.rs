@@ -148,14 +148,14 @@ fn card_text(s: &str) -> String {
 /// A stat box: small label over a bold value.
 fn stat(g: &mut G, r: U, label: &str, value: &str) {
     let b = g.r(r.x, r.y, r.w, r.h);
-    g.round(b, 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(b, theme::radius::PANEL);
     g.line(g.r(r.x + 14, r.y + 8, r.w - 28, 18), g.f.small, &tr(label).to_uppercase(), theme::ACCENT_FROM, 0);
     g.line(g.r(r.x + 14, r.y + 28, r.w - 28, 26), g.f.bold, value, theme::MARK, 0);
 }
 
 fn card(g: &mut G, r: U, c: &Card) {
     let b = g.r(r.x, r.y, r.w, r.h);
-    g.round(b, 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(b, theme::radius::PANEL);
     g.line(g.r(r.x + 14, r.y + 8, r.w - 28, 18), g.f.small, &tr(c.label).to_uppercase(), theme::ACCENT_FROM, 0);
     g.line(g.r(r.x + 14, r.y + 28, r.w - 28, 26), g.f.bold, &card_text(&c.value), theme::MARK, DT_END_ELLIPSIS);
     g.line(g.r(r.x + 14, r.y + 54, r.w - 28, 20), g.f.small, &card_text(&c.sub), theme::DIM, DT_END_ELLIPSIS);
@@ -189,7 +189,7 @@ pub(super) fn axis_top(max: f32) -> f32 {
 /// band along the time axis, the minimum and maximum marked.
 fn graph(g: &mut G, r: U, s: &Summary) {
     let b = g.r(r.x, r.y, r.w, r.h);
-    g.round(b, 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(b, theme::radius::PANEL);
     g.line(g.r(r.x + 14, r.y + 6, r.w - 28, 18), g.f.small, &tr("FPS OVER TIME"), theme::ACCENT_FROM, 0);
     // The plot: room on the left for the axis words, below for the time words.
     let plot = RECT { left: g.s(r.x + 48), top: g.s(r.y + 30), right: g.s(r.x + r.w - 16), bottom: g.s(r.y + r.h - 26) };
@@ -268,7 +268,7 @@ fn graph(g: &mut G, r: U, s: &Summary) {
 /// The frame-time percentiles as bars, with the 60 and 30 fps lines.
 fn bars(g: &mut G, r: U, s: &Summary) {
     let b = g.r(r.x, r.y, r.w, r.h);
-    g.round(b, 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(b, theme::radius::PANEL);
     g.line(g.r(r.x + 14, r.y + 6, r.w - 28, 18), g.f.small, &tr("FRAME TIME").to_uppercase(), theme::ACCENT_FROM, 0);
     let rows = [("Median", s.median_ms), ("95th percentile", s.p95_ms), ("99th percentile", s.p99_ms)];
     let top = rows.iter().filter_map(|x| x.1).fold(0.0f64, f64::max) * 1.15;
@@ -320,10 +320,7 @@ pub(super) fn page_sessions(g: &mut G, ui: &mut Ui) {
         let r = g.r(lay.list.x, y, lay.list.w - bar_w - 4, ROW - 6);
         let on = sel == Some(i);
         let a = Action::SessRow(i);
-        g.item(r, 8, if on { theme::SELECTED_BAND } else { theme::TITLE_BAND }, if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER });
-        if on {
-            g.stripe(r);
-        }
+        g.list_card(r, on, g.hovered(a));
         let sm = &s.summary;
         let date = if sm.start > 0 { format!("{} UTC", sessions::date_text(sm.start)) } else { sm.name.clone() };
         let dur = sessions::duration_text(sm.duration);
@@ -355,7 +352,7 @@ pub(super) fn page_sessions(g: &mut G, ui: &mut Ui) {
 
     // The panel.
     let p = lay.panel;
-    g.round(g.r(p.x, p.y, p.w, p.h), 10, Some(theme::BACKGROUND), Some(theme::BORDER));
+    g.round(g.r(p.x, p.y, p.w, p.h), theme::radius::PANEL, Some(theme::BACKGROUND), Some(theme::BORDER));
     let Some(i) = sel else {
         g.line(g.r(p.x + 24, p.y + 24, p.w - 48, 28), g.f.bold, &tr("Choose a session on the left."), theme::DIM, 0);
         return;

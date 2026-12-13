@@ -1496,7 +1496,7 @@ fn progress_panel(made: u64, of: u64, loading_cache: bool) -> crate::overlay::Pa
                     Span { column: columns.saturating_sub(count_w), text: count, tone: Tone::Value },
                 ],
             },
-            Row { band: Band::Meter { parts: vec![(filled, [120, 170, 255])], mark: None, thick: 4 }, spans: Vec::new() },
+            Row { band: Band::Meter { parts: vec![(filled, crate::overlay::kit::tokens::CLASSIC_PROGRESS)], mark: None, thick: 4 }, spans: Vec::new() },
         ],
     }
 }

@@ -218,19 +218,19 @@ pub(super) fn heap_row(g: &mut G, ui: &Ui, y: i32, cx: i32, cwid: i32, area: REC
     let btn = g.r(cx + 146, by, 270, bh);
     let rf = g.r(cx + 428, by, 100, bh);
     for (r, a) in [(ch, Action::HeapSize), (rf, Action::HeapRefresh)] {
-        g.round(r, 8, Some(theme::BACKGROUND), Some(if on && g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
+        g.field(r, theme::radius::CONTROL, on && g.hovered(a));
     }
     g.line(RECT { left: ch.left + g.s(14), ..ch }, g.f.body, &format!("{mb} MB"), if on { theme::VALUE } else { theme::DIM }, 0);
     g.line(RECT { right: ch.right - g.s(12), ..ch }, g.f.small, "\u{25be}", theme::DIM, DT_RIGHT);
     g.line(rf, g.f.body, "Refresh", if on { theme::TEXT } else { theme::DIM }, DT_CENTER);
     let busy = ui.heap_waiting.is_some();
     if on && !busy {
-        g.grad_round(btn, 8, theme::ACCENT_FROM, super::chrome::PINK2);
+        g.grad_round(btn, theme::radius::CONTROL, theme::ACCENT_FROM, theme::ACCENT_MID);
     } else {
-        g.round(btn, 8, Some(theme::BACKGROUND), Some(theme::BORDER));
+        g.field(btn, theme::radius::CONTROL, false);
     }
     let words = if busy { "Waiting for Windows\u{2026}".to_owned() } else { heap::button(mb) };
-    g.line(btn, g.f.bold, &words, if on && !busy { (255, 255, 255) } else { theme::DIM }, DT_CENTER);
+    g.line(btn, g.f.bold, &words, if on && !busy { theme::WHITE } else { theme::DIM }, DT_CENTER);
     if on {
         g.hit(clipped(ch), Action::HeapSize);
         g.hit(clipped(btn), Action::HeapSet);

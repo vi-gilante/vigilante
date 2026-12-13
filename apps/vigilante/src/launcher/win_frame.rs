@@ -26,7 +26,7 @@ pub(super) fn draw(g: &mut G, rc: RECT, width: i32, title: &str, closable: bool)
         g.line(r, g.f.tab, "\u{d7}", theme::MARK, DT_CENTER);
         g.hit(r, Action::FrameClose);
     }
-    g.round(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 }, 0, None, Some(theme::BORDER));
+    g.window_edge(RECT { left: 0, top: 0, right: rc.right - 1, bottom: rc.bottom - 1 });
 }
 
 /// Where a window `w` x `h` may be while it is dragged: the band below the top of the

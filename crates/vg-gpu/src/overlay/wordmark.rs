@@ -12,8 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use super::{Look, Panel, Picture, Place};
 
 /// The launcher's wordmark: its text, face and colour (`apps/vigilante` `launcher/theme.rs`).
-const NAME: &str = "VIgilante";
-const FACE: &str = "Bahnschrift SemiBold Condensed";
+use super::kit::tokens::{MARK_FACE as FACE, MARK_NAME as NAME};
 /// The face's height, and the room around the text, before scaling: as tall as the performance
 /// panel's large frame rate, and starting at its text's left edge.
 const SIZE: u32 = 36;

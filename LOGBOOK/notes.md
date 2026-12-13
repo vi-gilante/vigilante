@@ -219,3 +219,11 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - Riding and friendly fire: a player in another player's vehicle reports ride (owner id+1) and seat as two more POS words (12, the cap); the receivers seat that body in the owner's vehicle (the owner's own when no puppet of that id exists here) and make no second car. Friendly fire: the group change did not take in the last run (group stayed a448ef1c), so a shot of the local player aimed at a player body now sends HIT (25) when the game gave no damage; the body is also set damageable. Not run in the game.
 
 - Friendly fire, second try: the bodies of other players go into a relationship group of ours (VG_ONLINE_FOES, made with ADD_RELATIONSHIP_GROUP) that hates the player's group both ways; the log line "a group of foes" and "a player's body: group was/wanted/now" show whether it took. Not run in the game.
+
+## 2026-12-13 feat/ui-kit (on feat/overlay-version), in progress
+- Overlay kit (`crates/vg-gpu/src/overlay/kit/`: tokens, Pen components, classic panel builders, stories, lint + allowlist): F3 card and loader pixels identical before and after.
+- Launcher kit (`launcher/win_kit.rs`, tokens/fonts in `theme.rs`, `win_kit_stories.rs`, `win_kit_lint.rs` + `kit-lint-allow.txt`): most screens migrated; remaining raw sites to be allowlisted as TODOs. Pixel comparison against a single-threaded baseline pending (parallel test shots are nondeterministic).
+- `tools/ui-kit.mjs` regenerates `docs/ui-kit/` (not yet run); AGENTS.md has the UI kit rule. Docs, commits and package still to do. Nothing played.
+
+## 2026-12-13 feat/headless-server merged into vigilante-main (experimental)
+- Server/Online, the headless mode, the net graph and the world sync are EXPERIMENTAL: each is opt-in and off by default, and nothing changes for a normal launch. Merge conflicts with the UI kit work: the STOP SERVER footer now goes through the kit (G::status_footer_with) and the console box uses the kit field. vigilante tests 245 passed, vg-online passed.
