@@ -1,0 +1,442 @@
+# Launcher texts: English, a tab, he. MACHINE-TRANSLATED, needs review by a native speaker.
+PLAY	שחק
+SETTINGS	הגדרות
+MODS	מודים
+PROFILES	פרופילים
+SAVES	שמירות
+SETUP	התקנה
+ADVANCED	מתקדם
+Language	שפה
+Auto (Windows)	אוטומטי (Windows)
+on	פעיל
+off	כבוי
+ON	כן
+OFF	לא
+Mods are built into VIgilante. Each is off until you switch it on, and is saved in the profile.	המודים מובנים ב-VIgilante. כל אחד כבוי עד שתפעילו אותו, ונשמר בפרופיל.
+Keys and the rest	מקשים ועוד
+Open truekeys.ini	פתיחת truekeys.ini
+truekeys.ini, beside vigilante.exe, shared by all profiles. Saved changes apply in the running game.	truekeys.ini, לצד vigilante.exe, משותף לכל הפרופילים. שינויים שנשמרו חלים במשחק הרץ.
+Mouse sensitivity	רגישות עכבר
+How far the camera turns on foot.	כמה המצלמה מסתובבת ברגל.
+Aim sensitivity	רגישות כוונה
+The same while aiming (truekeys.ini starts at 0.7).	אותו דבר בזמן כוונה (truekeys.ini מתחיל ב-0.7).
+Vehicle sensitivity	רגישות ברכב
+The same in a vehicle.	אותו דבר ברכב.
+Invert mouse Y	היפוך Y של העכבר
+Moving the mouse up looks down.	הזזת העכבר למעלה מסתכלת למטה.
+Mouse in menus	עכבר בתפריטים
+A pointer in menus; the item under it gets the focus.	מצביע בתפריטים; הפריט שמתחתיו מקבל את המיקוד.
+Keyboard layout	פריסת מקלדת
+AZERTY: ZQSD walk, the keys of WASD. Key caps show what your keys print. Detect reads Windows at start.	AZERTY: ZQSD ללכת, במקום WASD. כיסויי המקשים מציגים את מה שהמקשים שלכם מדפיסים. הזיהוי קורא את Windows בהפעלה.
+Key-cap prompts	כיסויי מקשים
+Button prompts show the key to press. Off leaves them to the game or your prompt style.	רמזי הכפתורים מציגים את המקש ללחיצה. כבוי משאיר אותם למשחק או לסגנון הרמזים שלכם.
+As truekeys.ini	לפי truekeys.ini
+English (QWERTY)	אנגלית (QWERTY)
+French (AZERTY)	צרפתית (AZERTY)
+Belgian (AZERTY)	בלגית (AZERTY)
+German (QWERTZ)	גרמנית (QWERTZ)
+Swiss (QWERTZ)	שוויצרית (QWERTZ)
+Spanish	ספרדית
+Italian	איטלקית
+Portuguese	פורטוגזית
+British (UK)	בריטית (UK)
+Nordic (SV FI DA NO)	נורדית (SV FI DA NO)
+US International	US International
+Detect from Windows	זיהוי מ-Windows
+Native keyboard and mouse: every key drives the game's own control actions on foot, in each kind of vehicle and in menus, instead of pretending to be a controller. The mouse turns the camera, works menus and the world map, and prompts show key caps.	מקלדת ועכבר מקוריים: כל מקש מפעיל את פעולות הבקרה של המשחק עצמו, ברגל, בכל סוג רכב ובתפריטים, במקום להתחזות לבקר. העכבר מסובב את המצלמה, מפעיל תפריטים ואת מפת העולם, והרמזים מציגים כיסויי מקשים.
+While on, it replaces VIgilante's own mouse and keyboard (mouse look, map and menu mouse, keyboard driving, controls.ini and bindings.ini). A real controller keeps working. Shift+F10 switches it off and on in the game.	כשהוא פעיל הוא מחליף את העכבר והמקלדת של VIgilante עצמה (מבט עכבר, עכבר למפה ולתפריטים, נהיגה במקלדת, controls.ini ו-bindings.ini). בקר אמיתי ממשיך לעבוד. Shift+F10 מכבה ומפעיל אותו במשחק.
+A story-mode menu in the game: player, weapons, vehicle and ped spawner, wardrobe, animations, bodyguards, freecam, noclip, teleports, world, time and weather. Drawn in the look of the performance panel. For game build 1.0.2.1, offline only. Many options change your save or can crash the game: keep a backup of your saves.	תפריט למצב סיפור במשחק: שחקן, כלי נשק, יצירת רכבים ודמויות, ארון בגדים, אנימציות, שומרי ראש, מצלמה חופשית, noclip, טלפורטים, עולם, שעה ומזג אוויר. מצויר בסגנון לוח הביצועים. לגרסת משחק 1.0.2.1, לא מקוון בלבד. אפשרויות רבות משנות את השמירה שלכם או עלולות לקרוס את המשחק: שמרו גיבוי של השמירות.
+F9 opens its menu (pad: RB + d-pad left), F11 noclip, F12 ghost camera. While its menu is open the keyboard, the d-pad, A and B do not reach the game. Left out of the original: addons, the Visuals page, the speedometer and on-screen markers.	F9 פותח את התפריט שלו (בקר: RB + שמאלה בחיצים), F11 noclip, F12 מצלמת רוח. כשהתפריט שלו פתוח, המקלדת, החיצים, A ו-B לא מגיעים למשחק. הושמטו מהמקור: תוספות, דף האפקטים החזותיים, מד המהירות והסמנים על המסך.
+Cancel	ביטול
+Yes	כן
+No	לא
+Delete	מחיקה
+Duplicate	שכפול
+Rename	שינוי שם
+New	חדש
+New from this	חדש מזה
+Open	פתיחה
+Save	שמירה
+Edit	עריכה
+Refresh	רענון
+Install	התקנה
+Installed	מותקן
+Reinstall	התקנה מחדש
+Browse	עיון
+Choose	בחירה
+Skip	דילוג
+Done.	בוצע.
+Off	כבוי
+On	פעיל
+Profile	פרופיל
+Profiles	פרופילים
+Saves	שמירות
+Setup	התקנה
+Cache	מטמון
+Target	יעד
+Output	פלט
+Show log	הצגת היומן
+Hide log	הסתרת היומן
+Check for updates	בדיקת עדכונים
+Pre-warm	חימום מראש
+Import…	ייבוא…
+Export…	ייצוא…
+Change base…	שינוי בסיס…
+Make standalone	הפיכה לעצמאי
+No profile yet. Make one with New.	אין עדיין פרופיל. צרו אחד עם חדש.
+Ready to launch	מוכן להפעלה
+Make or pick a profile first	צרו או בחרו קודם פרופיל
+Open saves folder	פתיחת תיקיית השמירות
+Open backups	פתיחת הגיבויים
+Load a save	טעינת שמירה
+Load selected	טעינת הנבחר
+Restore a backup	שחזור גיבוי
+Environment variables	משתני סביבה
+Display & upscaling	תצוגה ושדרוג רזולוציה
+Shader & pipeline cache	מטמון שיידרים וצינורות
+Game folder	תיקיית המשחק
+Waiting for output…	ממתין לפלט…
+Point at an option to read what it does.	הצביעו על אפשרות כדי לקרוא מה היא עושה.
+Game running: its log is on the PLAY page	המשחק רץ: היומן שלו בדף שחק
+The game is running. Stop it first.	המשחק רץ. עצרו אותו קודם.
+No title chosen. Click to browse.	לא נבחר משחק. לחצו כדי לעיין.
+Title: {}	משחק: {}
+Choose the title: game_scarlett_master.exe	בחרו את המשחק: game_scarlett_master.exe
+Saved profile "{}"	הפרופיל "{}" נשמר
+default fps	fps ברירת מחדל
+{} fps	{} fps
+as last chosen	כפי שנבחר לאחרונה
+no profile	אין פרופיל
+Profile  {}	פרופיל  {}
+{} custom option{} · click to switch	{} אפשרויות מותאמות{} · לחצו להחלפה
+Upscaler: {}	משדרג רזולוציה: {}
+compiles before launch · click to turn off	מהודר לפני ההפעלה · לחצו לכיבוי
+click to compile before launch	לחצו כדי להדר לפני ההפעלה
+Launch	הפעלה
+LAUNCH	הפעלה
+Open NVIDIA's driver page	פתיחת דף מנהלי ההתקן של NVIDIA
+Checking…	בודק…
+SELECTED	נבחר
+{} override{}	{} עקיפות{}
+Based on: {} · {} overrides	מבוסס על: {} · {} עקיפות
+Based on {} · {} override{}	מבוסס על {} · {} עקיפות{}
+Base "{}" not found: last values kept	הבסיס "{}" לא נמצא: הערכים האחרונים נשמרו
+Base "{}" not found: its last values are kept	הבסיס "{}" לא נמצא: הערכים האחרונים שלו נשמרו
+{} picture settings, {} start options, {} controls, {} variables	{} הגדרות תמונה, {} אפשרויות הפעלה, {} פקדים, {} משתנים
+Target: {} · {}	יעד: {} · {}
+windowed	חלון
+borderless	ללא מסגרת
+fullscreen	מסך מלא
+File: profiles/{}	קובץ: profiles/{}
+Default profile: replaced at every update, cannot be renamed or deleted. Duplicate it to keep changes.	פרופיל ברירת מחדל: מוחלף בכל עדכון, אי אפשר לשנות את שמו או למחוק אותו. שכפלו אותו כדי לשמור שינויים.
+Overrides ({})	עקיפות ({})
+All options ({})	כל האפשרויות ({})
+{} options	{} אפשרויות
+override ↺	עקיפה ↺
+base: {}	בסיס: {}
+from base	מהבסיס
+Render target	יעד עיבוד
+Game & Cache	משחק ומטמון
+Advanced Quality	איכות מתקדמת
+Display & Output	תצוגה ופלט
+Upscaling & Quality	שדרוג רזולוציה ואיכות
+Engine & Memory	מנוע וזיכרון
+Key bindings	קישורי מקשים
+Console	קונסולה
+Display mode	מצב תצוגה
+Window style of the title.	סגנון החלון של המשחק.
+Stretch to window	מתיחה לחלון
+Stretch the picture over the whole window.	מותח את התמונה על כל החלון.
+Button prompts	רמזי כפתורים
+Which button glyphs the title shows.	אילו סמלי כפתורים המשחק מציג.
+DualSense triggers	הדקי DualSense
+Adaptive trigger effects on a DualSense pad.	אפקטי הדקים אדפטיביים בבקר DualSense.
+Frame-generation unlocker	משחרר יצירת פריימים
+Loads MFG Unlocker, a third-party DLL (MIT licence, by dashdogy), so DLSS frame generation is offered on cards where it is otherwise hidden (RTX 20 and 30 series, some 40-series setups). Not needed where the game already lists DLSS frame generation. Download it on the SETUP page (nothing is downloaded unless you press Download). Not tested with VIgilante yet. Same as VIGILANTE_MFG_UNLOCKER=1.	טוען את MFG Unlocker, קובץ DLL של צד שלישי (רישיון MIT, מאת dashdogy), כך שיצירת הפריימים של DLSS תוצע בכרטיסים שבהם היא מוסתרת (סדרות RTX 20 ו-30, חלק מהתצורות של סדרה 40). אין בו צורך כשהמשחק כבר מציג יצירת פריימים של DLSS. מורידים אותו בדף ההתקנה (שום דבר לא יורד אם לא לוחצים הורדה). טרם נבדק עם VIgilante. כמו VIGILANTE_MFG_UNLOCKER=1.
+Performance overlay	שכבת ביצועים
+Frame time and memory overlay.	שכבת-על של זמן פריים וזיכרון.
+Pre-warm cache before launch	חימום המטמון מראש לפני ההפעלה
+Ray tracing	מעקב קרניים
+Even frame pacing	קצב פריימים אחיד
+Advisor	יועץ
+Start-up check of the machine with advice.	בדיקת המחשב בהפעלה עם עצות.
+Streaming memory budget	תקציב זיכרון הזרמה
+Card memory budget	תקציב זיכרון הכרטיס
+Vehicle auto-centre	מרכוז אוטומטי ברכב
+Centre the steering when the mouse is idle in a vehicle.	ממרכז את ההגה כשהעכבר לא זז ברכב.
+Invert wheel scroll	היפוך גלילת הגלגל
+Invert the mouse wheel in menus.	הופך את גלגל העכבר בתפריטים.
+Invert the vertical mouse look.	הופך את המבט האנכי של העכבר.
+Mouse look sensitivity, 0.1 to 10 (1 is the default).	רגישות מבט העכבר, 0.1 עד 10 (1 ברירת מחדל).
+No save archives yet	אין עדיין ארכיוני שמירה
+Put save .zip files in the saves-library folder	הניחו קובצי zip של שמירות בתיקיית saves-library
+of the VIgilante folder, or load a .zip you have.	של תיקיית VIgilante, או טענו קובץ zip שיש לכם.
+Load a zip…	טעינת zip…
+Restore a backup…	שחזור גיבוי…
+A backup is made before every load.	גיבוי נוצר לפני כל טעינה.
+{} backups kept	{} גיבויים נשמרו
+No saves folder yet	אין עדיין תיקיית שמירות
+Choose the title on the PLAY page, or start the game once so it makes its saves.	בחרו את המשחק בדף שחק, או הפעילו את המשחק פעם אחת כדי שייצור את השמירות שלו.
+The game is running: stop it before changing its saves.	המשחק רץ: עצרו אותו לפני שינוי השמירות שלו.
+The game is running. Stop it first: it would write over the saves.	המשחק רץ. עצרו אותו קודם: הוא יכתוב על השמירות.
+The save was not loaded	השמירה לא נטענה
+Choose a save archive	בחרו ארכיון שמירה
+Asking for the list of saves…	מבקש את רשימת השמירות…
+Fetching the saves	מוריד את השמירות
+The list was not fetched	הרשימה לא הורדה
+The backup was not restored	הגיבוי לא שוחזר
+Newest ↓	החדש ביותר ↓
+There was nothing to back up.	לא היה מה לגבות.
+Check for update	בדיקת עדכון
+Checking for a new version...	בודק אם יש גרסה חדשה...
+Starting...	מתחיל...
+Starting…	מתחיל…
+Update	עדכון
+Update refused	העדכון נדחה
+Updating VIgilante	מעדכן את VIgilante
+Downloading {}...	מוריד {}...
+Unpacking…	מפרק…
+Putting the new version in place…	מניח את הגרסה החדשה במקומה…
+Downloading from Microsoft…	מוריד מ-Microsoft…
+Checking Microsoft's signature…	בודק את החתימה של Microsoft…
+Installing (Windows asks for administrator rights)…	מתקין (Windows מבקש הרשאות מנהל)…
+Waiting for Windows…	ממתין ל-Windows…
+Visual C++ runtime	Visual C++ runtime
+Download and install…	הורדה והתקנה…
+Upscaler components	רכיבי משדרג רזולוציה
+Install component	התקנת רכיב
+Install missing	התקנת החסרים
+Install missing components	התקנת הרכיבים החסרים
+Everything for this card is installed.	כל מה שנדרש לכרטיס הזה מותקן.
+Folders: all there	תיקיות: הכול קיים
+Create {} missing	יצירת {} חסרות
+Folders saved. They apply the next time the game starts.	התיקיות נשמרו. הן חלות בפעם הבאה שהמשחק מופעל.
+Nothing to make: every folder and file is there.	אין מה ליצור: כל התיקיות והקבצים קיימים.
+First run	הפעלה ראשונה
+Not made	לא נוצר
+VIgilante home	תיקיית VIgilante
+Logs, options.ini and the game folder note. VIgilante runs from here.	יומנים, options.ini והערת תיקיית המשחק. VIgilante רצה מכאן.
+Shader cache	מטמון שיידרים
+Compiled shaders and pipelines. Large; safe to delete, it is rebuilt.	שיידרים וצינורות מהודרים. גדול; בטוח למחוק, הוא נבנה מחדש.
+Saves and settings	שמירות והגדרות
+The title's saves, settings.ini and crash logs. Back this one up.	השמירות של המשחק, settings.ini ויומני קריסה. גבו את זה.
+The unpacked game with game_scarlett_master.exe.	המשחק המפורק עם game_scarlett_master.exe.
+not chosen	לא נבחר
+not made yet	עוד לא נוצר
+exists	קיים
+FOLDERS	תיקיות
+COMPONENTS (fetched from the vendors' public repositories and the VIgilante release page, only when you ask)	רכיבים (מורדים ממאגרים ציבוריים של היצרנים ומדף הגרסאות של VIgilante, רק לפי בקשתכם)
+Replacement shaders	שיידרים חלופיים
+The ready shader replacements the game needs, the set for your card (built from VIgilante's own sources; from the VIgilante release page).	השיידרים החלופיים המוכנים שהמשחק צריך, הסט המתאים לכרטיס שלכם (נבנו ממקורות VIgilante עצמה; מדף הגרסאות של VIgilante).
+Direct3D 12 Agility runtime	Direct3D 12 Agility runtime
+Optional · {} MB	אופציונלי · {} MB
+{} of {} files missing · {} MB	{} מתוך {} קבצים חסרים · {} MB
+Cache pre-warmed	המטמון חומם מראש
+Pre-warm off	חימום מראש כבוי
+Pre-warm on: LAUNCH compiles the cache first	חימום מראש פעיל: הפעלה מהדרת קודם את המטמון
+Pre-warming the shader cache	מחמם מראש את מטמון השיידרים
+Compiling pipelines  {} / {}	הידור צינורות  {} / {}
+Skip starts the game now; the game's own warm-up does the rest.	דילוג מפעיל את המשחק עכשיו; החימום של המשחק עצמו עושה את השאר.
+Cold cache · shaders compile on first launch	מטמון קר · שיידרים עוברים הידור בהפעלה הראשונה
+Warm · {} files, {} GB	חם · {} קבצים, {} GB
+Unknown · no cache folder	לא ידוע · אין תיקיית מטמון
+GPU unknown	GPU לא ידוע
+Name of the new profile (every option at its default):	שם הפרופיל החדש (כל אפשרות בברירת מחדל):
+New profile	פרופיל חדש
+New profile from this one	פרופיל חדש מזה
+Rename profile	שינוי שם פרופיל
+New name:	שם חדש:
+Save profile	שמירת פרופיל
+Open profile	פתיחת פרופיל
+Delete profile	מחיקת פרופיל
+Delete the profile "{}"? Its file is removed.	למחוק את הפרופיל "{}"? הקובץ שלו יימחק.
+Deleted "{}"	"{}" נמחק
+Made profile "{}"	הפרופיל "{}" נוצר
+Renamed to "{}"	שם שונה ל-"{}"
+Duplicated as "{}"	שוכפל בשם "{}"
+Imported	יובא
+Imported as "{}"	יובא בשם "{}"
+Exported to {}	יוצא אל {}
+Not saved: {}	לא נשמר: {}
+Not made: {}	לא נוצר: {}
+Not changed: {}	לא שונה: {}
+Not renamed: {}	שמו לא שונה: {}
+Not duplicated: {}	לא שוכפל: {}
+Not exported: {}	לא יוצא: {}
+Not imported: {}	לא יובא: {}
+Not deleted: {}	לא נמחק: {}
+Choose or make a profile first.	בחרו או צרו קודם פרופיל.
+Make or pick a profile first.	צרו או בחרו קודם פרופיל.
+Choose the title	בחירת המשחק
+The game is running already.	המשחק כבר רץ.
+Choose the title first: the game folder's game_scarlett_master.exe.	בחרו קודם את המשחק: game_scarlett_master.exe בתיקיית המשחק.
+Graphics card: Windows chooses	כרטיס מסך: Windows בוחר
+Graphics card: {} (used at the next start)	כרטיס מסך: {} (בשימוש בהפעלה הבאה)
+Automatic (Windows chooses)	אוטומטי (Windows בוחר)
+Clear all	ניקוי הכול
+Put every variable of this profile back to unset?	להחזיר כל משתנה בפרופיל הזה ל"לא מוגדר"?
+Custom value	ערך מותאם
+Custom value…	ערך מותאם…
+Added by you	נוספו על ידכם
+All groups	כל הקבוצות
+Group: all ▾	קבוצה: הכול ▾
+Only set: ON	מוגדרים בלבד: פעיל
+Only set: OFF	מוגדרים בלבד: כבוי
+Nothing matches.	שום דבר לא תואם.
+Search variables…  (words match name, text or group)	חיפוש משתנים…  (מילים תואמות לשם, לטקסט או לקבוצה)
+{} shown of {} · {} set in this profile	{} מוצגים מתוך {} · {} מוגדרים בפרופיל הזה
+Add variable	הוספת משתנה
+Add…	הוספה…
+Value (set it to 0 or 1 for a switch):	ערך (הגדירו 0 או 1 למתג):
+Not a variable: write VIGILANTE_NAME or VIGILANTE_NAME=value	זה לא משתנה: כתבו VIGILANTE_NAME או VIGILANTE_NAME=value
+All files	כל הקבצים
+Nothing here to choose.	אין כאן מה לבחור.
+Folder	תיקייה
+Name	שם
+File	קובץ
+Only matching	תואמים בלבד
+{} is already there. Replace it?	{} כבר קיים. להחליף אותו?
+NVIDIA shader heap	ערימת שיידרים של NVIDIA
+NVIDIA shader heap is at the 512 MiB default	ערימת השיידרים של NVIDIA על ברירת המחדל, 512 MiB
+Compiled pipelines live in a heap of 512 MiB by default; a bigger one avoids Device Lost crashes on NVIDIA cards.	צינורות מהודרים נמצאים כברירת מחדל בערימה של 512 MiB; ערימה גדולה יותר מונעת קריסות Device Lost בכרטיסי NVIDIA.
+The game can crash with a lost device (0x887A0005). A driver update puts the heap back to 512 MiB.	המשחק עלול לקרוס עם אובדן התקן (0x887A0005). עדכון מנהל ההתקן מחזיר את הערימה ל-512 MiB.
+Update the list	עדכון הרשימה
+Not running	לא רץ
+Default	ברירת מחדל
+By {} · {} licence	מאת {} · רישיון {}
+Not started	לא התחיל
+Scoped copy barrier	מחסום העתקה ממוקד
+Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	אופציונלי, כבוי כברירת מחדל. ההמתנות של השכבה סביב העתקות מאגרים מציינות רק את שלבי המאגר במקום את כל ה-GPU. נמדד ללא רווח משמעותי ב-RTX 4070 (בתוך רעש בין הרצות); ייתכן שיעזור בכרטיסים אחרים. אם אתם רואים נתונים ישנים או הבהוב, כבו אותו.
+SESSIONS	מופעים
+Sessions	מופעים
+Average fps	fps ממוצע
+Minimum fps	fps מינימלי
+Maximum fps	fps מקסימלי
+Time in play	זמן משחק
+Median frame time	חציון זמן פריים
+99th percentile	אחוזון 99
+Worst frame	הפריים הגרוע ביותר
+Median draws per frame	חציון קריאות ציור לפריים
+FPS OVER TIME	FPS לאורך זמן
+FRAME TIME	זמן פריים
+Median	חציון
+95th percentile	אחוזון 95
+No frame lines in this log.	אין שורות פריימים ביומן הזה.
+No play in this session.	אין משחק במופע הזה.
+Choose a session on the left.	בחרו מופע מימין.
+profile not recorded	הפרופיל לא תועד
+no play	אין משחק
+Reading the logs…	קורא את היומנים…
+No sessions yet	אין עדיין מופעים
+Every run of the game writes a log in the logs folder; the sessions you play appear here.	כל הפעלה של המשחק כותבת יומן בתיקיית היומנים; המופעים ששיחקתם מופיעים כאן.
+Open this session's log	פתיחת היומן של המופע הזה
+Copy the summary	העתקת הסיכום
+Summary copied	הסיכום הועתק
+The summary could not be copied	לא ניתן היה להעתיק את הסיכום
+Shader & pipeline	שיידר וצינורות
+Memory	זיכרון
+Options on	אפשרויות פעילות
+Mods	מודים
+None	אין
+Pre-warm on	חימום מראש פעיל
+what the log says is shown	מוצג מה שהיומן אומר
+Build {}	גרסה {}
+Streaming {}	הזרמה {}
+Card {}	כרטיס {}
+{} custom option{}	{} אפשרויות מותאמות{}
+Download MFG Unlocker v1.7.3 (about 6 MB)?\n\nA third-party DLL by dashdogy (github.com/dashdogy/MFG-Unlocker), MIT licence; it also holds Intel XeSS frame generation data under Intel's own licence terms. It is only needed where DLSS frame generation is otherwise hidden (RTX 20/30 cards, some 40-series setups).\n\nFrom https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nIts SHA-256 is checked against the pinned value first; if it does not match, nothing is installed. It goes to %LOCALAPPDATA%\VIgilante\mfg\winmm.dll (no administrator rights) and is loaded only when the option Frame-generation unlocker is on.	להוריד את MFG Unlocker v1.7.3 (כ-6 MB)?\n\nקובץ DLL של צד שלישי מאת dashdogy (github.com/dashdogy/MFG-Unlocker), רישיון MIT; הוא כולל גם נתוני יצירת פריימים של Intel XeSS בתנאי הרישיון של Intel עצמה. נדרש רק כשיצירת הפריימים של DLSS מוסתרת (כרטיסי RTX 20/30, חלק מהתצורות של סדרה 40).\n\nמ-https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nה-SHA-256 שלו נבדק קודם מול הערך הננעל; אם אינו תואם, דבר לא מותקן. הוא נשמר ב-%LOCALAPPDATA%\VIgilante\mfg\winmm.dll (ללא הרשאות מנהל) ונטען רק כשהאפשרות משחרר יצירת פריימים פעילה.
+A different winmm.dll is already in %LOCALAPPDATA%\VIgilante\mfg.\n\nReplace it with MFG Unlocker v1.7.3? Your file is not deleted: it is kept beside the new one as winmm.dll.old-<number>.	כבר יש winmm.dll אחר ב-%LOCALAPPDATA%\VIgilante\mfg.\n\nלהחליף אותו ב-MFG Unlocker v1.7.3? הקובץ שלכם לא נמחק: הוא נשמר לצד החדש בשם winmm.dll.old-<number>.
+A different winmm.dll is already in {}.\n\nThe game loads that one first, so a downloaded copy would not be used. Nothing was changed. Move or rename that file, then press Download again.	כבר יש winmm.dll אחר ב-{}.\n\nהמשחק טוען אותו קודם, ולכן עותק שהורד לא יהיה בשימוש. דבר לא שונה. העבירו או שנו את שם הקובץ הזה, ואז לחצו שוב הורדה.
+MFG Unlocker v1.7.3 is already in place in {}.	MFG Unlocker v1.7.3 כבר במקומו ב-{}.
+MFG Unlocker is not installed, so this option has nothing to load yet.\n\nDownload MFG Unlocker v1.7.3 now (about 6 MB, from github.com/dashdogy/MFG-Unlocker, SHA-256 checked)? You can also do it later on the SETUP page.	MFG Unlocker אינו מותקן, ולכן לאפשרות הזו אין עדיין מה לטעון.\n\nלהוריד עכשיו את MFG Unlocker v1.7.3 (כ-6 MB, מ-github.com/dashdogy/MFG-Unlocker, עם בדיקת SHA-256)? אפשר גם לעשות זאת מאוחר יותר בדף ההתקנה.
+Not installed yet: the SETUP page downloads MFG Unlocker.	עדיין לא מותקן: דף ההתקנה מוריד את MFG Unlocker.
+Not installed	לא מותקן
+Another file in use	קובץ אחר בשימוש
+Download	הורדה
+Replace	החלפה
+MFG Unlocker (third-party)	MFG Unlocker (צד שלישי)
+Optional: only where DLSS frame generation is hidden (RTX 20/30). v1.7.3 by dashdogy, MIT licence.	אופציונלי: רק כשיצירת הפריימים של DLSS מוסתרת (RTX 20/30). v1.7.3 מאת dashdogy, רישיון MIT.
+The downloaded file is {} bytes, not the {} of the v1.7.3 release (cut short, or another file). It was refused; nothing was installed.	הקובץ שהורד הוא {} בייטים, לא {} כבגרסה v1.7.3 (נחתך, או קובץ אחר). הוא נדחה; דבר לא הותקן.
+The downloaded file does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	הקובץ שהורד אינו תואם ל-SHA-256 הננעל (התקבל {}, צפוי {}). הוא נדחה; דבר לא הותקן.
+VISE files	קובצי VISE
+Get VISE	הורדת VISE
+Update VISE	עדכון VISE
+VISE installed	VISE מותקן
+Not installed. Get VISE downloads v{} (about {} MB, SHA-256 checked).	לא מותקן. הורדת VISE מורידה את v{} (כ-{} MB, עם בדיקת SHA-256).
+Installed: v{}. Update VISE downloads v{} and keeps the old files.	מותקן: v{}. עדכון VISE מוריד את v{} ושומר את הקבצים הישנים.
+A VISE that VIgilante did not install is in {}. It is used as it is and never replaced.	VISE ש-VIgilante לא התקינה נמצא ב-{}. הוא בשימוש כפי שהוא ולעולם לא מוחלף.
+VISE: downloading v{}	VISE: מוריד v{}
+VISE: downloading v{}   {} MB	VISE: מוריד v{}   {} MB
+VISE: checking the SHA-256	VISE: בודק את ה-SHA-256
+VISE is on, but not downloaded yet: press Get VISE below. Until then the game starts without it.	VISE פעיל, אך עדיין לא הורד: לחצו הורדת VISE למטה. עד אז המשחק מופעל בלעדיו.
+VISE and Kerosene both hook the game's script thread: use one at a time.	VISE ו-Kerosene שניהם מתחברים לת'רד הסקריפטים של המשחק: השתמשו באחד בכל פעם.
+Download VISE v{} (about {} MB)?\n\nA third-party mod loader, Luau scripting and trainer menu by letilav0 (github.com/letilav0/VISE), MIT licence. It runs inside the game and can edit the game and your save. It is not made by VIgilante, and VIgilante has not played with it. The file is checked against a pinned SHA-256 before anything is put in {}. Nothing is put beside vigilante.exe.\n\nDownload now?	להוריד את VISE v{} (כ-{} MB)?\n\nטוען מודים, מנוע סקריפטים Luau ותפריט טריינר של צד שלישי מאת letilav0 (github.com/letilav0/VISE), רישיון MIT. הוא רץ בתוך המשחק ויכול לערוך את המשחק ואת השמירה שלכם. הוא לא נוצר על ידי VIgilante, ו-VIgilante לא שיחקה איתו. הקובץ נבדק מול SHA-256 ננעל לפני שמשהו נכנס ל-{}. דבר לא מונח לצד vigilante.exe.\n\nלהוריד עכשיו?
+The VISE download is {} bytes, not the {} of the v0.4.0 release (cut short, or another file). It was refused; nothing was installed.	ההורדה של VISE היא {} בייטים, לא {} כבגרסה v0.4.0 (נחתכה, או קובץ אחר). היא נדחתה; דבר לא הותקן.
+The VISE download does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	ההורדה של VISE אינה תואמת ל-SHA-256 הננעל (התקבל {}, צפוי {}). היא נדחתה; דבר לא הותקן.
+A file in the VISE download ({}) does not match the checksum list inside it. It was refused; nothing was installed.	קובץ בהורדת VISE ({}) אינו תואם לרשימת סכומי הביקורת שבתוכה. היא נדחתה; דבר לא הותקן.
+The VISE download does not hold {}. It was refused; nothing was installed.	ההורדה של VISE אינה כוללת את {}. היא נדחתה; דבר לא הותקן.
+A VISE file that VIgilante did not install is already in {}: {}. Nothing was replaced or changed. Move that folder away, then press the button again.	קובץ VISE ש-VIgilante לא התקינה כבר נמצא ב-{}: {}. דבר לא הוחלף או שונה. העבירו את התיקייה הזו, ואז לחצו שוב על הכפתור.
+VISE (VI Script Extender): a third-party mod loader with hot-reloading Luau scripts and a trainer menu (F4 or Insert) that runs inside the game. Not part of VIgilante: the button below downloads one pinned release from its GitHub page, checks its SHA-256 and keeps it in %LOCALAPPDATA%\VIgilante\vise. Game build 1.0.2.1, offline only.	VISE (VI Script Extender): טוען מודים של צד שלישי עם סקריפטי Luau שנטענים מחדש מיד ותפריט טריינר (F4 או Insert) שרץ בתוך המשחק. אינו חלק מ-VIgilante: הכפתור למטה מוריד גרסה נעולה אחת מדף ה-GitHub שלו, בודק את ה-SHA-256 ושומר אותה ב-%LOCALAPPDATA%\VIgilante\vise. גרסת משחק 1.0.2.1, לא מקוון בלבד.
+Trainer menu	תפריט טריינר
+Luau scripts	סקריפטי Luau
+vise-luau: runs the .luau files in the VISE folder's scripts folder, reloaded when they change.	vise-luau: מריץ את קובצי ה-.luau בתיקיית scripts שבתיקיית VISE, ונטענים מחדש כשהם משתנים.
+Loose-file overrides	עקיפת קבצים נפרדים
+vise-vfs: the game reads files from the VISE folder's mods folder instead of its archives. Changes game data.	vise-vfs: המשחק קורא קבצים מתיקיית mods שבתיקיית VISE במקום מהארכיונים שלו. משנה נתוני משחק.
+Installed: v{} in {}	מותקן: v{} ב-{}
+{} was changed after the install. Nothing is replaced; remove the folder {} to install again.	{} שונה אחרי ההתקנה. דבר לא מוחלף; הסירו את התיקייה {} כדי להתקין שוב.
+vise-menu: vehicles, peds, weapons, world, teleports (F4 or Insert).	vise-menu: רכבים, דמויות, כלי נשק, עולם, טלפורטים (F4 או Insert).
+It hooks the game's script thread, as Kerosene does: use one of them at a time. While its menu is open the keys still reach the game too. Its mouse and keyboard plugin is not installed: TrueKeys does that. Not played here; many options change your save: keep a backup.	הוא מתחבר לת'רד הסקריפטים של המשחק, כמו Kerosene: השתמשו באחד בכל פעם. כשהתפריט שלו פתוח המקשים מגיעים גם למשחק. תוסף העכבר והמקלדת שלו לא מותקן: TrueKeys עושה זאת. לא שוחק כאן; אפשרויות רבות משנות את השמירה שלכם: שמרו גיבוי.
+Basics	יסודות
+NEW	חדש
+Console and window	קונסולה וחלון
+Picture	תמונה
+Frame generation	יצירת פריימים
+World	עולם
+View distance	מרחק ראייה
+also in {}	גם ב-{}
+Auto (DLSS)	אוטומטי (DLSS)
+Auto (FSR)	אוטומטי (FSR)
+Auto (MVFG)	אוטומטי (MVFG)
+Auto (the layer decides)	אוטומטי (השכבה מחליטה)
+Native	מקורי
+Ultra quality	איכות אולטרה
+Quality	איכות
+Balanced	מאוזן
+Performance	ביצועים
+Ultra performance	ביצועי אולטרה
+{} (x{}, {})	{} (x{}, {})
+{} (x{})	{} (x{})
+Default: {} (x{}, {})	ברירת מחדל: {} (x{}, {})
+Default: {} (x{})	ברירת מחדל: {} (x{})
+Recommended memory preset	פריסט זיכרון מומלץ
+A memory preset for this PC's card. It is a suggestion: nothing changes until you press Apply preset, and it sets only the streaming and card memory budgets.	פריסט זיכרון לכרטיס של המחשב הזה. זו הצעה: דבר לא משתנה עד שלוחצים החלת פריסט, והוא קובע רק את תקציבי ההזרמה וזיכרון הכרטיס.
+Recommended for this PC: {}	מומלץ למחשב הזה: {}
+Recommended for this PC: not known	מומלץ למחשב הזה: לא ידוע
+6 GB card or less	כרטיס 6 GB או פחות
+8 GB card	כרטיס 8 GB
+12 GB card	כרטיס 12 GB
+16 GB card or more	כרטיס 16 GB ומעלה
+Streaming {} · card {} (card {} · RAM {}). Suggestion only: press Apply preset to use it.	הזרמה {} · כרטיס {} (כרטיס {} · RAM {}). הצעה בלבד: לחצו החלת פריסט כדי להשתמש בה.
+This profile has these values already.	בפרופיל הזה כבר יש את הערכים האלה.
+The card's memory could not be read, so no preset is suggested.	לא ניתן היה לקרוא את זיכרון הכרטיס, ולכן לא מוצע פריסט.
+Apply preset	החלת פריסט
+unknown	לא ידוע
+default	ברירת מחדל
+Frame generator set to MVFG, which is Auto on this card	יוצר הפריימים הוגדר ל-MVFG, שהוא אוטומטי בכרטיס הזה
+Memory preset applied ({}): streaming {}, card {}	פריסט הזיכרון הוחל ({}): הזרמה {}, כרטיס {}
+Cache archive	ארכיון מטמון
+CACHE ARCHIVE (many small cache files kept as a few large ones; nothing moves until you click)	ארכיון מטמון (קובצי מטמון קטנים רבים נשמרים כמה קבצים גדולים; דבר לא זז עד שלוחצים)
+Looking at the cache for files that could move into the archive...	מחפש במטמון קבצים שאפשר להעביר לארכיון...
+Nothing to move: the cache files are all in the archive, or there are none.	אין מה להעביר: כל קובצי המטמון כבר בארכיון, או שאין כאלה.
+Stopped. What was written is kept; Migrate continues from there.	נעצר. מה שנכתב נשמר; העברה ממשיכה משם.
+{} files ({}) are not in an archive yet: {} shaders, {} pipelines.	{} קבצים ({}) עדיין לא בארכיון: {} שיידרים, {} צינורות.
+Moving them takes about {}; translating and compiling them again takes the order of {} (an estimate, not measured on this PC).	העברתם נמשכת כ-{}; תרגום והידור מחדש שלהם נמשכים בסדר גודל של {} (הערכה, לא נמדד במחשב הזה).
+Archives of earlier versions ({}) hold {} entries: they can be added to this version without copying data.	ארכיונים של גרסאות קודמות ({}) מכילים {} רשומות: אפשר להוסיף אותם לגרסה הזו בלי להעתיק נתונים.
+Moving into the archive  {} / {}	מעביר לארכיון  {} / {}
+Done: {} entries added to the archive, {} left out. Your cache files were not changed.	בוצע: {} רשומות נוספו לארכיון, {} הושארו בחוץ. קובצי המטמון שלכם לא שונו.
+The migration stopped: {}	ההעברה נעצרה: {}
+{} of free space is needed (this drive has {}).	נדרש מקום פנוי של {} (בכונן הזה יש {}).
+About {} of free space is needed.	נדרש מקום פנוי של כ-{}.
+Move {} files ({}) into the cache archive?\n\nYour cache files are only read: none is changed or deleted. The archive is built beside and put in place at the end.\n\n{}\nIt takes about {} (an estimate). Close the game first. You can stop it at any time and run it again later.	להעביר {} קבצים ({}) לארכיון המטמון?\n\nקובצי המטמון שלכם רק נקראים: אף אחד לא משתנה או נמחק. הארכיון נבנה לצד ומוצב במקומו בסוף.\n\n{}\nזה נמשך כ-{} (הערכה). סגרו קודם את המשחק. אפשר לעצור בכל רגע ולהריץ שוב מאוחר יותר.
+Migrate	העברה
+Check again	בדיקה מחדש

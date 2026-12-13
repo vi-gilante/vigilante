@@ -1,0 +1,442 @@
+# Launcher texts: English, a tab, fa. MACHINE-TRANSLATED, needs review by a native speaker.
+PLAY	بازی
+SETTINGS	تنظیمات
+MODS	مودها
+PROFILES	پروفایل‌ها
+SAVES	ذخیره‌ها
+SETUP	نصب
+ADVANCED	پیشرفته
+Language	زبان
+Auto (Windows)	خودکار (Windows)
+on	روشن
+off	خاموش
+ON	بله
+OFF	خیر
+Mods are built into VIgilante. Each is off until you switch it on, and is saved in the profile.	مودها در VIgilante تعبیه شده‌اند. هر کدام تا وقتی روشنش نکنید خاموش است و در پروفایل ذخیره می‌شود.
+Keys and the rest	کلیدها و بقیه
+Open truekeys.ini	باز کردن truekeys.ini
+truekeys.ini, beside vigilante.exe, shared by all profiles. Saved changes apply in the running game.	truekeys.ini، کنار vigilante.exe، مشترک بین همهٔ پروفایل‌ها. تغییرات ذخیره‌شده در بازی در حال اجرا اعمال می‌شوند.
+Mouse sensitivity	حساسیت ماوس
+How far the camera turns on foot.	میزان چرخش دوربین هنگام پیاده‌روی.
+Aim sensitivity	حساسیت نشانه‌روی
+The same while aiming (truekeys.ini starts at 0.7).	همین مقدار هنگام نشانه‌روی (truekeys.ini از 0.7 شروع می‌کند).
+Vehicle sensitivity	حساسیت در خودرو
+The same in a vehicle.	همین مقدار در خودرو.
+Invert mouse Y	وارونه کردن Y ماوس
+Moving the mouse up looks down.	بالا بردن ماوس نگاه را به پایین می‌برد.
+Mouse in menus	ماوس در منوها
+A pointer in menus; the item under it gets the focus.	اشاره‌گر در منوها؛ مورد زیر آن فوکوس می‌گیرد.
+Keyboard layout	چیدمان صفحه‌کلید
+AZERTY: ZQSD walk, the keys of WASD. Key caps show what your keys print. Detect reads Windows at start.	AZERTY: ZQSD برای راه رفتن، به‌جای WASD. سرکلیدها همان چیزی را نشان می‌دهند که کلیدهای شما چاپ می‌کنند. تشخیص، Windows را در آغاز می‌خواند.
+Key-cap prompts	سرکلیدها
+Button prompts show the key to press. Off leaves them to the game or your prompt style.	راهنماها کلیدی را که باید فشرد نشان می‌دهند. خاموش یعنی به بازی یا سبک راهنمای شما واگذار می‌شود.
+As truekeys.ini	طبق truekeys.ini
+English (QWERTY)	انگلیسی (QWERTY)
+French (AZERTY)	فرانسوی (AZERTY)
+Belgian (AZERTY)	بلژیکی (AZERTY)
+German (QWERTZ)	آلمانی (QWERTZ)
+Swiss (QWERTZ)	سوئیسی (QWERTZ)
+Spanish	اسپانیایی
+Italian	ایتالیایی
+Portuguese	پرتغالی
+British (UK)	بریتانیایی (UK)
+Nordic (SV FI DA NO)	شمال اروپا (SV FI DA NO)
+US International	US International
+Detect from Windows	تشخیص از Windows
+Native keyboard and mouse: every key drives the game's own control actions on foot, in each kind of vehicle and in menus, instead of pretending to be a controller. The mouse turns the camera, works menus and the world map, and prompts show key caps.	صفحه‌کلید و ماوس بومی: هر کلید به‌جای وانمود کردن به دسته، اقدام‌های کنترلی خود بازی را پیاده، در هر نوع خودرو و در منوها اجرا می‌کند. ماوس دوربین را می‌چرخاند، منوها و نقشهٔ دنیا را به کار می‌اندازد و راهنماها سرکلیدها را نشان می‌دهند.
+While on, it replaces VIgilante's own mouse and keyboard (mouse look, map and menu mouse, keyboard driving, controls.ini and bindings.ini). A real controller keeps working. Shift+F10 switches it off and on in the game.	وقتی روشن است، ماوس و صفحه‌کلید خود VIgilante را جایگزین می‌کند (نگاه با ماوس، ماوس نقشه و منو، رانندگی با صفحه‌کلید، controls.ini و bindings.ini). دستهٔ واقعی همچنان کار می‌کند. Shift+F10 آن را در بازی خاموش و روشن می‌کند.
+A story-mode menu in the game: player, weapons, vehicle and ped spawner, wardrobe, animations, bodyguards, freecam, noclip, teleports, world, time and weather. Drawn in the look of the performance panel. For game build 1.0.2.1, offline only. Many options change your save or can crash the game: keep a backup of your saves.	منوی حالت داستان در بازی: بازیکن، سلاح‌ها، ایجاد خودرو و شخصیت، کمد لباس، انیمیشن‌ها، محافظان، دوربین آزاد، noclip، تلپورت، دنیا، زمان و آب‌وهوا. با ظاهر پنل کارایی رسم می‌شود. برای نسخهٔ بازی 1.0.2.1، فقط آفلاین. بسیاری از گزینه‌ها ذخیرهٔ شما را تغییر می‌دهند یا ممکن است بازی را کرش کنند: از ذخیره‌هایتان نسخهٔ پشتیبان نگه دارید.
+F9 opens its menu (pad: RB + d-pad left), F11 noclip, F12 ghost camera. While its menu is open the keyboard, the d-pad, A and B do not reach the game. Left out of the original: addons, the Visuals page, the speedometer and on-screen markers.	F9 منوی آن را باز می‌کند (دسته: RB + چپ دی‌پد)، F11 noclip، F12 دوربین شبح. وقتی منوی آن باز است، صفحه‌کلید، دی‌پد، A و B به بازی نمی‌رسند. از نسخهٔ اصلی حذف شده‌اند: افزونه‌ها، صفحهٔ جلوه‌های بصری، سرعت‌سنج و نشانه‌های روی صفحه.
+Cancel	لغو
+Yes	بله
+No	خیر
+Delete	حذف
+Duplicate	تکثیر
+Rename	تغییر نام
+New	جدید
+New from this	جدید از این
+Open	باز کردن
+Save	ذخیره
+Edit	ویرایش
+Refresh	تازه‌سازی
+Install	نصب
+Installed	نصب‌شده
+Reinstall	نصب مجدد
+Browse	مرور
+Choose	انتخاب
+Skip	رد کردن
+Done.	انجام شد.
+Off	خاموش
+On	روشن
+Profile	پروفایل
+Profiles	پروفایل‌ها
+Saves	ذخیره‌ها
+Setup	نصب
+Cache	کش
+Target	مقصد
+Output	خروجی
+Show log	نمایش گزارش
+Hide log	پنهان کردن گزارش
+Check for updates	بررسی به‌روزرسانی
+Pre-warm	پیش‌گرم‌سازی
+Import…	درون‌ریزی…
+Export…	برون‌بری…
+Change base…	تغییر پایه…
+Make standalone	مستقل کردن
+No profile yet. Make one with New.	هنوز پروفایلی نیست. با «جدید» یکی بسازید.
+Ready to launch	آمادهٔ اجرا
+Make or pick a profile first	اول یک پروفایل بسازید یا انتخاب کنید
+Open saves folder	باز کردن پوشهٔ ذخیره‌ها
+Open backups	باز کردن پشتیبان‌ها
+Load a save	بارگذاری یک ذخیره
+Load selected	بارگذاری مورد انتخاب‌شده
+Restore a backup	بازیابی یک پشتیبان
+Environment variables	متغیرهای محیطی
+Display & upscaling	نمایش و ارتقای وضوح
+Shader & pipeline cache	کش شیدر و پایپ‌لاین
+Game folder	پوشهٔ بازی
+Waiting for output…	در انتظار خروجی…
+Point at an option to read what it does.	برای خواندن کار هر گزینه، اشاره‌گر را روی آن ببرید.
+Game running: its log is on the PLAY page	بازی در حال اجراست: گزارش آن در صفحهٔ بازی است
+The game is running. Stop it first.	بازی در حال اجراست. اول آن را متوقف کنید.
+No title chosen. Click to browse.	بازی‌ای انتخاب نشده است. برای مرور کلیک کنید.
+Title: {}	بازی: {}
+Choose the title: game_scarlett_master.exe	بازی را انتخاب کنید: game_scarlett_master.exe
+Saved profile "{}"	پروفایل «{}» ذخیره شد
+default fps	fps پیش‌فرض
+{} fps	{} fps
+as last chosen	مانند آخرین انتخاب
+no profile	بدون پروفایل
+Profile  {}	پروفایل  {}
+{} custom option{} · click to switch	{} گزینهٔ سفارشی{} · برای تعویض کلیک کنید
+Upscaler: {}	ارتقادهندهٔ وضوح: {}
+compiles before launch · click to turn off	پیش از اجرا کامپایل می‌شود · برای خاموش کردن کلیک کنید
+click to compile before launch	برای کامپایل پیش از اجرا کلیک کنید
+Launch	اجرا
+LAUNCH	اجرا
+Open NVIDIA's driver page	باز کردن صفحهٔ درایور NVIDIA
+Checking…	در حال بررسی…
+SELECTED	انتخاب‌شده
+{} override{}	{} بازنویسی{}
+Based on: {} · {} overrides	بر پایهٔ: {} · {} بازنویسی
+Based on {} · {} override{}	بر پایهٔ {} · {} بازنویسی{}
+Base "{}" not found: last values kept	پایهٔ «{}» پیدا نشد: آخرین مقادیر حفظ شد
+Base "{}" not found: its last values are kept	پایهٔ «{}» پیدا نشد: آخرین مقادیرش حفظ شد
+{} picture settings, {} start options, {} controls, {} variables	{} تنظیم تصویر، {} گزینهٔ راه‌اندازی، {} کنترل، {} متغیر
+Target: {} · {}	مقصد: {} · {}
+windowed	پنجره‌ای
+borderless	بدون حاشیه
+fullscreen	تمام‌صفحه
+File: profiles/{}	فایل: profiles/{}
+Default profile: replaced at every update, cannot be renamed or deleted. Duplicate it to keep changes.	پروفایل پیش‌فرض: با هر به‌روزرسانی جایگزین می‌شود و نام آن تغییر نمی‌کند و حذف نمی‌شود. برای حفظ تغییرات آن را تکثیر کنید.
+Overrides ({})	بازنویسی‌ها ({})
+All options ({})	همهٔ گزینه‌ها ({})
+{} options	{} گزینه
+override ↺	بازنویسی ↺
+base: {}	پایه: {}
+from base	از پایه
+Render target	هدف رندر
+Game & Cache	بازی و کش
+Advanced Quality	کیفیت پیشرفته
+Display & Output	نمایش و خروجی
+Upscaling & Quality	ارتقای وضوح و کیفیت
+Engine & Memory	موتور و حافظه
+Key bindings	کلیدهای میانبر
+Console	کنسول
+Display mode	حالت نمایش
+Window style of the title.	سبک پنجرهٔ بازی.
+Stretch to window	کشیدن تا پنجره
+Stretch the picture over the whole window.	تصویر را روی کل پنجره می‌کشد.
+Button prompts	راهنمای دکمه‌ها
+Which button glyphs the title shows.	بازی کدام نمادهای دکمه را نشان می‌دهد.
+DualSense triggers	ماشه‌های DualSense
+Adaptive trigger effects on a DualSense pad.	جلوه‌های ماشهٔ تطبیقی روی دستهٔ DualSense.
+Frame-generation unlocker	بازکنندهٔ تولید فریم
+Loads MFG Unlocker, a third-party DLL (MIT licence, by dashdogy), so DLSS frame generation is offered on cards where it is otherwise hidden (RTX 20 and 30 series, some 40-series setups). Not needed where the game already lists DLSS frame generation. Download it on the SETUP page (nothing is downloaded unless you press Download). Not tested with VIgilante yet. Same as VIGILANTE_MFG_UNLOCKER=1.	MFG Unlocker را بارگذاری می‌کند، یک DLL از شخص ثالث (مجوز MIT، از dashdogy)، تا تولید فریم DLSS روی کارت‌هایی که در غیر این صورت پنهان است پیشنهاد شود (سری‌های RTX 20 و 30، برخی پیکربندی‌های سری 40). جایی که بازی خودش تولید فریم DLSS را فهرست می‌کند لازم نیست. آن را از صفحهٔ نصب دانلود کنید (تا دکمهٔ دانلود را نزنید چیزی دانلود نمی‌شود). هنوز با VIgilante آزمایش نشده است. معادل VIGILANTE_MFG_UNLOCKER=1.
+Performance overlay	پوشش کارایی
+Frame time and memory overlay.	پوشش زمان فریم و حافظه.
+Pre-warm cache before launch	پیش‌گرم‌سازی کش پیش از اجرا
+Ray tracing	ردیابی پرتو
+Even frame pacing	ریتم یکنواخت فریم
+Advisor	مشاور
+Start-up check of the machine with advice.	بررسی دستگاه در آغاز همراه با توصیه.
+Streaming memory budget	بودجهٔ حافظهٔ استریم
+Card memory budget	بودجهٔ حافظهٔ کارت
+Vehicle auto-centre	مرکزگیری خودکار در خودرو
+Centre the steering when the mouse is idle in a vehicle.	وقتی ماوس در خودرو ساکن است فرمان را مرکز می‌کند.
+Invert wheel scroll	وارونه کردن پیمایش چرخ
+Invert the mouse wheel in menus.	چرخ ماوس را در منوها وارونه می‌کند.
+Invert the vertical mouse look.	نگاه عمودی ماوس را وارونه می‌کند.
+Mouse look sensitivity, 0.1 to 10 (1 is the default).	حساسیت نگاه با ماوس، 0.1 تا 10 (1 پیش‌فرض است).
+No save archives yet	هنوز آرشیو ذخیره‌ای نیست
+Put save .zip files in the saves-library folder	فایل‌های zip ذخیره را در پوشهٔ saves-library بگذارید
+of the VIgilante folder, or load a .zip you have.	از پوشهٔ VIgilante، یا یک zip که دارید بارگذاری کنید.
+Load a zip…	بارگذاری zip…
+Restore a backup…	بازیابی پشتیبان…
+A backup is made before every load.	پیش از هر بارگذاری یک پشتیبان گرفته می‌شود.
+{} backups kept	{} پشتیبان نگه داشته شده
+No saves folder yet	هنوز پوشهٔ ذخیره‌ای نیست
+Choose the title on the PLAY page, or start the game once so it makes its saves.	بازی را در صفحهٔ بازی انتخاب کنید، یا بازی را یک بار اجرا کنید تا ذخیره‌هایش را بسازد.
+The game is running: stop it before changing its saves.	بازی در حال اجراست: پیش از تغییر ذخیره‌هایش آن را متوقف کنید.
+The game is running. Stop it first: it would write over the saves.	بازی در حال اجراست. اول آن را متوقف کنید: روی ذخیره‌ها می‌نویسد.
+The save was not loaded	ذخیره بارگذاری نشد
+Choose a save archive	یک آرشیو ذخیره انتخاب کنید
+Asking for the list of saves…	در حال درخواست فهرست ذخیره‌ها…
+Fetching the saves	در حال دریافت ذخیره‌ها
+The list was not fetched	فهرست دریافت نشد
+The backup was not restored	پشتیبان بازیابی نشد
+Newest ↓	جدیدترین ↓
+There was nothing to back up.	چیزی برای پشتیبان‌گیری نبود.
+Check for update	بررسی به‌روزرسانی
+Checking for a new version...	در حال بررسی نسخهٔ جدید...
+Starting...	در حال شروع...
+Starting…	در حال شروع…
+Update	به‌روزرسانی
+Update refused	به‌روزرسانی رد شد
+Updating VIgilante	در حال به‌روزرسانی VIgilante
+Downloading {}...	در حال دانلود {}...
+Unpacking…	در حال بازکردن از حالت فشرده…
+Putting the new version in place…	در حال جایگذاری نسخهٔ جدید…
+Downloading from Microsoft…	در حال دانلود از Microsoft…
+Checking Microsoft's signature…	در حال بررسی امضای Microsoft…
+Installing (Windows asks for administrator rights)…	در حال نصب (Windows دسترسی مدیر می‌خواهد)…
+Waiting for Windows…	در انتظار Windows…
+Visual C++ runtime	Visual C++ runtime
+Download and install…	دانلود و نصب…
+Upscaler components	مؤلفه‌های ارتقادهندهٔ وضوح
+Install component	نصب مؤلفه
+Install missing	نصب موارد جاافتاده
+Install missing components	نصب مؤلفه‌های جاافتاده
+Everything for this card is installed.	همهٔ موارد لازم برای این کارت نصب شده است.
+Folders: all there	پوشه‌ها: همه موجودند
+Create {} missing	ساخت {} مورد جاافتاده
+Folders saved. They apply the next time the game starts.	پوشه‌ها ذخیره شدند. در دفعهٔ بعد که بازی اجرا شود اعمال می‌شوند.
+Nothing to make: every folder and file is there.	چیزی برای ساختن نیست: همهٔ پوشه‌ها و فایل‌ها هستند.
+First run	اجرای اول
+Not made	ساخته نشد
+VIgilante home	پوشهٔ VIgilante
+Logs, options.ini and the game folder note. VIgilante runs from here.	گزارش‌ها، options.ini و یادداشت پوشهٔ بازی. VIgilante از اینجا اجرا می‌شود.
+Shader cache	کش شیدر
+Compiled shaders and pipelines. Large; safe to delete, it is rebuilt.	شیدرها و پایپ‌لاین‌های کامپایل‌شده. حجیم؛ حذفش بی‌خطر است و دوباره ساخته می‌شود.
+Saves and settings	ذخیره‌ها و تنظیمات
+The title's saves, settings.ini and crash logs. Back this one up.	ذخیره‌های بازی، settings.ini و گزارش‌های کرش. از این یکی پشتیبان بگیرید.
+The unpacked game with game_scarlett_master.exe.	بازی بازشده با game_scarlett_master.exe.
+not chosen	انتخاب نشده
+not made yet	هنوز ساخته نشده
+exists	وجود دارد
+FOLDERS	پوشه‌ها
+COMPONENTS (fetched from the vendors' public repositories and the VIgilante release page, only when you ask)	مؤلفه‌ها (از مخازن عمومی سازندگان و صفحهٔ انتشار VIgilante گرفته می‌شوند، فقط وقتی بخواهید)
+Replacement shaders	شیدرهای جایگزین
+The ready shader replacements the game needs, the set for your card (built from VIgilante's own sources; from the VIgilante release page).	شیدرهای جایگزین آمادهٔ مورد نیاز بازی، مجموعه‌ای برای کارت شما (ساخته‌شده از منابع خود VIgilante؛ از صفحهٔ انتشار VIgilante).
+Direct3D 12 Agility runtime	Direct3D 12 Agility runtime
+Optional · {} MB	اختیاری · {} MB
+{} of {} files missing · {} MB	{} از {} فایل جاافتاده · {} MB
+Cache pre-warmed	کش پیش‌گرم شد
+Pre-warm off	پیش‌گرم‌سازی خاموش
+Pre-warm on: LAUNCH compiles the cache first	پیش‌گرم‌سازی روشن: «اجرا» اول کش را کامپایل می‌کند
+Pre-warming the shader cache	در حال پیش‌گرم‌سازی کش شیدر
+Compiling pipelines  {} / {}	در حال کامپایل پایپ‌لاین‌ها  {} / {}
+Skip starts the game now; the game's own warm-up does the rest.	رد کردن بازی را همین حالا اجرا می‌کند؛ گرم‌سازی خود بازی بقیه را انجام می‌دهد.
+Cold cache · shaders compile on first launch	کش سرد · شیدرها در اولین اجرا کامپایل می‌شوند
+Warm · {} files, {} GB	گرم · {} فایل، {} GB
+Unknown · no cache folder	نامعلوم · پوشهٔ کش نیست
+GPU unknown	GPU نامعلوم
+Name of the new profile (every option at its default):	نام پروفایل جدید (هر گزینه روی پیش‌فرض):
+New profile	پروفایل جدید
+New profile from this one	پروفایل جدید از این
+Rename profile	تغییر نام پروفایل
+New name:	نام جدید:
+Save profile	ذخیرهٔ پروفایل
+Open profile	باز کردن پروفایل
+Delete profile	حذف پروفایل
+Delete the profile "{}"? Its file is removed.	پروفایل «{}» حذف شود؟ فایل آن پاک می‌شود.
+Deleted "{}"	«{}» حذف شد
+Made profile "{}"	پروفایل «{}» ساخته شد
+Renamed to "{}"	نام به «{}» تغییر کرد
+Duplicated as "{}"	با نام «{}» تکثیر شد
+Imported	درون‌ریزی شد
+Imported as "{}"	با نام «{}» درون‌ریزی شد
+Exported to {}	به {} برون‌بری شد
+Not saved: {}	ذخیره نشد: {}
+Not made: {}	ساخته نشد: {}
+Not changed: {}	تغییر نکرد: {}
+Not renamed: {}	نامش تغییر نکرد: {}
+Not duplicated: {}	تکثیر نشد: {}
+Not exported: {}	برون‌بری نشد: {}
+Not imported: {}	درون‌ریزی نشد: {}
+Not deleted: {}	حذف نشد: {}
+Choose or make a profile first.	اول یک پروفایل انتخاب یا بسازید.
+Make or pick a profile first.	اول یک پروفایل بسازید یا انتخاب کنید.
+Choose the title	انتخاب بازی
+The game is running already.	بازی از قبل در حال اجراست.
+Choose the title first: the game folder's game_scarlett_master.exe.	اول بازی را انتخاب کنید: game_scarlett_master.exe در پوشهٔ بازی.
+Graphics card: Windows chooses	کارت گرافیک: Windows انتخاب می‌کند
+Graphics card: {} (used at the next start)	کارت گرافیک: {} (در راه‌اندازی بعدی استفاده می‌شود)
+Automatic (Windows chooses)	خودکار (Windows انتخاب می‌کند)
+Clear all	پاک کردن همه
+Put every variable of this profile back to unset?	همهٔ متغیرهای این پروفایل به «تنظیم‌نشده» بازگردانده شوند؟
+Custom value	مقدار سفارشی
+Custom value…	مقدار سفارشی…
+Added by you	افزودهٔ شما
+All groups	همهٔ گروه‌ها
+Group: all ▾	گروه: همه ▾
+Only set: ON	فقط تنظیم‌شده‌ها: روشن
+Only set: OFF	فقط تنظیم‌شده‌ها: خاموش
+Nothing matches.	چیزی مطابقت ندارد.
+Search variables…  (words match name, text or group)	جستجوی متغیرها…  (کلمات با نام، متن یا گروه تطبیق می‌یابند)
+{} shown of {} · {} set in this profile	{} نمایش داده شده از {} · {} تنظیم‌شده در این پروفایل
+Add variable	افزودن متغیر
+Add…	افزودن…
+Value (set it to 0 or 1 for a switch):	مقدار (برای کلید روشن/خاموش آن را 0 یا 1 بگذارید):
+Not a variable: write VIGILANTE_NAME or VIGILANTE_NAME=value	متغیر نیست: VIGILANTE_NAME یا VIGILANTE_NAME=value بنویسید
+All files	همهٔ فایل‌ها
+Nothing here to choose.	اینجا چیزی برای انتخاب نیست.
+Folder	پوشه
+Name	نام
+File	فایل
+Only matching	فقط مطابق‌ها
+{} is already there. Replace it?	{} از قبل هست. جایگزین شود؟
+NVIDIA shader heap	هیپ شیدر NVIDIA
+NVIDIA shader heap is at the 512 MiB default	هیپ شیدر NVIDIA روی پیش‌فرض 512 MiB است
+Compiled pipelines live in a heap of 512 MiB by default; a bigger one avoids Device Lost crashes on NVIDIA cards.	پایپ‌لاین‌های کامپایل‌شده به‌طور پیش‌فرض در هیپی 512 MiB قرار می‌گیرند؛ هیپ بزرگ‌تر از کرش‌های Device Lost در کارت‌های NVIDIA جلوگیری می‌کند.
+The game can crash with a lost device (0x887A0005). A driver update puts the heap back to 512 MiB.	بازی ممکن است با از دست رفتن دستگاه (0x887A0005) کرش کند. به‌روزرسانی درایور هیپ را به 512 MiB برمی‌گرداند.
+Update the list	به‌روزرسانی فهرست
+Not running	در حال اجرا نیست
+Default	پیش‌فرض
+By {} · {} licence	از {} · مجوز {}
+Not started	شروع نشده
+Scoped copy barrier	مانع کپی محدود
+Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	اختیاری، به‌طور پیش‌فرض خاموش. انتظارهای لایه پیرامون کپی بافرها فقط مراحل بافر را نام می‌برند، نه کل GPU. روی RTX 4070 سود معناداری اندازه‌گیری نشد (در دامنهٔ نوسان بین اجراها)؛ ممکن است به کارت‌های دیگر کمک کند. اگر داده‌های کهنه یا سوسو دیدید خاموشش کنید.
+SESSIONS	جلسه‌ها
+Sessions	جلسه‌ها
+Average fps	میانگین fps
+Minimum fps	حداقل fps
+Maximum fps	حداکثر fps
+Time in play	زمان بازی
+Median frame time	میانهٔ زمان فریم
+99th percentile	صدک 99
+Worst frame	بدترین فریم
+Median draws per frame	میانهٔ فراخوانی‌های رسم در هر فریم
+FPS OVER TIME	FPS در طول زمان
+FRAME TIME	زمان فریم
+Median	میانه
+95th percentile	صدک 95
+No frame lines in this log.	در این گزارش خط فریمی نیست.
+No play in this session.	در این جلسه بازی‌ای نبود.
+Choose a session on the left.	از سمت چپ یک جلسه انتخاب کنید.
+profile not recorded	پروفایل ثبت نشده
+no play	بدون بازی
+Reading the logs…	در حال خواندن گزارش‌ها…
+No sessions yet	هنوز جلسه‌ای نیست
+Every run of the game writes a log in the logs folder; the sessions you play appear here.	هر اجرای بازی یک گزارش در پوشهٔ گزارش‌ها می‌نویسد؛ جلسه‌هایی که بازی می‌کنید اینجا ظاهر می‌شوند.
+Open this session's log	باز کردن گزارش این جلسه
+Copy the summary	کپی خلاصه
+Summary copied	خلاصه کپی شد
+The summary could not be copied	کپی خلاصه ممکن نشد
+Shader & pipeline	شیدر و پایپ‌لاین
+Memory	حافظه
+Options on	گزینه‌های روشن
+Mods	مودها
+None	هیچ
+Pre-warm on	پیش‌گرم‌سازی روشن
+what the log says is shown	آنچه گزارش می‌گوید نشان داده می‌شود
+Build {}	نسخهٔ {}
+Streaming {}	استریم {}
+Card {}	کارت {}
+{} custom option{}	{} گزینهٔ سفارشی{}
+Download MFG Unlocker v1.7.3 (about 6 MB)?\n\nA third-party DLL by dashdogy (github.com/dashdogy/MFG-Unlocker), MIT licence; it also holds Intel XeSS frame generation data under Intel's own licence terms. It is only needed where DLSS frame generation is otherwise hidden (RTX 20/30 cards, some 40-series setups).\n\nFrom https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nIts SHA-256 is checked against the pinned value first; if it does not match, nothing is installed. It goes to %LOCALAPPDATA%\VIgilante\mfg\winmm.dll (no administrator rights) and is loaded only when the option Frame-generation unlocker is on.	دانلود MFG Unlocker v1.7.3 (حدود 6 MB)؟\n\nیک DLL از شخص ثالث توسط dashdogy (github.com/dashdogy/MFG-Unlocker)، مجوز MIT؛ همچنین دادهٔ تولید فریم Intel XeSS را با شرایط مجوز خود Intel دربر دارد. فقط جایی لازم است که تولید فریم DLSS پنهان است (کارت‌های RTX 20/30، برخی پیکربندی‌های سری 40).\n\nاز https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nSHA-256 آن ابتدا با مقدار ثابت‌شده سنجیده می‌شود؛ اگر نخواند، چیزی نصب نمی‌شود. در %LOCALAPPDATA%\VIgilante\mfg\winmm.dll قرار می‌گیرد (بدون دسترسی مدیر) و فقط وقتی گزینهٔ «بازکنندهٔ تولید فریم» روشن باشد بارگذاری می‌شود.
+A different winmm.dll is already in %LOCALAPPDATA%\VIgilante\mfg.\n\nReplace it with MFG Unlocker v1.7.3? Your file is not deleted: it is kept beside the new one as winmm.dll.old-<number>.	یک winmm.dll متفاوت از قبل در %LOCALAPPDATA%\VIgilante\mfg هست.\n\nبا MFG Unlocker v1.7.3 جایگزین شود؟ فایل شما حذف نمی‌شود: کنار فایل جدید با نام winmm.dll.old-<number> نگه داشته می‌شود.
+A different winmm.dll is already in {}.\n\nThe game loads that one first, so a downloaded copy would not be used. Nothing was changed. Move or rename that file, then press Download again.	یک winmm.dll متفاوت از قبل در {} هست.\n\nبازی آن را اول بارگذاری می‌کند، پس نسخهٔ دانلودشده استفاده نمی‌شد. چیزی تغییر نکرد. آن فایل را جابه‌جا یا تغییر نام دهید، سپس دوباره دانلود را بزنید.
+MFG Unlocker v1.7.3 is already in place in {}.	MFG Unlocker v1.7.3 از قبل در {} جا افتاده است.
+MFG Unlocker is not installed, so this option has nothing to load yet.\n\nDownload MFG Unlocker v1.7.3 now (about 6 MB, from github.com/dashdogy/MFG-Unlocker, SHA-256 checked)? You can also do it later on the SETUP page.	MFG Unlocker نصب نیست، پس این گزینه هنوز چیزی برای بارگذاری ندارد.\n\nMFG Unlocker v1.7.3 همین حالا دانلود شود (حدود 6 MB، از github.com/dashdogy/MFG-Unlocker، با بررسی SHA-256)؟ می‌توانید بعداً در صفحهٔ نصب هم این کار را بکنید.
+Not installed yet: the SETUP page downloads MFG Unlocker.	هنوز نصب نشده: صفحهٔ نصب MFG Unlocker را دانلود می‌کند.
+Not installed	نصب نشده
+Another file in use	فایل دیگری در حال استفاده است
+Download	دانلود
+Replace	جایگزینی
+MFG Unlocker (third-party)	MFG Unlocker (شخص ثالث)
+Optional: only where DLSS frame generation is hidden (RTX 20/30). v1.7.3 by dashdogy, MIT licence.	اختیاری: فقط جایی که تولید فریم DLSS پنهان است (RTX 20/30). نسخهٔ v1.7.3 از dashdogy، مجوز MIT.
+The downloaded file is {} bytes, not the {} of the v1.7.3 release (cut short, or another file). It was refused; nothing was installed.	فایل دانلودشده {} بایت است، نه {} بایتِ نسخهٔ v1.7.3 (ناقص، یا فایل دیگر). رد شد؛ چیزی نصب نشد.
+The downloaded file does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	فایل دانلودشده با SHA-256 ثابت‌شده نمی‌خواند (به‌دست آمد {}، انتظار {}). رد شد؛ چیزی نصب نشد.
+VISE files	فایل‌های VISE
+Get VISE	دریافت VISE
+Update VISE	به‌روزرسانی VISE
+VISE installed	VISE نصب شد
+Not installed. Get VISE downloads v{} (about {} MB, SHA-256 checked).	نصب نشده است. «دریافت VISE» نسخهٔ v{} را دانلود می‌کند (حدود {} MB، با بررسی SHA-256).
+Installed: v{}. Update VISE downloads v{} and keeps the old files.	نصب‌شده: v{}. «به‌روزرسانی VISE» نسخهٔ v{} را دانلود می‌کند و فایل‌های قدیمی را نگه می‌دارد.
+A VISE that VIgilante did not install is in {}. It is used as it is and never replaced.	یک VISE که VIgilante نصب نکرده در {} هست. همان‌طور که هست استفاده می‌شود و هرگز جایگزین نمی‌شود.
+VISE: downloading v{}	VISE: در حال دانلود v{}
+VISE: downloading v{}   {} MB	VISE: در حال دانلود v{}   {} MB
+VISE: checking the SHA-256	VISE: در حال بررسی SHA-256
+VISE is on, but not downloaded yet: press Get VISE below. Until then the game starts without it.	VISE روشن است اما هنوز دانلود نشده: «دریافت VISE» را در پایین بزنید. تا آن وقت بازی بدون آن شروع می‌شود.
+VISE and Kerosene both hook the game's script thread: use one at a time.	VISE و Kerosene هر دو به رشتهٔ اسکریپت بازی هوک می‌شوند: هر بار یکی را به کار ببرید.
+Download VISE v{} (about {} MB)?\n\nA third-party mod loader, Luau scripting and trainer menu by letilav0 (github.com/letilav0/VISE), MIT licence. It runs inside the game and can edit the game and your save. It is not made by VIgilante, and VIgilante has not played with it. The file is checked against a pinned SHA-256 before anything is put in {}. Nothing is put beside vigilante.exe.\n\nDownload now?	VISE v{} دانلود شود (حدود {} MB)؟\n\nیک مودلودر، موتور اسکریپت Luau و منوی ترینر از شخص ثالث توسط letilav0 (github.com/letilav0/VISE)، مجوز MIT. داخل بازی اجرا می‌شود و می‌تواند بازی و ذخیرهٔ شما را ویرایش کند. VIgilante آن را نساخته و با آن بازی نکرده است. فایل پیش از قرار دادن هر چیزی در {} با یک SHA-256 ثابت‌شده سنجیده می‌شود. چیزی کنار vigilante.exe قرار نمی‌گیرد.\n\nهمین حالا دانلود شود؟
+The VISE download is {} bytes, not the {} of the v0.4.0 release (cut short, or another file). It was refused; nothing was installed.	دانلود VISE {} بایت است، نه {} بایتِ نسخهٔ v0.4.0 (ناقص، یا فایل دیگر). رد شد؛ چیزی نصب نشد.
+The VISE download does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	دانلود VISE با SHA-256 ثابت‌شده نمی‌خواند (به‌دست آمد {}، انتظار {}). رد شد؛ چیزی نصب نشد.
+A file in the VISE download ({}) does not match the checksum list inside it. It was refused; nothing was installed.	یکی از فایل‌های دانلود VISE ({}) با فهرست مجموع‌های کنترلی داخل آن نمی‌خواند. رد شد؛ چیزی نصب نشد.
+The VISE download does not hold {}. It was refused; nothing was installed.	دانلود VISE شامل {} نیست. رد شد؛ چیزی نصب نشد.
+A VISE file that VIgilante did not install is already in {}: {}. Nothing was replaced or changed. Move that folder away, then press the button again.	یک فایل VISE که VIgilante نصب نکرده از قبل در {} هست: {}. چیزی جایگزین یا تغییر داده نشد. آن پوشه را جابه‌جا کنید، سپس دوباره دکمه را بزنید.
+VISE (VI Script Extender): a third-party mod loader with hot-reloading Luau scripts and a trainer menu (F4 or Insert) that runs inside the game. Not part of VIgilante: the button below downloads one pinned release from its GitHub page, checks its SHA-256 and keeps it in %LOCALAPPDATA%\VIgilante\vise. Game build 1.0.2.1, offline only.	VISE (VI Script Extender): یک مودلودر شخص ثالث با اسکریپت‌های Luau با بارگذاری مجدد فوری و یک منوی ترینر (F4 یا Insert) که داخل بازی اجرا می‌شود. بخشی از VIgilante نیست: دکمهٔ پایین یک نسخهٔ ثابت‌شده را از صفحهٔ GitHub آن دانلود می‌کند، SHA-256 را می‌سنجد و در %LOCALAPPDATA%\VIgilante\vise نگه می‌دارد. نسخهٔ بازی 1.0.2.1، فقط آفلاین.
+Trainer menu	منوی ترینر
+Luau scripts	اسکریپت‌های Luau
+vise-luau: runs the .luau files in the VISE folder's scripts folder, reloaded when they change.	vise-luau: فایل‌های .luau پوشهٔ scripts داخل پوشهٔ VISE را اجرا می‌کند و با تغییرشان دوباره بارگذاری می‌کند.
+Loose-file overrides	بازنویسی با فایل‌های جدا
+vise-vfs: the game reads files from the VISE folder's mods folder instead of its archives. Changes game data.	vise-vfs: بازی فایل‌ها را به‌جای آرشیوهایش از پوشهٔ mods داخل پوشهٔ VISE می‌خواند. داده‌های بازی را تغییر می‌دهد.
+Installed: v{} in {}	نصب‌شده: v{} در {}
+{} was changed after the install. Nothing is replaced; remove the folder {} to install again.	{} پس از نصب تغییر کرده است. چیزی جایگزین نمی‌شود؛ برای نصب دوباره پوشهٔ {} را بردارید.
+vise-menu: vehicles, peds, weapons, world, teleports (F4 or Insert).	vise-menu: خودروها، شخصیت‌ها، سلاح‌ها، دنیا، تلپورت (F4 یا Insert).
+It hooks the game's script thread, as Kerosene does: use one of them at a time. While its menu is open the keys still reach the game too. Its mouse and keyboard plugin is not installed: TrueKeys does that. Not played here; many options change your save: keep a backup.	مانند Kerosene به رشتهٔ اسکریپت بازی هوک می‌شود: هر بار یکی از آن‌ها را به کار ببرید. وقتی منوی آن باز است کلیدها به بازی هم می‌رسند. افزونهٔ ماوس و صفحه‌کلید آن نصب نمی‌شود: TrueKeys این کار را می‌کند. اینجا بازی نشده؛ بسیاری از گزینه‌ها ذخیرهٔ شما را تغییر می‌دهند: پشتیبان نگه دارید.
+Basics	اصول
+NEW	جدید
+Console and window	کنسول و پنجره
+Picture	تصویر
+Frame generation	تولید فریم
+World	دنیا
+View distance	فاصلهٔ دید
+also in {}	همچنین در {}
+Auto (DLSS)	خودکار (DLSS)
+Auto (FSR)	خودکار (FSR)
+Auto (MVFG)	خودکار (MVFG)
+Auto (the layer decides)	خودکار (لایه تصمیم می‌گیرد)
+Native	بومی
+Ultra quality	کیفیت فوق‌العاده
+Quality	کیفیت
+Balanced	متعادل
+Performance	کارایی
+Ultra performance	کارایی فوق‌العاده
+{} (x{}, {})	{} (x{}, {})
+{} (x{})	{} (x{})
+Default: {} (x{}, {})	پیش‌فرض: {} (x{}, {})
+Default: {} (x{})	پیش‌فرض: {} (x{})
+Recommended memory preset	پیش‌تنظیم حافظهٔ پیشنهادی
+A memory preset for this PC's card. It is a suggestion: nothing changes until you press Apply preset, and it sets only the streaming and card memory budgets.	یک پیش‌تنظیم حافظه برای کارت این رایانه. فقط پیشنهاد است: تا «اعمال پیش‌تنظیم» را نزنید چیزی تغییر نمی‌کند و فقط بودجهٔ حافظهٔ استریم و کارت را تنظیم می‌کند.
+Recommended for this PC: {}	پیشنهاد برای این رایانه: {}
+Recommended for this PC: not known	پیشنهاد برای این رایانه: نامعلوم
+6 GB card or less	کارت 6 GB یا کمتر
+8 GB card	کارت 8 GB
+12 GB card	کارت 12 GB
+16 GB card or more	کارت 16 GB یا بیشتر
+Streaming {} · card {} (card {} · RAM {}). Suggestion only: press Apply preset to use it.	استریم {} · کارت {} (کارت {} · RAM {}). فقط پیشنهاد: برای استفاده از آن «اعمال پیش‌تنظیم» را بزنید.
+This profile has these values already.	این پروفایل از قبل این مقادیر را دارد.
+The card's memory could not be read, so no preset is suggested.	حافظهٔ کارت خوانده نشد، پس پیش‌تنظیمی پیشنهاد نمی‌شود.
+Apply preset	اعمال پیش‌تنظیم
+unknown	نامعلوم
+default	پیش‌فرض
+Frame generator set to MVFG, which is Auto on this card	تولیدکنندهٔ فریم روی MVFG تنظیم شد که روی این کارت «خودکار» است
+Memory preset applied ({}): streaming {}, card {}	پیش‌تنظیم حافظه اعمال شد ({}): استریم {}، کارت {}
+Cache archive	آرشیو کش
+CACHE ARCHIVE (many small cache files kept as a few large ones; nothing moves until you click)	آرشیو کش (فایل‌های کوچک کش فراوان در چند فایل بزرگ نگه داشته می‌شوند؛ تا کلیک نکنید چیزی جابه‌جا نمی‌شود)
+Looking at the cache for files that could move into the archive...	در حال جستجوی فایل‌هایی در کش که بتوان به آرشیو منتقل کرد...
+Nothing to move: the cache files are all in the archive, or there are none.	چیزی برای انتقال نیست: همهٔ فایل‌های کش در آرشیو هستند، یا فایلی نیست.
+Stopped. What was written is kept; Migrate continues from there.	متوقف شد. آنچه نوشته شده حفظ می‌شود؛ «انتقال» از همان جا ادامه می‌دهد.
+{} files ({}) are not in an archive yet: {} shaders, {} pipelines.	{} فایل ({}) هنوز در آرشیو نیست: {} شیدر، {} پایپ‌لاین.
+Moving them takes about {}; translating and compiling them again takes the order of {} (an estimate, not measured on this PC).	انتقال آن‌ها حدود {} طول می‌کشد؛ ترجمه و کامپایل دوبارهٔ آن‌ها از مرتبهٔ {} است (تخمین، روی این رایانه اندازه‌گیری نشده).
+Archives of earlier versions ({}) hold {} entries: they can be added to this version without copying data.	آرشیوهای نسخه‌های قبلی ({}) شامل {} مورد هستند: می‌توان آن‌ها را بدون کپی داده به این نسخه افزود.
+Moving into the archive  {} / {}	در حال انتقال به آرشیو  {} / {}
+Done: {} entries added to the archive, {} left out. Your cache files were not changed.	انجام شد: {} مورد به آرشیو افزوده شد، {} کنار گذاشته شد. فایل‌های کش شما تغییر نکردند.
+The migration stopped: {}	انتقال متوقف شد: {}
+{} of free space is needed (this drive has {}).	{} فضای آزاد لازم است (این درایو {} دارد).
+About {} of free space is needed.	حدود {} فضای آزاد لازم است.
+Move {} files ({}) into the cache archive?\n\nYour cache files are only read: none is changed or deleted. The archive is built beside and put in place at the end.\n\n{}\nIt takes about {} (an estimate). Close the game first. You can stop it at any time and run it again later.	{} فایل ({}) به آرشیو کش منتقل شود؟\n\nفایل‌های کش شما فقط خوانده می‌شوند: هیچ‌کدام تغییر نمی‌کند یا حذف نمی‌شود. آرشیو در کنار ساخته می‌شود و در پایان در جای خود قرار می‌گیرد.\n\n{}\nحدود {} طول می‌کشد (تخمین). اول بازی را ببندید. هر زمان می‌توانید متوقفش کنید و بعداً دوباره اجرا کنید.
+Migrate	انتقال
+Check again	بررسی دوباره

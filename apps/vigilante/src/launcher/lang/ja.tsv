@@ -1,0 +1,442 @@
+# Launcher texts: English, a tab, ja. MACHINE-TRANSLATED, needs review by a native speaker.
+PLAY	プレイ
+SETTINGS	設定
+MODS	MOD
+PROFILES	プロファイル
+SAVES	セーブ
+SETUP	セットアップ
+ADVANCED	詳細
+Language	言語
+Auto (Windows)	自動 (Windows)
+on	オン
+off	オフ
+ON	オン
+OFF	オフ
+Mods are built into VIgilante. Each is off until you switch it on, and is saved in the profile.	MOD は VIgilante に内蔵されています。それぞれオンにするまでオフで、プロファイルに保存されます。
+Keys and the rest	キーとその他
+Open truekeys.ini	truekeys.ini を開く
+truekeys.ini, beside vigilante.exe, shared by all profiles. Saved changes apply in the running game.	truekeys.ini は vigilante.exe の隣にあり、すべてのプロファイルで共有されます。保存した変更は実行中のゲームに反映されます。
+Mouse sensitivity	マウス感度
+How far the camera turns on foot.	徒歩時にカメラがどれだけ回転するかを決めます。
+Aim sensitivity	エイム感度
+The same while aiming (truekeys.ini starts at 0.7).	エイム中も同様です (truekeys.ini の初期値は 0.7)。
+Vehicle sensitivity	乗り物の感度
+The same in a vehicle.	乗り物でも同様です。
+Invert mouse Y	マウス Y 軸を反転
+Moving the mouse up looks down.	マウスを上に動かすと下を向きます。
+Mouse in menus	メニューでのマウス
+A pointer in menus; the item under it gets the focus.	メニューでポインターを使います。ポインター下の項目にフォーカスが移ります。
+Keyboard layout	キーボード配列
+AZERTY: ZQSD walk, the keys of WASD. Key caps show what your keys print. Detect reads Windows at start.	AZERTY: WASD の代わりに ZQSD で歩きます。キーキャップには実際のキーの刻印が表示されます。「検出」は起動時に Windows の設定を読み取ります。
+Key-cap prompts	キーキャップ表示
+Button prompts show the key to press. Off leaves them to the game or your prompt style.	ボタンガイドに押すキーを表示します。オフの場合はゲームまたは選択したガイドスタイルに従います。
+As truekeys.ini	truekeys.ini に従う
+English (QWERTY)	英語 (QWERTY)
+French (AZERTY)	フランス語 (AZERTY)
+Belgian (AZERTY)	ベルギー語 (AZERTY)
+German (QWERTZ)	ドイツ語 (QWERTZ)
+Swiss (QWERTZ)	スイス (QWERTZ)
+Spanish	スペイン語
+Italian	イタリア語
+Portuguese	ポルトガル語
+British (UK)	英国 (UK)
+Nordic (SV FI DA NO)	北欧 (SV FI DA NO)
+US International	US 国際
+Detect from Windows	Windows から検出
+Native keyboard and mouse: every key drives the game's own control actions on foot, in each kind of vehicle and in menus, instead of pretending to be a controller. The mouse turns the camera, works menus and the world map, and prompts show key caps.	ネイティブのキーボードとマウス: コントローラーのふりをせず、すべてのキーが、徒歩・各種乗り物・メニューでゲーム自身の操作アクションを直接動かします。マウスはカメラを回し、メニューとワールドマップを操作でき、ガイドにはキーキャップが表示されます。
+While on, it replaces VIgilante's own mouse and keyboard (mouse look, map and menu mouse, keyboard driving, controls.ini and bindings.ini). A real controller keeps working. Shift+F10 switches it off and on in the game.	オンの間は、VIgilante 独自のマウスとキーボード (マウス視点、マップとメニューのマウス、キーボード運転、controls.ini と bindings.ini) の代わりになります。実際のコントローラーも引き続き使えます。Shift+F10 でゲーム中にオン/オフを切り替えられます。
+A story-mode menu in the game: player, weapons, vehicle and ped spawner, wardrobe, animations, bodyguards, freecam, noclip, teleports, world, time and weather. Drawn in the look of the performance panel. For game build 1.0.2.1, offline only. Many options change your save or can crash the game: keep a backup of your saves.	ゲーム内のストーリーモード用メニュー: プレイヤー、武器、乗り物と歩行者のスポーン、ワードローブ、アニメーション、ボディーガード、フリーカメラ、ノークリップ、テレポート、ワールド、時間、天気。パフォーマンスパネルの見た目で描画されます。ゲームビルド 1.0.2.1 用で、オフライン専用です。多くのオプションがセーブを変更したりゲームをクラッシュさせたりすることがあります: セーブのバックアップを取ってください。
+F9 opens its menu (pad: RB + d-pad left), F11 noclip, F12 ghost camera. While its menu is open the keyboard, the d-pad, A and B do not reach the game. Left out of the original: addons, the Visuals page, the speedometer and on-screen markers.	F9 でメニューを開きます (パッド: RB + 十字キー左)。F11 はノークリップ、F12 はゴーストカメラです。メニューが開いている間、キーボード、十字キー、A、B はゲームに届きません。元のものから省いたもの: アドオン、ビジュアルページ、スピードメーター、画面上のマーカー。
+Cancel	キャンセル
+Yes	はい
+No	いいえ
+Delete	削除
+Duplicate	複製
+Rename	名前を変更
+New	新規
+New from this	これをもとに新規作成
+Open	開く
+Save	保存
+Edit	編集
+Refresh	更新
+Install	インストール
+Installed	インストール済み
+Reinstall	再インストール
+Browse	参照
+Choose	選択
+Skip	スキップ
+Done.	完了。
+Off	オフ
+On	オン
+Profile	プロファイル
+Profiles	プロファイル
+Saves	セーブ
+Setup	セットアップ
+Cache	キャッシュ
+Target	対象
+Output	出力
+Show log	ログを表示
+Hide log	ログを隠す
+Check for updates	アップデートを確認
+Pre-warm	プリウォーム
+Import…	インポート…
+Export…	エクスポート…
+Change base…	ベースを変更…
+Make standalone	スタンドアロン化
+No profile yet. Make one with New.	プロファイルがまだありません。「新規」で作成してください。
+Ready to launch	起動の準備完了
+Make or pick a profile first	先にプロファイルを作成または選択してください
+Open saves folder	セーブフォルダーを開く
+Open backups	バックアップを開く
+Load a save	セーブを読み込む
+Load selected	選択したものを読み込む
+Restore a backup	バックアップを復元
+Environment variables	環境変数
+Display & upscaling	ディスプレイとアップスケーリング
+Shader & pipeline cache	シェーダーとパイプラインのキャッシュ
+Game folder	ゲームフォルダー
+Waiting for output…	出力を待機中…
+Point at an option to read what it does.	オプションにポインターを合わせると説明が表示されます。
+Game running: its log is on the PLAY page	ゲーム実行中: ログは「プレイ」ページにあります
+The game is running. Stop it first.	ゲームが実行中です。先に停止してください。
+No title chosen. Click to browse.	タイトルが選択されていません。クリックして参照してください。
+Title: {}	タイトル: {}
+Choose the title: game_scarlett_master.exe	タイトルを選択: game_scarlett_master.exe
+Saved profile "{}"	プロファイル「{}」を保存しました
+default fps	既定の fps
+{} fps	{} fps
+as last chosen	前回の選択どおり
+no profile	プロファイルなし
+Profile  {}	プロファイル  {}
+{} custom option{} · click to switch	カスタムオプション {} 個 · クリックで切り替え
+Upscaler: {}	アップスケーラー: {}
+compiles before launch · click to turn off	起動前にコンパイル · クリックでオフ
+click to compile before launch	クリックで起動前にコンパイル
+Launch	起動
+LAUNCH	起動
+Open NVIDIA's driver page	NVIDIA のドライバーページを開く
+Checking…	確認中…
+SELECTED	選択中
+{} override{}	オーバーライド {} 個
+Based on: {} · {} overrides	ベース: {} · オーバーライド {} 個
+Based on {} · {} override{}	ベース {} · オーバーライド {} 個
+Base "{}" not found: last values kept	ベース「{}」が見つかりません: 前回の値を保持します
+Base "{}" not found: its last values are kept	ベース「{}」が見つかりません: その前回の値を保持します
+{} picture settings, {} start options, {} controls, {} variables	映像設定 {} 個、起動オプション {} 個、操作 {} 個、変数 {} 個
+Target: {} · {}	対象: {} · {}
+windowed	ウィンドウ
+borderless	ボーダーレス
+fullscreen	フルスクリーン
+File: profiles/{}	ファイル: profiles/{}
+Default profile: replaced at every update, cannot be renamed or deleted. Duplicate it to keep changes.	既定のプロファイル: アップデートのたびに置き換えられ、名前の変更や削除はできません。変更を残すには複製してください。
+Overrides ({})	オーバーライド ({})
+All options ({})	すべてのオプション ({})
+{} options	オプション {} 個
+override ↺	オーバーライド ↺
+base: {}	ベース: {}
+from base	ベースから
+Render target	レンダーターゲット
+Game & Cache	ゲームとキャッシュ
+Advanced Quality	高度な品質
+Display & Output	ディスプレイと出力
+Upscaling & Quality	アップスケーリングと品質
+Engine & Memory	エンジンとメモリ
+Key bindings	キー割り当て
+Console	コンソール
+Display mode	表示モード
+Window style of the title.	タイトルのウィンドウスタイルです。
+Stretch to window	ウィンドウに合わせて拡大
+Stretch the picture over the whole window.	映像をウィンドウ全体に引き伸ばします。
+Button prompts	ボタンガイド
+Which button glyphs the title shows.	タイトルが表示するボタンのアイコンです。
+DualSense triggers	DualSense トリガー
+Adaptive trigger effects on a DualSense pad.	DualSense パッドのアダプティブトリガー効果です。
+Frame-generation unlocker	フレーム生成アンロッカー
+Loads MFG Unlocker, a third-party DLL (MIT licence, by dashdogy), so DLSS frame generation is offered on cards where it is otherwise hidden (RTX 20 and 30 series, some 40-series setups). Not needed where the game already lists DLSS frame generation. Download it on the SETUP page (nothing is downloaded unless you press Download). Not tested with VIgilante yet. Same as VIGILANTE_MFG_UNLOCKER=1.	サードパーティ製 DLL の MFG Unlocker (MIT ライセンス、dashdogy 作) を読み込み、DLSS フレーム生成が非表示になるカード (RTX 20 / 30 シリーズ、一部の 40 シリーズ環境) でも使えるようにします。ゲームがすでに DLSS フレーム生成を表示する環境では不要です。セットアップページでダウンロードしてください (ダウンロードを押すまで何もダウンロードされません)。VIgilante ではまだテストしていません。VIGILANTE_MFG_UNLOCKER=1 と同じです。
+Performance overlay	パフォーマンスオーバーレイ
+Frame time and memory overlay.	フレームタイムとメモリのオーバーレイです。
+Pre-warm cache before launch	起動前にキャッシュをプリウォーム
+Ray tracing	レイトレーシング
+Even frame pacing	均一なフレームペーシング
+Advisor	アドバイザー
+Start-up check of the machine with advice.	起動時にマシンをチェックしてアドバイスします。
+Streaming memory budget	ストリーミングメモリ予算
+Card memory budget	カードメモリ予算
+Vehicle auto-centre	乗り物での自動センタリング
+Centre the steering when the mouse is idle in a vehicle.	乗り物でマウスを動かしていないとき、ステアリングを中央に戻します。
+Invert wheel scroll	ホイールスクロールを反転
+Invert the mouse wheel in menus.	メニューでマウスホイールを反転します。
+Invert the vertical mouse look.	マウスの上下視点を反転します。
+Mouse look sensitivity, 0.1 to 10 (1 is the default).	マウス視点の感度、0.1〜10 (既定は 1)。
+No save archives yet	セーブアーカイブがまだありません
+Put save .zip files in the saves-library folder	セーブの .zip ファイルを saves-library フォルダーに入れてください
+of the VIgilante folder, or load a .zip you have.	(VIgilante フォルダー内)。または手持ちの .zip を読み込んでください。
+Load a zip…	zip を読み込む…
+Restore a backup…	バックアップを復元…
+A backup is made before every load.	読み込みの前に必ずバックアップを作成します。
+{} backups kept	バックアップ {} 個を保持
+No saves folder yet	セーブフォルダーがまだありません
+Choose the title on the PLAY page, or start the game once so it makes its saves.	「プレイ」ページでタイトルを選択するか、ゲームを一度起動してセーブを作成させてください。
+The game is running: stop it before changing its saves.	ゲームが実行中です: セーブを変更する前に停止してください。
+The game is running. Stop it first: it would write over the saves.	ゲームが実行中です。先に停止してください: セーブが上書きされてしまいます。
+The save was not loaded	セーブを読み込めませんでした
+Choose a save archive	セーブアーカイブを選択
+Asking for the list of saves…	セーブの一覧を取得中…
+Fetching the saves	セーブを取得中
+The list was not fetched	一覧を取得できませんでした
+The backup was not restored	バックアップを復元できませんでした
+Newest ↓	新しい順 ↓
+There was nothing to back up.	バックアップするものがありませんでした。
+Check for update	アップデートを確認
+Checking for a new version...	新しいバージョンを確認中...
+Starting...	開始中...
+Starting…	開始中…
+Update	アップデート
+Update refused	アップデートが拒否されました
+Updating VIgilante	VIgilante を更新中
+Downloading {}...	{} をダウンロード中...
+Unpacking…	展開中…
+Putting the new version in place…	新しいバージョンを配置中…
+Downloading from Microsoft…	Microsoft からダウンロード中…
+Checking Microsoft's signature…	Microsoft の署名を確認中…
+Installing (Windows asks for administrator rights)…	インストール中 (Windows が管理者権限を求めます)…
+Waiting for Windows…	Windows を待機中…
+Visual C++ runtime	Visual C++ ランタイム
+Download and install…	ダウンロードしてインストール…
+Upscaler components	アップスケーラーコンポーネント
+Install component	コンポーネントをインストール
+Install missing	不足分をインストール
+Install missing components	不足しているコンポーネントをインストール
+Everything for this card is installed.	このカードに必要なものはすべてインストール済みです。
+Folders: all there	フォルダー: すべてあります
+Create {} missing	不足の {} 個を作成
+Folders saved. They apply the next time the game starts.	フォルダーを保存しました。次回ゲームを起動したときに反映されます。
+Nothing to make: every folder and file is there.	作成するものはありません: すべてのフォルダーとファイルがあります。
+First run	初回起動
+Not made	未作成
+VIgilante home	VIgilante ホーム
+Logs, options.ini and the game folder note. VIgilante runs from here.	ログ、options.ini、ゲームフォルダーのメモです。VIgilante はここから実行されます。
+Shader cache	シェーダーキャッシュ
+Compiled shaders and pipelines. Large; safe to delete, it is rebuilt.	コンパイル済みシェーダーとパイプラインです。容量が大きいですが、削除しても再構築されるので安全です。
+Saves and settings	セーブと設定
+The title's saves, settings.ini and crash logs. Back this one up.	タイトルのセーブ、settings.ini、クラッシュログです。これはバックアップしてください。
+The unpacked game with game_scarlett_master.exe.	game_scarlett_master.exe を含む展開済みのゲームです。
+not chosen	未選択
+not made yet	まだ作成されていません
+exists	あります
+FOLDERS	フォルダー
+COMPONENTS (fetched from the vendors' public repositories and the VIgilante release page, only when you ask)	コンポーネント (ベンダーの公開リポジトリと VIgilante のリリースページから、要求したときだけ取得します)
+Replacement shaders	置き換えシェーダー
+The ready shader replacements the game needs, the set for your card (built from VIgilante's own sources; from the VIgilante release page).	ゲームに必要な、準備済みの置き換えシェーダーで、お使いのカード用のセットです (VIgilante 自身のソースからビルド、VIgilante のリリースページから取得)。
+Direct3D 12 Agility runtime	Direct3D 12 Agility ランタイム
+Optional · {} MB	任意 · {} MB
+{} of {} files missing · {} MB	{} 個中 {} 個のファイルが不足 · {} MB
+Cache pre-warmed	キャッシュをプリウォーム済み
+Pre-warm off	プリウォーム オフ
+Pre-warm on: LAUNCH compiles the cache first	プリウォーム オン: 「起動」でまずキャッシュをコンパイルします
+Pre-warming the shader cache	シェーダーキャッシュをプリウォーム中
+Compiling pipelines  {} / {}	パイプラインをコンパイル中  {} / {}
+Skip starts the game now; the game's own warm-up does the rest.	「スキップ」で今すぐゲームを起動します。残りはゲーム自身のウォームアップが行います。
+Cold cache · shaders compile on first launch	キャッシュが空 · シェーダーは初回起動時にコンパイルされます
+Warm · {} files, {} GB	ウォーム · {} ファイル、{} GB
+Unknown · no cache folder	不明 · キャッシュフォルダーなし
+GPU unknown	GPU 不明
+Name of the new profile (every option at its default):	新しいプロファイルの名前 (すべてのオプションが既定):
+New profile	新しいプロファイル
+New profile from this one	これをもとに新しいプロファイルを作成
+Rename profile	プロファイル名を変更
+New name:	新しい名前:
+Save profile	プロファイルを保存
+Open profile	プロファイルを開く
+Delete profile	プロファイルを削除
+Delete the profile "{}"? Its file is removed.	プロファイル「{}」を削除しますか? ファイルは削除されます。
+Deleted "{}"	「{}」を削除しました
+Made profile "{}"	プロファイル「{}」を作成しました
+Renamed to "{}"	「{}」に名前を変更しました
+Duplicated as "{}"	「{}」として複製しました
+Imported	インポートしました
+Imported as "{}"	「{}」としてインポートしました
+Exported to {}	{} にエクスポートしました
+Not saved: {}	保存できませんでした: {}
+Not made: {}	作成できませんでした: {}
+Not changed: {}	変更できませんでした: {}
+Not renamed: {}	名前を変更できませんでした: {}
+Not duplicated: {}	複製できませんでした: {}
+Not exported: {}	エクスポートできませんでした: {}
+Not imported: {}	インポートできませんでした: {}
+Not deleted: {}	削除できませんでした: {}
+Choose or make a profile first.	先にプロファイルを選択または作成してください。
+Make or pick a profile first.	先にプロファイルを作成または選択してください。
+Choose the title	タイトルを選択
+The game is running already.	ゲームはすでに実行中です。
+Choose the title first: the game folder's game_scarlett_master.exe.	先にタイトルを選択してください: ゲームフォルダーの game_scarlett_master.exe。
+Graphics card: Windows chooses	グラフィックスカード: Windows が選択
+Graphics card: {} (used at the next start)	グラフィックスカード: {} (次回の起動で使用)
+Automatic (Windows chooses)	自動 (Windows が選択)
+Clear all	すべてクリア
+Put every variable of this profile back to unset?	このプロファイルのすべての変数を未設定に戻しますか?
+Custom value	カスタム値
+Custom value…	カスタム値…
+Added by you	自分で追加したもの
+All groups	すべてのグループ
+Group: all ▾	グループ: すべて ▾
+Only set: ON	設定済みのみ: オン
+Only set: OFF	設定済みのみ: オフ
+Nothing matches.	一致するものがありません。
+Search variables…  (words match name, text or group)	変数を検索…  (名前、説明、グループに一致する単語)
+{} shown of {} · {} set in this profile	{} 件表示 / 全 {} 件 · このプロファイルで {} 件設定済み
+Add variable	変数を追加
+Add…	追加…
+Value (set it to 0 or 1 for a switch):	値 (スイッチは 0 または 1 を設定):
+Not a variable: write VIGILANTE_NAME or VIGILANTE_NAME=value	変数ではありません: VIGILANTE_NAME または VIGILANTE_NAME=value の形式で入力してください
+All files	すべてのファイル
+Nothing here to choose.	ここで選択できるものはありません。
+Folder	フォルダー
+Name	名前
+File	ファイル
+Only matching	一致するもののみ
+{} is already there. Replace it?	{} はすでにあります。置き換えますか?
+NVIDIA shader heap	NVIDIA シェーダーヒープ
+NVIDIA shader heap is at the 512 MiB default	NVIDIA シェーダーヒープが既定の 512 MiB です
+Compiled pipelines live in a heap of 512 MiB by default; a bigger one avoids Device Lost crashes on NVIDIA cards.	コンパイル済みパイプラインは既定で 512 MiB のヒープに置かれます。より大きなヒープにすると、NVIDIA カードでの Device Lost クラッシュを避けられます。
+The game can crash with a lost device (0x887A0005). A driver update puts the heap back to 512 MiB.	ゲームがデバイス喪失 (0x887A0005) でクラッシュすることがあります。ドライバーを更新するとヒープが 512 MiB に戻ります。
+Update the list	一覧を更新
+Not running	実行していません
+Default	既定
+By {} · {} licence	{} 作 · {} ライセンス
+Not started	未開始
+Scoped copy barrier	スコープ指定コピーバリア
+Opt-in, off by default. The layer's waits around buffer copies name only the buffer stages instead of the whole GPU. Measured as no significant gain on an RTX 4070 (within run-to-run noise); it may help other cards. If you see stale data or flicker, turn it off.	任意で、既定はオフです。レイヤーがバッファコピーの前後で行う待機を、GPU 全体ではなくバッファのステージだけに限定します。RTX 4070 では有意な効果は測定されませんでした (実行ごとの誤差の範囲内)。他のカードでは効果があるかもしれません。古いデータやちらつきが見られる場合はオフにしてください。
+SESSIONS	セッション
+Sessions	セッション
+Average fps	平均 fps
+Minimum fps	最小 fps
+Maximum fps	最大 fps
+Time in play	プレイ時間
+Median frame time	フレームタイム中央値
+99th percentile	99 パーセンタイル
+Worst frame	最悪のフレーム
+Median draws per frame	フレームあたりの描画数中央値
+FPS OVER TIME	時間ごとの FPS
+FRAME TIME	フレームタイム
+Median	中央値
+95th percentile	95 パーセンタイル
+No frame lines in this log.	このログにはフレーム行がありません。
+No play in this session.	このセッションではプレイしていません。
+Choose a session on the left.	左側でセッションを選択してください。
+profile not recorded	プロファイル未記録
+no play	プレイなし
+Reading the logs…	ログを読み取り中…
+No sessions yet	セッションはまだありません
+Every run of the game writes a log in the logs folder; the sessions you play appear here.	ゲームを実行するたびにログフォルダーへログが書き込まれ、プレイしたセッションがここに表示されます。
+Open this session's log	このセッションのログを開く
+Copy the summary	サマリーをコピー
+Summary copied	サマリーをコピーしました
+The summary could not be copied	サマリーをコピーできませんでした
+Shader & pipeline	シェーダーとパイプライン
+Memory	メモリ
+Options on	オンのオプション
+Mods	MOD
+None	なし
+Pre-warm on	プリウォーム オン
+what the log says is shown	ログに記録された内容が表示されます
+Build {}	ビルド {}
+Streaming {}	ストリーミング {}
+Card {}	カード {}
+{} custom option{}	カスタムオプション {} 個
+Download MFG Unlocker v1.7.3 (about 6 MB)?\n\nA third-party DLL by dashdogy (github.com/dashdogy/MFG-Unlocker), MIT licence; it also holds Intel XeSS frame generation data under Intel's own licence terms. It is only needed where DLSS frame generation is otherwise hidden (RTX 20/30 cards, some 40-series setups).\n\nFrom https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nIts SHA-256 is checked against the pinned value first; if it does not match, nothing is installed. It goes to %LOCALAPPDATA%\VIgilante\mfg\winmm.dll (no administrator rights) and is loaded only when the option Frame-generation unlocker is on.	MFG Unlocker v1.7.3 (約 6 MB) をダウンロードしますか?\n\ndashdogy 作のサードパーティ製 DLL (github.com/dashdogy/MFG-Unlocker) で、MIT ライセンスです。Intel XeSS フレーム生成のデータも含み、これは Intel 独自のライセンス条件に従います。DLSS フレーム生成が非表示になる場合 (RTX 20/30 カード、一部の 40 シリーズ環境) にのみ必要です。\n\n取得元: https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip\n\nSHA-256 を先に固定値と照合し、一致しなければ何もインストールされません。保存先は %LOCALAPPDATA%\VIgilante\mfg\winmm.dll (管理者権限は不要) で、フレーム生成アンロッカーのオプションがオンのときだけ読み込まれます。
+A different winmm.dll is already in %LOCALAPPDATA%\VIgilante\mfg.\n\nReplace it with MFG Unlocker v1.7.3? Your file is not deleted: it is kept beside the new one as winmm.dll.old-<number>.	別の winmm.dll がすでに %LOCALAPPDATA%\VIgilante\mfg にあります。\n\nMFG Unlocker v1.7.3 に置き換えますか? お使いのファイルは削除されず、新しいファイルの隣に winmm.dll.old-<番号> として残ります。
+A different winmm.dll is already in {}.\n\nThe game loads that one first, so a downloaded copy would not be used. Nothing was changed. Move or rename that file, then press Download again.	別の winmm.dll がすでに {} にあります。\n\nゲームはそちらを先に読み込むため、ダウンロードしたコピーは使われません。何も変更していません。そのファイルを移動または名前変更してから、もう一度ダウンロードを押してください。
+MFG Unlocker v1.7.3 is already in place in {}.	MFG Unlocker v1.7.3 はすでに {} に配置されています。
+MFG Unlocker is not installed, so this option has nothing to load yet.\n\nDownload MFG Unlocker v1.7.3 now (about 6 MB, from github.com/dashdogy/MFG-Unlocker, SHA-256 checked)? You can also do it later on the SETUP page.	MFG Unlocker がインストールされていないため、このオプションはまだ読み込むものがありません。\n\nMFG Unlocker v1.7.3 を今すぐダウンロードしますか (約 6 MB、github.com/dashdogy/MFG-Unlocker から、SHA-256 確認あり)? 後でセットアップページから行うこともできます。
+Not installed yet: the SETUP page downloads MFG Unlocker.	まだインストールされていません: セットアップページで MFG Unlocker をダウンロードします。
+Not installed	未インストール
+Another file in use	別のファイルが使用中
+Download	ダウンロード
+Replace	置き換え
+MFG Unlocker (third-party)	MFG Unlocker (サードパーティ)
+Optional: only where DLSS frame generation is hidden (RTX 20/30). v1.7.3 by dashdogy, MIT licence.	任意: DLSS フレーム生成が非表示になる場合 (RTX 20/30) のみ。dashdogy 作 v1.7.3、MIT ライセンス。
+The downloaded file is {} bytes, not the {} of the v1.7.3 release (cut short, or another file). It was refused; nothing was installed.	ダウンロードしたファイルは {} バイトで、v1.7.3 リリースの {} バイトと一致しません (途中で切れたか、別のファイル)。拒否され、何もインストールされませんでした。
+The downloaded file does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	ダウンロードしたファイルが固定された SHA-256 と一致しません (取得値 {}、期待値 {})。拒否され、何もインストールされませんでした。
+VISE files	VISE ファイル
+Get VISE	VISE を入手
+Update VISE	VISE を更新
+VISE installed	VISE インストール済み
+Not installed. Get VISE downloads v{} (about {} MB, SHA-256 checked).	未インストール。「VISE を入手」で v{} をダウンロードします (約 {} MB、SHA-256 確認あり)。
+Installed: v{}. Update VISE downloads v{} and keeps the old files.	インストール済み: v{}。「VISE を更新」で v{} をダウンロードし、古いファイルは残します。
+A VISE that VIgilante did not install is in {}. It is used as it is and never replaced.	VIgilante がインストールしていない VISE が {} にあります。そのまま使用し、置き換えることはありません。
+VISE: downloading v{}	VISE: v{} をダウンロード中
+VISE: downloading v{}   {} MB	VISE: v{} をダウンロード中   {} MB
+VISE: checking the SHA-256	VISE: SHA-256 を確認中
+VISE is on, but not downloaded yet: press Get VISE below. Until then the game starts without it.	VISE はオンですが、まだダウンロードされていません: 下の「VISE を入手」を押してください。それまでゲームは VISE なしで起動します。
+VISE and Kerosene both hook the game's script thread: use one at a time.	VISE と Kerosene はどちらもゲームのスクリプトスレッドにフックします: 同時には 1 つだけ使ってください。
+Download VISE v{} (about {} MB)?\n\nA third-party mod loader, Luau scripting and trainer menu by letilav0 (github.com/letilav0/VISE), MIT licence. It runs inside the game and can edit the game and your save. It is not made by VIgilante, and VIgilante has not played with it. The file is checked against a pinned SHA-256 before anything is put in {}. Nothing is put beside vigilante.exe.\n\nDownload now?	VISE v{} (約 {} MB) をダウンロードしますか?\n\nletilav0 (github.com/letilav0/VISE) 作のサードパーティ製 MOD ローダー、Luau スクリプトおよびトレーナーメニューで、MIT ライセンスです。ゲーム内で動作し、ゲームやセーブを編集できます。VIgilante が作ったものではなく、VIgilante でもこれを使ってプレイしたことはありません。{} に何かを置く前に、ファイルを固定された SHA-256 と照合します。vigilante.exe の隣には何も置きません。\n\n今すぐダウンロードしますか?
+The VISE download is {} bytes, not the {} of the v0.4.0 release (cut short, or another file). It was refused; nothing was installed.	VISE のダウンロードは {} バイトで、v0.4.0 リリースの {} バイトと一致しません (途中で切れたか、別のファイル)。拒否され、何もインストールされませんでした。
+The VISE download does not match the pinned SHA-256 (got {}, expected {}). It was refused; nothing was installed.	VISE のダウンロードが固定された SHA-256 と一致しません (取得値 {}、期待値 {})。拒否され、何もインストールされませんでした。
+A file in the VISE download ({}) does not match the checksum list inside it. It was refused; nothing was installed.	VISE のダウンロード内のファイル ({}) が、その中にあるチェックサム一覧と一致しません。拒否され、何もインストールされませんでした。
+The VISE download does not hold {}. It was refused; nothing was installed.	VISE のダウンロードに {} が含まれていません。拒否され、何もインストールされませんでした。
+A VISE file that VIgilante did not install is already in {}: {}. Nothing was replaced or changed. Move that folder away, then press the button again.	VIgilante がインストールしていない VISE のファイルがすでに {} にあります: {}。何も置き換えたり変更したりしていません。そのフォルダーを移動してから、もう一度ボタンを押してください。
+VISE (VI Script Extender): a third-party mod loader with hot-reloading Luau scripts and a trainer menu (F4 or Insert) that runs inside the game. Not part of VIgilante: the button below downloads one pinned release from its GitHub page, checks its SHA-256 and keeps it in %LOCALAPPDATA%\VIgilante\vise. Game build 1.0.2.1, offline only.	VISE (VI Script Extender): ホットリロード対応の Luau スクリプトと、ゲーム内で動作するトレーナーメニュー (F4 または Insert) を備えたサードパーティ製 MOD ローダーです。VIgilante の一部ではありません: 下のボタンは GitHub ページから固定された 1 つのリリースをダウンロードし、SHA-256 を確認して %LOCALAPPDATA%\VIgilante\vise に保存します。ゲームビルド 1.0.2.1、オフライン専用。
+Trainer menu	トレーナーメニュー
+Luau scripts	Luau スクリプト
+vise-luau: runs the .luau files in the VISE folder's scripts folder, reloaded when they change.	vise-luau: VISE フォルダーの scripts フォルダーにある .luau ファイルを実行し、変更されると再読み込みします。
+Loose-file overrides	ルーズファイルの上書き
+vise-vfs: the game reads files from the VISE folder's mods folder instead of its archives. Changes game data.	vise-vfs: ゲームがアーカイブの代わりに、VISE フォルダーの mods フォルダーからファイルを読み込みます。ゲームデータを変更します。
+Installed: v{} in {}	インストール済み: v{} ({})
+{} was changed after the install. Nothing is replaced; remove the folder {} to install again.	インストール後に {} が変更されました。何も置き換えません。再インストールするには {} フォルダーを削除してください。
+vise-menu: vehicles, peds, weapons, world, teleports (F4 or Insert).	vise-menu: 乗り物、歩行者、武器、ワールド、テレポート (F4 または Insert)。
+It hooks the game's script thread, as Kerosene does: use one of them at a time. While its menu is open the keys still reach the game too. Its mouse and keyboard plugin is not installed: TrueKeys does that. Not played here; many options change your save: keep a backup.	Kerosene と同様にゲームのスクリプトスレッドにフックします: どちらか一方だけ使ってください。メニューが開いている間も、キーはゲームに届きます。マウスとキーボードのプラグインはインストールされません: それは TrueKeys が担当します。ここではプレイしていません。多くのオプションがセーブを変更します: バックアップを取ってください。
+Basics	基本
+NEW	新着
+Console and window	コンソールとウィンドウ
+Picture	映像
+Frame generation	フレーム生成
+World	ワールド
+View distance	描画距離
+also in {}	{} にもあります
+Auto (DLSS)	自動 (DLSS)
+Auto (FSR)	自動 (FSR)
+Auto (MVFG)	自動 (MVFG)
+Auto (the layer decides)	自動 (レイヤーが決定)
+Native	ネイティブ
+Ultra quality	ウルトラクオリティ
+Quality	品質
+Balanced	バランス
+Performance	パフォーマンス
+Ultra performance	ウルトラパフォーマンス
+{} (x{}, {})	{} (x{}, {})
+{} (x{})	{} (x{})
+Default: {} (x{}, {})	既定: {} (x{}, {})
+Default: {} (x{})	既定: {} (x{})
+Recommended memory preset	推奨メモリプリセット
+A memory preset for this PC's card. It is a suggestion: nothing changes until you press Apply preset, and it sets only the streaming and card memory budgets.	この PC のカード向けのメモリプリセットです。提案にすぎず、「プリセットを適用」を押すまで何も変わりません。設定されるのはストリーミングとカードメモリの予算だけです。
+Recommended for this PC: {}	この PC の推奨: {}
+Recommended for this PC: not known	この PC の推奨: 不明
+6 GB card or less	6 GB 以下のカード
+8 GB card	8 GB のカード
+12 GB card	12 GB のカード
+16 GB card or more	16 GB 以上のカード
+Streaming {} · card {} (card {} · RAM {}). Suggestion only: press Apply preset to use it.	ストリーミング {} · カード {} (カード {} · RAM {})。提案のみです: 使うには「プリセットを適用」を押してください。
+This profile has these values already.	このプロファイルはすでにこれらの値になっています。
+The card's memory could not be read, so no preset is suggested.	カードのメモリを読み取れなかったため、プリセットは提案されません。
+Apply preset	プリセットを適用
+unknown	不明
+default	既定
+Frame generator set to MVFG, which is Auto on this card	フレームジェネレーターを MVFG に設定しました。このカードでは自動が MVFG です
+Memory preset applied ({}): streaming {}, card {}	メモリプリセットを適用しました ({}): ストリーミング {}、カード {}
+Cache archive	キャッシュアーカイブ
+CACHE ARCHIVE (many small cache files kept as a few large ones; nothing moves until you click)	キャッシュアーカイブ (多数の小さなキャッシュファイルを少数の大きなファイルにまとめて保持します。クリックするまで何も移動しません)
+Looking at the cache for files that could move into the archive...	アーカイブに移せるファイルがないかキャッシュを調べています...
+Nothing to move: the cache files are all in the archive, or there are none.	移すものはありません: キャッシュファイルはすべてアーカイブ内にあるか、1 つもありません。
+Stopped. What was written is kept; Migrate continues from there.	停止しました。書き込まれた分は保持され、「移行」を押すとそこから続行します。
+{} files ({}) are not in an archive yet: {} shaders, {} pipelines.	{} 個のファイル ({}) がまだアーカイブにありません: シェーダー {} 個、パイプライン {} 個。
+Moving them takes about {}; translating and compiling them again takes the order of {} (an estimate, not measured on this PC).	移動には約 {} かかります。再変換と再コンパイルには {} 程度かかります (推定値で、この PC では測定していません)。
+Archives of earlier versions ({}) hold {} entries: they can be added to this version without copying data.	以前のバージョンのアーカイブ ({}) に {} 個のエントリがあります: データをコピーせずにこのバージョンへ追加できます。
+Moving into the archive  {} / {}	アーカイブへ移動中  {} / {}
+Done: {} entries added to the archive, {} left out. Your cache files were not changed.	完了: {} 個のエントリをアーカイブに追加し、{} 個は除外しました。キャッシュファイルは変更されていません。
+The migration stopped: {}	移行が停止しました: {}
+{} of free space is needed (this drive has {}).	{} の空き容量が必要です (このドライブには {} あります)。
+About {} of free space is needed.	約 {} の空き容量が必要です。
+Move {} files ({}) into the cache archive?\n\nYour cache files are only read: none is changed or deleted. The archive is built beside and put in place at the end.\n\n{}\nIt takes about {} (an estimate). Close the game first. You can stop it at any time and run it again later.	{} 個のファイル ({}) をキャッシュアーカイブに移しますか?\n\nキャッシュファイルは読み取るだけで、変更も削除もされません。アーカイブは別の場所に作成し、最後に所定の場所へ配置します。\n\n{}\n約 {} かかります (推定値)。先にゲームを終了してください。いつでも停止でき、後でもう一度実行できます。
+Migrate	移行
+Check again	再確認
