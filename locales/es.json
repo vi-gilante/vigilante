@@ -160,6 +160,8 @@
     "menu.when.start": "próximo inicio",
     "overlay.compiling_pipelines": "Compilando pipelines",
     "overlay.loading_pipelines": "Cargando caché de pipelines",
+    "overlay.waiting_server": "Esperando conexiÃ³n con el servidor",
+    "overlay.server_full": "El servidor estÃ¡ lleno",
     "perf.01pct_low": "0,1% mín.",
     "perf.1pct_low": "1% mín.",
     "perf.compiling": "compilando",

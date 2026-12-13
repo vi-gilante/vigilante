@@ -416,8 +416,9 @@ fn report_loop() {
         let mut cpu: Vec<(&str, f64)> = by_class.into_iter().map(|(c, v)| (c, v as f64 / 1e4 / wall)).collect();
         cpu.sort_by(|a, b| a.0.cmp(b.0));
         let cpu_text: Vec<String> = cpu.iter().map(|(c, ms)| format!("{c}={ms:.0}ms/s")).collect();
+        let players = crate::server::players_text().map(|p| format!("; {p}")).unwrap_or_default();
         tracing::info!(
-            "headless: {:.1} ticks/s, sim frame {:.2} ms, total {} ticks; faked reads {}; cpu {}",
+            "headless: {:.1} ticks/s, sim frame {:.2} ms, total {} ticks; faked reads {}; cpu {}{players}",
             dt as f64 / wall,
             frame_ms,
             t,
