@@ -162,6 +162,8 @@
     "overlay.loading_pipelines": "正在加载管线缓存",
     "overlay.waiting_server": "æ­£å¨ç­å¾è¿æ¥æå¡å¨",
     "overlay.server_full": "æå¡å¨å·²æ»¡",
+    "overlay.loader_elapsed": "已用",
+    "overlay.loader_remaining": "剩余",
     "perf.01pct_low": "0.1% 低帧",
     "perf.1pct_low": "1% 低帧",
     "perf.compiling": "编译中",

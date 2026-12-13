@@ -209,6 +209,7 @@ pub(super) fn blank_ui(scale: f32, fonts: Fonts, brush_bg: HBRUSH, store: Profil
         mfg: super::super::mfg::Status::NotInstalled,
         vise: super::super::vise_install::Status::NotInstalled,
         adapters: Vec::new(),
+        ram_mib: None,
         orig: None,
         skip: false,
         paths: super::super::setup::Paths { home: Default::default(), cache: Default::default(), data: Default::default(), chosen: [false; 3] },
@@ -217,6 +218,7 @@ pub(super) fn blank_ui(scale: f32, fonts: Fonts, brush_bg: HBRUSH, store: Profil
         only_over: false,
         escroll: 0,
         sscroll: 0,
+        mig: Default::default(),
         search: Default::default(),
         command: Default::default(),
         cfocus: false,
@@ -285,6 +287,7 @@ pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {
         let groups = layout::groups();
         let mut ui = blank_ui(scale, fonts, brush_bg, store, groups);
         ui.adapters = adapters();
+        ui.ram_mib = super::super::detect::total_ram_mib();
         ui.gpu = gpu_name();
         ui.gpus = vg_gpu::adapters::keys(&ui.adapters);
         ui.gpu_pick = super::super::gpu_choice();

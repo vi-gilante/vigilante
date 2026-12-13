@@ -162,6 +162,8 @@
     "overlay.loading_pipelines": "Loading cached pipelines",
     "overlay.waiting_server": "Waiting to connect to server",
     "overlay.server_full": "Server is full",
+    "overlay.loader_elapsed": "Elapsed",
+    "overlay.loader_remaining": "Remaining",
     "perf.01pct_low": "0.1% low",
     "perf.1pct_low": "1% low",
     "perf.compiling": "compiling",

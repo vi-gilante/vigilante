@@ -16,6 +16,7 @@
 
 mod card;
 mod font;
+pub(crate) mod loader;
 pub mod perf;
 mod text;
 mod v2;
@@ -254,6 +255,12 @@ pub(crate) fn hide_corner() {
 /// place of the one shown there.
 pub fn show_at_top(panel: Panel) {
     put(Place::Top, panel);
+}
+
+/// Shows the card at the top from the next present on, in place of what is shown there: the start-up loader
+/// ([`loader`]).
+pub(crate) fn show_card_at_top(data: v2::Data) {
+    put_content(Place::Top, Content::Card(std::sync::Arc::new(data)));
 }
 
 /// Shows no panel at the top from the next present on.

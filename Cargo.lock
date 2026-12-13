@@ -782,6 +782,7 @@ dependencies = [
  "tracing",
  "vg-core",
  "vg-tracy",
+ "windows-sys",
  "zlib-rs",
 ]
 

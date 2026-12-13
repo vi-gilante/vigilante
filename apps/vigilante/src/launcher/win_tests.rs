@@ -695,6 +695,9 @@ fn runs((w, picture): &(i32, Vec<u32>), (from, to): (i32, i32), rows: std::ops::
 
 #[test]
 fn the_tabs_are_evenly_spaced_and_underlined_by_their_words() {
+    // The words are measured in English: a test that sets another language waits its turn.
+    let _turn = super::super::i18n::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    super::super::i18n::set(super::super::i18n::Lang::En);
     for scale in SCALES {
         let pct = (scale * 100.0) as i32;
         let s = |v: i32| (v as f32 * scale).round() as i32;
@@ -1057,6 +1060,56 @@ fn the_mfg_unlocker_row_shows_each_state_on_the_setup_page_in_english_and_french
 }
 
 #[test]
+fn the_cache_archive_row_shows_each_state_with_its_own_buttons_in_english_and_french() {
+    use crate::archive_migrate::Proposal;
+    use super::super::i18n::{self, Lang};
+    use super::super::migrate::Phase;
+    let _turn = i18n::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let proposal = Proposal {
+        files: 630_000,
+        shaders: 430_000,
+        blobs: 200_000,
+        bytes: 33_000_000_000,
+        migrate_s: 550.0,
+        rebuild_s: 7000.0,
+        other: vec![("shaders".into(), 400_000, vec!["3.1.0".into()])],
+    };
+    let phases: Vec<(&str, Phase, &[Action], &[Action])> = vec![
+        ("scanning", Phase::Scanning, &[], &[Action::MigStart, Action::MigCancel, Action::MigScan]),
+        ("ready", Phase::Ready(proposal), &[Action::MigStart, Action::MigScan], &[Action::MigCancel]),
+        ("uptodate", Phase::UpToDate { archives: 2, loose: 10 }, &[Action::MigScan], &[Action::MigStart, Action::MigCancel]),
+        ("running", Phase::Running, &[Action::MigCancel], &[Action::MigStart, Action::MigScan]),
+        ("done", Phase::Done { added: 629_000, skipped: 12 }, &[Action::MigScan], &[Action::MigStart, Action::MigCancel]),
+        ("stopped", Phase::Stopped, &[Action::MigScan], &[Action::MigStart, Action::MigCancel]),
+        ("failed", Phase::Failed("not enough room".into()), &[Action::MigScan], &[Action::MigStart, Action::MigCancel]),
+    ];
+    for lang in [Lang::En, Lang::Fr] {
+        i18n::set(lang);
+        for scale in [1.0, 1.5] {
+            let pct = (scale * 100.0) as i32;
+            for (name, phase, shown, hidden) in &phases {
+                let mut ui = list_ui(scale, Page::Setup);
+                ui.sscroll = 10_000;
+                ui.mig.phase = phase.clone();
+                shoot(&mut ui, &format!("setup-archive-{lang:?}-{pct}-{name}"));
+                let (w, h) = ((W as f32 * scale).round() as i32, (H as f32 * scale).round() as i32);
+                for a in *shown {
+                    let r = rect_for(&ui, *a).unwrap_or_else(|| panic!("{lang:?} {scale} {name}: no {a:?} button"));
+                    assert!(r.left >= 0 && r.right <= w && r.bottom <= h - (FOOT as f32 * scale) as i32, "{lang:?} {scale} {name}: {a:?} is off the window");
+                }
+                for a in *hidden {
+                    assert!(rect_for(&ui, *a).is_none(), "{lang:?} {scale} {name}: {a:?} should not be there");
+                }
+                if let (Some(a), Some(b)) = (rect_for(&ui, Action::MigStart), rect_for(&ui, Action::MigScan)) {
+                    assert!(!overlap(a, b), "{lang:?} {scale} {name}: the two buttons overlap");
+                }
+            }
+        }
+    }
+    i18n::set(Lang::En);
+}
+
+#[test]
 fn turning_the_unlocker_on_without_its_file_shows_the_hint_and_only_then() {
     use super::super::i18n::{self, Lang};
     use super::super::mfg::Status;
@@ -1133,4 +1186,225 @@ fn the_option_text_tells_what_it_is_and_claims_no_benefit_it_cannot_back() {
         assert!(s.about.contains(word), "{word}: {}", s.about);
     }
     assert!(!s.about.contains("LARP_"), "visible text uses VIGILANTE_ names");
+}
+
+/// Runs `f` on a state that lives in the window's thread-local, as a click finds it, and gives it back.
+fn with_state<R>(mut ui: Ui, f: impl FnOnce() -> R) -> (Ui, R) {
+    ui.hits.clear();
+    UI.with(|u| *u.borrow_mut() = Some(ui));
+    let r = f();
+    let ui = UI.with(|u| u.borrow_mut().take()).unwrap();
+    (ui, r)
+}
+
+/// A state with a real profile "p" in a folder of its own, so that a click can save it. The folder is
+/// `tag` and the process, and goes away with the returned guard's name given to `clean`.
+fn store_ui(scale: f32, tag: &str) -> (Ui, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("vig-basics-{tag}-{}-{}", std::process::id(), (scale * 100.0) as i32));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut ui = test_ui(scale);
+    ui.store = ProfileStore::new(&dir);
+    ui.store.create(Profile::new("p")).unwrap();
+    ui.reload(Some("p"));
+    ui.page = Page::Settings;
+    (ui, dir)
+}
+
+fn basics_row(ui: &Ui, key: &str) -> (usize, usize) {
+    let at = ui.groups[0].items.iter().position(|i| i.key() == Some(key) || matches!(i, Item::Start(n) if STARTS[*n].key == key)).unwrap_or_else(|| panic!("{key}"));
+    (0, at)
+}
+
+fn home_row(ui: &Ui, key: &str) -> (usize, usize) {
+    let item = ui.groups[0].items[basics_row(ui, key).1];
+    let g = layout::home_group(&ui.groups, item).unwrap();
+    (g, ui.groups[g].items.iter().position(|i| *i == item).unwrap())
+}
+
+#[test]
+fn basics_is_the_first_group_and_the_six_groups_clear_the_help_panel_at_every_scale() {
+    for scale in SCALES {
+        let pct = (scale * 100.0) as i32;
+        let mut ui = list_ui(scale, Page::Settings);
+        assert_eq!(ui.group, 0);
+        assert_eq!(ui.groups[0].name, "Basics");
+        assert_eq!(ui.groups.len(), 6);
+        shoot(&mut ui, &format!("basics-top-{pct}"));
+        let rects: Vec<RECT> = (0..6).map(|n| rect_for(&ui, Action::Group(n)).unwrap_or_else(|| panic!("{scale}: group {n}"))).collect();
+        for pair in rects.windows(2) {
+            assert!(!overlap(pair[0], pair[1]), "{scale}: two groups overlap");
+        }
+        // The help panel starts under the sixth group.
+        let help_top = ((70 + 6 * 44 + 6) as f32 * scale).round() as i32;
+        assert!(rects[5].bottom <= help_top, "{scale}: the sixth group is on the help panel");
+        // Every row of the page the list has is in the standard height (no per-row exceptions).
+        let rows: Vec<RECT> = ui.hits.iter().filter_map(|(r, a)| matches!(a, Action::Row(0, _)).then_some(*r)).collect();
+        assert!(rows.len() > 4);
+        let h = (ROW_H as f32 * scale).round() as i32;
+        for r in rows.iter().filter(|r| r.bottom - r.top > (h as f32 * 0.9) as i32) {
+            assert!((r.bottom - r.top - h).abs() <= 1, "{scale}: a row of another height");
+        }
+    }
+}
+
+#[test]
+fn the_display_cell_finds_its_group_by_name_not_by_place() {
+    let (ui, _) = with_state(list_ui(1.0, Page::Play), || actions::click(null_mut(), Action::DisplayCell));
+    assert_eq!(ui.page, Page::Settings);
+    assert_eq!(ui.groups[ui.group].name, "Display & Output");
+    assert_ne!(ui.group, 0);
+}
+
+#[test]
+fn a_flip_in_basics_shows_at_home_and_the_other_way_and_the_file_has_the_key_once() {
+    let (ui, dir) = store_ui(1.0, "sync");
+    let (b, home) = (basics_row(&ui, "frame_rate"), home_row(&ui, "frame_rate"));
+    assert_eq!(home.0, 1, "Display & Output");
+    let (ui, _) = with_state(ui, || with_ui(|ui| actions::apply_choice(ui, b.0, b.1, 3)));
+    assert_eq!(ui.groups[0].items[b.1].current(&ui.profiles[0].profile), 3);
+    assert_eq!(ui.groups[home.0].items[home.1].current(&ui.profiles[0].profile), 3);
+    // The file holds the key once.
+    let text = std::fs::read_to_string(&ui.profiles[0].path).unwrap();
+    assert_eq!(text.matches("frame_rate").count(), 1, "{text}");
+    // A flip at home reads in Basics.
+    let (ui, _) = with_state(ui, || with_ui(|ui| actions::apply_choice(ui, home.0, home.1, 2)));
+    assert_eq!(ui.groups[0].items[b.1].current(&ui.profiles[0].profile), 2);
+    assert_eq!(std::fs::read_to_string(&ui.profiles[0].path).unwrap().matches("frame_rate").count(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_derived_profile_shows_the_override_badge_and_from_base_in_basics_like_at_home() {
+    let (mut ui, dir) = store_ui(1.0, "derived");
+    ui.profiles[0].profile.set_setting("upscaler", Some("dlss"));
+    ui.save_current();
+    let base = ui.profiles[0].clone();
+    let own = ui.store.derive(&base, "own").unwrap();
+    ui.reload(Some("own"));
+    assert!(ui.current().unwrap().base.is_some(), "derived: {}", own.profile.name);
+    let (b_up, b_fr, b_res) = (basics_row(&ui, "upscaler"), basics_row(&ui, "frame_rate"), basics_row(&ui, "resolution"));
+    // Overrides made in Basics, through the click path.
+    let (mut ui, _) = with_state(ui, || {
+        with_ui(|ui| {
+            actions::apply_choice(ui, b_up.0, b_up.1, 3);
+            actions::apply_choice(ui, b_fr.0, b_fr.1, 3);
+        })
+    });
+    shoot(&mut ui, "basics-derived");
+    // Rows that differ from the base carry the reset chip; the others say "from base".
+    assert!(rect_for(&ui, Action::ResetRow(b_up.0, b_up.1)).is_some());
+    assert!(rect_for(&ui, Action::ResetRow(b_fr.0, b_fr.1)).is_some());
+    assert!(rect_for(&ui, Action::ResetRow(b_res.0, b_res.1)).is_none());
+    // Reset in Basics puts the value back, and the home row sees it.
+    let (ui, _) = with_state(ui, || actions::click(null_mut(), Action::ResetRow(b_up.0, b_up.1)));
+    let h = home_row(&ui, "upscaler");
+    let (p, base) = (&ui.current().unwrap().profile, ui.current().unwrap().base.as_ref().unwrap());
+    assert!(!ui.groups[h.0].items[h.1].differs(p, base));
+    assert_eq!(ui.groups[h.0].items[h.1].shown(p), "dlss");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_also_in_tag_jumps_to_the_group_of_the_original() {
+    for scale in [1.0, 1.5] {
+        let mut ui = list_ui(scale, Page::Settings);
+        shoot(&mut ui, &format!("basics-tags-{}", (scale * 100.0) as i32));
+        let tag = ui.hits.iter().find_map(|(r, a)| matches!(a, Action::Group(n) if *n != 0 && r.left > (300.0 * scale) as i32).then_some(*a)).expect("a tag on the page");
+        let Action::Group(home) = tag else { unreachable!() };
+        let (ui, _) = with_state(ui, || actions::click(null_mut(), tag));
+        assert_eq!(ui.group, home);
+        assert_ne!(ui.groups[ui.group].name, "Basics");
+    }
+}
+
+#[test]
+fn the_summary_has_a_frame_generation_cell() {
+    let mut ui = list_ui(1.0, Page::Settings);
+    // The test card is an RTX 4070: Auto is DLSS.
+    assert_eq!(ui.frame_generation_summary(), "Off");
+    ui.profiles[0].profile.set_setting("frame_generation", Some("3x"));
+    assert_eq!(ui.frame_generation_summary(), "3x \u{b7} DLSS");
+    ui.profiles[0].profile.set_setting("frame_generator", Some("mvfg"));
+    assert_eq!(ui.frame_generation_summary(), "3x \u{b7} MVFG");
+    ui.profiles[0].profile.set_setting("frame_generator", Some("fsr"));
+    ui.profiles[0].profile.set_setting("frame_generation", Some("2x"));
+    assert_eq!(ui.frame_generation_summary(), "2x \u{b7} FSR");
+    ui.profiles[0].profile.settings.remove("frame_generator");
+    ui.adapters = vec![vg_gpu::adapters::Adapter { memory_mib: Some(8188), ..vg_gpu::adapters::Adapter::new("NVIDIA GeForce RTX 3060", vg_gpu::adapters::NVIDIA, vg_gpu::adapters::Kind::Hardware) }];
+    assert_eq!(ui.frame_generation_summary(), "2x \u{b7} MVFG");
+    ui.adapters = vec![vg_gpu::adapters::Adapter::new("Intel(R) Arc(TM) A750", 0x8086, vg_gpu::adapters::Kind::Hardware)];
+    assert_eq!(ui.frame_generation_summary(), "2x \u{b7} Auto");
+    for scale in SCALES {
+        let mut ui = list_ui(scale, Page::Settings);
+        ui.profiles[0].profile.set_setting("frame_generation", Some("4x"));
+        ui.profiles[0].profile.set_setting("resolution", Some("3840x2160"));
+        ui.profiles[0].profile.set_setting("frame_rate", Some("60"));
+        ui.profiles[0].profile.set_setting("upscaler", Some("dlss"));
+        ui.profiles[0].profile.set_setting("upscaler_mode", Some("ultra performance"));
+        shoot(&mut ui, &format!("basics-summary-{}", (scale * 100.0) as i32));
+    }
+}
+
+#[test]
+fn the_memory_row_suggests_and_changes_nothing_until_the_button_is_pressed() {
+    for scale in [1.0, 1.5] {
+        let (mut ui, dir) = store_ui(scale, "memory");
+        ui.ram_mib = Some(32 * 1024 - 80);
+        ui.scroll[0] = 100_000;
+        let (before, file) = (ui.profiles[0].profile.clone(), std::fs::read_to_string(&ui.profiles[0].path).unwrap());
+        // Painting it again and again (the page does) changes and saves nothing.
+        for _ in 0..3 {
+            shoot(&mut ui, &format!("basics-memory-{}", (scale * 100.0) as i32));
+        }
+        assert_eq!(ui.profiles[0].profile, before, "drawing changed the profile");
+        assert_eq!(std::fs::read_to_string(&ui.profiles[0].path).unwrap(), file, "drawing saved the profile");
+        let button = rect_for(&ui, Action::ApplyPreset).expect("the Apply preset button is on the row");
+        let (w, h) = ((W as f32 * scale).round() as i32, (H as f32 * scale).round() as i32);
+        assert!(button.right <= w && button.bottom <= h - (FOOT as f32 * scale) as i32);
+        // The test card has 12010 MiB: the 12 GB preset, set only by the click.
+        let (mut ui, _) = with_state(ui, || actions::click(null_mut(), Action::ApplyPreset));
+        let p = &ui.profiles[0].profile;
+        assert_eq!(p.menu.get("stream_budget").map(String::as_str), Some("3000"));
+        assert_eq!(p.menu.get("card_budget").map(String::as_str), Some("10240"));
+        assert_eq!(p.menu.len(), 2);
+        assert!(p.settings.is_empty() && p.env.is_empty());
+        // With the values in, the button is not offered.
+        shoot(&mut ui, &format!("basics-memory-applied-{}", (scale * 100.0) as i32));
+        assert!(rect_for(&ui, Action::ApplyPreset).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    // A card whose memory is not known: nothing suggested, no button, a click does nothing.
+    let (mut ui, dir) = store_ui(1.0, "memory-unknown");
+    ui.adapters[0].memory_mib = None;
+    ui.scroll[0] = 100_000;
+    shoot(&mut ui, "basics-memory-unknown");
+    assert!(rect_for(&ui, Action::ApplyPreset).is_none());
+    let (ui, _) = with_state(ui, || actions::click(null_mut(), Action::ApplyPreset));
+    assert!(ui.profiles[0].profile.menu.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_basics_texts_are_translated_whole() {
+    use super::super::i18n::{self, Lang};
+    let _turn = i18n::LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let texts = [
+        "Basics", "NEW", "Console and window", "Picture", "Frame generation", "World", "Ray tracing", "Memory", "View distance", "Auto (the layer decides)", "Native", "Ultra quality", "Quality", "Balanced", "Ultra performance", "Apply preset",
+        "Recommended for this PC: 12 GB card", "Recommended for this PC: not known", "Recommended memory preset", "This profile has these values already.", "also in Display & Output",
+        "Quality (x0.67, 1712x960)", "Default: Performance (x0.50, 1280x720)", "Balanced (x0.58)",
+        "Streaming 3000 MB \u{b7} card 10240 MB (card 12 GB \u{b7} RAM 32 GB). Suggestion only: press Apply preset to use it.",
+        "Frame generator set to MVFG, which is Auto on this card", "Memory preset applied (12 GB card): streaming 3000 MB, card 10240 MB",
+    ];
+    for lang in [Lang::Fr, Lang::Es, Lang::De, Lang::Ru] {
+        i18n::set(lang);
+        for text in texts {
+            assert_ne!(i18n::tr(text), text, "{lang:?}: not translated: {text}");
+        }
+        // The numbers come through the pieces.
+        assert!(i18n::tr("Quality (x0.67, 1712x960)").contains("1712x960") && i18n::tr("Quality (x0.67, 1712x960)").contains("x0.67"));
+        assert!(i18n::tr("Streaming 3000 MB \u{b7} card 10240 MB (card 12 GB \u{b7} RAM 32 GB). Suggestion only: press Apply preset to use it.").contains("10240"));
+    }
+    i18n::set(Lang::Fr);
+    assert_eq!(i18n::tr("Quality (x0.67, 1712x960)"), "Qualit\u{e9} (x0.67, 1712x960)");
+    i18n::set(Lang::En);
 }

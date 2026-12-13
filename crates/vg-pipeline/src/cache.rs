@@ -28,6 +28,11 @@ impl CacheKey {
         CacheKey(h.finalize())
     }
 
+    /// The key's 32 bytes (the packed cache, `crate::archive`, uses their first 16).
+    pub fn as_bytes(&self) -> &[u8; 32] {
+        self.0.as_bytes()
+    }
+
     pub fn to_hex(&self) -> String {
         self.0.to_hex().to_string()
     }

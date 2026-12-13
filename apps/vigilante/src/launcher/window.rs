@@ -106,7 +106,7 @@ use chrome::*;
 use gfx::*;
 use wheap::*;
 use wsessions::WM_SESSIONS;
-use wsetup::{WM_SETUP, page_setup};
+use wsetup::{WM_MIGRATE, WM_SETUP, page_setup};
 use play::*;
 use popup::*;
 use files::files_proc;
@@ -198,6 +198,8 @@ enum Action {
     Drop(usize, usize),
     Seg(usize, usize, bool),
     Bindings(usize, usize),
+    /// Basics: set the suggested memory budgets (only on this click).
+    ApplyPreset,
     ProfSel(usize),
     /// SESSIONS page: a row of the list, the chosen session's log, its summary to the clipboard.
     SessRow(usize),
@@ -231,6 +233,10 @@ enum Action {
     PathBrowse(super::setup::Dir),
     PathDefault(super::setup::Dir),
     CreateAll,
+    /// The cache-archive row: look again, move the cache into the archive, stop.
+    MigScan,
+    MigStart,
+    MigCancel,
     Install(usize),
     InstallAll,
     /// A row of the ADVANCED page (an index into the rows shown), its cross, and the tools.

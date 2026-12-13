@@ -162,6 +162,8 @@
     "overlay.loading_pipelines": "Önbellekteki ardışık düzenler yükleniyor",
     "overlay.waiting_server": "Sunucuya baÄlanmak iÃ§in bekleniyor",
     "overlay.server_full": "Sunucu dolu",
+    "overlay.loader_elapsed": "Geçen",
+    "overlay.loader_remaining": "Kalan",
     "perf.01pct_low": "%0,1 düşük",
     "perf.1pct_low": "%1 düşük",
     "perf.compiling": "derleniyor",

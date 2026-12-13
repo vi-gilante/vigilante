@@ -1386,19 +1386,25 @@ fn finished() {
 }
 
 /// Starts the thread that shows the queue's progress across the top of
-/// the picture while pipelines are being made, a bar and "made / of" for
-/// the batch since the queue was last empty (while the title is held, and
-/// later for a batch of [`SHOWN_FROM`] or more), and that ends the hold.
+/// the picture while the title is held at its menu (a bar and "made / of"
+/// for the batch since the thread began), and that ends the hold.
+///
+/// The bar shows only while the title is held ([`holding_input`]); the tick
+/// at which the hold ends takes it away and the thread ends, so nothing is
+/// shown or computed in play (the earlier builds showed it again for any
+/// batch of ten or more made in play). The hold, and what is made and
+/// when, are as they were.
 fn progress() {
-    /// A batch smaller than this after the hold is not shown: a handful
-    /// made in play would flash the bar.
-    const SHOWN_FROM: u64 = 10;
     let spawned = std::thread::Builder::new().name("vg-pipelines-progress".into()).spawn(|| {
         // What was finished when the batch began, and since when the queue is empty.
-        let mut batch_from = FINISHED.load(Ordering::Relaxed);
-        let mut batch_made_from = super::blobs::MADE.load(Ordering::Relaxed);
-        let mut batch_loaded_from = super::blobs::LOADED.load(Ordering::Relaxed);
+        let batch_from = FINISHED.load(Ordering::Relaxed);
+        let batch_made_from = super::blobs::MADE.load(Ordering::Relaxed);
+        let batch_loaded_from = super::blobs::LOADED.load(Ordering::Relaxed);
+        let began = Instant::now();
         let mut empty_since: Option<Instant> = None;
+        let mut gate = crate::overlay::loader::Gate::new();
+        let v2 = crate::overlay::loader::v2_style();
+        let mut shown_v2: Option<(u64, u64, bool, u64, Option<u64>)> = None;
         let mut shown: Option<(u64, u64, bool)> = None;
         loop {
             std::thread::sleep(Duration::from_millis(250));
@@ -1424,21 +1430,38 @@ fn progress() {
                         preload_done(made);
                     }
                 }
-                if !HOLD.load(Ordering::Relaxed) {
-                    batch_from = FINISHED.load(Ordering::Relaxed);
-                    batch_made_from = super::blobs::MADE.load(Ordering::Relaxed);
-                    batch_loaded_from = super::blobs::LOADED.load(Ordering::Relaxed);
-                    if shown.take().is_some() {
-                        crate::overlay::hide_top();
-                    }
-                    continue;
-                }
             } else {
                 empty_since = None;
             }
-            if (hold || of >= SHOWN_FROM) && shown != Some((made, of, loading_cache)) {
-                shown = Some((made, of, loading_cache));
-                crate::overlay::show_at_top(progress_panel(made, of, loading_cache));
+            use crate::overlay::loader::Step;
+            match gate.step(HOLD.load(Ordering::Relaxed)) {
+                Step::Show => {
+                    if v2 {
+                        let p = crate::overlay::loader::Progress {
+                            done: made,
+                            total: of,
+                            elapsed_secs: began.elapsed().as_secs_f64(),
+                            total_final: LISTED_QUEUED.load(Ordering::Relaxed),
+                            from_cache: loading_cache,
+                        };
+                        let key = crate::overlay::loader::key(&p);
+                        if shown_v2 != Some(key) {
+                            shown_v2 = Some(key);
+                            crate::overlay::loader::show(&p);
+                        }
+                    } else if shown != Some((made, of, loading_cache)) {
+                        shown = Some((made, of, loading_cache));
+                        crate::overlay::show_at_top(progress_panel(made, of, loading_cache));
+                    }
+                }
+                Step::Hide => {
+                    if shown.is_some() || shown_v2.is_some() {
+                        crate::overlay::hide_top();
+                    }
+                    tracing::info!("pipelines: the loading bar is done for this run; it is not shown again");
+                    return;
+                }
+                Step::Idle => return,
             }
         }
     });

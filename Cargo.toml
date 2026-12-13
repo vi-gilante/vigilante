@@ -71,6 +71,16 @@ debug = "line-tables-only"
 # `vg-gpu`, and without this nothing is inlined over that line.
 lto = "thin"
 
+# The faster build: release code generation with fat LTO and one code
+# generation unit (`cargo build --profile release-fast -p vigilante`), in its
+# own folder; the default release profile is untouched. Panics still unwind:
+# `panic = "abort"` would end the processes that catch them today
+# (shader worker, mouse and vehicle hooks, the ahead thread).
+[profile.release-fast]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+
 # The development build: release code generation plus the `diagnostics`
 # feature (`cargo build --profile diag -p vigilante --features diagnostics`),
 # kept in its own folder so it does not evict the plain release build.
