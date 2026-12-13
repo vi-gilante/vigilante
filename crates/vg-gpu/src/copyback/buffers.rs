@@ -829,8 +829,8 @@ pub(super) fn report(frames: f64) {
 // ----- `VIGILANTE_HEADLESS=1`: no host device, so no host copy of any texture -----
 
 /// The blocks of a headless run, by address: zeroed memory the title reads, nothing is ever copied into it.
-fn headless_blocks() -> std::sync::MutexGuard<'static, HashMap<usize, Box<[u8]>>> {
-    static BLOCKS: LazyLock<std::sync::Mutex<HashMap<usize, Box<[u8]>>>> = LazyLock::new(Default::default);
+fn headless_blocks() -> std::sync::MutexGuard<'static, std::collections::HashMap<usize, Box<[u8]>>> {
+    static BLOCKS: LazyLock<std::sync::Mutex<std::collections::HashMap<usize, Box<[u8]>>>> = LazyLock::new(Default::default);
     BLOCKS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
