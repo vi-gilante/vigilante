@@ -123,9 +123,27 @@ pub struct Pools {
     pub pipelines: String,
 }
 
+/// The start-up loader's content ([`super::loader`]): the same card, with a progress bar instead of the readings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Loader {
+    /// The line above the bar: what is being done.
+    pub title: String,
+    /// "67,843 / 89,623".
+    pub count: String,
+    /// The whole percent, 0 to 100.
+    pub pct: u32,
+    /// How far the bar fills, 0 to 1.
+    pub fraction: f32,
+    /// The optional line under the bar: elapsed and remaining, as (label, value) pairs.
+    pub elapsed: Option<(String, String)>,
+    pub remaining: Option<(String, String)>,
+}
+
 /// Everything the card shows.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Data {
+    /// Set: the start-up loader card, and nothing else of this is drawn.
+    pub loader: Option<Loader>,
     /// 0 the frame rate and time alone, 1 simple, 2 medium, 3 full.
     pub level: u32,
     pub fps: Option<f32>,
@@ -263,6 +281,9 @@ fn pct_text(p: Option<f32>) -> String {
 
 /// Lays `d` out.
 pub fn layout(d: &Data) -> Sheet {
+    if let Some(l) = &d.loader {
+        return layout_loader(l);
+    }
     let mut pen = Pen { prims: Vec::new(), overflow: Vec::new(), group: 0 };
     // The frame rate and time alone (level 0) is a small card: the name, a gap and the figures.
     let mut segs: Vec<(String, f32, Weight, [u8; 3])> = Vec::new();
@@ -456,6 +477,75 @@ pub fn layout(d: &Data) -> Sheet {
         }
     }
     finish(pen, width, y + 10.0)
+}
+
+/// The loader card: the name and the percent in the header, the title and the count, the bar, and under it
+/// the optional elapsed and remaining times. The bar's gradient is fixed to the whole track (the fill
+/// reveals it), so a colour never moves while it fills.
+fn layout_loader(l: &Loader) -> Sheet {
+    let mut pen = Pen { prims: Vec::new(), overflow: Vec::new(), group: 0 };
+    let right = WIDTH - PAD;
+    let content = WIDTH - 2.0 * PAD;
+    pen.prims.push(Prim::Round { x: 0.0, y: 0.0, w: WIDTH, h: 0.0, r: RADIUS, rgb: PLUM, alpha: 1.0, ring: 0.0, clip: None, panel: true, grad: None });
+    pen.prims.push(Prim::Round { x: 0.0, y: 0.0, w: WIDTH, h: 0.0, r: RADIUS, rgb: EDGE_FROM, alpha: 1.0, ring: EDGE_W, clip: None, panel: false, grad: Some([EDGE_FROM, EDGE_TO]) });
+    let base = TOP + 25.0;
+    pen.prims.push(Prim::Mark { x: PAD, y: base, size: MARK_SIZE, rgb: MARK_RGB });
+    let segs = vec![
+        (l.pct.to_string(), 24.0, Weight::Medium, HEADING),
+        ("%".to_owned(), 12.0, Weight::Regular, MUTED),
+    ];
+    pen.run_right(right, base, 1.5, &segs);
+    // The title at the left and the count at the right of one line. The count is the widest it gets in a run when
+    // its digits are tabular, so it does not move; the title is set smaller, never cut, if it would run into it.
+    let line = base + 22.0;
+    let sizes = [11.5f32, 10.5, 9.75, 9.0];
+    let size = sizes
+        .into_iter()
+        .find(|&s| {
+            text::measure(&l.title, s, Weight::Regular) + 12.0 + text::measure(&l.count, s, Weight::Medium) <= content
+        })
+        .unwrap_or(sizes[3]);
+    let group = pen.next_group();
+    pen.text(PAD, line, size, Weight::Regular, MUTED, &l.title, group);
+    let group = pen.next_group();
+    let cw = text::measure(&l.count, size, Weight::Medium);
+    pen.text(right - cw, line, size, Weight::Medium, TEXT, &l.count, group);
+    if text::measure(&l.title, size, Weight::Regular) + 12.0 + cw > content {
+        pen.overflow.push(format!("{} {}", l.title, l.count));
+    }
+    // The bar: a track, and the gradient drawn over the whole track and cut to the fill's rounded rectangle.
+    let (by, bh) = (line + 8.0, 8.0);
+    pen.round(PAD, by, content, bh, bh / 2.0, TRACK, 1.0);
+    let fill = (content * l.fraction.clamp(0.0, 1.0)).min(content);
+    if fill > 0.0 {
+        // At least the bar's height, or its rounded ends would not both show.
+        let fill = fill.max(bh);
+        pen.prims.push(Prim::Round {
+            x: PAD,
+            y: by,
+            w: content,
+            h: bh,
+            r: bh / 2.0,
+            rgb: EDGE_FROM,
+            alpha: 1.0,
+            ring: 0.0,
+            clip: Some([PAD, by, fill, bh, bh / 2.0]),
+            panel: false,
+            grad: Some([EDGE_FROM, EDGE_TO]),
+        });
+    }
+    let mut bottom = by + bh + 12.0;
+    if l.elapsed.is_some() || l.remaining.is_some() {
+        let nb = by + bh + 16.0;
+        if let Some((label, value)) = &l.elapsed {
+            pen.pair(PAD, nb, 10.0, &Pair::new(label.clone(), value.clone(), Tint::Text));
+        }
+        if let Some((label, value)) = &l.remaining {
+            pen.pair_right(right, nb, 10.0, &Pair::new(label.clone(), value.clone(), Tint::Text));
+        }
+        bottom = nb + 11.0;
+    }
+    finish(pen, WIDTH, bottom)
 }
 
 /// The sheet with the body and the border given the card's height.
