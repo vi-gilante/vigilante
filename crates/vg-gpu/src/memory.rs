@@ -37,7 +37,7 @@
 //! bytes are compared on the CPU afterwards, as for any unordered access
 //! view): a dirty-page mask written by the shader would bound both.
 
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::BinaryHeap;
 use std::sync::{Arc, Mutex};
 
 use vg_shader::emit::{MEMORY_FAULTS, MEMORY_PAGES};
@@ -74,7 +74,7 @@ struct Memory {
     copies: Vec<Option<Numbered>>,
     /// Numbered copies by their `Arc` (its address while numbered) and
     /// section ([`Numbered::section`]; `u64::MAX` for a whole copy).
-    by_shadow: HashMap<(usize, u64), CopyNumber>,
+    by_shadow: crate::host::FastMap<(usize, u64), CopyNumber>,
     /// Zero-based copy indices given back, free.
     free: Vec<CopyNumber>,
     /// Idle copies in least-recently-used order, built at most once per frame.
@@ -86,7 +86,7 @@ struct Memory {
     /// Per host view heap (by address): the first slot of its run, the
     /// hand-out whose view each slot shows (0: the null view), and
     /// `handed` when the run was last brought up to date.
-    heaps: HashMap<usize, HeapRun>,
+    heaps: crate::host::FastMap<usize, HeapRun>,
     /// The frame the faults were last read in.
     frame: u64,
     /// Reused scratch space for fault pages read at each frame boundary.
@@ -94,7 +94,7 @@ struct Memory {
     /// The frame now, for `Numbered::used`.
     now: u64,
     /// Pages asked for this frame that are not the title's memory.
-    refused: std::collections::HashSet<u64>,
+    refused: crate::host::FastSet<u64>,
 }
 
 /// A numbered copy.
@@ -277,12 +277,12 @@ impl Memory {
             copy_numbers: vec![0; MEMORY_PAGES as usize],
             faults,
             copies: Vec::new(),
-            by_shadow: HashMap::new(),
+            by_shadow: Default::default(),
             free: Vec::new(),
             idle_candidates: BinaryHeap::with_capacity(COPIES as usize),
             idle_candidates_frame: u64::MAX,
             handed: 0,
-            heaps: HashMap::new(),
+            heaps: Default::default(),
             frame: u64::MAX,
             fault_pages: Vec::with_capacity(MEMORY_FAULTS as usize - 1),
             now: crate::frame::current(),

@@ -2078,6 +2078,10 @@ fn create() -> windows::core::Result<Host> {
         // Before anything else has a static sampler.
         crate::pipeline::samplers::prime(&device);
         crate::tdr::log();
+        {
+            let luid = device.GetAdapterLuid();
+            crate::hags::log([luid.LowPart, luid.HighPart as u32]);
+        }
         // Before anything is made with it (`VIGILANTE_MEM_OWNERS`).
         crate::memhook::install(&device);
         #[cfg(feature = "aftermath")]
@@ -4161,8 +4165,10 @@ fn landable(line: &[Option<(usize, u64)>], completed: [u64; 2]) -> usize {
 /// 64 KiB piece; the compare hashes the whole piece for each and stores
 /// the hash, so the second of them may find it stored already and not
 /// flag it.
-fn flagged_pieces(flags: &[(usize, u32, bool)]) -> std::collections::HashSet<(usize, u32)> {
-    flags.iter().filter(|f| f.2).map(|f| (f.0, f.1)).collect()
+fn flagged_pieces(flags: &[(usize, u32, bool)]) -> FastSet<(usize, u32)> {
+    let mut out = FastSet::with_capacity_and_hasher(flags.len(), FastHash::default());
+    out.extend(flags.iter().filter(|f| f.2).map(|f| (f.0, f.1)));
+    out
 }
 
 /// The most host lists in the air before the submitting thread waits for
@@ -4406,6 +4412,10 @@ struct Touch {
     from: u64,
 }
 
+/// The most entries [`Touch::of`] reserves up front per map, so one huge
+/// submission cannot make every flight hold large empty tables.
+const TOUCH_PRESIZE_MAX: usize = 4096;
+
 impl Touch {
     /// Of the lists `runs` of a submission, with its compare `card` and
     /// what its own work did, `noted`; `from`, its host queue's fence value
@@ -4413,6 +4423,17 @@ impl Touch {
     fn of(runs: &[&HostList], card: Option<&CardPlan>, noted: &PreludeNotes, from: u64) -> Touch {
         use std::sync::Arc;
         let mut t = Touch { from, ..Touch::default() };
+        // Sized for the copies the lists hold (each list's `copies_held`
+        // names the distinct copies its steps use) before the first insert:
+        // grown from empty, a submission naming thousands of copies
+        // rehashed these maps a dozen times each. Only the capacity differs;
+        // the maps hold the same entries.
+        let named: usize = runs.iter().map(|l| l.deferred().copies_held.len()).sum::<usize>().min(TOUCH_PRESIZE_MAX);
+        if named > 0 {
+            t.reads.reserve(named);
+            t.writes.reserve(named);
+            t.held.reserve(named);
+        }
         let add = |to: &mut FastMap<usize, Vec<(usize, usize)>>, shadow: usize, from: usize, end: usize| {
             to.entry(shadow).or_default().push((from, end));
         };
@@ -8361,7 +8382,7 @@ impl Host {
             // plans have run, and their dwords are given to no other plan
             // before these are done with (`card_done`).
             let differs = unsafe { std::slice::from_raw_parts(differs as *const u32, dwords) };
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = FastSet::default();
             for plan in plans {
                 let flags: Vec<(usize, u32, bool)> = plan
                     .ranges
@@ -8580,8 +8601,9 @@ impl Host {
                     return false;
                 }
                 // Pieces (copy, number) the compare flagged, with their ticket.
-                let mut tickets: std::collections::HashMap<(usize, u32), u32> = std::collections::HashMap::new();
-                let mut flags: Vec<(usize, u32, bool)> = Vec::new();
+                let pieces_in_plan: usize = plan.ranges.iter().map(|r| r.span.pieces as usize).sum();
+                let mut tickets: FastMap<(usize, u32), u32> = FastMap::with_capacity_and_hasher(pieces_in_plan, FastHash::default());
+                let mut flags: Vec<(usize, u32, bool)> = Vec::with_capacity(pieces_in_plan);
                 for r in &plan.ranges {
                     let copy = Arc::as_ptr(&r.shadow) as usize;
                     for p in 0..r.span.pieces {
@@ -8603,7 +8625,7 @@ impl Host {
                     }
                 }
                 let fetched = flagged_pieces(&flags);
-                let mut seen = std::collections::HashSet::new();
+                let mut seen = FastSet::default();
                 for r in &plan.ranges {
                     let copy = Arc::as_ptr(&r.shadow) as usize;
                     for p in 0..r.span.pieces {
@@ -8835,7 +8857,7 @@ impl Host {
         &self,
         plan: &CardPlan,
         submitted: &mut [u64; 2],
-        seen: &mut std::collections::HashSet<(usize, usize, usize)>,
+        seen: &mut FastSet<(usize, usize, usize)>,
     ) {
         let _zone = vg_tracy::zone!("card copies back");
         if plan.ranges.is_empty() {
@@ -10115,7 +10137,7 @@ impl Host {
         // For copies in the card's memory the compare has run there: the
         // pieces that differ are fetched and merged.
         if let Some(card) = &card {
-            self.card_back(card, &mut submitted, &mut std::collections::HashSet::new());
+            self.card_back(card, &mut submitted, &mut FastSet::default());
         }
         let back = declared_writes(runs);
         hand_back(&back);
@@ -13537,6 +13559,8 @@ impl Meter {
             );
             crate::pipeline::first_use_report(frames);
             crate::cardzones::report();
+            // The packed cache's counts of this interval, over this interval's frames.
+            crate::cache_archive::report(frames);
             crate::shadow::memory_line();
             if let Some(report) = ON_EVERY_REPORT.get() {
                 report();
@@ -14967,3 +14991,35 @@ fn pump() {
 
 #[cfg(test)]
 pub(crate) mod wait_test_support;
+
+#[cfg(test)]
+mod flagged_pieces_tests {
+    use super::*;
+
+    /// The reference: the std set the function built before it used the
+    /// layer's hasher.
+    fn flagged_ref(flags: &[(usize, u32, bool)]) -> std::collections::HashSet<(usize, u32)> {
+        flags.iter().filter(|f| f.2).map(|f| (f.0, f.1)).collect()
+    }
+
+    #[test]
+    fn flagged_pieces_holds_what_the_reference_holds() {
+        let mut seed: u64 = 0xDEAD_BEEF_1234_5678;
+        let mut next = || -> u64 {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for round in 0..50usize {
+            let n = [0, 1, 7, 100, 3000][round % 5];
+            let flags: Vec<(usize, u32, bool)> = (0..n)
+                .map(|_| (0x4_0000_0000 + (next() % 40) as usize * 0x100_0000, (next() % 200) as u32, next() % 3 != 0))
+                .collect();
+            let (new, old) = (flagged_pieces(&flags), flagged_ref(&flags));
+            assert_eq!(new.len(), old.len());
+            assert!(old.iter().all(|k| new.contains(k)));
+            assert!(flags.iter().all(|f| new.contains(&(f.0, f.1)) == old.contains(&(f.0, f.1))));
+        }
+    }
+}

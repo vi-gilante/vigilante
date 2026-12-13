@@ -194,6 +194,22 @@ struct Store {
     /// Entries awaiting the writer, or retained for this process when the
     /// native device's identity could not be established.
     pending: Arc<Pending>,
+    /// With `VIGILANTE_CACHE_ARCHIVE=1` (`crate::cache_archive`): the packed file of this
+    /// scope, which is then where entries are read and written (`entries` is empty).
+    archive: Option<vg_pipeline::archive::Archive>,
+}
+
+/// The archive's key for a pipeline's name (its 32 hex digits).
+fn archive_key(name: &str) -> Option<vg_pipeline::archive::Key> {
+    let b = name.as_bytes();
+    if b.len() != 32 {
+        return None;
+    }
+    let mut key = [0u8; 16];
+    for (i, byte) in key.iter_mut().enumerate() {
+        *byte = ((hex_nibble(b[2 * i])? << 4) | hex_nibble(b[2 * i + 1])?) as u8;
+    }
+    Some(key)
 }
 
 impl Store {
@@ -209,13 +225,27 @@ impl Store {
             Scope::Wine { pix: false, vkd3d: Some(host) } => Some(root.join(format!("blobs-{host}"))),
             Scope::Wine { pix: false, vkd3d: None } => Some(root.join("blobs")),
         };
+        // Packed: the scope's folder name names its archive, and no loose file is read or
+        // written (an archive that cannot open leaves entries in this process's memory only).
+        let (entries, archive) = if crate::cache_archive::enabled() {
+            let archive = entries
+                .as_deref()
+                .and_then(|dir| dir.file_name()?.to_str())
+                .and_then(|name| crate::cache_archive::open(&root.with_file_name("archive"), name));
+            (None, archive)
+        } else {
+            (entries, None)
+        };
         let shards = entries.as_ref().map(|dir| Arc::new(Shards::new(dir.clone())));
-        Self { entries, shards, pending: Arc::default() }
+        Self { entries, shards, pending: Arc::default(), archive }
     }
 
     fn on_disk(&self, name: &str) -> bool {
         if self.pending.lock().unwrap_or_else(|e| e.into_inner()).contains_key(name) {
             return true;
+        }
+        if let Some(archive) = &self.archive {
+            return archive_key(name).is_some_and(|key| archive.touch(&key));
         }
         if let Some(shards) = &self.shards
             && let Some(found) = shards.contains_valid(name)
@@ -232,7 +262,7 @@ fn store() -> Option<&'static Store> {
     static STORE: OnceLock<Store> = OnceLock::new();
     let dir = DIR.get()?;
     let native = if crate::host::on_wine() { None } else { Some(WINDOWS_IDENTITY.get()?) };
-    Some(STORE.get_or_init(|| {
+    STORE.get_or_init(|| {
         let scope = match native {
             Some(identity) => Scope::NativeWindows(*identity),
             None => {
@@ -244,11 +274,23 @@ fn store() -> Option<&'static Store> {
         let store = Store::new(dir, scope);
         if let Some(entries) = &store.entries {
             tracing::debug!(folder = %entries.display(), "pipeline blobs: scoped entries");
+        } else if store.archive.is_some() {
+            tracing::debug!("pipeline blobs: scoped entries are in the packed cache");
+        } else if crate::cache_archive::enabled() {
+            tracing::warn!("pipeline blobs: no packed cache for this scope (identity unavailable or the archive did not open), blobs are kept in this process");
         } else {
             tracing::warn!("pipeline blobs: the native adapter or driver identity is unavailable, blobs are kept in this process");
         }
         store
-    }))
+    });
+    let store = STORE.get()?;
+    static REGISTERED: std::sync::Once = std::sync::Once::new();
+    REGISTERED.call_once(|| {
+        if let Some(archive) = &store.archive {
+            crate::cache_archive::register("blobs", archive);
+        }
+    });
+    Some(store)
 }
 
 /// Under vkd3d-proton, what it takes a cached blob by, as 16 hex digits:
@@ -500,6 +542,16 @@ fn header(blob: &[u8]) -> [u8; HEADER] {
     header
 }
 
+/// The blob inside a loose cache file's bytes (its header and hash checked), or nothing if the file
+/// is not whole. The same check as a read of the cache does; the packed cache's migration uses it.
+pub fn unframe_blob(bytes: &[u8]) -> Option<&[u8]> {
+    let whole = bytes.len() > HEADER
+        && &bytes[..8] == TAG
+        && u64::from_le_bytes(bytes[8..16].try_into().unwrap_or_default()) == (bytes.len() - HEADER) as u64
+        && bytes[16..HEADER] == blake3::hash(&bytes[HEADER..]).as_bytes()[..16];
+    whole.then(|| &bytes[HEADER..])
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WarmMode {
     Off,
@@ -573,6 +625,18 @@ enum Found {
 fn read(store: &Store, name: &str) -> Found {
     if let Some(blob) = store.pending.lock().unwrap_or_else(|e| e.into_inner()).get(name) {
         return Found::Blob(blob.clone());
+    }
+    if let Some(archive) = &store.archive {
+        let Some(key) = archive_key(name) else { return Found::Absent };
+        let _zone = vg_tracy::zone!("pipeline blob: read");
+        let began = Instant::now();
+        let found = match archive.get(&key, true) {
+            vg_pipeline::archive::Lookup::Hit(blob) => Found::Blob(Arc::from(blob)),
+            vg_pipeline::archive::Lookup::Damaged => Found::Damaged,
+            _ => Found::Absent,
+        };
+        COUNTS.read.add(began.elapsed());
+        return found;
     }
     let Some(dir) = &store.entries else { return Found::Absent };
     if let Some(shards) = &store.shards
@@ -846,6 +910,13 @@ enum Job {
 
 /// Publishes the blob for this process and, when scoped, for later runs.
 fn keep(store: &Store, name: &str, blob: Arc<[u8]>, replace: bool) {
+    if let Some(archive) = &store.archive {
+        // Readable at once from the archive's own queue, on disk by its writer thread.
+        if let Some(key) = archive_key(name) {
+            archive.put(key, blob, replace);
+        }
+        return;
+    }
     // Compute the header checksum on the compiling worker thread while `blob`
     // is hot in CPU cache, rather than serializing hashing on the writer pool.
     let hdr = store.entries.as_ref().map(|_| header(&blob));
@@ -1051,6 +1122,7 @@ fn write_framed(
 
 /// Waits up to `max_wait` for the writer queue to drain.
 pub(crate) fn flush_queue(max_wait: Duration) {
+    crate::cache_archive::flush(max_wait);
     let began = Instant::now();
     while COUNTS.queue.load(Relaxed) > 0 && began.elapsed() < max_wait {
         std::thread::sleep(Duration::from_millis(10));
@@ -1087,6 +1159,7 @@ pub(crate) fn end() {
 /// Waits for every queued pipeline blob to finish writing to disk (used by
 /// offline precompilation before the process exits).
 pub(crate) fn flush() {
+    crate::cache_archive::flush(Duration::from_secs(300));
     let began = Instant::now();
     while COUNTS.queue.load(Relaxed) > 0 && began.elapsed() < Duration::from_secs(300) {
         std::thread::sleep(Duration::from_millis(10));

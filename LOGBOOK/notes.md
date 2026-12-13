@@ -45,7 +45,7 @@ If the removed waits per frame are few (the count is the fast answer), stop ther
   line "VISE script ticks" one minute after the build match tells. Game never run.
 - No vise-mnk, no xinput proxy installed. No pt-BR table in the launcher (fr/es/de/ru only).
 
-## 2026-12-12 refactor/vg-rename (in progress)
+## 2026-12-12 refactor/vg-rename 
 - Crates larp-* -> vg-*, paths larp_* -> vg_*, apps/larp -> apps/vigilante (package vigilante) by tools/rename-larp-to-vg.mjs
   (idempotent; rerun it on another branch before merging). LARP_* env names, larp_kero_* symbols, file/thread names left.
 - Added legacy_targets in vg-core logging.rs so old LARP_LOG=larp_gpu=debug filters still work.
@@ -130,3 +130,36 @@ First 3.0.0 runs read: hints import ok (115,857 queued), first-use lines show 0 
   (hub root; keys in `.env.example`), read by `tools/env.mjs`; release.mjs, publish.mjs, new-signing-key.mjs and the hub's vig.mjs scan
   build their forbidden strings from it and refuse to run without the keys. Tip lines that held paths now say `$VIG_BUILD_TARGET_DIR`.
   Decision: docs/decisions/0003. Write keys (`$VIG_HUB`, <run dir>) in notes, never values. Hub `tools/env.mjs` is a copy: keep in step.
+
+## 2026-12-12 feat/basics-tab (phase 1, in progress)
+- New first settings group "Basics": same Items as the home groups (one source of truth), section titles via Group.heads/place, detect.rs (auto generator, memory preset suggest-only, RAM read), Frame generation summary cell, also-in tag, NEW pill, sidebar pitch 44. Texts appended to the four lang tsv files by hand (launcher-lang.mjs has drifted from the tables: do not rerun it). Compiled, 216 launcher tests pass; report in benchmark/reports/basics-tab-p1-2026-12-12.md.
+
+## 2026-12-12 perf/cpu-hasher-profile
+- Item 1: the per-list maps already used KeyHasher (FastMap). Moved the remaining SipHash maps of the record/submit path to it (HostHeap::changed, list WAITED, memory.rs by_shadow/heaps/refused, copyback Kepts, card-fetch sets in host.rs), capacity up front for card fetch sets and Touch::of. Tests in fastmap_tests.rs; ignored timing test `fastmap_timing`.
+- Item 2: profile `release-fast` (fat LTO, codegen-units 1). panic=abort NOT enabled: 10 catch_unwind sites rely on unwinding. Report: benchmark\reports\perf-cpu-2026-12-12.md. Nothing played.
+
+## 2026-12-12 gpu passes (feat/gpu-passes, from vg-3.1.0)
+Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU_PASSES=1 (crates/vg-gpu/src/gpupasses.rs, cardzones `pass`, phase detour now also installed when it is on) and HAGS read+log (hags.rs, hags= word in the readings line). Unit tests pass (gpupasses, hags, readings). Test build benchmark/test-gpu-passes, never run. Open: kernel query number 70 for WDDM_2_7_CAPS from memory; no script reads the new line; overhead unmeasured.
+
+## 2026-12-12 feat/archive-migrate (on vg-3.1.0 521f5e69)
+- The archive format lives only on perf/shader-archive (2.2.8 base, pre-rename, never played). Ported its pure-std module to vg-pipeline unchanged (+ `Reader` read-only, `put_tagged`/`tag_with`/`contains`/`version_mask`); the runtime read path is untouched, nothing in the game opens an archive.
+- `vigilante shaders migrate create|import|verify|list` (apps/vigilante/src/archive_migrate.rs, migrate_cmd.rs). Dry run is the default, `--apply` does it. Source only read; new archive built in `<out>/.migrate`, checked, renamed in (data, then index); an existing archive is only appended to. Entries checked on the way in (blob header+hash, shader decode via `vg_gpu::shader_cache::entry_is_whole`, archive record key/len/hash). Import takes only accepted versions (`--from-version`, default this build's) and names why it refuses the rest. Refuses `--apply` while another vigilante.exe runs.
+- Launcher: SETUP page "Cache archive" row (launcher/migrate.rs model, win_setup.rs row): read-only scan on first open of SETUP, proposal with counts and an estimate, Migrate (asks first, child process, progress bar), Cancel (kills the child; a re-run resumes), Check again. fr/es/de/ru rows appended to the tsv by hand (tools/launcher-lang.mjs is already out of step with the committed tables: do not regenerate).
+- fragile: the estimate of rebuilding (1000 shaders/s, 30 blobs/s) is an assumed rate, not measured. Loose shader keys include the package version: a runtime whose archive mode drops it from the key will not find migrated shaders (decision 0004, open question 1).
+- Tests: vg-pipeline 17, vg-gpu 203 ok + 1 known failure (cpusample freeze), vigilante 214 (18 migrate + 4 launcher model/paint). Never played, game not started.
+
+## 2026-12-12 integ/3.1.1-test (aggregate test build)
+- vg-3.1.0 + feat/basics-tab + perf/cpu-hasher-profile + feat/gpu-passes + feat/archive-migrate, four merge commits; conflicts only in LOGBOOK/notes.md and the lang/*.tsv tails (kept both sides). Profiles X190 measure, X191 safe optimizations, X192 max in `docs/test-profiles/3.1.1-all/`.
+- release-fast build 5m23s; tests: vg-core 20, vg-gpu 222 (+17 ignored), vg-pipeline 17, vigilante 235 (+10 ignored), 0 failed. Nothing played. Report: benchmark/reports/aggregate-311-2026-12-12.md.
+
+- Step 5: runtime packed archive (VIGILANTE_CACHE_ARCHIVE, opt-in) ported from perf/shader-archive onto vg_ names; key = loose key (package version inside); shader_cache build() hashes a frozen copy of the 3.1.0 text so the key stays equal to 3.1.0 (archive-migrate had changed it). Profile X193. Tests: vg-gpu 228, vigilante 237, vg-pipeline 17. Not played.
+
+## 2026-12-13 feat/loader-v2 (on integ/3.1.1-test)
+- The start-up bar "Loading cached pipelines" is now the F3 card's look (Inter, gradient border and bar, name, count with separators, percent, elapsed / remaining after 4 s). Code: `overlay/loader.rs` (formatting, `Gate`, content), `v2.rs` `Loader` + `layout_loader`, `overlay::show_card_at_top`, `pipeline/make.rs` `progress()`.
+- Visibility: only while the title's hold lasts (`holding_input`); the tick it ends hides the card and the thread returns, so the bar never returns. The old bar also showed in play for batches of 10 or more; that is gone in both looks.
+- Option `VIGILANTE_LOADER_STYLE=classic` (default v2, a chosen visual default); launcher table and docs/environment-variables.md updated; locale keys overlay.loader_elapsed / overlay.loader_remaining in 9 locales.
+- Tests: loader 14 new; vg-core 20; vg-gpu 241 ok + 1 known failure (cpusample freeze); vigilante 237. Never played. Report: benchmark/reports/loader-v2-2026-12-13.md.
+
+## 2026-12-13 feat/overlay-version (integ/3.1.1-test + feat/loader-v2)
+- Both v2 overlay cards (loader, F3 at every level) show the build version after the VIgilante name: small grey Inter regular 10.5 px on the name baseline, 5 px gap. Text is `vg_core::APP_VERSION` (workspace version, as the launcher badge; vg-gpu own version is the shader-cache 0.1.0, so not used). `v2.rs` `version_size` (10.5/9.75/9 then dropped, 10 px clear of the figures), `Pen::version`; the compact card widens by it. Classic styles untouched (classic loader has no name; classic panel uses wordmark.rs).
+- Tests: 6 new in v2::version_tests (text source, grey/baseline/clear on every level and loader 0-100, synthetic-width fit rule, drop when narrow), 42 overlay tests pass. Previews via version_preview (ignored). Package benchmark/test-vg-3.1.1-ovver. Not played.

@@ -8,10 +8,12 @@
 //! profile is and how it reaches `settings.ini`, the menu file and
 //! `controls.ini`, and `window.rs` for the window.
 
+mod detect;
 mod envvars;
 mod i18n;
 mod layout;
 mod mfg;
+mod migrate;
 pub mod setup;
 #[cfg(windows)]
 mod heap;

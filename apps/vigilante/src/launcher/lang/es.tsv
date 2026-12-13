@@ -386,3 +386,57 @@ Installed: v{} in {}	Instalado: v{} en {}
 {} was changed after the install. Nothing is replaced; remove the folder {} to install again.	{} se modificó después de la instalación. No se reemplaza nada; elimina la carpeta {} para instalar de nuevo.
 vise-menu: vehicles, peds, weapons, world, teleports (F4 or Insert).	vise-menu: vehículos, peatones, armas, mundo, teletransportes (F4 o Insert).
 It hooks the game's script thread, as Kerosene does: use one of them at a time. While its menu is open the keys still reach the game too. Its mouse and keyboard plugin is not installed: TrueKeys does that. Not played here; many options change your save: keep a backup.	Se engancha al hilo de scripts del juego, como Kerosene: usa uno de los dos a la vez. Con su menú abierto, las teclas también llegan al juego. Su plugin de ratón y teclado no se instala: lo hace TrueKeys. No se ha jugado aquí; muchas opciones cambian tu partida: haz una copia.
+Basics	Básico
+NEW	NUEVO
+Console and window	Consola y ventana
+Picture	Imagen
+Frame generation	Generación de fotogramas
+World	Mundo
+View distance	Distancia de visión
+also in {}	también en {}
+Auto (DLSS)	Auto (DLSS)
+Auto (FSR)	Auto (FSR)
+Auto (MVFG)	Auto (MVFG)
+Auto (the layer decides)	Auto (la capa decide)
+Native	Nativo
+Ultra quality	Calidad ultra
+Quality	Calidad
+Balanced	Equilibrado
+Performance	Rendimiento
+Ultra performance	Rendimiento ultra
+{} (x{}, {})	{} (x{}, {})
+{} (x{})	{} (x{})
+Default: {} (x{}, {})	Predeterminado: {} (x{}, {})
+Default: {} (x{})	Predeterminado: {} (x{})
+Recommended memory preset	Ajuste de memoria recomendado
+A memory preset for this PC's card. It is a suggestion: nothing changes until you press Apply preset, and it sets only the streaming and card memory budgets.	Un ajuste de memoria para la tarjeta de este PC. Es solo una sugerencia: nada cambia hasta que pulses Aplicar ajuste, y solo fija los presupuestos de streaming y de memoria de la tarjeta.
+Recommended for this PC: {}	Recomendado para este PC: {}
+Recommended for this PC: not known	Recomendado para este PC: desconocido
+6 GB card or less	Tarjeta de 6 GB o menos
+8 GB card	Tarjeta de 8 GB
+12 GB card	Tarjeta de 12 GB
+16 GB card or more	Tarjeta de 16 GB o más
+Streaming {} · card {} (card {} · RAM {}). Suggestion only: press Apply preset to use it.	Streaming {} · tarjeta {} (tarjeta {} · RAM {}). Solo una sugerencia: pulsa Aplicar ajuste para usarla.
+This profile has these values already.	Este perfil ya tiene estos valores.
+The card's memory could not be read, so no preset is suggested.	No se pudo leer la memoria de la tarjeta, así que no se sugiere ningún ajuste.
+Apply preset	Aplicar ajuste
+unknown	desconocida
+default	predeterminado
+Frame generator set to MVFG, which is Auto on this card	Generador fijado en MVFG, que es Auto en esta tarjeta
+Memory preset applied ({}): streaming {}, card {}	Ajuste de memoria aplicado ({}): streaming {}, tarjeta {}
+Cache archive	Archivo de caché
+CACHE ARCHIVE (many small cache files kept as a few large ones; nothing moves until you click)	ARCHIVO DE CACHÉ (muchos archivos pequeños de caché guardados como unos pocos grandes; nada se mueve hasta que hagas clic)
+Looking at the cache for files that could move into the archive...	Buscando en la caché archivos que podrían pasar al archivo...
+Nothing to move: the cache files are all in the archive, or there are none.	Nada que mover: los archivos de la caché ya están todos en el archivo, o no hay ninguno.
+Stopped. What was written is kept; Migrate continues from there.	Detenido. Lo escrito se conserva; Migrar continúa desde ahí.
+{} files ({}) are not in an archive yet: {} shaders, {} pipelines.	{} archivos ({}) aún no están en un archivo: {} shaders, {} pipelines.
+Moving them takes about {}; translating and compiling them again takes the order of {} (an estimate, not measured on this PC).	Moverlos tarda unos {}; volver a traducirlos y compilarlos tarda del orden de {} (una estimación, no medida en este PC).
+Archives of earlier versions ({}) hold {} entries: they can be added to this version without copying data.	Archivos de versiones anteriores ({}) contienen {} entradas: se pueden añadir a esta versión sin copiar datos.
+Moving into the archive  {} / {}	Moviendo al archivo  {} / {}
+Done: {} entries added to the archive, {} left out. Your cache files were not changed.	Hecho: {} entradas añadidas al archivo, {} omitidas. Tus archivos de caché no se modificaron.
+The migration stopped: {}	La migración se detuvo: {}
+{} of free space is needed (this drive has {}).	Se necesitan {} de espacio libre (este disco tiene {}).
+About {} of free space is needed.	Se necesitan unos {} de espacio libre.
+Move {} files ({}) into the cache archive?\n\nYour cache files are only read: none is changed or deleted. The archive is built beside and put in place at the end.\n\n{}\nIt takes about {} (an estimate). Close the game first. You can stop it at any time and run it again later.	¿Mover {} archivos ({}) al archivo de caché?\n\nTus archivos de caché solo se leen: ninguno se modifica ni se borra. El archivo se construye al lado y se coloca al final.\n\n{}\nTarda unos {} (una estimación). Cierra antes el juego. Puedes detenerlo en cualquier momento y volver a ejecutarlo más tarde.
+Migrate	Migrar
+Check again	Comprobar de nuevo

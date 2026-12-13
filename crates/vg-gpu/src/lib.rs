@@ -80,12 +80,16 @@ pub mod fence;
 pub mod frame;
 mod finals;
 pub mod cardzones;
+mod gpupasses;
+mod hags;
 mod fillclose;
 mod formatviews;
 mod halves;
 pub mod hdr;
 pub(crate) mod hudless;
 mod host;
+#[cfg(test)]
+mod fastmap_tests;
 #[cfg(windows)]
 mod drivercache;
 #[cfg(windows)]
@@ -110,6 +114,7 @@ pub mod root;
 pub mod rootsize;
 mod rt;
 mod sampler;
+pub mod cache_archive;
 pub mod shader_cache;
 pub mod shader_replace;
 pub mod sharpen;

@@ -40,6 +40,23 @@ const MARK_RGB: [u8; 3] = [232, 226, 244];
 const MARK_SIZE: f32 = 31.0;
 /// The gap between the name and the figures of the frames-per-second-only card.
 const COMPACT_GAP: f32 = 16.0;
+/// The build version beside the name: small grey like the units, set on the name's baseline.
+const VERSION_SIZES: [f32; 3] = [10.5, 9.75, 9.0];
+/// The gap between the name and the version, and the least room kept between the version and the figures.
+const VERSION_GAP: f32 = 5.0;
+const VERSION_CLEAR: f32 = 10.0;
+
+/// The version text both cards show: the workspace version the launcher badge shows.
+pub fn version_text() -> &'static str {
+    vg_core::APP_VERSION
+}
+
+/// The size the version is set in when its left is at `left` and the figures start at `figures_left`: the first of
+/// [`VERSION_SIZES`] that leaves [`VERSION_CLEAR`] before the figures, `None` (the version is dropped, never
+/// overlapped) when even the smallest does not. `width` measures the version at a size.
+pub(crate) fn version_size(width: impl Fn(f32) -> f32, left: f32, figures_left: f32) -> Option<f32> {
+    VERSION_SIZES.into_iter().find(|&s| left + width(s) + VERSION_CLEAR <= figures_left)
+}
 const CELL: [u8; 3] = [44, 33, 70];
 const TRACK: [u8; 3] = [54, 42, 82];
 const CYAN: [u8; 3] = [92, 235, 255];
@@ -123,9 +140,27 @@ pub struct Pools {
     pub pipelines: String,
 }
 
+/// The start-up loader's content ([`super::loader`]): the same card, with a progress bar instead of the readings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Loader {
+    /// The line above the bar: what is being done.
+    pub title: String,
+    /// "67,843 / 89,623".
+    pub count: String,
+    /// The whole percent, 0 to 100.
+    pub pct: u32,
+    /// How far the bar fills, 0 to 1.
+    pub fraction: f32,
+    /// The optional line under the bar: elapsed and remaining, as (label, value) pairs.
+    pub elapsed: Option<(String, String)>,
+    pub remaining: Option<(String, String)>,
+}
+
 /// Everything the card shows.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Data {
+    /// Set: the start-up loader card, and nothing else of this is drawn.
+    pub loader: Option<Loader>,
     /// 0 the frame rate and time alone, 1 simple, 2 medium, 3 full.
     pub level: u32,
     pub fps: Option<f32>,
@@ -263,6 +298,9 @@ fn pct_text(p: Option<f32>) -> String {
 
 /// Lays `d` out.
 pub fn layout(d: &Data) -> Sheet {
+    if let Some(l) = &d.loader {
+        return layout_loader(l);
+    }
     let mut pen = Pen { prims: Vec::new(), overflow: Vec::new(), group: 0 };
     // The frame rate and time alone (level 0) is a small card: the name, a gap and the figures.
     let mut segs: Vec<(String, f32, Weight, [u8; 3])> = Vec::new();
@@ -279,7 +317,8 @@ pub fn layout(d: &Data) -> Sheet {
         None => segs.push(("-".into(), 24.0, Weight::Medium, MUTED)),
     }
     let figures: f32 = segs.iter().map(|s| text::measure(&s.0, s.1, s.2)).sum::<f32>() + 3.5 * segs.len().saturating_sub(1) as f32;
-    let width = if d.level == 0 { (PAD + mark_width(MARK_SIZE) + COMPACT_GAP + figures + PAD).ceil() } else { WIDTH };
+    let version_w = VERSION_GAP + text::measure(version_text(), VERSION_SIZES[0], Weight::Regular);
+    let width = if d.level == 0 { (PAD + mark_width(MARK_SIZE) + version_w + COMPACT_GAP + figures + PAD).ceil() } else { WIDTH };
     let right = width - PAD;
     let content = width - 2.0 * PAD;
     // The panel's body is added last in the list but drawn first: it is the first primitive.
@@ -290,6 +329,7 @@ pub fn layout(d: &Data) -> Sheet {
     // The header: the name at the left, the frame rate large and the frame time at the right.
     let base = TOP + 25.0;
     pen.prims.push(Prim::Mark { x: PAD, y: base, size: MARK_SIZE, rgb: MARK_RGB });
+    pen.version(PAD + mark_width(MARK_SIZE), base, right - figures);
     // The figures of a pair of units are close; a gap between the rate and the time.
     pen.run_right(right, base, 3.5, &segs);
     if d.level == 0 {
@@ -458,6 +498,78 @@ pub fn layout(d: &Data) -> Sheet {
     finish(pen, width, y + 10.0)
 }
 
+/// The loader card: the name and the percent in the header, the title and the count, the bar, and under it
+/// the optional elapsed and remaining times. The bar's gradient is fixed to the whole track (the fill
+/// reveals it), so a colour never moves while it fills.
+fn layout_loader(l: &Loader) -> Sheet {
+    let mut pen = Pen { prims: Vec::new(), overflow: Vec::new(), group: 0 };
+    let right = WIDTH - PAD;
+    let content = WIDTH - 2.0 * PAD;
+    pen.prims.push(Prim::Round { x: 0.0, y: 0.0, w: WIDTH, h: 0.0, r: RADIUS, rgb: PLUM, alpha: 1.0, ring: 0.0, clip: None, panel: true, grad: None });
+    pen.prims.push(Prim::Round { x: 0.0, y: 0.0, w: WIDTH, h: 0.0, r: RADIUS, rgb: EDGE_FROM, alpha: 1.0, ring: EDGE_W, clip: None, panel: false, grad: Some([EDGE_FROM, EDGE_TO]) });
+    let base = TOP + 25.0;
+    pen.prims.push(Prim::Mark { x: PAD, y: base, size: MARK_SIZE, rgb: MARK_RGB });
+    let segs = vec![
+        (l.pct.to_string(), 24.0, Weight::Medium, HEADING),
+        ("%".to_owned(), 12.0, Weight::Regular, MUTED),
+    ];
+    // The version is decided against the widest the figures get (100 %), so it does not come and go while counting.
+    let widest = text::measure("100", 24.0, Weight::Medium) + 1.5 + text::measure("%", 12.0, Weight::Regular);
+    pen.version(PAD + mark_width(MARK_SIZE), base, right - widest);
+    pen.run_right(right, base, 1.5, &segs);
+    // The title at the left and the count at the right of one line. The count is the widest it gets in a run when
+    // its digits are tabular, so it does not move; the title is set smaller, never cut, if it would run into it.
+    let line = base + 22.0;
+    let sizes = [11.5f32, 10.5, 9.75, 9.0];
+    let size = sizes
+        .into_iter()
+        .find(|&s| {
+            text::measure(&l.title, s, Weight::Regular) + 12.0 + text::measure(&l.count, s, Weight::Medium) <= content
+        })
+        .unwrap_or(sizes[3]);
+    let group = pen.next_group();
+    pen.text(PAD, line, size, Weight::Regular, MUTED, &l.title, group);
+    let group = pen.next_group();
+    let cw = text::measure(&l.count, size, Weight::Medium);
+    pen.text(right - cw, line, size, Weight::Medium, TEXT, &l.count, group);
+    if text::measure(&l.title, size, Weight::Regular) + 12.0 + cw > content {
+        pen.overflow.push(format!("{} {}", l.title, l.count));
+    }
+    // The bar: a track, and the gradient drawn over the whole track and cut to the fill's rounded rectangle.
+    let (by, bh) = (line + 8.0, 8.0);
+    pen.round(PAD, by, content, bh, bh / 2.0, TRACK, 1.0);
+    let fill = (content * l.fraction.clamp(0.0, 1.0)).min(content);
+    if fill > 0.0 {
+        // At least the bar's height, or its rounded ends would not both show.
+        let fill = fill.max(bh);
+        pen.prims.push(Prim::Round {
+            x: PAD,
+            y: by,
+            w: content,
+            h: bh,
+            r: bh / 2.0,
+            rgb: EDGE_FROM,
+            alpha: 1.0,
+            ring: 0.0,
+            clip: Some([PAD, by, fill, bh, bh / 2.0]),
+            panel: false,
+            grad: Some([EDGE_FROM, EDGE_TO]),
+        });
+    }
+    let mut bottom = by + bh + 12.0;
+    if l.elapsed.is_some() || l.remaining.is_some() {
+        let nb = by + bh + 16.0;
+        if let Some((label, value)) = &l.elapsed {
+            pen.pair(PAD, nb, 10.0, &Pair::new(label.clone(), value.clone(), Tint::Text));
+        }
+        if let Some((label, value)) = &l.remaining {
+            pen.pair_right(right, nb, 10.0, &Pair::new(label.clone(), value.clone(), Tint::Text));
+        }
+        bottom = nb + 11.0;
+    }
+    finish(pen, WIDTH, bottom)
+}
+
 /// The sheet with the body and the border given the card's height.
 fn finish(mut pen: Pen, width: f32, height: f32) -> Sheet {
     let height = height.ceil();
@@ -514,6 +626,17 @@ fn mark_width(size: f32) -> f32 {
 }
 
 impl Pen {
+    /// The version after the name (which ends at `name_right`), on the name's `base`, if it fits before
+    /// `figures_left`.
+    fn version(&mut self, name_right: f32, base: f32, figures_left: f32) {
+        let left = name_right + VERSION_GAP;
+        let v = version_text();
+        if let Some(size) = version_size(|s| text::measure(v, s, Weight::Regular), left, figures_left) {
+            let group = self.next_group();
+            self.text(left, base, size, Weight::Regular, MUTED, v, group);
+        }
+    }
+
     /// A pair ending at `right`.
     fn pair_right(&mut self, right: f32, base: f32, size: f32, p: &Pair) {
         let w = (if p.label.is_empty() { 0.0 } else { text::measure(&p.label, size, Weight::Regular) + size * 0.32 })
@@ -720,11 +843,11 @@ mod edge_tests {
         assert!(s0.width < WIDTH - 60.0 && s0.height < 60.0, "{} x {}", s0.width, s0.height);
         assert!(s0.height < s1.height / 2.0);
         let texts: Vec<&str> = s0.prims.iter().filter_map(|p| if let Prim::Text { s, .. } = p { Some(s.as_str()) } else { None }).collect();
-        assert_eq!(texts, ["60", "fps", "16.7", "ms"]);
+        assert_eq!(texts, [version_text(), "60", "fps", "16.7", "ms"]);
         assert!(s0.prims.iter().any(|p| matches!(p, Prim::Mark { .. })), "the name is in it");
         assert!(s0.overflow.is_empty());
         // The name on the left of the figures, fps big and ms smaller.
-        let sizes: Vec<f32> = s0.prims.iter().filter_map(|p| if let Prim::Text { size, .. } = p { Some(*size) } else { None }).collect();
+        let sizes: Vec<f32> = s0.prims.iter().filter_map(|p| if let Prim::Text { size, .. } = p { Some(*size) } else { None }).skip(1).collect();
         assert!(sizes[0] > sizes[2] && sizes[2] > sizes[1]);
     }
 
@@ -793,5 +916,161 @@ mod edge_tests {
         let mid = px[(h / 2 * w + 8) as usize];
         assert_eq!([mid[0], mid[1], mid[2]], PLUM);
         assert_eq!(mid[3], 128);
+    }
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+
+    fn texts(s: &Sheet) -> Vec<(f32, f32, f32, [u8; 3], &str)> {
+        s.prims.iter().filter_map(|p| if let Prim::Text { x, y, size, rgb, s, .. } = p { Some((*x, *y, *size, *rgb, s.as_str())) } else { None }).collect()
+    }
+
+    fn loader(pct: u32) -> Data {
+        let l = Loader { title: "Compiling pipelines".into(), count: "94,623 / 94,623".into(), pct, fraction: pct as f32 / 100.0, elapsed: None, remaining: None };
+        Data { loader: Some(l), ..Default::default() }
+    }
+
+    /// Every card has the version once, small grey, on the name's baseline, after the name and clear of the figures.
+    fn check(sheet: &Sheet, what: &str) {
+        assert!(sheet.overflow.is_empty(), "{what}");
+        let t = texts(sheet);
+        let ver: Vec<_> = t.iter().filter(|x| x.4 == version_text()).collect();
+        assert_eq!(ver.len(), 1, "{what}: the version once");
+        let (x, y, size, rgb, _) = *ver[0];
+        assert_eq!(rgb, MUTED, "{what}: grey");
+        assert!(VERSION_SIZES.contains(&size), "{what}");
+        let Some(Prim::Mark { x: mx, y: my, size: ms, .. }) = sheet.prims.iter().find(|p| matches!(p, Prim::Mark { .. })) else { panic!("{what}: no name") };
+        assert_eq!(y, *my, "{what}: the name's baseline");
+        assert!(x >= mx + mark_width(*ms) + 1.0, "{what}: after the name");
+        let right = x + text::measure(version_text(), size, Weight::Regular);
+        // The figures: the large texts (rate or percent) and what follows them on the header's baseline.
+        for f in t.iter().filter(|f| f.1 == y && f.4 != version_text()) {
+            assert!(right + 4.0 <= f.0, "{what}: version ends {right}, '{}' starts {}", f.4, f.0);
+        }
+    }
+
+    #[test]
+    fn the_version_is_the_workspace_version_the_launcher_shows() {
+        assert_eq!(version_text(), vg_core::APP_VERSION);
+        assert!(version_text().chars().all(|c| c.is_ascii_digit() || c == '.') && version_text().matches('.').count() >= 2, "{}", version_text());
+        // Not the shader-cache crate's own version.
+        assert_ne!(version_text(), "0.1.0");
+    }
+
+    #[test]
+    fn both_cards_show_it_beside_the_name_in_small_grey() {
+        for level in 0..=3 {
+            let d = Data { level, fps: Some(60.0), ms: 16.7, ..Default::default() };
+            check(&layout(&d), &format!("level {level}"));
+            // The widest figures: three digits of rate, generated rate, a long time.
+            let d = Data { level, fps: Some(999.0), generated: Some(999.0), ms: 999.9, ..Default::default() };
+            check(&layout(&d), &format!("level {level}, widest"));
+            let d = Data { level, fps: None, ..Default::default() };
+            check(&layout(&d), &format!("level {level}, no rate"));
+        }
+        for pct in [0, 7, 75, 100] {
+            check(&layout(&loader(pct)), &format!("loader {pct}"));
+        }
+        // The same text on both.
+        let a = layout(&Data { level: 1, fps: Some(60.0), ms: 16.7, ..Default::default() });
+        let b = layout(&loader(50));
+        let v = |s: &Sheet| texts(s).iter().find(|x| x.4 == version_text()).map(|x| x.4.to_owned());
+        assert_eq!(v(&a), v(&b));
+    }
+
+    #[test]
+    fn the_name_and_version_card_widths_and_scale() {
+        // The small card grows to hold the version: the name, the version, a gap and the figures all fit.
+        let s = layout(&Data { level: 0, fps: Some(999.0), generated: Some(999.0), ms: 999.9, ..Default::default() });
+        check(&s, "compact");
+        // The overlay scales the layout; the text's width scales with it (at the smallest and the largest scale),
+        // so what clears at 1.0 clears at every scale.
+        for ui in [0.5f32, 0.75, 1.0, 1.6, 2.0, 3.0] {
+            for size in VERSION_SIZES {
+                let at_ui = text::measure(version_text(), size * ui, Weight::Regular) / ui;
+                let base = text::measure(version_text(), size, Weight::Regular);
+                assert!((at_ui - base).abs() <= base * 0.12 + 1.0, "ui {ui} size {size}: {at_ui} vs {base}");
+            }
+        }
+        // Drawn at the largest scale, the card still holds everything inside its edge.
+        let (w, h, px) = raster(&s, 3.0, 1.0);
+        assert_eq!((w, h), ((s.width * 3.0).ceil() as u32, (s.height * 3.0).ceil() as u32));
+        assert!(px.iter().any(|p| p[3] > 0));
+    }
+
+    #[test]
+    fn the_version_is_made_smaller_then_dropped_never_overlapped() {
+        let wide = |s: f32| s * 3.0; // synthetic: three pixels of width per point of size
+        // Room for the largest size.
+        assert_eq!(version_size(wide, 100.0, 200.0), Some(VERSION_SIZES[0]));
+        // Just short for the largest: the next one.
+        let need0 = 100.0 + wide(VERSION_SIZES[0]) + VERSION_CLEAR;
+        assert_eq!(version_size(wide, 100.0, need0 - 0.5), Some(VERSION_SIZES[1]));
+        // Just short for the second: the smallest. Exactly enough counts.
+        let need1 = 100.0 + wide(VERSION_SIZES[1]) + VERSION_CLEAR;
+        assert_eq!(version_size(wide, 100.0, need1 - 0.5), Some(VERSION_SIZES[2]));
+        let need2 = 100.0 + wide(VERSION_SIZES[2]) + VERSION_CLEAR;
+        assert_eq!(version_size(wide, 100.0, need2), Some(VERSION_SIZES[2]));
+        // Not enough for the smallest: dropped.
+        assert_eq!(version_size(wide, 100.0, need2 - 0.5), None);
+        assert_eq!(version_size(wide, 100.0, 90.0), None);
+        // Whatever is chosen leaves the clearance.
+        for figures_left in (100..260).step_by(3) {
+            let f = figures_left as f32;
+            if let Some(s) = version_size(wide, 100.0, f) {
+                assert!(100.0 + wide(s) + VERSION_CLEAR <= f);
+            }
+        }
+    }
+
+    #[test]
+    fn a_card_too_narrow_for_the_version_drops_it() {
+        let mut pen = Pen { prims: Vec::new(), overflow: Vec::new(), group: 0 };
+        pen.version(40.0, 37.0, 60.0);
+        assert!(pen.prims.is_empty(), "no room: nothing drawn, so nothing overlaps");
+        pen.version(40.0, 37.0, 300.0);
+        assert_eq!(pen.prims.len(), 1);
+    }
+
+    /// Pictures of both cards at several scales: `VIGILANTE_PREVIEW_DIR=<dir> cargo test -p vg-gpu version_preview -- --ignored`.
+    #[test]
+    #[ignore = "writes preview files"]
+    fn version_preview() {
+        let Ok(dir) = std::env::var("VIGILANTE_PREVIEW_DIR") else { return };
+        std::fs::create_dir_all(&dir).unwrap();
+        let cards: Vec<(&str, Data)> = vec![
+            ("f3-level0", Data { level: 0, fps: Some(32.0), ms: 31.5, ..Default::default() }),
+            ("f3-level1", Data { level: 1, fps: Some(60.0), ms: 16.7, ..Default::default() }),
+            ("f3-level1-widest", Data { level: 1, fps: Some(999.0), generated: Some(999.0), ms: 999.9, ..Default::default() }),
+            ("loader-75", loader(75)),
+            ("loader-100", loader(100)),
+        ];
+        for ui in [0.75f32, 1.6, 3.0] {
+            for (name, d) in &cards {
+                let sheet = layout(d);
+                let (w, h, px) = raster(&sheet, ui, 0.9);
+                let (bw, bh) = (w + 40, h + 40);
+                let mut out = vec![0u8; (bw * bh * 3) as usize];
+                for y in 0..bh {
+                    for x in 0..bw {
+                        let at = ((y * bw + x) * 3) as usize;
+                        out[at..at + 3].copy_from_slice(&[30, 31, 38]);
+                    }
+                }
+                for y in 0..h {
+                    for x in 0..w {
+                        let s = px[(y * w + x) as usize];
+                        let at = (((y + 20) * bw + x + 20) * 3) as usize;
+                        let a = f32::from(s[3]) / 255.0;
+                        for n in 0..3 {
+                            out[at + n] = (f32::from(s[n]) * a + f32::from(out[at + n]) * (1.0 - a)).round() as u8;
+                        }
+                    }
+                }
+                std::fs::write(format!("{dir}/{name}-x{ui}.png"), crate::overlay::card::tests::png(bw, bh, &out)).unwrap();
+            }
+        }
     }
 }

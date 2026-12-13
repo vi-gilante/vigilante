@@ -63,6 +63,8 @@ pub(super) struct Ui {
     pub(super) vise: super::super::vise_install::Status,
     /// The graphics adapters as the run lists them; `gpus` holds their saved names.
     pub(super) adapters: Vec<vg_gpu::adapters::Adapter>,
+    /// The installed memory in MiB (read at start); the Basics page's memory suggestion.
+    pub(super) ram_mib: Option<u64>,
     /// The run command's arguments when the launcher opened in its place.
     pub(super) orig: Option<Vec<String>>,
     /// launcher-off.txt exists: the launcher is skipped when the game starts.
@@ -77,6 +79,8 @@ pub(super) struct Ui {
     pub(super) escroll: i32,
     /// The SETUP page's scroll offset.
     pub(super) sscroll: i32,
+    /// The SETUP page's cache-archive row (what the cache holds, the proposal, the run).
+    pub(super) mig: super::super::migrate::Model,
     pub(super) search: super::wfield::Input,
     pub(super) eonly: bool,
     /// The search box has the keyboard, and the group the list is narrowed to (empty: all).
@@ -236,6 +240,28 @@ impl Ui {
             Some(m) => format!("{up} \u{b7} {m}"),
             None => up,
         }
+    }
+
+    /// The Frame generation cell: "Off", or the multiplier and what generates ("2x \u{b7} DLSS"). With no
+    /// generator chosen it is what Auto means on the card (or "Auto" where the layer decides).
+    pub(super) fn frame_generation_summary(&self) -> String {
+        let how = self.setting("frame_generation").map_or("off".to_owned(), |m| m.to_ascii_lowercase());
+        if how == "off" {
+            return "Off".to_owned();
+        }
+        let generator = match self.setting("frame_generator").as_deref() {
+            Some("dlss") => "DLSS",
+            Some("fsr") => "FSR",
+            Some("mvfg") => "MVFG",
+            Some("ditto") => "DittoSR",
+            _ => super::super::detect::auto_generator(self.card()).name().unwrap_or("Auto"),
+        };
+        format!("{how} \u{b7} {generator}")
+    }
+
+    /// The memory preset suggested for the card the game will run on (`None`: its memory is not known).
+    pub(super) fn memory_preset(&self) -> Option<super::super::detect::Preset> {
+        super::super::detect::memory_preset(self.card().and_then(|c| c.memory_mib))
     }
 
     pub(super) fn target_summary(&self) -> (String, String) {

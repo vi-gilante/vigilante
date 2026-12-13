@@ -223,6 +223,11 @@ pub(super) unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, w: WPARAM, 
                 invalidate(hwnd);
                 0
             }
+            WM_MIGRATE => {
+                with_ui(|ui| ui.mig.arrived());
+                invalidate(hwnd);
+                0
+            }
             WM_SETUP => {
                 wsetup::arrived(hwnd);
                 invalidate(hwnd);
