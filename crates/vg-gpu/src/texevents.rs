@@ -3449,6 +3449,19 @@ fn feed_made(
         if check_on() {
             hash = Some(hash_runs(tiled, &runs));
         }
+        // A chroma plane no decoder wrote (a skipped movie) is neutral grey,
+        // not zeros: see [`unwritten_chroma`].
+        let neutral;
+        let tiled = if unwritten_chroma(fill, tiled, &runs) {
+            static SAID: AtomicU64 = AtomicU64::new(0);
+            if SAID.fetch_add(1, Relaxed) < 4 {
+                tracing::info!(?fill, "video: a chroma plane no decoder wrote (a skipped movie) is shown neutral, not green");
+            }
+            neutral = vec![NEUTRAL_CHROMA; tiled.len()];
+            &neutral[..]
+        } else {
+            tiled
+        };
         for (resource, kind, host, layout, f, _) in jobs {
             // A host copy fed already that misses an event keeps the last
             // one's contents: counted apart.
@@ -3550,6 +3563,23 @@ fn stated(address: u64, fill: Fill, from: u32) {
         p.frame = frame;
         p.checked = 0;
     });
+}
+
+/// The value of a chroma plane that carries no colour (Bink's planes are
+/// 8-bit, 128 the neutral).
+const NEUTRAL_CHROMA: u8 = 0x80;
+
+/// Whether `fill` is a video chroma plane (cR or cB) whose bytes in `runs`
+/// are all zero. Such a plane is never a picture: Y, cR and cB all zero
+/// converts to saturated green. It is a plane no decoder wrote, as with a
+/// movie skipped before its first frame (`VIGILANTE_SKIP_INTRO`,
+/// `VIGILANTE_SKIP_BINK`), whose write-back still reads the planes. A real
+/// frame has a non-zero byte at once, so the scan ends at the first.
+fn unwritten_chroma(fill: Fill, bytes: &[u8], runs: &[(u64, u64)]) -> bool {
+    matches!(fill, Fill::Video { plane: 1 | 2, .. })
+        && runs.iter().all(|&(at, len)| {
+            bytes.get(at as usize..(at + len) as usize).is_some_and(|b| b.iter().all(|&x| x == 0))
+        })
 }
 
 /// The video player wrote back the set `set` of `player`
@@ -5054,5 +5084,27 @@ pub mod mips {
                  levels; last events (+n load to n levels, -n drop, =n no change, ?n asked, @frame) {history}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod video_blank_tests {
+    use super::*;
+
+    #[test]
+    fn zero_chroma_is_unwritten_and_nothing_else() {
+        let cr = Fill::Video { plane: 1, set: 0 };
+        let y = Fill::Video { plane: 0, set: 0 };
+        let zeros = vec![0u8; 64];
+        let mut frame = zeros.clone();
+        frame[40] = 0x7f;
+        assert!(unwritten_chroma(cr, &zeros, &[(0, 64)]));
+        assert!(unwritten_chroma(Fill::Video { plane: 2, set: 3 }, &zeros, &[(0, 16), (32, 16)]));
+        // A black Y plane is a real picture; a frame with any chroma is too.
+        assert!(!unwritten_chroma(y, &zeros, &[(0, 64)]));
+        assert!(!unwritten_chroma(cr, &frame, &[(0, 64)]));
+        // Only the runs count: bytes between them are not looked at.
+        assert!(unwritten_chroma(cr, &frame, &[(0, 32)]));
+        assert!(!unwritten_chroma(Fill::Unmap, &zeros, &[(0, 64)]));
     }
 }
