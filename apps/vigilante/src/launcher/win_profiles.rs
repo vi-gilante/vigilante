@@ -19,10 +19,7 @@ pub(super) fn page_profiles(g: &mut G, ui: &mut Ui) {
         let r = g.r(28, y, 440, row - 6);
         let on = ui.sel == Some(n);
         let a = Action::ProfSel(n);
-        g.item(r, 8, if on { theme::SELECTED_BAND } else { theme::TITLE_BAND }, if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER });
-        if on {
-            g.stripe(r);
-        }
+        g.list_card(r, on, g.hovered(a));
         let indent = g.s(22) * depth as i32;
         let name = if depth > 0 { format!("\u{21b3} {}", s.profile.name) } else { s.profile.name.clone() };
         let note = match &s.base {
@@ -53,7 +50,7 @@ pub(super) fn page_profiles(g: &mut G, ui: &mut Ui) {
     g.button(g.r(980, 340, W - 28 - 980, 46), "Change base…", Action::ProfRebase, false, editable);
     let derived = ui.current().is_some_and(|s| s.profile.base.is_some());
     g.button(g.r(740, 396, 230, 46), "Make standalone", Action::ProfStandalone, false, editable && derived);
-    g.round(g.r(740, 110, W - 28 - 740, 214), 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(g.r(740, 110, W - 28 - 740, 214), theme::radius::PANEL);
     let Some(s) = ui.current() else {
         g.line(g.r(760, 124, 300, 26), g.f.small, "No profile yet. Make one with New.", theme::DIM, 0);
         return;

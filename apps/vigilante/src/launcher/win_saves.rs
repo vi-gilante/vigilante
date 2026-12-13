@@ -35,11 +35,11 @@ fn trim_to(text: &str, n: usize) -> String {
 }
 
 pub(super) fn page_saves(g: &mut G, ui: &mut Ui) {
-    g.line(g.r(28, 66, 400, 36), g.f.title, "Saves", theme::ACCENT_FROM, 0);
+    g.page_title(g.r(28, 66, 400, 36), "Saves");
     let (ly, row) = (110, 40);
     let area = g.r(28, ly, 440, row * 12);
     if ui.lib.is_empty() {
-        g.round(area, 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
+        g.panel(area, theme::radius::PANEL);
         g.line(g.r(48, ly + 16, 400, 26), g.f.bold, "No save archives yet", theme::MARK, 0);
         g.line(g.r(48, ly + 48, 400, 22), g.f.small, "Put save .zip files in the saves-library folder", theme::DIM, 0);
         g.line(g.r(48, ly + 70, 400, 22), g.f.small, "of the VIgilante folder, or load a .zip you have.", theme::DIM, 0);
@@ -48,10 +48,7 @@ pub(super) fn page_saves(g: &mut G, ui: &mut Ui) {
         let r = g.r(28, ly + n as i32 * row, 440, row - 6);
         let on = ui.save_sel == Some(n);
         let a = Action::SaveRow(n);
-        g.item(r, 8, if on { theme::SELECTED_BAND } else { theme::TITLE_BAND }, if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER });
-        if on {
-            g.stripe(r);
-        }
+        g.list_card(r, on, g.hovered(a));
         g.line(RECT { left: r.left + g.s(20), right: r.right - g.s(12), ..r }, g.f.bold, name, theme::MARK, 0);
         g.hit(r, a);
     }
@@ -65,7 +62,7 @@ pub(super) fn page_saves(g: &mut G, ui: &mut Ui) {
     g.button(g.r(500, 334, 210, 46), "Open saves folder", Action::SaveOpen, false, has_target);
     g.button(g.r(500, 390, 210, 46), "Open backups", Action::SaveBackups, false, has_backups);
 
-    g.round(g.r(740, 110, W - 28 - 740, 214), 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(g.r(740, 110, W - 28 - 740, 214), theme::radius::PANEL);
     g.line(g.r(760, 124, 300, 26), g.f.small, "GAME SAVES", theme::ACCENT_FROM, 0);
     let w = W - 28 - 760 - 16;
     match target(ui) {
@@ -286,7 +283,7 @@ pub(super) fn tick() -> bool {
 /// The log pane, drawn where the banner is while a watched game runs (and after it, until hidden).
 /// `(x, y, w, h)` is the pane in window units; it takes as many lines as fit.
 pub(super) fn draw_log(g: &mut G, ui: &mut Ui, (x, y, w, h): (i32, i32, i32, i32)) {
-    g.round(g.r(x, y, w, h), 12, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(g.r(x, y, w, h), theme::radius::BOX);
     let (head, text_top) = (y + 14, y + 50);
     let rows = ((y + h - 12 - text_top) / LINE_H).max(1);
     ui.log.set_rows(rows as usize);

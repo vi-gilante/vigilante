@@ -8,9 +8,9 @@ pub(super) const PILL_H: i32 = 36;
 
 /// The graphics card chosen, as a pill on the banner (it opens the list of cards).
 fn gpu_pill(g: &mut G, shown: &str, at: RECT) {
-    g.round(at, 18, Some(theme::BACKGROUND), Some(if g.hovered(Action::GpuChip) { theme::ACCENT_FROM } else { theme::BORDER }));
+    g.field(at, theme::radius::PILL, g.hovered(Action::GpuChip));
     let dot = RECT { left: at.left + g.s(18), top: at.top + g.s(14), right: at.left + g.s(26), bottom: at.top + g.s(22) };
-    g.round(dot, 4, Some(theme::NOW), None);
+    g.status_dot(dot, theme::radius::TINY, theme::NOW);
     g.line(RECT { left: at.left + g.s(38), right: at.right - g.s(40), ..at }, g.f.body, shown, theme::TEXT, 0);
     g.line(RECT { right: at.right - g.s(16), ..at }, g.f.small, "\u{25be}", theme::DIM, DT_RIGHT);
     g.hit(at, Action::GpuChip);
@@ -19,7 +19,7 @@ fn gpu_pill(g: &mut G, shown: &str, at: RECT) {
 fn cell(g: &mut G, x: i32, y: i32, w: i32, h: i32, label: &str, value: &str, sub: &str, a: Action) {
     let r = g.r(x, y, w, h);
     let hot = g.hovered(a);
-    g.round(r, 10, Some(theme::TITLE_BAND), Some(if hot { theme::ACCENT_FROM } else { theme::BORDER }));
+    g.panel_hot(r, theme::radius::PANEL, hot);
     g.line(g.r(x + 18, y + 12, w - 36, 20), g.f.small, &super::super::i18n::tr(label).to_uppercase(), theme::ACCENT_FROM, 0);
     g.line(g.r(x + 18, y + 38, w - 36, 30), g.f.bold, value, theme::MARK, 0);
     g.line(g.r(x + 18, y + 72, w - 36, 22), g.f.small, sub, theme::DIM, 0);
@@ -90,7 +90,7 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     let hot = g.hovered(Action::ProfileChip);
     if !ui.show_log {
         gpu_pill(g, &shown_gpu, g.r(bx + PILL_MARGIN, by + bh - 2 * PILL_MARGIN - 2 * PILL_H, pill_w, PILL_H));
-        g.round(chip, 18, Some(if hot { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if hot { theme::MARK } else { theme::ACCENT_FROM }));
+        g.accent_chip(chip, theme::radius::PILL, if hot { theme::SELECTED_BAND } else { theme::BACKGROUND }, hot, theme::MARK);
         g.line(RECT { left: chip.left + g.s(18), right: chip.right - g.s(40), ..chip }, g.f.body, &format!("Profile  {name}"), theme::MARK, 0);
         g.line(RECT { right: chip.right - g.s(16), ..chip }, g.f.small, "\u{25be}", theme::MARK, DT_RIGHT);
         g.hit(chip, Action::ProfileChip);
@@ -106,7 +106,7 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     let up_w = (g.width(g.f.small, up_words) + 32).max(110);
     let up = g.r(28 + aw + 18, 591 + dy, up_w, 24);
     let uh = g.hovered(Action::UpdateCheck) && !busy;
-    g.round(up, 12, Some(if uh { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if uh { theme::ACCENT_FROM } else { theme::BORDER }));
+    g.chip(up, theme::radius::BOX, uh, uh);
     g.line(up, g.f.small, up_words, theme::MARK, DT_CENTER);
     if !busy {
         g.hit(up, Action::UpdateCheck);
@@ -118,7 +118,7 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     let lang_w = (g.width(g.f.small, &label) + 12 + 26 + 8).max(150);
     let lang = g.r(28 + aw + 18 + up_w + 10, 591 + dy, lang_w, 24);
     let lh = g.hovered(Action::LangDrop);
-    g.round(lang, 12, Some(if lh { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if lh { theme::ACCENT_FROM } else { theme::BORDER }));
+    g.chip(lang, theme::radius::BOX, lh, lh);
     g.line(RECT { left: lang.left + g.s(12), right: lang.right - g.s(26), ..lang }, g.f.small, &label, theme::MARK, 0);
     g.line(RECT { right: lang.right - g.s(10), ..lang }, g.f.small, "▾", theme::DIM, DT_RIGHT);
     g.hit(lang, Action::LangDrop);
@@ -126,10 +126,7 @@ pub(super) fn page_play(g: &mut G, ui: &mut Ui) {
     let check = |g: &mut G, y: i32, on: bool, a: Action, words: &str| {
         let sk = g.r(W - 28 - 400, y, 400, 24);
         let box_ = RECT { right: sk.left + g.s(18), top: sk.top + g.s(2), bottom: sk.top + g.s(20), ..sk };
-        g.round(box_, 4, Some(theme::BACKGROUND), Some(if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
-        if on {
-            g.grad_round(RECT { left: box_.left + 3, top: box_.top + 3, right: box_.right - 3, bottom: box_.bottom - 3 }, 2, theme::ACCENT_FROM, super::chrome::PINK2);
-        }
+        g.checkbox(box_, on, g.hovered(a));
         g.line(RECT { left: box_.right + g.s(10), ..sk }, g.f.small, words, if on { theme::TEXT } else { theme::DIM }, 0);
         g.hit(sk, a);
     };

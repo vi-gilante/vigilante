@@ -141,7 +141,7 @@ impl G<'_> {
             }
             let (old_bmp, old_font) = (SelectObject(dc, bmp), SelectObject(dc, font));
             std::ptr::write_bytes(bits.cast::<u8>(), 0, (w * h * 4) as usize);
-            SetTextColor(dc, rgb((255, 255, 255)));
+            SetTextColor(dc, rgb(theme::WHITE));
             SetBkMode(dc, 1);
             let mut r = RECT { left: pad, top: 0, right: w, bottom: h };
             DrawTextW(dc, text.as_ptr(), -1, &mut r, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
@@ -166,23 +166,6 @@ impl G<'_> {
 
     pub(super) fn hovered(&self, a: Action) -> bool {
         self.hover == Some(a)
-    }
-
-    /// A pill button; the accent one is pink.
-    pub(super) fn button(&mut self, r: RECT, label: &str, a: Action, accent: bool, enabled: bool) {
-        let hot = enabled && self.hovered(a);
-        if accent && enabled {
-            let pink2 = (214, 70, 210);
-            let (c1, c2) = if hot { (theme::mix(theme::ACCENT_FROM, (255, 255, 255), 0.15), theme::mix(pink2, (255, 255, 255), 0.1)) } else { (theme::ACCENT_FROM, pink2) };
-            self.grad_round(r, 8, c1, c2);
-            self.line(r, self.f.bold, label, (255, 255, 255), DT_CENTER);
-        } else {
-            self.round(r, 8, Some(if hot { theme::SELECTED_BAND } else { theme::TITLE_BAND }), Some(if hot { theme::ACCENT_FROM } else { theme::BORDER }));
-            self.line(r, self.f.body, label, if enabled { theme::MARK } else { theme::DIM }, DT_CENTER);
-        }
-        if enabled {
-            self.hit(r, a);
-        }
     }
 }
 

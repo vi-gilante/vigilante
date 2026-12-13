@@ -2,7 +2,6 @@
 
 use super::*;
 
-pub(super) const PINK2: Rgb = (214, 70, 210);
 /// Where the first tab's word starts, and the space between two words (window units).
 const TAB_FIRST: i32 = 216;
 const TAB_GAP: i32 = 36;
@@ -38,7 +37,7 @@ pub(super) fn paint(ui: &mut Ui, target: HDC) {
             footer(&mut g, ui);
             top_bar(&mut g, ui);
             // The window's one-pixel edge.
-            g.round(RECT { left: 0, top: 0, right: pw - 1, bottom: ph - 1 }, 0, None, Some(theme::BORDER));
+            g.window_edge(RECT { left: 0, top: 0, right: pw - 1, bottom: ph - 1 });
         }
         BitBlt(target, 0, 0, pw, ph, dc, 0, 0, SRCCOPY);
         SelectObject(dc, old);
@@ -70,7 +69,7 @@ fn top_bar(g: &mut G, ui: &Ui) {
         g.text(text, name, g.f.tab, if on || hot { theme::MARK } else { theme::DIM }, DT_SINGLELINE | DT_VCENTER);
         if on {
             let bar = RECT { left: x, top: bottom - g.s(4), right: x + width, bottom: bottom - g.s(1) };
-            g.grad(bar, theme::ACCENT_FROM, PINK2, false);
+            g.grad(bar, theme::ACCENT_FROM, theme::ACCENT_MID, false);
         }
         // The mouse takes half the space on each side too.
         g.hit(RECT { left: x - gap / 2, right: x + width + gap - gap / 2, top, bottom }, Action::Tab(*page));
@@ -88,17 +87,7 @@ fn top_bar(g: &mut G, ui: &Ui) {
 }
 
 fn footer(g: &mut G, ui: &Ui) {
-    let y = H - FOOT;
-    g.fill(g.r(1, y, W - 2, FOOT - 1), theme::TITLE_BAND);
-    g.fill(g.r(1, y, W - 2, 1), theme::RULE);
     let (text, ok) = ui.status();
-    let c = if ok { theme::NOW } else { theme::FIXED };
-    g.round(g.r(28, y + 20, 10, 10), 5, Some(c), None);
-    g.line(g.r(48, y + 12, 600, 26), g.f.bold, &text, c, 0);
-    let shown = if ui.title.is_empty() { "No title chosen. Click to browse.".to_owned() } else { format!("Title: {}", ui.title) };
-    let r = g.r(28, y + 42, 700, 24);
-    g.line(r, g.f.small, &shown, if g.hovered(Action::Browse) { theme::MARK } else { theme::DIM }, 0);
-    g.hit(r, Action::Browse);
     let ready = ui.current().is_some() && !ui.title.is_empty();
-    g.button(g.r(W - 28 - 270, y + 16, 270, 54), "LAUNCH", Action::Launch, true, ready);
+    g.status_footer(&text, ok, &ui.title, ready);
 }

@@ -1,7 +1,6 @@
 //! The SETTINGS page: the groups on the left with the help panel under
 //! them, the rows of the chosen group on the right, a summary at the foot.
 
-use super::chrome::PINK2;
 use super::*;
 
 /// The sidebar's rows: where the first starts, how far apart they are, how tall (before scaling).
@@ -14,19 +13,12 @@ fn sidebar(g: &mut G, ui: &Ui) {
         let r = g.r(28, SIDE_TOP + n as i32 * SIDE_PITCH, 250, SIDE_H);
         let on = ui.group == n;
         let a = Action::Group(n);
-        if on || g.hovered(a) {
-            let fill = if on { theme::SELECTED_BAND } else { theme::TITLE_BAND };
-            g.item(r, 8, fill, fill);
-        }
-        if on {
-            g.stripe(r);
-        }
+        g.list_row(r, on, g.hovered(a));
         // A new group carries a small pink pill left of its count.
         let mut name_right = r.right - g.s(50);
         if grp.new {
             let pill = RECT { left: r.right - g.s(46) - g.s(38), top: r.top + g.s(11), right: r.right - g.s(46), bottom: r.bottom - g.s(11) };
-            g.grad_round(pill, 7, theme::ACCENT_FROM, PINK2);
-            g.line(pill, g.f.small, "NEW", (255, 255, 255), DT_CENTER);
+            g.new_badge(pill);
             name_right = pill.left - g.s(6);
         }
         g.line(RECT { left: r.left + g.s(18), right: name_right, ..r }, g.f.body, grp.name, if on { theme::MARK } else { theme::TEXT }, 0);
@@ -36,7 +28,7 @@ fn sidebar(g: &mut G, ui: &Ui) {
     // The help panel under the last group: the option the pointer was last on.
     let top = (SIDE_TOP + ui.groups.len() as i32 * SIDE_PITCH + 6).max(330);
     let help = g.r(28, top, 250, H - FOOT - top - 12);
-    g.round(help, 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(help, theme::radius::PANEL);
     g.line(g.r(44, top + 12, 218, 20), g.f.small, "HELP", theme::ACCENT_FROM, 0);
     let focus = ui.focus.and_then(|(gi, i)| ui.groups.get(gi).and_then(|x| x.items.get(i).map(|item| (x.label(*item), item.about()))));
     if let Some((label, about)) = focus {
@@ -59,13 +51,7 @@ fn control(g: &mut G, item: Item, p: &Profile, (gi, i): (usize, usize), y: i32, 
     if let Some((_, on_i)) = item.switch() {
         let sw = g.r(right - 150, y + 16, 150, 36);
         let on = item.current(p) == on_i;
-        g.round(sw, 8, Some(theme::BACKGROUND), Some(theme::BORDER));
-        let half = (sw.right - sw.left) / 2;
-        let (l, r) = (RECT { right: sw.left + half, ..sw }, RECT { left: sw.left + half, ..sw });
-        let lit = if on { r } else { l };
-        g.grad_round(RECT { left: lit.left + 2, top: lit.top + 2, right: lit.right - 2, bottom: lit.bottom - 2 }, 6, theme::ACCENT_FROM, PINK2);
-        g.line(l, g.f.bold, "OFF", if on { theme::DIM } else { (255, 255, 255) }, DT_CENTER);
-        g.line(r, g.f.bold, "ON", if on { (255, 255, 255) } else { theme::DIM }, DT_CENTER);
+        let (l, r) = g.switch(sw, on, true);
         for (rect, to_on) in [(l, false), (r, true)] {
             g.hit(clipped(rect), Action::Seg(gi, i, to_on));
         }
@@ -74,11 +60,8 @@ fn control(g: &mut G, item: Item, p: &Profile, (gi, i): (usize, usize), y: i32, 
     let dw = drop_w(item, basics);
     let dr = g.r(right - dw, y + 16, dw, 36);
     let a = if item == Item::Bindings { Action::Bindings(gi, i) } else { Action::Drop(gi, i) };
-    g.round(dr, 8, Some(theme::BACKGROUND), Some(if g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
     let is_default = matches!(item, Item::Setting(_)) && item.current(p) == 0;
-    let text = RECT { left: dr.left + g.s(14), right: dr.right - g.s(34), ..dr };
-    g.line(text, g.f.body, &item.shown_in(basics, p, card), if is_default { theme::DIM } else { theme::VALUE }, 0);
-    g.line(RECT { right: dr.right - g.s(12), ..dr }, g.f.small, if item == Item::Bindings { "Edit" } else { "\u{25be}" }, theme::DIM, DT_RIGHT);
+    g.dropdown_value(dr, g.hovered(a), &item.shown_in(basics, p, card), !is_default, if item == Item::Bindings { "Edit" } else { "\u{25be}" });
     g.hit(clipped(dr), a);
 }
 
@@ -121,7 +104,7 @@ pub(super) fn page_settings(g: &mut G, ui: &mut Ui) {
     let gi = ui.group.min(ui.groups.len() - 1);
     let items = ui.groups[gi].items.clone();
     let (cx, cwid) = (300, W - 28 - 300);
-    g.line(g.r(cx, 66, 520, 36), g.f.title, ui.groups[gi].name, theme::ACCENT_FROM, 0);
+    g.page_title(g.r(cx, 66, 520, 36), ui.groups[gi].name);
     match ui.current() {
         Some(s) if s.base.is_some() => {
             // The strip: where the values come from, and the filter.
@@ -130,7 +113,7 @@ pub(super) fn page_settings(g: &mut G, ui: &mut Ui) {
             let name = s.profile.base.clone().unwrap_or_default();
             let (on, a) = (ui.only_over, Action::OverrideFilter);
             let pill = g.r(cx + cwid - 118, 70, 118, 28);
-            g.round(pill, 8, Some(if on { theme::SELECTED_BAND } else { theme::BACKGROUND }), Some(if on || g.hovered(a) { theme::ACCENT_FROM } else { theme::BORDER }));
+            g.chip(pill, theme::radius::CONTROL, on, on || g.hovered(a));
             g.line(pill, g.f.small, &if on { format!("Overrides ({count})") } else { format!("All options ({})", items.len()) }, if on { theme::ACCENT_FROM } else { theme::TEXT }, DT_CENTER);
             g.hit(pill, a);
             g.line(g.r(cx + 300, 74, cwid - 300 - 128, 22), g.f.small, &format!("Based on {name} \u{b7} {count} override{}", if count == 1 { "" } else { "s" }), theme::ACCENT_FROM, DT_RIGHT | DT_END_ELLIPSIS);
@@ -162,7 +145,7 @@ pub(super) fn page_settings(g: &mut G, ui: &mut Ui) {
     for (at, title) in &placed.heads {
         let y = ry + at - off;
         if y + layout::HEAD_H >= ry && y <= ry + rh {
-            g.line(g.r(cx + 14, y + 10, cwid - 60, 20), g.f.small, &super::super::i18n::tr(title).to_uppercase(), theme::ACCENT_FROM, 0);
+            g.caption_label(g.r(cx + 14, y + 10, cwid - 60, 20), title);
         }
     }
     for (n, &i) in visible.iter().enumerate() {
@@ -174,7 +157,7 @@ pub(super) fn page_settings(g: &mut G, ui: &mut Ui) {
         let row = g.r(cx, y, cwid - 14, ROW_H);
         g.hit(RECT { top: row.top.max(area.top), bottom: row.bottom.min(area.bottom), ..row }, Action::Row(gi, i));
         if ui.focus == Some((gi, i)) {
-            g.round(row, 8, Some((24, 18, 40)), None);
+            g.focus_row(row);
         }
         g.fill(RECT { top: row.bottom - 1, ..row }, theme::RULE);
         if *item == Item::Recommend {
@@ -213,7 +196,7 @@ pub(super) fn page_settings(g: &mut G, ui: &mut Ui) {
                 if item.differs(p, b) {
                     let a = Action::ResetRow(gi, i);
                     let chip = g.r(right - 112, y + 10, 112, 24);
-                    g.round(chip, 8, Some(theme::SELECTED_BAND), Some(if g.hovered(a) { (255, 255, 255) } else { theme::ACCENT_FROM }));
+                    g.accent_chip(chip, theme::radius::CONTROL, theme::SELECTED_BAND, g.hovered(a), theme::WHITE);
                     g.line(chip, g.f.small, "override \u{21ba}", theme::ACCENT_FROM, DT_CENTER);
                     g.hit(RECT { top: chip.top.max(area.top), bottom: chip.bottom.min(area.bottom), ..chip }, a);
                     g.line(g.r(right - 190, y + 38, 190, 20), g.f.small, &format!("base: {}", item.shown_in(basics, b, card.as_ref())), theme::DIM, DT_RIGHT | DT_END_ELLIPSIS);
@@ -236,12 +219,12 @@ pub(super) fn page_settings(g: &mut G, ui: &mut Ui) {
 /// The box at the foot: output, render target, frame generation, cache.
 fn summary(g: &mut G, ui: &Ui, cx: i32, cwid: i32) {
     let sy = H - FOOT - 86;
-    g.round(g.r(cx, sy, cwid, 74), 10, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(g.r(cx, sy, cwid, 74), theme::radius::PANEL);
     let col = (cwid - 20) / 4;
     let cache = ui.cache.split(" \u{b7} ").next().unwrap_or("").to_owned();
     for (n, (label, value)) in [("Output", ui.output_summary()), ("Render target", ui.render_summary()), ("Frame generation", ui.frame_generation_summary()), ("Cache", cache)].iter().enumerate() {
         let x = cx + 20 + n as i32 * col;
-        g.line(g.r(x, sy + 10, col - 10, 20), g.f.small, &super::super::i18n::tr(label).to_uppercase(), theme::ACCENT_FROM, 0);
+        g.caption_label(g.r(x, sy + 10, col - 10, 20), label);
         g.line(g.r(x, sy + 34, col - 10, 28), g.f.bold, value, theme::MARK, 0);
     }
 }

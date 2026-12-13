@@ -238,15 +238,9 @@ pub(super) fn blank_ui(scale: f32, fonts: Fonts, brush_bg: HBRUSH, store: Profil
 }
 
 pub(super) fn fonts_at(scale: f32) -> Fonts {
-    Fonts {
-        title: make_font(theme::TITLE_FACE, 30, 400, scale),
-        brand: make_font(theme::TITLE_FACE, 34, 400, scale),
-        tab: make_font(theme::TITLE_FACE, 22, 400, scale),
-        body: make_font(theme::BODY_FACE, 15, 400, scale),
-        bold: make_font(theme::BODY_FACE, 16, 600, scale),
-        small: make_font(theme::BODY_FACE, 13, 400, scale),
-        big: make_font(theme::TITLE_FACE, 150, 400, scale),
-    }
+    // The roles are the table in `theme.rs` (`FONTS`, in this order).
+    let f = |n: usize| make_font(theme::FONTS[n].face, theme::FONTS[n].px, theme::FONTS[n].weight, scale);
+    Fonts { title: f(0), brand: f(1), tab: f(2), body: f(3), bold: f(4), small: f(5), big: f(6) }
 }
 
 pub(super) fn run(start: Option<super::super::Start>) -> Result<()> {

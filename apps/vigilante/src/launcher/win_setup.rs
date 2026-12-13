@@ -476,7 +476,7 @@ fn mig_row(g: &mut G, ui: &Ui, y: i32, top: i32, bottom: i32) {
     let y = y + 24;
     let live = y >= top && y + 92 <= bottom;
     let r = g.r(28, y, W - 56, 92);
-    g.round(r, 8, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(r, theme::radius::CONTROL);
     g.line(g.r(44, y + 6, 300, 22), g.f.bold, migrate::TITLE, theme::MARK, 0);
     let wide = W - 56 - 16 - 290;
     let again = |g: &mut G, y: i32| g.button(g.r(W - 28 - 130 - 8, y + 10, 130, 34), "Check again", Action::MigScan, false, live);
@@ -501,13 +501,9 @@ fn mig_row(g: &mut G, ui: &Ui, y: i32, top: i32, bottom: i32) {
             g.line(g.r(44, y + 34, wide, 20), g.f.small, &migrate::running_text(done, total), theme::VALUE, 0);
             // The bar: a dark track, a pink-to-cyan fill, the percent at its right.
             let track = g.r(44, y + 60, wide - 70, 14);
-            g.round(track, 7, Some(theme::TITLE_BAND), Some(theme::BORDER));
             let frac = if total > 0 { (done as f32 / total as f32).clamp(0.0, 1.0) } else { 0.0 };
-            let width = ((track.right - track.left) as f32 * frac) as i32;
-            if width > g.s(10) {
-                g.grad_round(RECT { right: track.left + width, ..track }, 7, theme::ACCENT_FROM, theme::ACCENT_TO);
-            }
-            g.line(g.r(44 + wide - 60, y + 56, 60, 22), g.f.bold, &format!("{}%", (frac * 100.0).round() as i32), theme::VALUE, DT_RIGHT);
+            g.progress_bar(track, frac);
+            g.progress_percent(g.r(44 + wide - 60, y + 56, 60, 22), frac);
             g.button(g.r(W - 28 - 130 - 8, y + 10, 130, 34), "Cancel", Action::MigCancel, false, live);
         }
         Phase::Done { added, skipped } => {
@@ -527,7 +523,7 @@ fn mig_row(g: &mut G, ui: &Ui, y: i32, top: i32, bottom: i32) {
 
 fn row(g: &mut G, y: i32) -> RECT {
     let r = g.r(28, y, W - 56, 50);
-    g.round(r, 8, Some(theme::TITLE_BAND), Some(theme::BORDER));
+    g.panel(r, theme::radius::CONTROL);
     r
 }
 
