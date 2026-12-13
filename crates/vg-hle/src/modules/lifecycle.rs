@@ -304,6 +304,11 @@ extern "system" fn window_proc(
             }
         }
     }
+    // A click on the title bar or an edge, a move, a size: the mouse look lets the cursor go meanwhile.
+    crate::mouselook::frame_message(message, wparam);
+    if matches!(message, wm::WM_NCLBUTTONDOWN | 0x0231) {
+        super::gameinput::mouse::set_capture(hwnd, false);
+    }
     // A user close (close button, Alt+F4, window or taskbar menu); a
     // console title never sees one, nor a WM_CLOSE from it.
     if message == wm::WM_SYSCOMMAND && wparam & 0xFFF0 == wm::SC_CLOSE as usize {

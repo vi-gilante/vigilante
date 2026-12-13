@@ -202,3 +202,5 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 - The 14:35 crash was an integer divide by zero (0xC0000094) in the title, right after faked reads; headless now steps over a div/idiv with quotient and remainder 0 (div_at decodes the length), said once. Not run in the game.
 
 - Client sweep (bridge.cpp suppress) now spares the player's current/last vehicle, whoever sits in it, the aimed entity and anything within 14 m (it deleted the driven car and peds near the player). A player puppet is put in HATES_PLAYER while friendly fire is on (was the player's own group: no lock-on/damage), with the group hashes logged. New 10 s line "online: crowd: ..." on server and client. Not run in the game.
+
+- Mouse look vs the window frame (mouselook.rs frame_message/leave_alone): a click on the title bar/edge, a move or size (also keyboard) and Alt held make the look let the cursor clip go and skip the recenter warp (it pulled the cursor off the title bar every poll: windows slid down, resizes collapsed to 0 px). Not run in the game.

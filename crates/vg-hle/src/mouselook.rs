@@ -219,6 +219,45 @@ fn take_delta(block: usize) -> (i32, i32) {
     (dx, dy)
 }
 
+/// The window's frame is being used (a click on its title bar or an edge, a move or a size, also by the keyboard):
+/// the look neither holds the cursor nor puts it back to the middle until that is over.
+static FRAME_GRAB: AtomicBool = AtomicBool::new(false);
+
+/// A window message of the title's window: sets or ends the frame grab; on the start the cursor clip is let go
+/// (the move or size loop runs on the title's own thread, so nothing else would).
+pub fn frame_message(message: u32, wparam: usize) {
+    const WM_NCLBUTTONDOWN: u32 = 0x00A1;
+    const WM_NCLBUTTONUP: u32 = 0x00A2;
+    const WM_KILLFOCUS: u32 = 0x0008;
+    const WM_CAPTURECHANGED: u32 = 0x0215;
+    const WM_ENTERSIZEMOVE: u32 = 0x0231;
+    const WM_EXITSIZEMOVE: u32 = 0x0232;
+    const WM_SYSCOMMAND: u32 = 0x0112;
+    let start = match message {
+        WM_NCLBUTTONDOWN | WM_ENTERSIZEMOVE => true,
+        // SC_SIZE 0xF000 .. SC_MOVE 0xF010: the keyboard or the window menu
+        WM_SYSCOMMAND => matches!(wparam & 0xFFF0, 0xF000 | 0xF010),
+        WM_NCLBUTTONUP | WM_EXITSIZEMOVE | WM_KILLFOCUS | WM_CAPTURECHANGED => {
+            FRAME_GRAB.store(false, Ordering::Relaxed);
+            return;
+        }
+        _ => return,
+    };
+    if start && !FRAME_GRAB.swap(true, Ordering::Relaxed) {
+        CAPTURED.store(false, Ordering::Relaxed);
+        // SAFETY: lets the clip go.
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::ClipCursor(std::ptr::null()) };
+    }
+}
+
+/// Whether the look is to leave the cursor alone: the frame is being used, or Alt is held (the way to reach a title
+/// bar while the cursor is held in the picture).
+pub fn leave_alone() -> bool {
+    // SAFETY: a plain key-state query.
+    FRAME_GRAB.load(Ordering::Relaxed)
+        || unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(0x12) } as u16 & 0x8000 != 0
+}
+
 /// Whether the mouse is captured for the look now.
 pub fn captured() -> bool {
     CAPTURED.load(Ordering::Relaxed)
@@ -228,6 +267,7 @@ pub fn captured() -> bool {
 /// the client area while captured. Called every poll; the counts gathered
 /// while not captured are dropped.
 pub fn set_captured(hwnd: *mut std::ffi::c_void, on: bool) {
+    let on = on && !leave_alone();
     use windows_sys::Win32::Foundation::{POINT, RECT};
     use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
     use windows_sys::Win32::UI::WindowsAndMessaging::{ClipCursor, GetClientRect};

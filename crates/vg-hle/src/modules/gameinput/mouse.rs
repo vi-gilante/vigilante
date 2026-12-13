@@ -745,6 +745,7 @@ pub fn set_capture(hwnd: windows_sys::Win32::Foundation::HWND, capture: bool) {
     use windows_sys::Win32::Foundation::RECT;
     use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
     use windows_sys::Win32::UI::WindowsAndMessaging::{ClipCursor, GetClientRect, ShowCursor};
+    let capture = capture && !crate::mouselook::leave_alone();
     let prev = CAPTURED.swap(capture, Ordering::Relaxed);
     if prev == capture {
         return;

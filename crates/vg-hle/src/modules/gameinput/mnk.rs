@@ -786,6 +786,9 @@ fn mouse() -> MutexGuard<'static, Mouse> {
 /// put back there; `None` without the focus, or with the cursor outside
 /// the client area before the look has it.
 fn recenter(hwnd: HWND, centered: bool) -> Option<[i32; 2]> {
+    if crate::mouselook::leave_alone() {
+        return None;
+    }
     let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     let mut cursor = POINT { x: 0, y: 0 };
     // SAFETY: plain Win32 queries on a window of this process.
