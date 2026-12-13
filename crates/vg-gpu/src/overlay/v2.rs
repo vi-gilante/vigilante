@@ -14,8 +14,10 @@
 //! long goes to the next line by whole pairs, and a pair that does not fit even alone is set in a smaller size,
 //! never split. Everything is one line high.
 
-pub use super::kit::{Pair, Prim, Sheet, Tint, format_bytes, ms_text, raster, version_text};
-pub use super::kit::tokens::{PAD, WIDTH};
+pub use super::kit::tokens::WIDTH;
+pub use super::kit::{Pair, Sheet, Tint, format_bytes, ms_text, raster};
+#[cfg(test)]
+pub use super::kit::{Prim, tokens::PAD, version_text};
 use super::kit::{FIGURE_GAP, PERCENT_GAP, Pen, Seg, role};
 
 /// One meter of the card: its label, a bar with the average's fill (and a lighter band, and a tick), the percent at

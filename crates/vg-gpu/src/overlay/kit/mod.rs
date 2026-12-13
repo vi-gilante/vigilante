@@ -11,15 +11,23 @@
 //! holds a colour literal, a font size or a face name (the test `lint_tests` fails on one); to change a look change
 //! the kit, run `node tools/ui-kit.mjs`, and commit the regenerated `docs/ui-kit/` in the same commit.
 
+#[allow(dead_code)] // builders for the panels of other branches' callers; the stories draw them
 pub mod classic;
 pub mod pen;
 pub mod raster;
 pub mod tokens;
 
+#[allow(unused_imports)]
 pub use pen::{FIGURE_GAP, PERCENT_GAP, Pair, Pen, Seg, format_bytes, ms_text, version_text};
 #[allow(unused_imports)]
 pub(crate) use pen::{fps_text, pct_text, run_width, version_size};
+#[cfg(test)]
 pub(crate) use raster::mark_width;
+#[allow(unused_imports)]
 pub use raster::{Prim, Sheet, raster};
 pub use tokens::{Tint, role};
 
+#[cfg(test)]
+mod lint;
+#[cfg(test)]
+mod stories;

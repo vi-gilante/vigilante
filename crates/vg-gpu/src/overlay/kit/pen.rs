@@ -512,6 +512,7 @@ impl Pen {
 
     /// **Badge**: a small rounded label in a tint (a state: `OK`, `LOW`, `FULL`) with its left at `x` on the
     /// baseline `base`. Returns its width.
+    #[allow(dead_code)]
     pub fn badge(&mut self, x: f32, base: f32, s: &str, tint: Tint) -> f32 {
         let size = 9.0;
         let tw = text::measure(s, size, Weight::Medium);
