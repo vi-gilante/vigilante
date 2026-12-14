@@ -860,10 +860,11 @@ mod tests {
         }
     }
 
-    /// Experimental and unplayed: it can stall the title for good (a wait never met), so no shipped profile sets it.
+    /// Experimental and unplayed: it can stall the title for good (a wait never met), so no shipped profile sets it
+    /// but the two fair-bench ones (3.1.4), which are for measuring and say so.
     #[test]
     fn no_shipped_profile_turns_on_strict_present() {
-        for p in shipped() {
+        for p in shipped().into_iter().filter(|p| !is_fair(p)) {
             let value = p.env.get("VIGILANTE_STRICT_PRESENT").map(String::as_str);
             assert!(matches!(value, None | Some("0")), "{}: {value:?}", p.name);
         }
@@ -1020,11 +1021,11 @@ mod tests {
             assert_eq!(p.menu.get("console").map(String::as_str), Some(console));
             // No memory cap: the page runs with none (stream_budget lowers the title's texture pool).
             assert_eq!(p.menu.keys().map(String::as_str).collect::<Vec<_>>(), ["console"], "{}", p.name);
-            // Only environment variables that make work ahead or place memory: none changes what is drawn or leaves work out.
+            // Environment variables that make work ahead or place memory, none of which changes what is drawn or leaves work out, and the strict ones (3.1.4: STRICT_WORK, STRICT_PRESENT, PACE 0) that stop the layer cutting work short.
             let mut want: Vec<(&str, &str)> = vec![
-                ("VIGILANTE_HEAP_ONE", "1"), ("VIGILANTE_PATCH_ZERO", "1"), ("VIGILANTE_PIPE_URGENT", "3"), ("VIGILANTE_PREMAKE_DRAWN", "1"),
+                ("VIGILANTE_HEAP_ONE", "1"), ("VIGILANTE_PACE", "0"), ("VIGILANTE_PATCH_ZERO", "1"), ("VIGILANTE_PIPE_URGENT", "3"), ("VIGILANTE_PREMAKE_DRAWN", "1"),
                 ("VIGILANTE_READ_HANDLES", "1"), ("VIGILANTE_RT_COUNTERS_VRAM", "1"), ("VIGILANTE_SAMPLER_ORDER", "1"), ("VIGILANTE_SKIP_INTRO", "1"),
-                ("VIGILANTE_TITLE_PRIORITY_MAX", "0"),
+                ("VIGILANTE_STRICT_PRESENT", "1"), ("VIGILANTE_STRICT_WORK", "1"), ("VIGILANTE_TITLE_PRIORITY_MAX", "0"),
             ];
             if console == "series-s" {
                 want.extend([("VIGILANTE_DRAWN_KEEP_MAX", "20000"), ("VIGILANTE_PREMAKE_EXTRA", "10000")]);
@@ -1054,8 +1055,8 @@ mod tests {
             "VIGILANTE_TEXTURE_DETAIL", "VIGILANTE_DRAW_SCALE", "VIGILANTE_DOF", "VIGILANTE_SHARPENING", "VIGILANTE_EXPOSURE",
             "VIGILANTE_COMPILE_ASYNC", "VIGILANTE_COMPILE_ASYNC_AFTER", "VIGILANTE_QUAD_ASYNC", "VIGILANTE_PIPELINE_WAIT_MS", "VIGILANTE_RT",
             "VIGILANTE_LOCAL_SHADOW_FIX", "VIGILANTE_SCRATCH_AHEAD", "VIGILANTE_SCREEN_EARLY", "VIGILANTE_TEXTURE_AHEAD", "VIGILANTE_TEXTURE_AHEAD_MB",
-            "VIGILANTE_STRICT_PRESENT", "VIGILANTE_STRICT_WORK", "VIGILANTE_STRICT_LOOPS", "VIGILANTE_STRICT_MESH", "VIGILANTE_FP16", "VIGILANTE_FAST_MATH", "VIGILANTE_RECORD_PRIORITY", "VIGILANTE_BARRIER_SUBSUME",
-            "VIGILANTE_PACE", "VIGILANTE_LICM", "VIGILANTE_CACHE_ARCHIVE", "VIGILANTE_ZEROED_HEAPS", "VIGILANTE_TILED_LANE_PAIRS",
+            "VIGILANTE_STRICT_LOOPS", "VIGILANTE_STRICT_MESH", "VIGILANTE_FP16", "VIGILANTE_FAST_MATH", "VIGILANTE_RECORD_PRIORITY", "VIGILANTE_BARRIER_SUBSUME",
+            "VIGILANTE_LICM", "VIGILANTE_CACHE_ARCHIVE", "VIGILANTE_ZEROED_HEAPS", "VIGILANTE_TILED_LANE_PAIRS",
             "VIGILANTE_BARRIER_DEDUP", "VIGILANTE_BARRIER_SUBSUME", "VIGILANTE_VPROTECT_COALESCE", "VIGILANTE_BLOB_EARLY_SCAN",
             "VIGILANTE_FREEZE_LOG", "VIGILANTE_READINGS", "VIGILANTE_GPU_PASSES", "VIGILANTE_PERF_OVERLAY",
         ];
@@ -1067,13 +1068,28 @@ mod tests {
     }
 
     /// Experimental and unplayed (a loop that never ends can hang the card; a mesh program may assume one dimension):
-    /// no shipped profile sets any of the options that run shader and mesh work uncut.
+    /// no shipped profile sets any of the options that run shader and mesh work uncut, but the two fair-bench ones (3.1.4).
     #[test]
     fn no_shipped_profile_turns_on_strict_work() {
-        for p in shipped() {
+        for p in shipped().into_iter().filter(|p| !is_fair(p)) {
             for name in ["VIGILANTE_STRICT_WORK", "VIGILANTE_STRICT_LOOPS", "VIGILANTE_STRICT_MESH"] {
                 let value = p.env.get(name).map(String::as_str);
                 assert!(matches!(value, None | Some("0")), "{}: {name} = {value:?}", p.name);
+            }
+        }
+    }
+
+    /// The fair-bench profiles hold the strict options on (and only the umbrella: the finer switches follow it) and pace off.
+    #[test]
+    fn the_fair_bench_profiles_run_strict() {
+        let fair: Vec<Profile> = shipped().into_iter().filter(|p| is_fair(p)).collect();
+        assert_eq!(fair.len(), 2);
+        for p in fair {
+            for (name, want) in [("VIGILANTE_STRICT_WORK", "1"), ("VIGILANTE_STRICT_PRESENT", "1"), ("VIGILANTE_PACE", "0")] {
+                assert_eq!(p.env.get(name).map(String::as_str), Some(want), "{}: {name}", p.name);
+            }
+            for name in ["VIGILANTE_STRICT_LOOPS", "VIGILANTE_STRICT_MESH"] {
+                assert!(!p.env.contains_key(name), "{}: {name} follows the umbrella", p.name);
             }
         }
     }

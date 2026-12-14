@@ -10,7 +10,7 @@ per-profile resolution, upscaler and memory values.
 | full | Series X 1080p / 1440p / 2160p, Mid and High (6) |
 | lean | all six Series S, and Series X Low (3): 9 in all |
 | benchmark | Series X 1440p Benchmark: the full set plus `LICM`, `PACE`, `PERF_OVERLAY` (set to 0: the benchmark starts without the overlay; the other profiles leave it at its default, on) |
-| fair bench | Series S 1080p Fair Bench and Series X 2160p Fair Bench: only work-ahead and placement options (see below) |
+| fair bench | Series S 1080p Fair Bench and Series X 2160p Fair Bench: work-ahead and placement options plus the strict options (see below) |
 
 | Key | full | lean | What it is for |
 | --- | --- | --- | --- |
@@ -41,8 +41,11 @@ of this.
 actiVIty fair test (activity.wtf/method, read 2026-12-14): the console's own values for the game's settings, the frame-rate
 cap and desired frame rate raised to 60, the sync interval 1, and every "set by the bench" row at the title's value (frame
 generation, Reflex, upscaler sharpening off; texture detail full; depth of field 100). The page takes fidelity points off for
-any shortcut, so the `[env]` blocks hold only options that do work ahead of time or place memory: none changes what is drawn
-or leaves a draw, a shader or a pipeline out (a draw still waits for its shader).
+any shortcut, so the `[env]` blocks hold options that do work ahead of time or place memory (none changes what is drawn
+or leaves a draw, a shader or a pipeline out: a draw still waits for its shader) and, from 3.1.4, the strict options below,
+which stop the layer cutting shader and mesh work short. The strict options are opt-in everywhere else: they are off in every
+other profile and in the engine, and only these two profiles set them. They are experimental and not played; see
+`docs/environment-variables.md` for the risks.
 
 Upscaler. Series X: `upscaler = off`, the title's own (it renders at two thirds: 2560x1440 into 3840x2160). Series S: the
 title's own path on that console is FidelityFX, which the layer answers; with `off` it answered DLSS at the default half size
@@ -59,6 +62,9 @@ title's own path on that console is FidelityFX, which the layer answers; with `o
 | `VIGILANTE_RT_COUNTERS_VRAM` | 1 | 1 | the ray-tracing counters buffer in card memory: placement only |
 | `VIGILANTE_UPLOAD_AHEAD` | not set | 1 | upload memory made ahead (up to 768 MB of RAM); the lean Series S set leaves it out |
 | `VIGILANTE_SKIP_INTRO` | 1 | 1 | the intro movies are not played: nothing is drawn or measured in them |
+| `VIGILANTE_STRICT_WORK` | 1 | 1 | umbrella: `STRICT_LOOPS=1` (a translated loop is cut at 1,048,576 iterations in every stage instead of 128 pixel / 256 vertex and mesh / 4,096 compute) and `STRICT_MESH=1` (a direct mesh dispatch runs its y and z groups, within D3D12 limits). It leaves less work out. The shader cache of a run with it is a separate one (the first start translates the shaders again, slow; the normal cache is kept). The cap is untested for GPU hangs: if the card hangs, set `VIGILANTE_STRICT_LOOPS=4096` in the profile (a cap of its own wins over the umbrella) |
+| `VIGILANTE_STRICT_PRESENT` | 1 | 1 | no forced queue release at a present: a queue waits until its fence or value is met, as on the console, so the run passes no wait. If a wait is never met the title stalls (the log warns every 5 s; the title's watchdog ends it after about 30 s) |
+| `VIGILANTE_PACE` | 0 | 0 | even frame pacing off (it is off by default; set so the profile says it): no present is held back |
 
 Absent on purpose, each with its reason:
 
@@ -67,7 +73,7 @@ Absent on purpose, each with its reason:
 | `VIGILANTE_COMPILE_ASYNC`, `QUAD_ASYNC`, `PIPELINE_WAIT_MS`, `RT=0`, `LOCAL_SHADOW_FIX` | leave shaders, pipelines or draws out, or replace shaders |
 | `VIGILANTE_UPSCALER`, `UPSCALER_SCALE`, `FRAME_GENERATION`, `REFLEX`, `DRAW_SCALE`, `DOF`, `SHARPENING`, `TEXTURE_DETAIL` | the shortcuts the page switches off |
 | `VIGILANTE_BARRIER_DEDUP` (the other classes set it), `BARRIER_SUBSUME` | record fewer barriers: work left out, so not here |
-| `VIGILANTE_PACE`, `LICM` | not judged for this: left out |
+| `VIGILANTE_LICM` | not judged for this: left out |
 | `VEHICLE_AUTO_CENTER`, `PERF_OVERLAY` | user preferences; the page does not need them |
 | logging switches | frame logging is the bench's own |
 
