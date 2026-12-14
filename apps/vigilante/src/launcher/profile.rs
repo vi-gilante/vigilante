@@ -1054,7 +1054,7 @@ mod tests {
             "VIGILANTE_TEXTURE_DETAIL", "VIGILANTE_DRAW_SCALE", "VIGILANTE_DOF", "VIGILANTE_SHARPENING", "VIGILANTE_EXPOSURE",
             "VIGILANTE_COMPILE_ASYNC", "VIGILANTE_COMPILE_ASYNC_AFTER", "VIGILANTE_QUAD_ASYNC", "VIGILANTE_PIPELINE_WAIT_MS", "VIGILANTE_RT",
             "VIGILANTE_LOCAL_SHADOW_FIX", "VIGILANTE_SCRATCH_AHEAD", "VIGILANTE_SCREEN_EARLY", "VIGILANTE_TEXTURE_AHEAD", "VIGILANTE_TEXTURE_AHEAD_MB",
-            "VIGILANTE_STRICT_PRESENT", "VIGILANTE_FP16", "VIGILANTE_FAST_MATH", "VIGILANTE_RECORD_PRIORITY", "VIGILANTE_BARRIER_SUBSUME",
+            "VIGILANTE_STRICT_PRESENT", "VIGILANTE_STRICT_WORK", "VIGILANTE_STRICT_LOOPS", "VIGILANTE_STRICT_MESH", "VIGILANTE_FP16", "VIGILANTE_FAST_MATH", "VIGILANTE_RECORD_PRIORITY", "VIGILANTE_BARRIER_SUBSUME",
             "VIGILANTE_PACE", "VIGILANTE_LICM", "VIGILANTE_CACHE_ARCHIVE", "VIGILANTE_ZEROED_HEAPS", "VIGILANTE_TILED_LANE_PAIRS",
             "VIGILANTE_BARRIER_DEDUP", "VIGILANTE_BARRIER_SUBSUME", "VIGILANTE_VPROTECT_COALESCE", "VIGILANTE_BLOB_EARLY_SCAN",
             "VIGILANTE_FREEZE_LOG", "VIGILANTE_READINGS", "VIGILANTE_GPU_PASSES", "VIGILANTE_PERF_OVERLAY",
@@ -1064,6 +1064,31 @@ mod tests {
                 assert!(!p.env.contains_key(*name), "{}: {name}", p.name);
             }
         }
+    }
+
+    /// Experimental and unplayed (a loop that never ends can hang the card; a mesh program may assume one dimension):
+    /// no shipped profile sets any of the options that run shader and mesh work uncut.
+    #[test]
+    fn no_shipped_profile_turns_on_strict_work() {
+        for p in shipped() {
+            for name in ["VIGILANTE_STRICT_WORK", "VIGILANTE_STRICT_LOOPS", "VIGILANTE_STRICT_MESH"] {
+                let value = p.env.get(name).map(String::as_str);
+                assert!(matches!(value, None | Some("0")), "{}: {name} = {value:?}", p.name);
+            }
+        }
+    }
+
+    /// The honest-benchmark example is a file in docs, not a shipped default: it parses, turns every strict option on and
+    /// pace off, and is not one of the shipped profiles.
+    #[test]
+    fn the_honest_benchmark_example_is_strict_and_not_shipped() {
+        let text = include_str!("../../../../docs/test-profiles/benchmark-honest/Benchmark honest - strict.ini");
+        let p = Profile::from_text(text, "example");
+        assert_eq!(p.name, "Benchmark honest - strict");
+        for (name, want) in [("VIGILANTE_STRICT_WORK", "1"), ("VIGILANTE_STRICT_PRESENT", "1"), ("VIGILANTE_PACE", "0")] {
+            assert_eq!(p.env.get(name).map(String::as_str), Some(want), "{name}");
+        }
+        assert!(shipped().iter().all(|s| s.name != p.name), "shipped");
     }
 
     /// What the play tests ran with; the logging options of those tests stay out.

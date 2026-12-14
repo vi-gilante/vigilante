@@ -144,6 +144,7 @@ mod titleviews;
 pub mod planes;
 mod stall;
 mod strictpresent;
+mod strictwork;
 mod threadcpu;
 mod readings;
 #[cfg(windows)]

@@ -14605,11 +14605,14 @@ impl<'a> Lower<'a> {
         // 14-25 frames in, in a minimap or shadow mesh draw; with every
         // loop cut at 64 it ran 90 frames. Raise them again once shaders
         // stop reading data that is not there yet.)
-        let limit = match super::loop_limit() {
-            LOOP_LIMIT if self.s.pixel => 1 << 7,
-            LOOP_LIMIT if self.s.mesh.is_some() || self.s.threads.is_none() => 1 << 8,
-            LOOP_LIMIT => 1 << 12,
-            named => named,
+        // `VIGILANTE_STRICT_LOOPS=1` (experimental, off by default) names one cap for every
+        // stage ([`super::strict_loops`]); a card that hangs with it is the risk named above.
+        let limit = match (super::strict_loops(), super::loop_limit()) {
+            (Some(strict), _) => strict,
+            (None, LOOP_LIMIT) if self.s.pixel => 1 << 7,
+            (None, LOOP_LIMIT) if self.s.mesh.is_some() || self.s.threads.is_none() => 1 << 8,
+            (None, LOOP_LIMIT) => 1 << 12,
+            (None, named) => named,
         };
         let limit = self.s.m.i32(limit);
         let over = self.s.m.cmp(c, p, next, limit);
