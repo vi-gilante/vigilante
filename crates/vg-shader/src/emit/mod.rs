@@ -194,6 +194,36 @@ pub fn loop_limit() -> u32 {
     })
 }
 
+/// `VIGILANTE_STRICT_LOOPS` (experimental, off by default, every build) or the umbrella
+/// `VIGILANTE_STRICT_WORK=1`: the iteration count after which a loop is left, the same in every
+/// stage, instead of the per-stage caps of [`lower`] (128 in a pixel program, 256 in a vertex or
+/// mesh program, 4,096 in a compute program). `None`: off, the per-stage caps. See
+/// [`parse_strict_loops`]. The value is part of the translation: the shader cache keys on it
+/// (`vg-gpu`'s does, only when it is on, so a run without it keeps its keys).
+pub fn strict_loops() -> Option<u32> {
+    static CAP: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+    *CAP.get_or_init(|| {
+        parse_strict_loops(
+            std::env::var("VIGILANTE_STRICT_LOOPS").ok().as_deref(),
+            std::env::var("VIGILANTE_STRICT_WORK").ok().as_deref(),
+        )
+    })
+}
+
+/// The cap `VIGILANTE_STRICT_LOOPS` names: `1` is the most the translator counts to
+/// ([`DEFAULT_LOOP_LIMIT`], 2^20, which the console's own loops do not reach unless their data is
+/// wrong); a number from 2 to that is that cap in every stage (to try a lower one if the card
+/// hangs at 1); a number above it is cut to it. Anything else, or unset, is off, unless the umbrella
+/// `VIGILANTE_STRICT_WORK` is `1`, which is the same as `VIGILANTE_STRICT_LOOPS=1`.
+pub(crate) fn parse_strict_loops(loops: Option<&str>, work: Option<&str>) -> Option<u32> {
+    let own = loops.map(str::trim).and_then(|v| v.parse::<u32>().ok()).filter(|&n| n >= 1);
+    match own {
+        Some(1) => Some(lower::LOOP_LIMIT),
+        Some(n) => Some(n.min(lower::LOOP_LIMIT)),
+        None => (work.map(str::trim) == Some("1")).then_some(lower::LOOP_LIMIT),
+    }
+}
+
 /// Whether a lane stopped by the iteration limit ([`loop_limit`]) says so:
 /// with the `diagnostics` feature and `VIGILANTE_LOOP_REPORT` set (not `0`),
 /// the back edge that stops it stores the program's hash and the loop
@@ -1278,4 +1308,28 @@ fn signature(part: &[u8]) -> Result<Vec<container::SigElement>, ShaderError> {
         });
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod strict_loops_tests {
+    use super::*;
+
+    #[test]
+    fn off_unless_asked() {
+        assert_eq!(parse_strict_loops(None, None), None);
+        for v in ["", "0", "off", "yes", "-1", "1.5"] {
+            assert_eq!(parse_strict_loops(Some(v), None), None, "{v}");
+            assert_eq!(parse_strict_loops(None, Some(v)), None, "work {v}");
+        }
+        assert_eq!(parse_strict_loops(None, Some("2")), None, "the umbrella takes 1 only");
+    }
+
+    #[test]
+    fn one_is_the_most_and_a_number_is_a_cap() {
+        assert_eq!(parse_strict_loops(Some("1"), None), Some(lower::LOOP_LIMIT));
+        assert_eq!(parse_strict_loops(Some(" 4096 "), None), Some(4096));
+        assert_eq!(parse_strict_loops(Some("99999999"), None), Some(lower::LOOP_LIMIT));
+        assert_eq!(parse_strict_loops(None, Some("1")), Some(lower::LOOP_LIMIT));
+        assert_eq!(parse_strict_loops(Some("512"), Some("1")), Some(512), "the finer switch wins");
+    }
 }

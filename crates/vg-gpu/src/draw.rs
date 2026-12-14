@@ -4929,18 +4929,28 @@ impl State {
 
     /// Runs a mesh dispatch of `x` groups on the host (the title's mesh
     /// programs are one-dimensional).
-    pub(crate) fn dispatch_mesh(&mut self, list: &HostList, x: u32) {
+    pub(crate) fn dispatch_mesh(&mut self, list: &HostList, asked: [u32; 3]) {
         if self.masked_out() {
             return;
         }
+        // x, y and z as the host runs them: x only unless `VIGILANTE_STRICT_MESH=1`
+        // ([`crate::strictwork::mesh_groups`]); more groups than D3D12 allows are not run with it.
+        let mut how = crate::strictwork::mesh_groups(crate::strictwork::strict_mesh(), asked);
         // More than 65,535 groups in a dimension is undefined on the host
-        // (D3D12's limit); cut to that, said once.
-        let x = if x > 65_535 {
+        // (D3D12's limit); x is cut to that, said once (strict mesh: not run, above).
+        if let crate::strictwork::Mesh::Run([x, y, z]) = how
+            && x > 65_535
+        {
             static SAID: std::sync::Once = std::sync::Once::new();
             SAID.call_once(|| tracing::warn!(groups = x, "a mesh dispatch over 65,535 groups is cut to 65,535"));
-            65_535
-        } else {
-            x
+            crate::strictwork::mesh_x_cut();
+            how = crate::strictwork::Mesh::Run([65_535, y, z]);
+        }
+        crate::strictwork::direct_mesh(asked, how);
+        let crate::strictwork::Mesh::Run([x, y, z]) = how else {
+            static SAID: std::sync::Once = std::sync::Once::new();
+            SAID.call_once(|| tracing::warn!(?asked, "strict mesh: a mesh dispatch asks more groups than D3D12 runs (65,535 a dimension, 2^22 in all): not run (said once)"));
+            return;
         };
         #[cfg(feature = "diagnostics")]
         self.trace("mesh", x, 0);
@@ -4958,7 +4968,7 @@ impl State {
                     #[cfg(feature = "diagnostics")]
                     let recorded = self.record_before(list, false, || format!("mesh {x}"));
                     // SAFETY: an open list with everything set.
-                    unsafe { l6.DispatchMesh(x, 1, 1) };
+                    unsafe { l6.DispatchMesh(x, y, z) };
                     #[cfg(feature = "diagnostics")]
                     crate::passrec::after(list, recorded);
                     #[cfg(feature = "diagnostics")]
@@ -4972,6 +4982,7 @@ impl State {
             };
         self.queried(list, ran);
         if !ran {
+            crate::strictwork::mesh_not_run();
             DROPPED.fetch_add(1, Ordering::Relaxed);
             #[cfg(feature = "diagnostics")]
             dropped(self.pipeline);
@@ -6804,6 +6815,9 @@ impl State {
                 why("not bounded (no clamp, or arguments not 4-byte aligned)");
                 return false;
             };
+            if parts.is_some() {
+                crate::strictwork::indirect_in_parts();
+            }
             #[cfg(feature = "diagnostics")]
             note_based(exempt, parts.is_some().then_some(p));
             // Diagnostics: whether a record executed as made by its count's

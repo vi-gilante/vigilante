@@ -85,6 +85,14 @@ fn build() -> &'static [u8; 32] {
         // same translator keeps the shader caches of 3.1.0 valid (`the_key_names_a_frozen_version`).
         hash.update(KEY_VERSION.as_bytes());
         hash.update(&limit.to_le_bytes());
+        // `VIGILANTE_STRICT_LOOPS` / `VIGILANTE_STRICT_WORK=1` (experimental): the cap it names is part of
+        // the translation, so a run with it has a cache of its own and the first start translates the
+        // loops again. Only when on: a run without it keeps the key it had.
+        if let Some(cap) = vg_shader::emit::strict_loops() {
+            hash.update(b"strict-loops");
+            hash.update(&cap.to_le_bytes());
+            crate::strictwork::said_loops(cap);
+        }
         // So are the view heap's null slot (it differs by host GPU) and the
         // null slot that ends the title's slots there (it follows from the
         // host's own regions, `descriptor/host.rs`): a translation cached

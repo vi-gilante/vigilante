@@ -13571,6 +13571,7 @@ impl Meter {
             crate::cache_archive::report(frames);
             crate::shadow::memory_line();
             crate::strictpresent::report();
+            crate::strictwork::report();
             if let Some(report) = ON_EVERY_REPORT.get() {
                 report();
             }
