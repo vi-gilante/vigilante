@@ -995,8 +995,16 @@ mod tests {
             }
             // The title's own upscaler from two thirds, the cap raised to 60 and the sync interval of 1.
             assert_eq!(get("resolution"), Some(res));
-            assert_eq!(get("upscaler"), Some("off"));
-            assert_eq!(get("upscaler_mode"), None, "no mode: it is for DLSS, FSR and DittoSR");
+            // Series X: the title's own upscaler (it renders at two thirds). Series S: the title's own path is
+            // FidelityFX, which the layer answers: with "off" it answers DLSS at the default half size (seen in the
+            // 3.1.3 logs), so the profile names FSR at two thirds, the console's own.
+            if console == "series-s" {
+                assert_eq!(get("upscaler"), Some("fsr"));
+                assert_eq!(get("upscaler_mode"), Some("quality"));
+            } else {
+                assert_eq!(get("upscaler"), Some("off"));
+                assert_eq!(get("upscaler_mode"), None, "no mode: it is for DLSS, FSR and DittoSR");
+            }
             assert_eq!(get("frame_rate"), Some("60"));
             assert_eq!(get("sync_interval"), Some("1"));
             assert_eq!(get("desired_fps"), Some("60"));
@@ -1012,8 +1020,20 @@ mod tests {
             assert_eq!(p.menu.get("console").map(String::as_str), Some(console));
             // No memory cap: the page runs with none (stream_budget lowers the title's texture pool).
             assert_eq!(p.menu.keys().map(String::as_str).collect::<Vec<_>>(), ["console"], "{}", p.name);
-            // No environment variable: none can change what is drawn or leave work out.
-            assert!(p.env.is_empty(), "{}: {:?}", p.name, p.env);
+            // Only environment variables that make work ahead or place memory: none changes what is drawn or leaves work out.
+            let mut want: Vec<(&str, &str)> = vec![
+                ("VIGILANTE_HEAP_ONE", "1"), ("VIGILANTE_PATCH_ZERO", "1"), ("VIGILANTE_PIPE_URGENT", "3"), ("VIGILANTE_PREMAKE_DRAWN", "1"),
+                ("VIGILANTE_READ_HANDLES", "1"), ("VIGILANTE_RT_COUNTERS_VRAM", "1"), ("VIGILANTE_SAMPLER_ORDER", "1"), ("VIGILANTE_SKIP_INTRO", "1"),
+                ("VIGILANTE_TITLE_PRIORITY_MAX", "0"),
+            ];
+            if console == "series-s" {
+                want.extend([("VIGILANTE_DRAWN_KEEP_MAX", "20000"), ("VIGILANTE_PREMAKE_EXTRA", "10000")]);
+            } else {
+                want.extend([("VIGILANTE_DRAWN_KEEP_MAX", "30000"), ("VIGILANTE_PREMAKE_EXTRA", "20000"), ("VIGILANTE_UPLOAD_AHEAD", "1")]);
+            }
+            let have: std::collections::BTreeMap<&str, &str> = p.env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            let want: std::collections::BTreeMap<&str, &str> = want.into_iter().collect();
+            assert_eq!(have, want, "{}", p.name);
             assert!(p.default);
         }
         assert!(not_offered.is_empty(), "values the option lists do not offer: {not_offered:#?}");
@@ -1021,7 +1041,7 @@ mod tests {
         for p in [s, x] {
             let keys: Vec<&str> = FAIR_TABLE.iter().map(|r| r.0).collect();
             for k in p.settings.keys() {
-                assert!(keys.contains(&k.as_str()) || ["upscaler", "frame_generation", "reflex", "texture_detail", "upscaler_sharpening", "depth_of_field"].contains(&k.as_str()), "{}: stray {k}", p.name);
+                assert!(keys.contains(&k.as_str()) || ["upscaler", "upscaler_mode", "frame_generation", "reflex", "texture_detail", "upscaler_sharpening", "depth_of_field"].contains(&k.as_str()), "{}: stray {k}", p.name);
             }
         }
     }
@@ -1036,15 +1056,13 @@ mod tests {
             "VIGILANTE_LOCAL_SHADOW_FIX", "VIGILANTE_SCRATCH_AHEAD", "VIGILANTE_SCREEN_EARLY", "VIGILANTE_TEXTURE_AHEAD", "VIGILANTE_TEXTURE_AHEAD_MB",
             "VIGILANTE_STRICT_PRESENT", "VIGILANTE_FP16", "VIGILANTE_FAST_MATH", "VIGILANTE_RECORD_PRIORITY", "VIGILANTE_BARRIER_SUBSUME",
             "VIGILANTE_PACE", "VIGILANTE_LICM", "VIGILANTE_CACHE_ARCHIVE", "VIGILANTE_ZEROED_HEAPS", "VIGILANTE_TILED_LANE_PAIRS",
-            "VIGILANTE_FREEZE_LOG", "VIGILANTE_READINGS", "VIGILANTE_GPU_PASSES", "VIGILANTE_PERF_OVERLAY", "VIGILANTE_SKIP_INTRO",
+            "VIGILANTE_BARRIER_DEDUP", "VIGILANTE_BARRIER_SUBSUME", "VIGILANTE_VPROTECT_COALESCE", "VIGILANTE_BLOB_EARLY_SCAN",
+            "VIGILANTE_FREEZE_LOG", "VIGILANTE_READINGS", "VIGILANTE_GPU_PASSES", "VIGILANTE_PERF_OVERLAY",
         ];
         for p in shipped().iter().filter(|p| is_fair(p)) {
             for name in SHORTCUTS {
                 assert!(!p.env.contains_key(*name), "{}: {name}", p.name);
             }
-            // The text of the file has no env line either.
-            let text = p.to_text();
-            assert!(!text.lines().any(|l| l.trim_start().starts_with("VIGILANTE_")), "{}", p.name);
         }
     }
 

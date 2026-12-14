@@ -10,7 +10,7 @@ per-profile resolution, upscaler and memory values.
 | full | Series X 1080p / 1440p / 2160p, Mid and High (6) |
 | lean | all six Series S, and Series X Low (3): 9 in all |
 | benchmark | Series X 1440p Benchmark: the full set plus `LICM`, `PACE`, `PERF_OVERLAY` (set to 0: the benchmark starts without the overlay; the other profiles leave it at its default, on) |
-| fair bench | Series S 1080p Fair Bench and Series X 2160p Fair Bench: no `[env]` lines at all (see below) |
+| fair bench | Series S 1080p Fair Bench and Series X 2160p Fair Bench: only work-ahead and placement options (see below) |
 
 | Key | full | lean | What it is for |
 | --- | --- | --- | --- |
@@ -38,12 +38,27 @@ of this.
 ## The fair bench class (3.1.4)
 
 `Default - Series S - 1080p - Fair Bench` and `Default - Series X - 2160p - Fair Bench` hold the "bench config" of the
-actiVIty fair test (activity.wtf/method, read 2026-12-14): the console's own values for the game's settings, the title's
-own upscaler (`upscaler = off`: it renders at two thirds of the output, 1280x720 or 2560x1440), the frame-rate cap
-and desired frame rate raised to 60, the sync interval 1, and every "set by the bench" row at the title's value (frame
-generation, Reflex, upscaler sharpening off; texture detail full; depth of field 100). The bench's page takes fidelity
-points off for any shortcut, so these two profiles carry **no `[env]` line**: nothing that changes what is drawn or
-leaves work out, and nothing that only speeds the run up either, so the two profiles measure the layer as it ships.
+actiVIty fair test (activity.wtf/method, read 2026-12-14): the console's own values for the game's settings, the frame-rate
+cap and desired frame rate raised to 60, the sync interval 1, and every "set by the bench" row at the title's value (frame
+generation, Reflex, upscaler sharpening off; texture detail full; depth of field 100). The page takes fidelity points off for
+any shortcut, so the `[env]` blocks hold only options that do work ahead of time or place memory: none changes what is drawn
+or leaves a draw, a shader or a pipeline out (a draw still waits for its shader).
+
+Upscaler. Series X: `upscaler = off`, the title's own (it renders at two thirds: 2560x1440 into 3840x2160). Series S: the
+title's own path on that console is FidelityFX, which the layer answers; with `off` it answered DLSS at the default half size
+(960x544, seen in a 3.1.3 log), so the profile names `upscaler = fsr`, `upscaler_mode = quality` (two thirds: 1280x720 into
+1920x1080), the console's own scaler at the console's size. Not verified in the game.
+
+| Key | Series S | Series X | Why it may stay |
+| --- | --- | --- | --- |
+| `VIGILANTE_PREMAKE_DRAWN` | 1 | 1 | pipelines the title drew earlier are made during loading instead of on the first draw (without it the 3.1.3 logs show about 1,900 made in play, freezes up to 16 s): the same work, earlier |
+| `VIGILANTE_PREMAKE_EXTRA`, `DRAWN_KEEP_MAX` | 10000, 20000 | 20000, 30000 | how many are made ahead and kept (the lean and full sets of the other profiles) |
+| `VIGILANTE_PIPE_URGENT` | 3 | 3 | workers that make only what a draw waits for now |
+| `VIGILANTE_HEAP_ONE`, `READ_HANDLES`, `TITLE_PRIORITY_MAX`, `PATCH_ZERO` | as the others | as the others | memory heaps one at a time, one file handle per loader, no top-priority spinning, Intel zeroing loop native: timing only |
+| `VIGILANTE_SAMPLER_ORDER` | 1 | 1 | samplers in one order so cached pipelines are found (NVIDIA; the first start rebuilds the pipeline cache once) |
+| `VIGILANTE_RT_COUNTERS_VRAM` | 1 | 1 | the ray-tracing counters buffer in card memory: placement only |
+| `VIGILANTE_UPLOAD_AHEAD` | not set | 1 | upload memory made ahead (up to 768 MB of RAM); the lean Series S set leaves it out |
+| `VIGILANTE_SKIP_INTRO` | 1 | 1 | the intro movies are not played: nothing is drawn or measured in them |
 
 Absent on purpose, each with its reason:
 
@@ -51,9 +66,9 @@ Absent on purpose, each with its reason:
 | --- | --- |
 | `VIGILANTE_COMPILE_ASYNC`, `QUAD_ASYNC`, `PIPELINE_WAIT_MS`, `RT=0`, `LOCAL_SHADOW_FIX` | leave shaders, pipelines or draws out, or replace shaders |
 | `VIGILANTE_UPSCALER`, `UPSCALER_SCALE`, `FRAME_GENERATION`, `REFLEX`, `DRAW_SCALE`, `DOF`, `SHARPENING`, `TEXTURE_DETAIL` | the shortcuts the page switches off |
-| `PREMAKE_DRAWN`, `PREMAKE_EXTRA`, `DRAWN_KEEP_MAX`, `PIPE_URGENT`, `HEAP_ONE`, `PATCH_ZERO`, `TITLE_PRIORITY_MAX`, `READ_HANDLES`, `SAMPLER_ORDER`, `UPLOAD_AHEAD`, `BARRIER_DEDUP`, `RT_COUNTERS_VRAM` | smoothness options of the other classes: none changes the picture, but they are timing helps the bench does not list, so they stay out |
+| `VIGILANTE_BARRIER_DEDUP` (the other classes set it), `BARRIER_SUBSUME` | record fewer barriers: work left out, so not here |
 | `VIGILANTE_PACE`, `LICM` | not judged for this: left out |
-| `SKIP_INTRO`, `VEHICLE_AUTO_CENTER`, `PERF_OVERLAY` | user preferences; the page does not need them |
+| `VEHICLE_AUTO_CENTER`, `PERF_OVERLAY` | user preferences; the page does not need them |
 | logging switches | frame logging is the bench's own |
 
 `[menu]` holds only `console`. `stream_budget` (3000 in the other profiles) lowers the title's texture pool from its
