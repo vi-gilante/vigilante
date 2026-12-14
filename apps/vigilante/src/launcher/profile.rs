@@ -521,6 +521,8 @@ pub const SHIPPED: &[&str] = &[
     include_str!("default-profiles/series-s-720p-high.ini"),
     include_str!("default-profiles/series-s-720p-mid.ini"),
     include_str!("default-profiles/series-s-720p-low.ini"),
+    include_str!("default-profiles/series-s-1080p-fair-bench.ini"),
+    include_str!("default-profiles/series-x-2160p-fair-bench.ini"),
 ];
 
 /// Default profiles of earlier versions, taken away at the update that stops shipping them.
@@ -867,10 +869,189 @@ mod tests {
         }
     }
 
+    /// The two profiles for the actiVIty fair bench (a build's "bench config", read 2026-12-14).
+    fn is_fair(p: &Profile) -> bool {
+        p.name.ends_with(" - Fair Bench")
+    }
+
+    /// Every row of the bench's table of the game's own settings that has an option here: our key, the
+    /// Series S value, the Series X value. An empty Series S value is a value our option lists do not
+    /// offer (the profile cannot hold it: Grass detail distance 0.8, Texture level bias -1.5 for Series S; Volumetrics quality 4 and Water quality 4 for both: the quality lists are low to ultra, the title's 4 is "custom").
+    /// Not here: Render scale (the game's) 1/1, whose meaning with the title's own upscaler is not clear.
+    const FAIR_TABLE: &[(&str, &str, &str)] = &[
+        ("resolution", "1920x1080", "3840x2160"),
+        ("frame_rate", "60", "60"),
+        ("taa", "2", "2"),
+        ("motion_blur", "on", "on"),
+        ("motion_blur_limit", "16", "16"),
+        ("motion_blur_scale", "1", "1"),
+        ("gamma", "15", "15"),
+        ("sync_interval", "1", "1"),
+        ("desired_fps", "60", "60"),
+        ("directional_shadow_quality", "medium", "high"),
+        ("global_illumination_quality", "medium", "medium"),
+        ("graphics_quality_preset", "0", "0"),
+        ("lighting_quality", "medium", "medium"),
+        ("local_shadow_quality", "low", "high"),
+        ("mirror_quality", "high", "high"),
+        ("particle_quality", "medium", "medium"),
+        ("reflection_quality", "low", "low"),
+        ("subsurface_scatter_quality", "medium", "medium"),
+        ("tessellation", "low", "high"),
+        ("texture_quality", "medium", "high"),
+        ("volumetrics_quality", "", ""),
+        ("water_quality", "", ""),
+        ("async_compute_enabled", "on", "on"),
+        ("alpha_transmission", "high", "high"),
+        ("bvh_quality", "low", "high"),
+        ("damage_models_enabled", "on", "on"),
+        ("decal_quality", "high", "high"),
+        ("decoration_resolution_shift", "1", "0"),
+        ("deepsurface_quality", "high", "high"),
+        ("directional_screen_space_shadow_quality", "0", "0"),
+        ("fur_display_quality", "medium", "medium"),
+        ("grass_lod", "", "1"),
+        ("hair_gpu_memory_budget", "low", "high"),
+        ("hair_simulation_quality", "low", "high"),
+        ("lod_scale", "1", "1"),
+        ("tex_lod_scale_global", "1", "1"),
+        ("tex_lod_scale_mat_high", "0.25", "0.25"),
+        ("tex_lod_scale_mat_med", "0.5", "0.5"),
+        ("tex_lod_scale_mat_low", "1", "1"),
+        ("tex_lod_scale_buildings", "1", "1"),
+        ("tex_lod_scale_objects", "1", "1"),
+        ("tex_lod_scale_hd", "1", "1"),
+        ("tex_lod_scale_orphan_hd", "1", "1"),
+        ("tex_lod_scale_lod", "2", "2"),
+        ("tex_lod_scale_slod1", "4", "4"),
+        ("tex_lod_scale_slod2", "8", "8"),
+        ("tex_lod_scale_slod3", "16", "16"),
+        ("tex_lod_scale_slod4", "32", "32"),
+        ("small_cull_threshold", "1", "1"),
+        ("max_tex_upgrades_per_frame", "5", "5"),
+        ("texture_streaming_quality", "low", "medium"),
+        ("lens_flares_screen_res_div_exponent", "2", "2"),
+        ("ped_max_texture_quality", "ultra", "ultra"),
+        ("ped_prop_max_texture_quality", "ultra", "ultra"),
+        ("pom_quality", "medium", "medium"),
+        ("rt_directional_shadows", "low", "low"),
+        ("rt_local_shadows", "low", "low"),
+        ("rt_lod_light_shadows", "off", "off"),
+        ("rt_dynamic_shadows", "on", "on"),
+        ("shadow_alpha_shadow_quality", "low", "medium"),
+        ("shadow_alpha_tinted_shadows", "off", "on"),
+        ("shadow_grass_shadows", "low", "medium"),
+        ("shadow_long_shadows", "off", "off"),
+        ("shadow_particle_shadows", "on", "on"),
+        ("shadow_soft_shadows", "high", "high"),
+        ("sharpen_intensity", "1", "1"),
+        ("ssro_sample_count", "2", "2"),
+        ("transfer_queues_enabled", "on", "on"),
+        ("tree_quality", "low", "medium"),
+        ("tree_tessellation_enabled", "off", "off"),
+        ("imposter_quality", "low", "medium"),
+        ("vehicle_lod_bias", "0", "0"),
+        ("vehicle_max_texture_quality", "medium", "ultra"),
+        ("vehicle_hd_count", "0", "2"),
+        ("volumetrics_lighting_quality", "low", "medium"),
+        ("volumetrics_raymarch_resolution_unclamped", "off", "off"),
+        ("water_lighting_quality", "high", "high"),
+        ("water_reflection_res_x", "512", "512"),
+        ("water_reflection_res_y", "256", "256"),
+        ("water_reflection_ssr", "on", "on"),
+        ("water_simulation_quality", "medium", "high"),
+        ("water_surface_wave_sim_quality", "medium", "high"),
+        ("water_tessellation_quality", "low", "low"),
+        ("weapon_max_texture_quality", "low", "medium"),
+        ("world_height_shadow_quality", "0", "0"),
+        ("map_msaa", "off", "off"),
+        ("vrs_enabled", "off", "off"),
+        ("timecycle_quality", "low", "medium"),
+        ("manual_mip_bias", "", "0"),
+    ];
+
+    /// The values the bench sets itself on every build, and the ones it says are its own (the console's).
+    #[test]
+    fn the_fair_bench_profiles_hold_the_bench_config() {
+        let all = shipped();
+        let s = all.iter().find(|p| p.name == "Default - Series S - 1080p - Fair Bench").expect("the Series S fair profile");
+        let x = all.iter().find(|p| p.name == "Default - Series X - 2160p - Fair Bench").expect("the Series X fair profile");
+        assert_eq!(all.iter().filter(|p| is_fair(p)).count(), 2);
+        let mut not_offered: Vec<String> = Vec::new();
+        for (p, col, console, res) in [(s, 1, "series-s", "1920x1080"), (x, 2, "series-x", "3840x2160")] {
+            let get = |k: &str| p.settings.get(k).map(String::as_str);
+            for row in FAIR_TABLE {
+                let want = if col == 1 { row.1 } else { row.2 };
+                if want.is_empty() {
+                    assert_eq!(get(row.0), None, "{}: {} is not set (not in our list)", p.name, row.0);
+                    continue;
+                }
+                assert_eq!(get(row.0), Some(want), "{}: {}", p.name, row.0);
+                // Each value is one our option has, so apply() keeps it.
+                let def = SETTINGS.iter().find(|d| d.key == row.0).unwrap_or_else(|| panic!("no option {}", row.0));
+                if !def.choices.iter().any(|c| c.text.eq_ignore_ascii_case(want)) {
+                    not_offered.push(format!("{}: {} = {want}", p.name, row.0));
+                }
+            }
+            // The title's own upscaler from two thirds, the cap raised to 60 and the sync interval of 1.
+            assert_eq!(get("resolution"), Some(res));
+            assert_eq!(get("upscaler"), Some("off"));
+            assert_eq!(get("upscaler_mode"), None, "no mode: it is for DLSS, FSR and DittoSR");
+            assert_eq!(get("frame_rate"), Some("60"));
+            assert_eq!(get("sync_interval"), Some("1"));
+            assert_eq!(get("desired_fps"), Some("60"));
+            // Set by the bench on every build: nothing of ours that is a shortcut.
+            assert_eq!(get("frame_generation"), Some("off"));
+            assert_eq!(get("reflex"), Some("off"));
+            assert_eq!(get("texture_detail"), Some("full"));
+            assert_eq!(get("upscaler_sharpening"), Some("off"));
+            assert_eq!(get("depth_of_field"), Some("100"));
+            for key in ["draw_scale", "crowd_density", "traffic_density", "exposure", "scaling_mode", "frame_generator", "first_person"] {
+                assert_eq!(get(key), None, "{}: {key}", p.name);
+            }
+            assert_eq!(p.menu.get("console").map(String::as_str), Some(console));
+            // No memory cap: the page runs with none (stream_budget lowers the title's texture pool).
+            assert_eq!(p.menu.keys().map(String::as_str).collect::<Vec<_>>(), ["console"], "{}", p.name);
+            // No environment variable: none can change what is drawn or leave work out.
+            assert!(p.env.is_empty(), "{}: {:?}", p.name, p.env);
+            assert!(p.default);
+        }
+        assert!(not_offered.is_empty(), "values the option lists do not offer: {not_offered:#?}");
+        // Every value of the table that the bench lists is in each profile, and nothing else of the table's keys.
+        for p in [s, x] {
+            let keys: Vec<&str> = FAIR_TABLE.iter().map(|r| r.0).collect();
+            for k in p.settings.keys() {
+                assert!(keys.contains(&k.as_str()) || ["upscaler", "frame_generation", "reflex", "texture_detail", "upscaler_sharpening", "depth_of_field"].contains(&k.as_str()), "{}: stray {k}", p.name);
+            }
+        }
+    }
+
+    /// The shortcuts the bench switches off, each one named: no fair-bench profile sets any of them.
+    #[test]
+    fn the_fair_bench_profiles_set_no_shortcut() {
+        const SHORTCUTS: &[&str] = &[
+            "VIGILANTE_UPSCALER", "VIGILANTE_UPSCALER_SCALE", "VIGILANTE_FRAME_GENERATION", "VIGILANTE_FRAME_GENERATOR", "VIGILANTE_REFLEX",
+            "VIGILANTE_TEXTURE_DETAIL", "VIGILANTE_DRAW_SCALE", "VIGILANTE_DOF", "VIGILANTE_SHARPENING", "VIGILANTE_EXPOSURE",
+            "VIGILANTE_COMPILE_ASYNC", "VIGILANTE_COMPILE_ASYNC_AFTER", "VIGILANTE_QUAD_ASYNC", "VIGILANTE_PIPELINE_WAIT_MS", "VIGILANTE_RT",
+            "VIGILANTE_LOCAL_SHADOW_FIX", "VIGILANTE_SCRATCH_AHEAD", "VIGILANTE_SCREEN_EARLY", "VIGILANTE_TEXTURE_AHEAD", "VIGILANTE_TEXTURE_AHEAD_MB",
+            "VIGILANTE_STRICT_PRESENT", "VIGILANTE_FP16", "VIGILANTE_FAST_MATH", "VIGILANTE_RECORD_PRIORITY", "VIGILANTE_BARRIER_SUBSUME",
+            "VIGILANTE_PACE", "VIGILANTE_LICM", "VIGILANTE_CACHE_ARCHIVE", "VIGILANTE_ZEROED_HEAPS", "VIGILANTE_TILED_LANE_PAIRS",
+            "VIGILANTE_FREEZE_LOG", "VIGILANTE_READINGS", "VIGILANTE_GPU_PASSES", "VIGILANTE_PERF_OVERLAY", "VIGILANTE_SKIP_INTRO",
+        ];
+        for p in shipped().iter().filter(|p| is_fair(p)) {
+            for name in SHORTCUTS {
+                assert!(!p.env.contains_key(*name), "{}: {name}", p.name);
+            }
+            // The text of the file has no env line either.
+            let text = p.to_text();
+            assert!(!text.lines().any(|l| l.trim_start().starts_with("VIGILANTE_")), "{}", p.name);
+        }
+    }
+
     /// What the play tests ran with; the logging options of those tests stay out.
     #[test]
     fn every_shipped_profile_has_the_tested_smoothness_options_and_no_logging() {
-        for p in shipped() {
+        for p in shipped().into_iter().filter(|p| !is_fair(p)) {
             for (name, value) in [
                 ("VIGILANTE_HEAP_ONE", "1"),
                 ("VIGILANTE_PATCH_ZERO", "1"),
@@ -916,7 +1097,7 @@ mod tests {
     /// profile of its set, and the kept pipelines never above the cap.
     #[test]
     fn shipped_profiles_keep_the_same_env_keys_per_class_and_a_sane_pipeline_keep() {
-        let all = shipped();
+        let all: Vec<Profile> = shipped().into_iter().filter(|p| !is_fair(p)).collect();
         let keys = |p: &Profile| p.env.keys().cloned().collect::<Vec<_>>();
         let lean = |p: &Profile| p.menu.get("console").map(String::as_str) == Some("series-s") || p.name.ends_with(" - Low");
         let full: Vec<_> = all.iter().filter(|p| !lean(p) && !p.name.ends_with(" - Benchmark")).collect();
@@ -948,6 +1129,11 @@ mod tests {
         for p in shipped() {
             let four_k = p.settings.get("resolution").map(String::as_str) == Some("3840x2160");
             assert_eq!(four_k, p.name.contains(" - 2160p - "), "{}", p.name);
+            if is_fair(&p) {
+                // The fair bench sets no memory cap: the page runs with no texture memory cap.
+                assert!(!p.menu.contains_key("stream_budget") && !p.menu.contains_key("card_budget"), "{}", p.name);
+                continue;
+            }
             // Series S Mid and Low stay lower: they are for the smallest cards.
             let s = p.menu.get("console").map(String::as_str) == Some("series-s");
             let stream = match () {
@@ -963,15 +1149,15 @@ mod tests {
                 assert!(start(key).unwrap().values.iter().any(|(v, _)| Some(*v) == value), "{}: {key}", p.name);
             }
         }
-        assert_eq!(shipped().iter().filter(|p| p.name.contains(" - 2160p - ")).count(), 3);
+        assert_eq!(shipped().iter().filter(|p| p.name.contains(" - 2160p - ")).count(), 4);
     }
 
     #[test]
     fn shipped_profiles_are_read_whole_and_replaced_once_per_version() {
         let all = shipped();
-        assert_eq!(all.len(), 16);
-        assert_eq!(all.iter().filter(|p| p.menu.get("console").map(String::as_str) == Some("series-s")).count(), 6);
-        assert!(all.iter().all(|p| p.name.starts_with("Default - ") && p.env.get("VIGILANTE_PREMAKE_DRAWN").map(String::as_str) == Some("1") && p.env.get("VIGILANTE_SKIP_INTRO").map(String::as_str) == Some("1")));
+        assert_eq!(all.len(), 18);
+        assert_eq!(all.iter().filter(|p| p.menu.get("console").map(String::as_str) == Some("series-s")).count(), 7);
+        assert!(all.iter().filter(|p| !is_fair(p)).all(|p| p.name.starts_with("Default - ") && p.env.get("VIGILANTE_PREMAKE_DRAWN").map(String::as_str) == Some("1") && p.env.get("VIGILANTE_SKIP_INTRO").map(String::as_str) == Some("1")));
         let by = |n: &str| all.iter().find(|p| p.name == n).unwrap_or_else(|| panic!("{n}"));
         let s = by("Default - Series S - 720p - Low");
         assert_eq!(s.settings.get("resolution").map(String::as_str), Some("1280x720"));
@@ -988,8 +1174,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("vg-shipped-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let store = ProfileStore::new(&dir);
-        assert_eq!(store.install_shipped("1.2.1"), 16);
-        assert_eq!(store.list().len(), 16);
+        assert_eq!(store.install_shipped("1.2.1"), 18);
+        assert_eq!(store.list().len(), 18);
         assert!(store.list().iter().all(|s| is_shipped(&s.path)));
         // A change of the user's stays within the same version...
         let mut first = store.list().remove(0);
@@ -1008,9 +1194,9 @@ name = old
         assert!(store.rename(&first, "Mine").is_err() && store.delete(&first).is_err());
         assert!(store.delete(&copy).is_ok());
         let copy = store.duplicate(&first).unwrap();
-        assert_eq!(store.install_shipped("1.3.1"), 16);
+        assert_eq!(store.install_shipped("1.3.1"), 18);
         let again = store.list();
-        assert_eq!(again.len(), 17);
+        assert_eq!(again.len(), 19);
         assert!(!retired.exists(), "an earlier Default profile is taken away at the update");
         assert_ne!(again.iter().find(|s| s.path == first.path).unwrap().profile.settings.get("frame_rate").map(String::as_str), Some("30"));
         assert_eq!(again.iter().find(|s| s.path == copy.path).unwrap().profile.settings.get("frame_rate").map(String::as_str), Some("30"));
