@@ -366,3 +366,7 @@ Step 1a+1b of benchmark/reports/scope-gpu-breakdown-2026-12-12.md: VIGILANTE_GPU
 ## 2026-12-14 fair-bench profiles: logs of the 3.1.3 exe with them showed stalls
 - Logs (X fair 9-22 fps, 1844 pipelines made at first use, freeze up to 16 s; S fair: DLSS answered at 960x544 although upscaler = off, because the title's own path on Series S is FidelityFX). Your 4K DLSS profile is ~18 fps too: the 4070 at 2560x1440 internal with console X settings.
 - Fix: both fair profiles now carry PREMAKE_DRAWN/EXTRA/DRAWN_KEEP_MAX, PIPE_URGENT, HEAP_ONE, READ_HANDLES, TITLE_PRIORITY_MAX, PATCH_ZERO, SAMPLER_ORDER, RT_COUNTERS_VRAM, SKIP_INTRO (+UPLOAD_AHEAD on X): work-ahead/placement only. BARRIER_DEDUP, PACE, LICM left out. Series S: upscaler = fsr, upscaler_mode = quality (2/3). Tests pin the exact env sets. Not verified in the game.
+
+## 2026-12-14 new launcher icon (branch feat/new-icon, no release)
+- apps/vigilante/assets/vigilante.ico (203 KB) replaced by the new icon (67 KB, 16-256 px, all PNG frames; source benchmark/icon-new/make-icon.ps1) and the unused assets/vigilante-256.png by the new 256 px picture. Old files backed up in benchmark/icon-old/. The icon reaches the exe through build.rs (resource 1) and the launcher window class (LoadIconW 1): no other copy in code, overlay or docs.
+- ui-kit --check is stale (55 pictures, byte-level, visually identical) with the OLD icon too, so not caused by the icon: environmental, left unregenerated. The 3.1.4 test package (built at 92dc6624) still has the OLD icon; the new one lands in the next build.
